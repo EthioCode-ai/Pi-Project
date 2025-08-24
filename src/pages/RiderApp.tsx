@@ -18,6 +18,42 @@ interface RideOption {
   multiplier: number;
 }
 
+interface PaymentMethod {
+  id: string;
+  type: 'credit' | 'apple_pay' | 'google_pay' | 'paypal';
+  name: string;
+  details: string;
+  icon: string;
+  isDefault?: boolean;
+}
+
+interface RideHistoryItem {
+  id: string;
+  destination: string;
+  pickup: string;
+  date: string;
+  time: string;
+  fare: number;
+  driver: string;
+  rating: number;
+  status: 'completed' | 'cancelled';
+}
+
+interface FavoriteDestination {
+  id: string;
+  name: string;
+  address: string;
+  type: 'home' | 'work' | 'custom';
+  icon: string;
+}
+
+interface DriverLocation {
+  lat: number;
+  lng: number;
+  heading: number;
+  speed: number;
+}
+
 interface LocationSuggestion {
   place_id: string;
   description: string;
@@ -49,6 +85,23 @@ export default function RiderApp() {
   const [selectedTimeSlot, setSelectedTimeSlot] = useState('');
   const [showCalendarPicker, setShowCalendarPicker] = useState(false);
   const [isListeningForVoice, setIsListeningForVoice] = useState(false);
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>('');
+  const [showPaymentMethods, setShowPaymentMethods] = useState(false);
+  const [fareBreakdown, setFareBreakdown] = useState<any>(null);
+  const [showTipSelection, setShowTipSelection] = useState(false);
+  const [selectedTip, setSelectedTip] = useState<number>(0);
+  const [rideHistory, setRideHistory] = useState<RideHistoryItem[]>([]);
+  const [showRideHistory, setShowRideHistory] = useState(false);
+  const [favoriteDestinations, setFavoriteDestinations] = useState<FavoriteDestination[]>([]);
+  const [driverLocation, setDriverLocation] = useState<DriverLocation | null>(null);
+  const [driverTrackingLine, setDriverTrackingLine] = useState<any>(null);
+  const [realTimeETA, setRealTimeETA] = useState<number | null>(null);
+  const [emergencyContact, setEmergencyContact] = useState<string>('');
+  const [showEmergencyPanel, setShowEmergencyPanel] = useState(false);
+  const [tripSharedContacts, setTripSharedContacts] = useState<string[]>([]);
+  const [showMessaging, setShowMessaging] = useState(false);
+  const [messages, setMessages] = useState<any[]>([]);
 
   const rideOptions: RideOption[] = [
     { id: 'economy', name: 'Economy', description: 'Affordable rides', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0 },
@@ -59,7 +112,109 @@ export default function RiderApp() {
 
   useEffect(() => {
     initializeGoogleMaps();
+    initializePaymentMethods();
+    loadRideHistory();
+    loadFavoriteDestinations();
   }, []);
+
+  const initializePaymentMethods = () => {
+    setPaymentMethods([
+      {
+        id: 'visa_4567',
+        type: 'credit',
+        name: 'Visa',
+        details: '****4567',
+        icon: '💳',
+        isDefault: true
+      },
+      {
+        id: 'apple_pay',
+        type: 'apple_pay',
+        name: 'Apple Pay',
+        details: 'iPhone',
+        icon: '🍎'
+      },
+      {
+        id: 'google_pay',
+        type: 'google_pay',
+        name: 'Google Pay',
+        details: 'Linked',
+        icon: '🔵'
+      },
+      {
+        id: 'paypal',
+        type: 'paypal',
+        name: 'PayPal',
+        details: 'john@email.com',
+        icon: '🌐'
+      }
+    ]);
+    setSelectedPaymentMethod('visa_4567');
+  };
+
+  const loadRideHistory = () => {
+    setRideHistory([
+      {
+        id: 'ride_001',
+        destination: 'Starbucks Coffee, 123 Main St',
+        pickup: 'Home, 456 Oak Ave',
+        date: '2024-01-15',
+        time: '14:30',
+        fare: 12.50,
+        driver: 'Michael Chen',
+        rating: 4.9,
+        status: 'completed'
+      },
+      {
+        id: 'ride_002',
+        destination: 'Downtown Office, 789 Business Ave',
+        pickup: 'Home, 456 Oak Ave',
+        date: '2024-01-14',
+        time: '08:15',
+        fare: 18.75,
+        driver: 'Sarah Williams',
+        rating: 4.8,
+        status: 'completed'
+      },
+      {
+        id: 'ride_003',
+        destination: 'Airport Terminal 2',
+        pickup: 'Hotel, 321 Park St',
+        date: '2024-01-13',
+        time: '06:45',
+        fare: 45.20,
+        driver: 'David Rodriguez',
+        rating: 5.0,
+        status: 'completed'
+      }
+    ]);
+  };
+
+  const loadFavoriteDestinations = () => {
+    setFavoriteDestinations([
+      {
+        id: 'home',
+        name: 'Home',
+        address: '456 Oak Avenue',
+        type: 'home',
+        icon: '🏠'
+      },
+      {
+        id: 'work',
+        name: 'Work',
+        address: '789 Business Ave',
+        type: 'work',
+        icon: '💼'
+      },
+      {
+        id: 'gym',
+        name: 'Fitness Center',
+        address: '123 Health St',
+        type: 'custom',
+        icon: '💪'
+      }
+    ]);
+  };
 
   const initializeGoogleMaps = () => {
     // Check if Google Maps is already loaded
@@ -400,6 +555,137 @@ export default function RiderApp() {
     });
   };
 
+  const startDriverTracking = (driverData: any) => {
+    if (!window.google || !window.google.maps) return;
+
+    // Initialize driver location (simulate starting position)
+    const initialDriverLocation = {
+      lat: currentLocation ? currentLocation.lat + 0.005 : 40.7138,
+      lng: currentLocation ? currentLocation.lng + 0.003 : -74.0050,
+      heading: 180,
+      speed: 25
+    };
+
+    setDriverLocation(initialDriverLocation);
+
+    // Create driver marker with car icon
+    const driverMarker = new window.google.maps.Marker({
+      position: { lat: initialDriverLocation.lat, lng: initialDriverLocation.lng },
+      map: map,
+      title: `${driverData.driver} - Your Driver`,
+      icon: {
+        url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+          <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="20" cy="20" r="18" fill="#10B981" stroke="white" stroke-width="3"/>
+            <text x="20" y="26" text-anchor="middle" fill="white" font-size="16">🚗</text>
+          </svg>
+        `),
+        scaledSize: new window.google.maps.Size(40, 40),
+        anchor: new window.google.maps.Point(20, 20)
+      }
+    });
+
+    // Create tracking line between driver and rider
+    const trackingLine = new window.google.maps.Polyline({
+      path: [
+        { lat: initialDriverLocation.lat, lng: initialDriverLocation.lng },
+        currentLocation || { lat: 40.7128, lng: -74.0060 }
+      ],
+      geodesic: true,
+      strokeColor: '#10B981',
+      strokeOpacity: 0.8,
+      strokeWeight: 3,
+      icons: [{
+        icon: {
+          path: window.google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
+          scale: 3,
+          fillColor: '#10B981',
+          fillOpacity: 1,
+          strokeWeight: 0
+        },
+        repeat: '100px'
+      }]
+    });
+
+    trackingLine.setMap(map);
+    setDriverTrackingLine(trackingLine);
+
+    // Simulate real-time driver movement
+    const trackingInterval = setInterval(() => {
+      setDriverLocation(prevLocation => {
+        if (!prevLocation || !currentLocation) return prevLocation;
+
+        // Calculate movement towards pickup location
+        const latDiff = (currentLocation.lat - prevLocation.lat) * 0.1;
+        const lngDiff = (currentLocation.lng - prevLocation.lng) * 0.1;
+        
+        const newLocation = {
+          lat: prevLocation.lat + latDiff + (Math.random() - 0.5) * 0.0005,
+          lng: prevLocation.lng + lngDiff + (Math.random() - 0.5) * 0.0005,
+          heading: Math.atan2(lngDiff, latDiff) * 180 / Math.PI,
+          speed: Math.random() * 10 + 20
+        };
+
+        // Update marker position
+        driverMarker.setPosition({ lat: newLocation.lat, lng: newLocation.lng });
+
+        // Update tracking line
+        trackingLine.setPath([
+          { lat: newLocation.lat, lng: newLocation.lng },
+          currentLocation
+        ]);
+
+        // Calculate real-time ETA
+        const distance = window.google.maps.geometry.spherical.computeDistanceBetween(
+          new window.google.maps.LatLng(newLocation.lat, newLocation.lng),
+          new window.google.maps.LatLng(currentLocation.lat, currentLocation.lng)
+        );
+
+        const etaMinutes = Math.max(1, Math.round(distance / 1000 / 0.5)); // Assuming 30 km/h average speed
+        setRealTimeETA(etaMinutes);
+
+        // Check if driver has arrived (within 50 meters)
+        if (distance < 50) {
+          clearInterval(trackingInterval);
+          setRealTimeETA(0);
+          // Trigger driver arrival notification
+          alert('🎉 Your driver has arrived!');
+        }
+
+        return newLocation;
+      });
+    }, 2000); // Update every 2 seconds
+
+    // Clean up tracking on unmount or ride completion
+    return () => {
+      clearInterval(trackingInterval);
+      if (trackingLine) trackingLine.setMap(null);
+      if (driverMarker) driverMarker.setMap(null);
+    };
+  };
+
+  const calculateFareBreakdown = (rideType: string) => {
+    const baseRide = rideOptions.find(r => r.id === rideType);
+    if (!baseRide) return null;
+
+    const breakdown = {
+      baseFare: 3.50,
+      distance: 2.5 * 3.2, // $2.50 per mile * 3.2 miles
+      time: 12 * 0.25, // $0.25 per minute * 12 minutes
+      surge: 0,
+      total: baseRide.price
+    };
+
+    // Add surge pricing during peak hours
+    const hour = new Date().getHours();
+    if ((hour >= 7 && hour <= 9) || (hour >= 17 && hour <= 19)) {
+      breakdown.surge = breakdown.total * 0.2;
+      breakdown.total += breakdown.surge;
+    }
+
+    return breakdown;
+  };
+
   const handleBookRide = () => {
     if (!destination.trim()) return;
 
@@ -454,16 +740,22 @@ export default function RiderApp() {
     } else {
       // Handle immediate ride
       setCurrentStep('searching');
+      setFareBreakdown(calculateFareBreakdown(selectedRide));
+      
       setTimeout(() => {
-        setRideData({
+        const driverData = {
           driver: 'Michael Chen',
           rating: 4.9,
           vehicle: 'Tesla Model 3',
           plate: 'NYU 4821',
-          eta: 3,
+          eta: realTimeETA || 3,
           photo: '/api/placeholder/64/64'
-        });
+        };
+        setRideData(driverData);
         setCurrentStep('matched');
+        
+        // Start real-time driver tracking
+        startDriverTracking(driverData);
       }, 3000);
     }
   };
@@ -1391,6 +1683,205 @@ export default function RiderApp() {
               </div>
             )}
 
+            {/* Payment Method Selection */}
+            <div style={{ marginBottom: '16px' }}>
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '12px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '10px',
+                border: '2px solid #e2e8f0',
+                cursor: 'pointer'
+              }}
+              onClick={() => setShowPaymentMethods(!showPaymentMethods)}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <span style={{ fontSize: '20px' }}>
+                    {paymentMethods.find(p => p.id === selectedPaymentMethod)?.icon}
+                  </span>
+                  <div>
+                    <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '14px' }}>
+                      {paymentMethods.find(p => p.id === selectedPaymentMethod)?.name} {paymentMethods.find(p => p.id === selectedPaymentMethod)?.details}
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                      Default payment method
+                    </div>
+                  </div>
+                </div>
+                <div style={{ transform: showPaymentMethods ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}>
+                  ⌄
+                </div>
+              </div>
+
+              {/* Payment Methods Dropdown */}
+              {showPaymentMethods && (
+                <div style={{
+                  position: 'absolute',
+                  top: '100%',
+                  left: '0',
+                  right: '0',
+                  backgroundColor: 'white',
+                  borderRadius: '12px',
+                  boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
+                  zIndex: 20,
+                  margin: '8px 0',
+                  overflow: 'hidden',
+                  border: '2px solid #e5e7eb'
+                }}>
+                  {paymentMethods.map((method) => (
+                    <div
+                      key={method.id}
+                      onClick={() => {
+                        setSelectedPaymentMethod(method.id);
+                        setShowPaymentMethods(false);
+                      }}
+                      style={{
+                        padding: '14px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '12px',
+                        cursor: 'pointer',
+                        borderBottom: '1px solid #f3f4f6',
+                        backgroundColor: selectedPaymentMethod === method.id ? '#eff6ff' : 'white'
+                      }}
+                    >
+                      <span style={{ fontSize: '20px' }}>{method.icon}</span>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '14px' }}>
+                          {method.name} {method.details}
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                          {method.type === 'credit' ? 'Credit Card' : 
+                           method.type === 'apple_pay' ? 'Apple Pay' :
+                           method.type === 'google_pay' ? 'Google Pay' : 'PayPal'}
+                        </div>
+                      </div>
+                      {method.isDefault && (
+                        <div style={{
+                          fontSize: '10px',
+                          backgroundColor: '#10b981',
+                          color: 'white',
+                          padding: '2px 6px',
+                          borderRadius: '4px',
+                          fontWeight: '600'
+                        }}>
+                          DEFAULT
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                  <div style={{
+                    padding: '14px',
+                    textAlign: 'center',
+                    backgroundColor: '#f8fafc',
+                    cursor: 'pointer'
+                  }}>
+                    <span style={{ color: '#3b82f6', fontWeight: '600', fontSize: '14px' }}>
+                      ➕ Add New Payment Method
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Fare Breakdown */}
+            {fareBreakdown && (
+              <div style={{
+                backgroundColor: '#f0fdf4',
+                borderRadius: '12px',
+                padding: '16px',
+                marginBottom: '16px',
+                border: '2px solid #bbf7d0'
+              }}>
+                <h4 style={{
+                  fontSize: '14px',
+                  fontWeight: '700',
+                  color: '#1f2937',
+                  marginBottom: '12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}>
+                  💰 Fare Breakdown
+                </h4>
+                <div style={{ fontSize: '13px', color: '#059669' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                    <span>Base fare:</span>
+                    <span>${fareBreakdown.baseFare.toFixed(2)}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                    <span>Distance (3.2 mi):</span>
+                    <span>${fareBreakdown.distance.toFixed(2)}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                    <span>Time (12 min):</span>
+                    <span>${fareBreakdown.time.toFixed(2)}</span>
+                  </div>
+                  {fareBreakdown.surge > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                      <span>Peak hours (20%):</span>
+                      <span>${fareBreakdown.surge.toFixed(2)}</span>
+                    </div>
+                  )}
+                  <hr style={{ margin: '8px 0', border: '1px solid #bbf7d0' }} />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '700', fontSize: '14px' }}>
+                    <span>Total:</span>
+                    <span>${fareBreakdown.total.toFixed(2)}</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Quick Actions */}
+            <div style={{
+              display: 'flex',
+              gap: '8px',
+              marginBottom: '16px'
+            }}>
+              <button
+                onClick={() => setShowRideHistory(true)}
+                style={{
+                  flex: 1,
+                  padding: '10px',
+                  backgroundColor: '#f1f5f9',
+                  border: '2px solid #e2e8f0',
+                  borderRadius: '8px',
+                  fontSize: '12px',
+                  fontWeight: '600',
+                  color: '#475569',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px'
+                }}
+              >
+                📋 History
+              </button>
+              <button
+                onClick={() => setShowEmergencyPanel(true)}
+                style={{
+                  flex: 1,
+                  padding: '10px',
+                  backgroundColor: '#fef2f2',
+                  border: '2px solid #fecaca',
+                  borderRadius: '8px',
+                  fontSize: '12px',
+                  fontWeight: '600',
+                  color: '#dc2626',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px'
+                }}
+              >
+                🆘 Emergency
+              </button>
+            </div>
+
             {/* Book Button */}
             <button
               onClick={handleBookRide}
@@ -1438,7 +1929,8 @@ export default function RiderApp() {
               alignItems: 'center',
               justifyContent: 'center',
               margin: '0 auto 20px',
-              fontSize: '36px'
+              fontSize: '36px',
+              animation: 'pulse 2s infinite'
             }}>
               ✓
             </div>
@@ -1484,59 +1976,167 @@ export default function RiderApp() {
                 </div>
               </div>
 
+              {/* Real-time ETA Display */}
               <div style={{
-                background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                background: realTimeETA && realTimeETA <= 1 
+                  ? 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)'
+                  : 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
                 color: 'white',
                 padding: '12px 16px',
                 borderRadius: '8px',
-                textAlign: 'center'
+                textAlign: 'center',
+                position: 'relative',
+                overflow: 'hidden'
               }}>
-                <div style={{ fontSize: '14px', opacity: 0.9 }}>Arriving in</div>
-                <div style={{ fontSize: '32px', fontWeight: '700' }}>{rideData.eta} min</div>
+                <div style={{ fontSize: '14px', opacity: 0.9 }}>
+                  {realTimeETA && realTimeETA <= 1 ? 'Driver Arriving!' : 'Arriving in'}
+                </div>
+                <div style={{ fontSize: '32px', fontWeight: '700' }}>
+                  {realTimeETA !== null ? realTimeETA : rideData.eta} min
+                </div>
+                {driverLocation && (
+                  <div style={{ fontSize: '12px', opacity: 0.8, marginTop: '4px' }}>
+                    Speed: {driverLocation.speed.toFixed(0)} mph • Distance updating...
+                  </div>
+                )}
+                
+                {/* Animated progress bar */}
+                <div style={{
+                  position: 'absolute',
+                  bottom: 0,
+                  left: 0,
+                  height: '3px',
+                  background: 'rgba(255,255,255,0.3)',
+                  width: `${Math.max(10, 100 - (realTimeETA || rideData.eta) * 10)}%`,
+                  transition: 'width 2s ease-in-out'
+                }} />
               </div>
+
+              {/* Live tracking info */}
+              {driverLocation && (
+                <div style={{
+                  marginTop: '16px',
+                  padding: '12px',
+                  backgroundColor: '#eff6ff',
+                  borderRadius: '8px',
+                  border: '2px solid #3b82f6'
+                }}>
+                  <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937', marginBottom: '8px' }}>
+                    📍 Live Tracking Active
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                    Your driver's location is being tracked in real-time. You'll get notified when they arrive.
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
-              <button style={{
-                flex: 1,
-                background: '#f1f5f9',
-                color: '#475569',
-                border: 'none',
-                borderRadius: '12px',
-                padding: '14px',
-                fontSize: '14px',
-                fontWeight: '600',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px'
-              }}>
+            {/* Enhanced action buttons */}
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+              <button 
+                onClick={() => setShowMessaging(true)}
+                style={{
+                  flex: 1,
+                  background: '#f1f5f9',
+                  color: '#475569',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '14px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  position: 'relative'
+                }}
+              >
                 <MessageCircle size={18} />
                 Message
+                {messages.length > 0 && (
+                  <div style={{
+                    position: 'absolute',
+                    top: '6px',
+                    right: '6px',
+                    backgroundColor: '#ef4444',
+                    color: 'white',
+                    borderRadius: '50%',
+                    width: '20px',
+                    height: '20px',
+                    fontSize: '10px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}>
+                    {messages.length}
+                  </div>
+                )}
               </button>
-              <button style={{
-                flex: 1,
-                background: '#f1f5f9',
-                color: '#475569',
-                border: 'none',
-                borderRadius: '12px',
-                padding: '14px',
-                fontSize: '14px',
-                fontWeight: '600',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px'
-              }}>
+              <button 
+                onClick={() => alert('📞 Calling ' + rideData.driver + '...')}
+                style={{
+                  flex: 1,
+                  background: '#f1f5f9',
+                  color: '#475569',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '14px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px'
+                }}
+              >
                 <Phone size={18} />
                 Call
+              </button>
+              <button
+                onClick={() => {
+                  const shareText = `I'm taking a ride with ${rideData.driver} (${rideData.vehicle}, ${rideData.plate}). Track my trip: [Live Location]`;
+                  if (navigator.share) {
+                    navigator.share({
+                      title: 'My Ride Status',
+                      text: shareText,
+                      url: window.location.href
+                    });
+                  } else {
+                    navigator.clipboard.writeText(shareText);
+                    alert('Ride details copied to clipboard!');
+                  }
+                }}
+                style={{
+                  flex: 1,
+                  background: '#f1f5f9',
+                  color: '#475569',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '14px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px'
+                }}
+              >
+                📤 Share
               </button>
             </div>
 
             <button
-              onClick={() => setCurrentStep('booking')}
+              onClick={() => {
+                if (confirm('Are you sure you want to cancel this ride? Your driver is already on the way.')) {
+                  setCurrentStep('booking');
+                  if (driverTrackingLine) {
+                    driverTrackingLine.setMap(null);
+                  }
+                }
+              }}
               style={{
                 width: '100%',
                 background: '#ef4444',
@@ -1716,11 +2316,351 @@ export default function RiderApp() {
         )}
       </div>
 
+      {/* Ride History Modal */}
+      {showRideHistory && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          zIndex: 100,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }}>
+          <div style={{
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            padding: '24px',
+            width: '90%',
+            maxWidth: '400px',
+            maxHeight: '70vh',
+            overflow: 'auto'
+          }}>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '20px'
+            }}>
+              <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#1f2937', margin: 0 }}>
+                📋 Ride History
+              </h3>
+              <button
+                onClick={() => setShowRideHistory(false)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  fontSize: '24px',
+                  cursor: 'pointer',
+                  color: '#6b7280'
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            <div>
+              {rideHistory.map((ride) => (
+                <div key={ride.id} style={{
+                  padding: '16px',
+                  border: '2px solid #e5e7eb',
+                  borderRadius: '12px',
+                  marginBottom: '12px'
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                    <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '15px' }}>
+                      {ride.destination.split(',')[0]}
+                    </div>
+                    <div style={{ fontSize: '14px', fontWeight: '700', color: '#10b981' }}>
+                      ${ride.fare.toFixed(2)}
+                    </div>
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '8px' }}>
+                    {ride.date} • {ride.time} • {ride.driver}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <Star size={14} fill="#fbbf24" color="#fbbf24" />
+                      <span style={{ fontSize: '12px', color: '#6b7280' }}>{ride.rating}</span>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setDestination(ride.destination);
+                        setShowRideHistory(false);
+                      }}
+                      style={{
+                        marginLeft: 'auto',
+                        backgroundColor: '#3b82f6',
+                        color: 'white',
+                        border: 'none',
+                        borderRadius: '6px',
+                        padding: '4px 8px',
+                        fontSize: '11px',
+                        fontWeight: '600',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Repeat Ride
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Emergency Panel */}
+      {showEmergencyPanel && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          zIndex: 100,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }}>
+          <div style={{
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            padding: '24px',
+            width: '90%',
+            maxWidth: '400px'
+          }}>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '20px'
+            }}>
+              <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#dc2626', margin: 0 }}>
+                🆘 Emergency
+              </h3>
+              <button
+                onClick={() => setShowEmergencyPanel(false)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  fontSize: '24px',
+                  cursor: 'pointer',
+                  color: '#6b7280'
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            <div style={{ marginBottom: '20px' }}>
+              <button
+                onClick={() => {
+                  alert('🚨 Emergency services contacted! Help is on the way.');
+                  setShowEmergencyPanel(false);
+                }}
+                style={{
+                  width: '100%',
+                  backgroundColor: '#dc2626',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '16px',
+                  fontSize: '16px',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                  marginBottom: '12px'
+                }}
+              >
+                🚨 Call Emergency Services
+              </button>
+              
+              <button
+                onClick={() => {
+                  const message = `Emergency! I'm in a ride and need help. My location: [Current GPS Location]. Driver: ${rideData?.driver || 'Unknown'}`;
+                  if (navigator.share) {
+                    navigator.share({
+                      title: 'Emergency Alert',
+                      text: message
+                    });
+                  } else {
+                    navigator.clipboard.writeText(message);
+                    alert('Emergency message copied to clipboard!');
+                  }
+                }}
+                style={{
+                  width: '100%',
+                  backgroundColor: '#f59e0b',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '16px',
+                  fontSize: '16px',
+                  fontWeight: '700',
+                  cursor: 'pointer'
+                }}
+              >
+                📤 Alert Emergency Contact
+              </button>
+            </div>
+
+            <div style={{
+              backgroundColor: '#fef2f2',
+              padding: '16px',
+              borderRadius: '8px',
+              fontSize: '14px',
+              color: '#7f1d1d'
+            }}>
+              <strong>Important:</strong> Only use emergency features for real emergencies. 
+              Your location will be shared with emergency services and your emergency contacts.
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Messaging Interface */}
+      {showMessaging && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          zIndex: 100,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }}>
+          <div style={{
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            width: '90%',
+            maxWidth: '400px',
+            height: '500px',
+            display: 'flex',
+            flexDirection: 'column'
+          }}>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '16px',
+              borderBottom: '2px solid #e5e7eb'
+            }}>
+              <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937', margin: 0 }}>
+                💬 Chat with {rideData?.driver || 'Driver'}
+              </h3>
+              <button
+                onClick={() => setShowMessaging(false)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  fontSize: '24px',
+                  cursor: 'pointer',
+                  color: '#6b7280'
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            <div style={{
+              flex: 1,
+              padding: '16px',
+              overflowY: 'auto'
+            }}>
+              {messages.length === 0 ? (
+                <div style={{
+                  textAlign: 'center',
+                  color: '#6b7280',
+                  marginTop: '50px'
+                }}>
+                  <div style={{ fontSize: '48px', marginBottom: '16px' }}>💬</div>
+                  <div>No messages yet</div>
+                  <div style={{ fontSize: '14px', marginTop: '8px' }}>
+                    Send a message to your driver!
+                  </div>
+                </div>
+              ) : (
+                messages.map((msg, index) => (
+                  <div key={index} style={{
+                    marginBottom: '12px',
+                    display: 'flex',
+                    justifyContent: msg.sender === 'rider' ? 'flex-end' : 'flex-start'
+                  }}>
+                    <div style={{
+                      maxWidth: '70%',
+                      padding: '12px',
+                      borderRadius: '12px',
+                      backgroundColor: msg.sender === 'rider' ? '#3b82f6' : '#f1f5f9',
+                      color: msg.sender === 'rider' ? 'white' : '#1f2937'
+                    }}>
+                      {msg.text}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div style={{
+              padding: '16px',
+              borderTop: '2px solid #e5e7eb'
+            }}>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  onClick={() => {
+                    setMessages([...messages, { sender: 'rider', text: "I'm waiting at the pickup location" }]);
+                  }}
+                  style={{
+                    flex: 1,
+                    backgroundColor: '#f1f5f9',
+                    border: '2px solid #e2e8f0',
+                    borderRadius: '8px',
+                    padding: '8px',
+                    fontSize: '12px',
+                    cursor: 'pointer'
+                  }}
+                >
+                  I'm here
+                </button>
+                <button
+                  onClick={() => {
+                    setMessages([...messages, { sender: 'rider', text: "Running 2 minutes late" }]);
+                  }}
+                  style={{
+                    flex: 1,
+                    backgroundColor: '#f1f5f9',
+                    border: '2px solid #e2e8f0',
+                    borderRadius: '8px',
+                    padding: '8px',
+                    fontSize: '12px',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Running late
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <style>
         {`
           @keyframes spin {
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
+          }
+          
+          @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
           }
         `}
       </style>
