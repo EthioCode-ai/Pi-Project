@@ -48,6 +48,7 @@ export default function RiderApp() {
   const [timeSlots, setTimeSlots] = useState<string[]>([]);
   const [selectedTimeSlot, setSelectedTimeSlot] = useState('');
   const [showCalendarPicker, setShowCalendarPicker] = useState(false);
+  const [isListeningForVoice, setIsListeningForVoice] = useState(false);
 
   const rideOptions: RideOption[] = [
     { id: 'economy', name: 'Economy', description: 'Affordable rides', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0 },
@@ -467,6 +468,62 @@ export default function RiderApp() {
     }
   };
 
+  const handleVoiceCommand = () => {
+    setIsListeningForVoice(true);
+    
+    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+      const SpeechRecognition = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
+      const recognition = new SpeechRecognition();
+      
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.lang = 'en-US';
+      
+      recognition.onstart = () => {
+        console.log('Voice recognition started');
+      };
+      
+      recognition.onresult = (event: any) => {
+        const transcript = event.results[0][0].transcript.toLowerCase();
+        console.log('Voice input:', transcript);
+        
+        // Parse voice commands like "hey pi book me a ride to downtown"
+        if (transcript.includes('book') && transcript.includes('ride') && transcript.includes('to')) {
+          const destinationMatch = transcript.match(/to\s+(.+)$/);
+          if (destinationMatch) {
+            const spokenDestination = destinationMatch[1].trim();
+            setDestination(spokenDestination);
+            handleDestinationInput(spokenDestination);
+            
+            // Show feedback
+            setTimeout(() => {
+              alert(`🎤 Voice command received: "Book ride to ${spokenDestination}"`);
+            }, 500);
+          }
+        } else {
+          alert('🎤 Try saying: "Hey Pi, book me a ride to downtown" or similar');
+        }
+        
+        setIsListeningForVoice(false);
+      };
+      
+      recognition.onerror = (event: any) => {
+        console.error('Voice recognition error:', event.error);
+        setIsListeningForVoice(false);
+        alert('Voice recognition not available. Please type your destination.');
+      };
+      
+      recognition.onend = () => {
+        setIsListeningForVoice(false);
+      };
+      
+      recognition.start();
+    } else {
+      setIsListeningForVoice(false);
+      alert('Voice recognition not supported in this browser. Please type your destination.');
+    }
+  };
+
   const generateTimeSlots = () => {
     const slots = [];
     const now = new Date();
@@ -750,9 +807,165 @@ export default function RiderApp() {
         </div>
       </div>
 
+      {/* Where to? Section */}
+      <div style={{
+        backgroundColor: 'white',
+        padding: '20px',
+        borderBottom: '1px solid #e5e7eb'
+      }}>
+        <div style={{ marginBottom: '16px' }}>
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            marginBottom: '16px'
+          }}>
+            <h2 style={{ 
+              fontSize: '20px', 
+              fontWeight: '700', 
+              color: '#1f2937', 
+              margin: 0,
+              flex: 1
+            }}>
+              Where to?
+            </h2>
+            <button
+              onClick={() => handleVoiceCommand()}
+              disabled={isListeningForVoice}
+              style={{
+                background: isListeningForVoice 
+                  ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)' 
+                  : 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
+                border: 'none',
+                borderRadius: '12px',
+                padding: '12px',
+                color: 'white',
+                cursor: isListeningForVoice ? 'not-allowed' : 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                fontSize: '14px',
+                fontWeight: '600',
+                boxShadow: isListeningForVoice 
+                  ? '0 2px 8px rgba(239, 68, 68, 0.3)' 
+                  : '0 2px 8px rgba(59, 130, 246, 0.3)',
+                opacity: isListeningForVoice ? 0.8 : 1,
+                transform: isListeningForVoice ? 'scale(0.98)' : 'scale(1)',
+                transition: 'all 0.2s'
+              }}
+            >
+              🎤 {isListeningForVoice ? 'Listening...' : 'Hey Pi'}
+            </button>
+          </div>
+          <div style={{ position: 'relative' }}>
+            <Search size={20} style={{
+              position: 'absolute',
+              left: '16px',
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: '#9ca3af',
+              zIndex: 2
+            }} />
+            <input
+              type="text"
+              value={destination}
+              onChange={(e) => handleDestinationInput(e.target.value)}
+              placeholder="Enter destination address or say 'Hey Pi, book me a ride to downtown'"
+              style={{
+                width: '100%',
+                padding: '16px 16px 16px 48px',
+                border: `2px solid ${showSuggestions ? '#3b82f6' : '#e5e7eb'}`,
+                borderRadius: showSuggestions ? '12px 12px 0 0' : '12px',
+                fontSize: '14px',
+                backgroundColor: '#f9fafb',
+                transition: 'all 0.2s',
+                outline: 'none',
+                zIndex: 1
+              }}
+              onFocus={(e) => {
+                e.target.style.borderColor = '#3b82f6';
+                if (suggestions.length > 0) setShowSuggestions(true);
+              }}
+              onBlur={(e) => {
+                setTimeout(() => setShowSuggestions(false), 200);
+                e.target.style.borderColor = '#e5e7eb';
+              }}
+            />
+
+            {/* Autocomplete Suggestions */}
+            {showSuggestions && suggestions.length > 0 && (
+              <div style={{
+                position: 'absolute',
+                top: '100%',
+                left: '0',
+                right: '0',
+                backgroundColor: 'white',
+                border: '2px solid #3b82f6',
+                borderTop: 'none',
+                borderRadius: '0 0 12px 12px',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+                zIndex: 10,
+                maxHeight: '200px',
+                overflowY: 'auto'
+              }}>
+                {suggestions.map((suggestion, index) => (
+                  <div
+                    key={suggestion.place_id}
+                    onClick={() => selectSuggestion(suggestion)}
+                    style={{
+                      padding: '12px 16px',
+                      cursor: 'pointer',
+                      borderBottom: index < suggestions.length - 1 ? '1px solid #f3f4f6' : 'none',
+                      transition: 'background-color 0.2s'
+                    }}
+                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f8fafc'}
+                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'white'}
+                  >
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px'
+                    }}>
+                      <MapPin size={16} color="#6b7280" />
+                      <div>
+                        <div style={{
+                          fontWeight: '600',
+                          color: '#1f2937',
+                          fontSize: '12px'
+                        }}>
+                          {suggestion.main_text}
+                        </div>
+                        {suggestion.secondary_text && (
+                          <div style={{
+                            fontSize: '10px',
+                            color: '#6b7280',
+                            marginTop: '2px'
+                          }}>
+                            {suggestion.secondary_text}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* Map Container */}
-      <div style={{ height: '45vh', position: 'relative', backgroundColor: '#e5e7eb' }}>
-        <div ref={mapRef} style={{ width: '100%', height: '100%' }} />
+      <div style={{ 
+        height: '35vh', 
+        position: 'relative', 
+        backgroundColor: '#e5e7eb',
+        margin: '20px',
+        borderRadius: '16px',
+        border: '3px solid #e5e7eb',
+        boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
+        overflow: 'hidden'
+      }}>
+        <div ref={mapRef} style={{ width: '100%', height: '100%', borderRadius: '12px' }} />
 
         {!isMapLoaded && (
           <div style={{
@@ -767,7 +980,8 @@ export default function RiderApp() {
             justifyContent: 'center',
             color: 'white',
             textAlign: 'center',
-            padding: '20px'
+            padding: '20px',
+            borderRadius: '12px'
           }}>
             <div>
               <div style={{ fontSize: '48px', marginBottom: '16px' }}>🗺️</div>
@@ -837,7 +1051,7 @@ export default function RiderApp() {
         borderTopLeftRadius: '24px',
         borderTopRightRadius: '24px',
         padding: '24px 20px 20px',
-        height: '55vh',
+        height: '35vh',
         overflow: 'auto',
         boxShadow: '0 -4px 20px rgba(0,0,0,0.1)',
         position: 'relative'
@@ -857,112 +1071,6 @@ export default function RiderApp() {
 
         {currentStep === 'booking' && (
           <>
-            {/* Destination Input */}
-            <div style={{ marginBottom: '24px' }}>
-              <label style={{ 
-                display: 'block', 
-                fontSize: '14px', 
-                fontWeight: '600', 
-                color: '#374151', 
-                marginBottom: '8px' 
-              }}>
-                Where to?
-              </label>
-              <div style={{ position: 'relative' }}>
-                <Search size={20} style={{
-                  position: 'absolute',
-                  left: '16px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: '#9ca3af',
-                  zIndex: 2
-                }} />
-                <input
-                  type="text"
-                  value={destination}
-                  onChange={(e) => handleDestinationInput(e.target.value)}
-                  placeholder="Enter destination address"
-                  style={{
-                    width: '100%',
-                    padding: '16px 16px 16px 48px',
-                    border: `2px solid ${showSuggestions ? '#3b82f6' : '#e5e7eb'}`,
-                    borderRadius: showSuggestions ? '12px 12px 0 0' : '12px',
-                    fontSize: '14px',
-                    backgroundColor: '#f9fafb',
-                    transition: 'all 0.2s',
-                    outline: 'none',
-                    zIndex: 1
-                  }}
-                  onFocus={(e) => {
-                    e.target.style.borderColor = '#3b82f6';
-                    if (suggestions.length > 0) setShowSuggestions(true);
-                  }}
-                  onBlur={(e) => {
-                    setTimeout(() => setShowSuggestions(false), 200);
-                    e.target.style.borderColor = '#e5e7eb';
-                  }}
-                />
-
-                {/* Autocomplete Suggestions */}
-                {showSuggestions && suggestions.length > 0 && (
-                  <div style={{
-                    position: 'absolute',
-                    top: '100%',
-                    left: '0',
-                    right: '0',
-                    backgroundColor: 'white',
-                    border: '2px solid #3b82f6',
-                    borderTop: 'none',
-                    borderRadius: '0 0 12px 12px',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-                    zIndex: 10,
-                    maxHeight: '200px',
-                    overflowY: 'auto'
-                  }}>
-                    {suggestions.map((suggestion, index) => (
-                      <div
-                        key={suggestion.place_id}
-                        onClick={() => selectSuggestion(suggestion)}
-                        style={{
-                          padding: '12px 16px',
-                          cursor: 'pointer',
-                          borderBottom: index < suggestions.length - 1 ? '1px solid #f3f4f6' : 'none',
-                          transition: 'background-color 0.2s'
-                        }}
-                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f8fafc'}
-                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'white'}
-                      >
-                        <div style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '12px'
-                        }}>
-                          <MapPin size={16} color="#6b7280" />
-                          <div>
-                            <div style={{
-                              fontWeight: '600',
-                              color: '#1f2937',
-                              fontSize: '12px'
-                            }}>
-                              {suggestion.main_text}
-                            </div>
-                            {suggestion.secondary_text && (
-                              <div style={{
-                                fontSize: '10px',
-                                color: '#6b7280',
-                                marginTop: '2px'
-                              }}>
-                                {suggestion.secondary_text}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
 
             {/* Ride Options */}
             <div style={{ marginBottom: '24px' }}>
