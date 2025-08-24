@@ -39,6 +39,11 @@ export default function RiderApp() {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [pickupMarker, setPickupMarker] = useState<any>(null);
   const [autocompleteService, setAutocompleteService] = useState<any>(null);
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [scheduleDate, setScheduleDate] = useState('');
+  const [scheduleTime, setScheduleTime] = useState('');
+  const [isScheduled, setIsScheduled] = useState(false);
+  const [recurringType, setRecurringType] = useState('none');
 
   const rideOptions: RideOption[] = [
     { id: 'economy', name: 'Economy', description: 'Affordable rides', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0 },
@@ -393,18 +398,65 @@ export default function RiderApp() {
   const handleBookRide = () => {
     if (!destination.trim()) return;
 
-    setCurrentStep('searching');
-    setTimeout(() => {
-      setRideData({
-        driver: 'Michael Chen',
-        rating: 4.9,
-        vehicle: 'Tesla Model 3',
-        plate: 'NYU 4821',
-        eta: 3,
-        photo: '/api/placeholder/64/64'
-      });
-      setCurrentStep('matched');
-    }, 3000);
+    if (isScheduled) {
+      if (!scheduleDate || !scheduleTime) {
+        alert('Please select both date and time for your scheduled ride');
+        return;
+      }
+      
+      // Handle scheduled ride
+      const scheduledDateTime = new Date(`${scheduleDate}T${scheduleTime}`);
+      const now = new Date();
+      
+      if (scheduledDateTime <= now) {
+        alert('Please select a future date and time');
+        return;
+      }
+
+      setCurrentStep('searching');
+      setTimeout(() => {
+        setRideData({
+          driver: 'Scheduled Ride',
+          rating: null,
+          vehicle: 'Will be assigned',
+          plate: 'TBD',
+          eta: null,
+          scheduled: true,
+          scheduleDateTime: scheduledDateTime.toLocaleString(),
+          recurring: recurringType !== 'none' ? recurringType : null
+        });
+        setCurrentStep('scheduled');
+      }, 2000);
+    } else {
+      // Handle immediate ride
+      setCurrentStep('searching');
+      setTimeout(() => {
+        setRideData({
+          driver: 'Michael Chen',
+          rating: 4.9,
+          vehicle: 'Tesla Model 3',
+          plate: 'NYU 4821',
+          eta: 3,
+          photo: '/api/placeholder/64/64'
+        });
+        setCurrentStep('matched');
+      }, 3000);
+    }
+  };
+
+  const handleScheduleToggle = () => {
+    setIsScheduled(!isScheduled);
+    if (!isScheduled) {
+      // Set default to tomorrow at current time
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      setScheduleDate(tomorrow.toISOString().split('T')[0]);
+      
+      const currentTime = new Date();
+      const hours = currentTime.getHours().toString().padStart(2, '0');
+      const minutes = currentTime.getMinutes().toString().padStart(2, '0');
+      setScheduleTime(`${hours}:${minutes}`);
+    }
   };
 
   const formatPrice = (price: number) => {
@@ -746,14 +798,176 @@ export default function RiderApp() {
               ))}
             </div>
 
+            {/* Schedule Toggle */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              marginBottom: '16px',
+              padding: '12px 16px',
+              backgroundColor: '#f8fafc',
+              borderRadius: '12px',
+              border: '2px solid #e2e8f0'
+            }}>
+              <input
+                type="checkbox"
+                id="scheduleToggle"
+                checked={isScheduled}
+                onChange={handleScheduleToggle}
+                style={{
+                  width: '20px',
+                  height: '20px',
+                  accentColor: '#3b82f6'
+                }}
+              />
+              <label htmlFor="scheduleToggle" style={{
+                fontSize: '15px',
+                fontWeight: '600',
+                color: '#1f2937',
+                cursor: 'pointer'
+              }}>
+                Schedule this ride for later
+              </label>
+            </div>
+
+            {/* Schedule Options */}
+            {isScheduled && (
+              <div style={{
+                backgroundColor: '#eff6ff',
+                padding: '20px',
+                borderRadius: '12px',
+                marginBottom: '20px',
+                border: '2px solid #3b82f6'
+              }}>
+                <h4 style={{
+                  fontSize: '16px',
+                  fontWeight: '600',
+                  color: '#1f2937',
+                  marginBottom: '16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px'
+                }}>
+                  📅 Schedule Details
+                </h4>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
+                  <div>
+                    <label style={{ 
+                      display: 'block', 
+                      fontSize: '12px', 
+                      fontWeight: '600', 
+                      color: '#374151', 
+                      marginBottom: '6px' 
+                    }}>
+                      Date
+                    </label>
+                    <input
+                      type="date"
+                      value={scheduleDate}
+                      onChange={(e) => setScheduleDate(e.target.value)}
+                      min={new Date().toISOString().split('T')[0]}
+                      style={{
+                        width: '100%',
+                        padding: '10px',
+                        border: '1px solid #d1d5db',
+                        borderRadius: '8px',
+                        fontSize: '14px'
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ 
+                      display: 'block', 
+                      fontSize: '12px', 
+                      fontWeight: '600', 
+                      color: '#374151', 
+                      marginBottom: '6px' 
+                    }}>
+                      Time
+                    </label>
+                    <input
+                      type="time"
+                      value={scheduleTime}
+                      onChange={(e) => setScheduleTime(e.target.value)}
+                      style={{
+                        width: '100%',
+                        padding: '10px',
+                        border: '1px solid #d1d5db',
+                        borderRadius: '8px',
+                        fontSize: '14px'
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ marginBottom: '12px' }}>
+                  <label style={{ 
+                    display: 'block', 
+                    fontSize: '12px', 
+                    fontWeight: '600', 
+                    color: '#374151', 
+                    marginBottom: '8px' 
+                  }}>
+                    Repeat Options
+                  </label>
+                  <select
+                    value={recurringType}
+                    onChange={(e) => setRecurringType(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '10px',
+                      border: '1px solid #d1d5db',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      backgroundColor: 'white'
+                    }}
+                  >
+                    <option value="none">One-time ride</option>
+                    <option value="daily">Daily</option>
+                    <option value="weekly">Weekly (same day)</option>
+                    <option value="weekdays">Weekdays only</option>
+                    <option value="weekends">Weekends only</option>
+                  </select>
+                </div>
+
+                {scheduleDate && scheduleTime && (
+                  <div style={{
+                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                    padding: '12px',
+                    borderRadius: '8px',
+                    fontSize: '13px',
+                    color: '#1e40af'
+                  }}>
+                    <strong>🕒 Scheduled for:</strong> {new Date(`${scheduleDate}T${scheduleTime}`).toLocaleString('en-US', {
+                      weekday: 'long',
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                      hour: 'numeric',
+                      minute: '2-digit',
+                      hour12: true
+                    })}
+                    {recurringType !== 'none' && (
+                      <div style={{ marginTop: '4px' }}>
+                        <strong>🔄 Repeats:</strong> {recurringType.charAt(0).toUpperCase() + recurringType.slice(1)}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Book Button */}
             <button
               onClick={handleBookRide}
-              disabled={!destination.trim()}
+              disabled={!destination.trim() || (isScheduled && (!scheduleDate || !scheduleTime))}
               style={{
                 width: '100%',
-                background: destination.trim() 
-                  ? 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)' 
+                background: (destination.trim() && (!isScheduled || (scheduleDate && scheduleTime))) 
+                  ? isScheduled 
+                    ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' 
+                    : 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)'
                   : '#d1d5db',
                 color: 'white',
                 border: 'none',
@@ -761,17 +975,21 @@ export default function RiderApp() {
                 padding: '16px',
                 fontSize: '15px',
                 fontWeight: '600',
-                cursor: destination.trim() ? 'pointer' : 'not-allowed',
+                cursor: (destination.trim() && (!isScheduled || (scheduleDate && scheduleTime))) ? 'pointer' : 'not-allowed',
                 transition: 'all 0.2s',
-                boxShadow: destination.trim() ? '0 4px 12px rgba(59, 130, 246, 0.4)' : 'none'
+                boxShadow: (destination.trim() && (!isScheduled || (scheduleDate && scheduleTime))) 
+                  ? isScheduled 
+                    ? '0 4px 12px rgba(16, 185, 129, 0.4)' 
+                    : '0 4px 12px rgba(59, 130, 246, 0.4)' 
+                  : 'none'
               }}
             >
-              Book {rideOptions.find(r => r.id === selectedRide)?.name}
+              {isScheduled ? '📅 Schedule Ride' : `🚗 Book ${rideOptions.find(r => r.id === selectedRide)?.name}`}
             </button>
           </>
         )}
 
-        {currentStep === 'matched' && rideData && (
+        {currentStep === 'matched' && rideData && !rideData.scheduled && (
           <div style={{ textAlign: 'center' }}>
             <div style={{
               width: '80px',
@@ -894,6 +1112,167 @@ export default function RiderApp() {
               }}
             >
               Cancel Ride
+            </button>
+          </div>
+        )}
+
+        {currentStep === 'scheduled' && rideData && (
+          <div style={{ textAlign: 'center' }}>
+            <div style={{
+              width: '80px',
+              height: '80px',
+              borderRadius: '50%',
+              background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 20px',
+              fontSize: '36px'
+            }}>
+              📅
+            </div>
+
+            <h2 style={{ fontSize: '24px', fontWeight: '700', color: '#1f2937', marginBottom: '8px' }}>
+              Ride Scheduled!
+            </h2>
+
+            <p style={{ color: '#6b7280', marginBottom: '24px' }}>
+              We'll find you a driver 15 minutes before your scheduled time
+            </p>
+
+            <div style={{
+              background: '#f0fdf4',
+              borderRadius: '16px',
+              padding: '20px',
+              marginBottom: '24px',
+              border: '2px solid #bbf7d0'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
+                <div style={{ fontSize: '24px' }}>🕐</div>
+                <div style={{ flex: 1, textAlign: 'left' }}>
+                  <div style={{ fontWeight: '600', fontSize: '16px', color: '#1f2937' }}>
+                    Scheduled for
+                  </div>
+                  <div style={{ fontSize: '14px', color: '#059669', fontWeight: '600' }}>
+                    {rideData.scheduleDateTime}
+                  </div>
+                  {rideData.recurring && (
+                    <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '4px' }}>
+                      🔄 Repeats: {rideData.recurring.charAt(0).toUpperCase() + rideData.recurring.slice(1)}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: '12px',
+                fontSize: '14px'
+              }}>
+                <div style={{
+                  background: 'rgba(16, 185, 129, 0.1)',
+                  padding: '12px',
+                  borderRadius: '8px',
+                  textAlign: 'center'
+                }}>
+                  <div style={{ fontWeight: '600', color: '#1f2937' }}>Pickup</div>
+                  <div style={{ fontSize: '12px', color: '#6b7280' }}>Current Location</div>
+                </div>
+                <div style={{
+                  background: 'rgba(16, 185, 129, 0.1)',
+                  padding: '12px',
+                  borderRadius: '8px',
+                  textAlign: 'center'
+                }}>
+                  <div style={{ fontWeight: '600', color: '#1f2937' }}>Destination</div>
+                  <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                    {destination.length > 20 ? destination.substring(0, 20) + '...' : destination}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{
+                marginTop: '16px',
+                padding: '12px',
+                background: 'rgba(59, 130, 246, 0.1)',
+                borderRadius: '8px',
+                fontSize: '13px',
+                color: '#1e40af'
+              }}>
+                💡 <strong>Reminder:</strong> You'll receive a notification 15 minutes before your scheduled pickup time. 
+                A driver will be automatically assigned and you can track them in real-time.
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
+              <button 
+                onClick={() => {
+                  setCurrentStep('booking');
+                  setIsScheduled(false);
+                  setScheduleDate('');
+                  setScheduleTime('');
+                  setRecurringType('none');
+                }}
+                style={{
+                  flex: 1,
+                  background: '#f1f5f9',
+                  color: '#475569',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '14px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px'
+                }}
+              >
+                ✏️ Edit Schedule
+              </button>
+              <button style={{
+                flex: 1,
+                background: '#f1f5f9',
+                color: '#475569',
+                border: 'none',
+                borderRadius: '12px',
+                padding: '14px',
+                fontSize: '14px',
+                fontWeight: '600',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px'
+              }}>
+                📋 View All Scheduled
+              </button>
+            </div>
+
+            <button
+              onClick={() => {
+                setCurrentStep('booking');
+                setIsScheduled(false);
+                setScheduleDate('');
+                setScheduleTime('');
+                setRecurringType('none');
+                setDestination('');
+              }}
+              style={{
+                width: '100%',
+                background: '#ef4444',
+                color: 'white',
+                border: 'none',
+                borderRadius: '12px',
+                padding: '14px',
+                fontSize: '16px',
+                fontWeight: '600',
+                cursor: 'pointer'
+              }}
+            >
+              Cancel Scheduled Ride
             </button>
           </div>
         )}
