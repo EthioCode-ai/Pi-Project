@@ -1,9 +1,31 @@
-import './App.css'
+
+import React from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import Layout from './components/Layout';
+import Dashboard from './pages/Dashboard';
+import RideManagement from './pages/RideManagement';
+import DriverManagement from './pages/DriverManagement';
+import Analytics from './pages/Analytics';
+import Dispatch from './pages/Dispatch';
+import Settings from './pages/Settings';
+import './App.css';
 
 export default function App() {
   return (
-    <main>
-      React ⚛️ + Vite ⚡ + Replit 🌀
-    </main>
-  )
+    <Router>
+      <div className="app">
+        <Layout>
+          <Routes>
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/rides" element={<RideManagement />} />
+            <Route path="/drivers" element={<DriverManagement />} />
+            <Route path="/dispatch" element={<Dispatch />} />
+            <Route path="/analytics" element={<Analytics />} />
+            <Route path="/settings" element={<Settings />} />
+          </Routes>
+        </Layout>
+      </div>
+    </Router>
+  );
 }

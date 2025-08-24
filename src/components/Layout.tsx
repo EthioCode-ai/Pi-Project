@@ -1,0 +1,76 @@
+
+import React from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { 
+  LayoutDashboard, 
+  Car, 
+  Users, 
+  MapPin, 
+  BarChart3, 
+  Settings,
+  Activity,
+  Zap
+} from 'lucide-react';
+
+interface LayoutProps {
+  children: React.ReactNode;
+}
+
+const Layout: React.FC<LayoutProps> = ({ children }) => {
+  const location = useLocation();
+  
+  const navItems = [
+    { path: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+    { path: '/dispatch', icon: MapPin, label: 'Live Dispatch' },
+    { path: '/rides', icon: Car, label: 'Ride Management' },
+    { path: '/drivers', icon: Users, label: 'Driver Management' },
+    { path: '/analytics', icon: BarChart3, label: 'Analytics' },
+    { path: '/settings', icon: Settings, label: 'Settings' },
+  ];
+
+  return (
+    <div className="layout">
+      <aside className="sidebar">
+        <div className="sidebar-header">
+          <div className="logo">
+            <Zap size={32} />
+            RideFlow Admin
+          </div>
+        </div>
+        <nav className="nav-menu">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                className={`nav-item ${location.pathname === item.path ? 'active' : ''}`}
+              >
+                <Icon size={20} />
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+      </aside>
+      <main className="main-content">
+        <header className="header">
+          <h1 className="header-title">
+            {navItems.find(item => item.path === location.pathname)?.label || 'Dashboard'}
+          </h1>
+          <div className="header-actions">
+            <div className="status-badge">
+              <Activity size={16} />
+              System Online
+            </div>
+          </div>
+        </header>
+        <div className="content">
+          {children}
+        </div>
+      </main>
+    </div>
+  );
+};
+
+export default Layout;
