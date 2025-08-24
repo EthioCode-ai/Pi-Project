@@ -48,5 +48,5 @@ task = "workflow.run"
 args = "Rider App Server"
 
 [[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "cd rider-app && npm run start"
+task = "workflow.run"
+args = "Rider App Server"
