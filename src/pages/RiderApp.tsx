@@ -41,15 +41,12 @@ export default function RiderApp() {
   }, []);
 
   const initializeMap = () => {
-    const script = document.createElement('script');
-    script.src = `https://maps.googleapis.com/maps/api/js?key=AIzaSyCYJnVS_4EdeLrxACl4W5eTOCQiwgYTk28&libraries=places,geometry`;
-    script.async = true;
-    script.defer = true;
-    script.onload = () => {
-      if (mapRef.current && window.google) {
+    // Check if Google Maps is already loaded
+    if (window.google && window.google.maps) {
+      if (mapRef.current) {
         const mapInstance = new window.google.maps.Map(mapRef.current, {
           center: { lat: 40.7128, lng: -74.0060 },
-          zoom: 13,
+          zoom: 15,
           styles: [
             {
               featureType: 'poi',
@@ -60,15 +57,94 @@ export default function RiderApp() {
               featureType: 'transit.station',
               elementType: 'labels',
               stylers: [{ visibility: 'off' }]
+            },
+            {
+              featureType: 'road',
+              elementType: 'geometry',
+              stylers: [{ color: '#f5f5f5' }]
+            },
+            {
+              featureType: 'water',
+              elementType: 'geometry',
+              stylers: [{ color: '#c9c9c9' }]
             }
           ],
           disableDefaultUI: true,
           zoomControl: true,
           mapTypeControl: false,
           streetViewControl: false,
-          fullscreenControl: false
+          fullscreenControl: false,
+          gestureHandling: 'cooperative'
         });
         setMap(mapInstance);
+      }
+      return;
+    }
+
+    // Load Google Maps API if not already loaded
+    const script = document.createElement('script');
+    script.src = `https://maps.googleapis.com/maps/api/js?key=AIzaSyBFw0Qbyq9zTFTd-tUY6dOaTgaW8UOhvLM&libraries=places,geometry&loading=async`;
+    script.async = true;
+    script.defer = true;
+    script.onload = () => {
+      if (mapRef.current && window.google) {
+        const mapInstance = new window.google.maps.Map(mapRef.current, {
+          center: { lat: 40.7128, lng: -74.0060 },
+          zoom: 15,
+          styles: [
+            {
+              featureType: 'poi',
+              elementType: 'labels',
+              stylers: [{ visibility: 'off' }]
+            },
+            {
+              featureType: 'transit.station',
+              elementType: 'labels',
+              stylers: [{ visibility: 'off' }]
+            },
+            {
+              featureType: 'road',
+              elementType: 'geometry',
+              stylers: [{ color: '#f5f5f5' }]
+            },
+            {
+              featureType: 'water',
+              elementType: 'geometry',
+              stylers: [{ color: '#c9c9c9' }]
+            }
+          ],
+          disableDefaultUI: true,
+          zoomControl: true,
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: false,
+          gestureHandling: 'cooperative'
+        });
+        setMap(mapInstance);
+      }
+    };
+    script.onerror = () => {
+      console.error('Failed to load Google Maps API');
+      // Fallback to a static map representation
+      if (mapRef.current) {
+        mapRef.current.innerHTML = `
+          <div style="
+            height: 100%; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            text-align: center;
+            padding: 20px;
+          ">
+            <div>
+              <div style="font-size: 48px; margin-bottom: 16px;">🗺️</div>
+              <div style="font-size: 18px; font-weight: 600; margin-bottom: 8px;">Map Unavailable</div>
+              <div style="font-size: 14px; opacity: 0.8;">Please check your internet connection</div>
+            </div>
+          </div>
+        `;
       }
     };
     document.head.appendChild(script);
@@ -95,50 +171,140 @@ export default function RiderApp() {
   };
 
   useEffect(() => {
-    if (map && currentLocation) {
+    if (map && currentLocation && window.google) {
       map.setCenter(currentLocation);
       
-      // Add current location marker
-      new window.google.maps.Marker({
+      // Add current location marker with pulsing effect
+      const currentLocationMarker = new window.google.maps.Marker({
         position: currentLocation,
         map: map,
         icon: {
           url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <circle cx="12" cy="12" r="8" fill="#3B82F6" stroke="white" stroke-width="3"/>
+              <circle cx="12" cy="12" r="10" fill="#3B82F6" stroke="white" stroke-width="2" opacity="0.3"/>
+              <circle cx="12" cy="12" r="6" fill="#3B82F6" stroke="white" stroke-width="2"/>
               <circle cx="12" cy="12" r="3" fill="white"/>
             </svg>
           `),
           scaledSize: new window.google.maps.Size(24, 24),
           anchor: new window.google.maps.Point(12, 12)
-        }
+        },
+        title: 'Your Location'
       });
 
-      // Add nearby driver markers
+      // Add info window for current location
+      const currentLocationInfo = new window.google.maps.InfoWindow({
+        content: `
+          <div style="padding: 8px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+            <div style="font-weight: 600; color: #1f2937; margin-bottom: 4px;">📍 You are here</div>
+            <div style="font-size: 12px; color: #6b7280;">Current location</div>
+          </div>
+        `
+      });
+
+      currentLocationMarker.addListener('click', () => {
+        currentLocationInfo.open(map, currentLocationMarker);
+      });
+
+      // Add nearby driver markers with realistic positioning
       const drivers = [
-        { lat: currentLocation.lat + 0.008, lng: currentLocation.lng + 0.005 },
-        { lat: currentLocation.lat - 0.006, lng: currentLocation.lng + 0.012 },
-        { lat: currentLocation.lat + 0.015, lng: currentLocation.lng - 0.008 },
-        { lat: currentLocation.lat - 0.012, lng: currentLocation.lng - 0.006 },
-        { lat: currentLocation.lat + 0.003, lng: currentLocation.lng + 0.018 }
+        { lat: currentLocation.lat + 0.005, lng: currentLocation.lng + 0.003, id: 'driver-1', name: 'Alex R.', eta: '2 min' },
+        { lat: currentLocation.lat - 0.003, lng: currentLocation.lng + 0.007, id: 'driver-2', name: 'Sarah M.', eta: '4 min' },
+        { lat: currentLocation.lat + 0.008, lng: currentLocation.lng - 0.004, id: 'driver-3', name: 'Mike T.', eta: '5 min' },
+        { lat: currentLocation.lat - 0.007, lng: currentLocation.lng - 0.003, id: 'driver-4', name: 'Lisa K.', eta: '6 min' },
+        { lat: currentLocation.lat + 0.002, lng: currentLocation.lng + 0.009, id: 'driver-5', name: 'John D.', eta: '7 min' }
       ];
 
       drivers.forEach((driver, index) => {
-        new window.google.maps.Marker({
-          position: driver,
+        const driverMarker = new window.google.maps.Marker({
+          position: { lat: driver.lat, lng: driver.lng },
           map: map,
           icon: {
             url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-              <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <circle cx="16" cy="16" r="14" fill="#10B981" stroke="white" stroke-width="2"/>
-                <text x="16" y="20" text-anchor="middle" fill="white" font-size="16" font-family="Arial">🚗</text>
+              <svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="18" cy="18" r="16" fill="#10B981" stroke="white" stroke-width="2"/>
+                <circle cx="18" cy="18" r="12" fill="#059669"/>
+                <text x="18" y="23" text-anchor="middle" fill="white" font-size="14" font-family="Arial">🚗</text>
               </svg>
             `),
-            scaledSize: new window.google.maps.Size(32, 32),
-            anchor: new window.google.maps.Point(16, 16)
+            scaledSize: new window.google.maps.Size(36, 36),
+            anchor: new window.google.maps.Point(18, 18)
+          },
+          title: `${driver.name} - ${driver.eta} away`,
+          animation: window.google.maps.Animation.DROP
+        });
+
+        // Add info window for each driver
+        const driverInfo = new window.google.maps.InfoWindow({
+          content: `
+            <div style="padding: 12px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; min-width: 150px;">
+              <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                <div style="font-size: 20px;">🚗</div>
+                <div>
+                  <div style="font-weight: 600; color: #1f2937;">${driver.name}</div>
+                  <div style="font-size: 12px; color: #10b981;">Available</div>
+                </div>
+              </div>
+              <div style="font-size: 14px; color: #374151; margin-bottom: 4px;">
+                <strong>ETA:</strong> ${driver.eta}
+              </div>
+              <div style="font-size: 12px; color: #6b7280;">
+                4.8 ⭐ • Toyota Camry
+              </div>
+            </div>
+          `
+        });
+
+        driverMarker.addListener('click', () => {
+          driverInfo.open(map, driverMarker);
+        });
+
+        // Animate driver markers slightly
+        setTimeout(() => {
+          if (driverMarker.getAnimation() !== null) {
+            driverMarker.setAnimation(null);
+          }
+        }, 1000 + index * 200);
+      });
+
+      // Add search box functionality
+      if (window.google.maps.places) {
+        const searchBox = new window.google.maps.places.SearchBox(
+          document.querySelector('.destination-input') as HTMLInputElement
+        );
+
+        map.addListener('bounds_changed', () => {
+          searchBox.setBounds(map.getBounds() as google.maps.LatLngBounds);
+        });
+
+        searchBox.addListener('places_changed', () => {
+          const places = searchBox.getPlaces();
+          if (places && places.length > 0) {
+            const place = places[0];
+            if (place.geometry && place.geometry.location) {
+              map.setCenter(place.geometry.location);
+              map.setZoom(16);
+              
+              // Add destination marker
+              new window.google.maps.Marker({
+                position: place.geometry.location,
+                map: map,
+                icon: {
+                  url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M16 2C11.6 2 8 5.6 8 10c0 6.2 8 20 8 20s8-13.8 8-20c0-4.4-3.6-8-8-8z" fill="#EF4444"/>
+                      <circle cx="16" cy="10" r="4" fill="white"/>
+                    </svg>
+                  `),
+                  scaledSize: new window.google.maps.Size(32, 32),
+                  anchor: new window.google.maps.Point(16, 32)
+                },
+                title: 'Destination'
+              });
+            }
           }
         });
-      });
+      }
     }
   }, [map, currentLocation]);
 
@@ -325,6 +491,7 @@ export default function RiderApp() {
                   value={destination}
                   onChange={(e) => setDestination(e.target.value)}
                   placeholder="Enter destination address"
+                  className="destination-input"
                   style={{
                     width: '100%',
                     padding: '16px 16px 16px 48px',
