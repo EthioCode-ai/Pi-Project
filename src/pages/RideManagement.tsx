@@ -5,43 +5,165 @@ import { Search, Filter, Download, Eye } from 'lucide-react';
 const RideManagement: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [selectedRide, setSelectedRide] = useState<any>(null);
+  const [showDetails, setShowDetails] = useState(false);
 
   const rides = [
     {
       id: '001',
       rider: 'John Doe',
+      riderId: 'R001',
       driver: 'Sarah Wilson',
+      driverId: 'D001',
       pickup: '123 Main St',
       dropoff: '456 Oak Ave',
       status: 'completed',
       fare: 24.50,
       date: '2024-01-15',
       time: '14:30',
-      duration: '18 min'
+      duration: '18 min',
+      distance: '4.2 miles',
+      rating: 4.8,
+      tip: 4.50,
+      paymentMethod: 'Credit Card',
+      aiInsights: {
+        routeOptimization: 'Efficient route taken',
+        demandLevel: 'High',
+        surgeMultiplier: 1.2,
+        predictedDuration: '16 min',
+        actualDuration: '18 min'
+      },
+      coordinates: {
+        pickupLat: 40.7128,
+        pickupLng: -74.0060,
+        dropoffLat: 40.7589,
+        dropoffLng: -73.9851
+      }
     },
     {
       id: '002',
       rider: 'Jane Smith',
-      driver: 'Mike Johnson',
+      riderId: 'R002',
+      driver: 'Mike Rodriguez',
+      driverId: 'D002',
       pickup: '789 Pine St',
       dropoff: '321 Elm St',
       status: 'completed',
       fare: 18.75,
       date: '2024-01-15',
       time: '13:45',
-      duration: '22 min'
+      duration: '22 min',
+      distance: '3.8 miles',
+      rating: 4.6,
+      tip: 3.75,
+      paymentMethod: 'PayPal',
+      aiInsights: {
+        routeOptimization: 'Optimal route',
+        demandLevel: 'Medium',
+        surgeMultiplier: 1.0,
+        predictedDuration: '20 min',
+        actualDuration: '22 min'
+      },
+      coordinates: {
+        pickupLat: 40.7505,
+        pickupLng: -73.9934,
+        dropoffLat: 40.7282,
+        dropoffLng: -73.7949
+      }
     },
     {
       id: '003',
       rider: 'Bob Brown',
+      riderId: 'R003',
       driver: 'Lisa Chen',
+      driverId: 'D003',
       pickup: '555 Broadway',
       dropoff: '888 First Ave',
       status: 'cancelled',
       fare: 0,
       date: '2024-01-15',
       time: '12:15',
-      duration: '--'
+      duration: '--',
+      distance: '5.2 miles',
+      rating: null,
+      tip: 0,
+      paymentMethod: 'Credit Card',
+      aiInsights: {
+        routeOptimization: 'N/A',
+        demandLevel: 'Low',
+        surgeMultiplier: 1.0,
+        predictedDuration: '25 min',
+        actualDuration: null,
+        cancellationReason: 'Driver unavailable'
+      },
+      coordinates: {
+        pickupLat: 40.7505,
+        pickupLng: -73.9934,
+        dropoffLat: 40.7282,
+        dropoffLng: -73.7949
+      }
+    },
+    {
+      id: '004',
+      rider: 'Emily Davis',
+      riderId: 'R004',
+      driver: null,
+      driverId: null,
+      pickup: '200 Central Park West',
+      dropoff: 'JFK Airport Terminal 4',
+      status: 'pending',
+      fare: 45.00,
+      date: '2024-01-15',
+      time: '15:20',
+      duration: 'Finding driver...',
+      distance: '18.5 miles',
+      rating: null,
+      tip: 0,
+      paymentMethod: 'Apple Pay',
+      aiInsights: {
+        routeOptimization: 'Calculating...',
+        demandLevel: 'High',
+        surgeMultiplier: 1.5,
+        predictedDuration: '45 min',
+        actualDuration: null
+      },
+      coordinates: {
+        pickupLat: 40.7829,
+        pickupLng: -73.9654,
+        dropoffLat: 40.6413,
+        dropoffLng: -73.7781
+      }
+    },
+    {
+      id: '005',
+      rider: 'Alex Johnson',
+      riderId: 'R005',
+      driver: 'Carlos Martinez',
+      driverId: 'D004',
+      pickup: '1 World Trade Center',
+      dropoff: '350 Fifth Avenue',
+      status: 'in_progress',
+      fare: 16.25,
+      date: '2024-01-15',
+      time: '15:35',
+      duration: '8 min elapsed',
+      distance: '2.8 miles',
+      rating: null,
+      tip: 0,
+      paymentMethod: 'Credit Card',
+      aiInsights: {
+        routeOptimization: 'Traffic detected, rerouting',
+        demandLevel: 'Medium',
+        surgeMultiplier: 1.1,
+        predictedDuration: '15 min',
+        actualDuration: null
+      },
+      coordinates: {
+        pickupLat: 40.7127,
+        pickupLng: -74.0134,
+        dropoffLat: 40.7484,
+        dropoffLng: -73.9857
+      }
     }
   ];
 
