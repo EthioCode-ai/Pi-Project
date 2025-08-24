@@ -27,7 +27,7 @@ localPort = 5174
 externalPort = 3000
 
 [workflows]
-runButton = "Rider App Server"
+runButton = "Development Server"
 
 [[workflows.workflow]]
 name = "Development Server"
