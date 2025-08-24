@@ -768,7 +768,7 @@ export default function RiderApp() {
       <div style={{
         background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)',
         color: 'white',
-        padding: '16px 20px',
+        padding: '12px 16px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -782,46 +782,46 @@ export default function RiderApp() {
           style={{
             background: 'rgba(255,255,255,0.1)',
             border: 'none',
-            borderRadius: '8px',
-            padding: '8px',
+            borderRadius: '6px',
+            padding: '6px',
             color: 'white',
             cursor: 'pointer'
           }}
         >
-          <Menu size={20} />
+          <Menu size={18} />
         </button>
         <div style={{ textAlign: 'center' }}>
-          <h1 style={{ fontSize: '20px', fontWeight: '700', margin: 0 }}>RideFlow</h1>
-          <p style={{ fontSize: '12px', opacity: 0.8, margin: 0 }}>Premium Rideshare</p>
+          <h1 style={{ fontSize: '18px', fontWeight: '700', margin: 0 }}>RideFlow</h1>
+          <p style={{ fontSize: '11px', opacity: 0.8, margin: 0 }}>Premium Rideshare</p>
         </div>
         <div style={{
-          width: '36px',
-          height: '36px',
+          width: '32px',
+          height: '32px',
           borderRadius: '50%',
           background: 'rgba(255,255,255,0.1)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center'
         }}>
-          <User size={20} />
+          <User size={18} />
         </div>
       </div>
 
       {/* Where to? Section */}
       <div style={{
         backgroundColor: 'white',
-        padding: '20px',
+        padding: '16px',
         borderBottom: '1px solid #e5e7eb'
       }}>
-        <div style={{ marginBottom: '16px' }}>
+        <div style={{ marginBottom: '12px' }}>
           <div style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '12px',
-            marginBottom: '16px'
+            gap: '10px',
+            marginBottom: '12px'
           }}>
             <h2 style={{ 
-              fontSize: '20px', 
+              fontSize: '18px', 
               fontWeight: '700', 
               color: '#1f2937', 
               margin: 0,
@@ -837,18 +837,18 @@ export default function RiderApp() {
                   ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)' 
                   : 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
                 border: 'none',
-                borderRadius: '12px',
-                padding: '12px',
+                borderRadius: '10px',
+                padding: '10px',
                 color: 'white',
                 cursor: isListeningForVoice ? 'not-allowed' : 'pointer',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '6px',
-                fontSize: '14px',
+                gap: '4px',
+                fontSize: '13px',
                 fontWeight: '600',
                 boxShadow: isListeningForVoice 
-                  ? '0 2px 8px rgba(239, 68, 68, 0.3)' 
-                  : '0 2px 8px rgba(59, 130, 246, 0.3)',
+                  ? '0 2px 6px rgba(239, 68, 68, 0.3)' 
+                  : '0 2px 6px rgba(59, 130, 246, 0.3)',
                 opacity: isListeningForVoice ? 0.8 : 1,
                 transform: isListeningForVoice ? 'scale(0.98)' : 'scale(1)',
                 transition: 'all 0.2s'
@@ -870,12 +870,12 @@ export default function RiderApp() {
               type="text"
               value={destination}
               onChange={(e) => handleDestinationInput(e.target.value)}
-              placeholder="Enter destination address or say 'Hey Pi, book me a ride to downtown'"
+              placeholder="Enter destination or say 'Hey Pi, book me a ride'"
               style={{
                 width: '100%',
-                padding: '16px 16px 16px 48px',
+                padding: '14px 14px 14px 44px',
                 border: `2px solid ${showSuggestions ? '#3b82f6' : '#e5e7eb'}`,
-                borderRadius: showSuggestions ? '12px 12px 0 0' : '12px',
+                borderRadius: showSuggestions ? '10px 10px 0 0' : '10px',
                 fontSize: '14px',
                 backgroundColor: '#f9fafb',
                 transition: 'all 0.2s',
@@ -956,13 +956,13 @@ export default function RiderApp() {
 
       {/* Map Container */}
       <div style={{ 
-        height: '35vh', 
+        height: '28vh', 
         position: 'relative', 
         backgroundColor: '#e5e7eb',
-        margin: '20px',
-        borderRadius: '16px',
-        border: '3px solid #e5e7eb',
-        boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
+        margin: '12px 16px',
+        borderRadius: '12px',
+        border: '2px solid #e5e7eb',
+        boxShadow: '0 3px 15px rgba(0,0,0,0.1)',
         overflow: 'hidden'
       }}>
         <div ref={mapRef} style={{ width: '100%', height: '100%', borderRadius: '12px' }} />
@@ -1048,12 +1048,12 @@ export default function RiderApp() {
       {/* Bottom Panel */}
       <div style={{
         backgroundColor: 'white',
-        borderTopLeftRadius: '24px',
-        borderTopRightRadius: '24px',
-        padding: '24px 20px 20px',
-        height: '35vh',
+        borderTopLeftRadius: '20px',
+        borderTopRightRadius: '20px',
+        padding: '16px 16px 16px',
+        height: '40vh',
         overflow: 'auto',
-        boxShadow: '0 -4px 20px rgba(0,0,0,0.1)',
+        boxShadow: '0 -3px 15px rgba(0,0,0,0.1)',
         position: 'relative'
       }}>
         {/* Handle */}
@@ -1073,12 +1073,12 @@ export default function RiderApp() {
           <>
 
             {/* Ride Options */}
-            <div style={{ marginBottom: '24px' }}>
+            <div style={{ marginBottom: '16px' }}>
               <h3 style={{ 
-                fontSize: '18px', 
+                fontSize: '16px', 
                 fontWeight: '700', 
                 color: '#1f2937', 
-                marginBottom: '16px' 
+                marginBottom: '12px' 
               }}>
                 Choose your ride
               </h3>
@@ -1091,18 +1091,18 @@ export default function RiderApp() {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    padding: '16px',
+                    padding: '12px',
                     border: `2px solid ${selectedRide === option.id ? '#3b82f6' : '#e5e7eb'}`,
-                    borderRadius: '12px',
-                    marginBottom: '12px',
+                    borderRadius: '10px',
+                    marginBottom: '8px',
                     cursor: 'pointer',
                     backgroundColor: selectedRide === option.id ? '#eff6ff' : 'white',
                     transition: 'all 0.2s'
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <div style={{ 
-                      fontSize: '32px',
+                      fontSize: '26px',
                       filter: selectedRide === option.id ? 'brightness(1.1)' : 'brightness(0.9)'
                     }}>
                       {option.icon}
@@ -1111,13 +1111,13 @@ export default function RiderApp() {
                       <div style={{ 
                         fontWeight: '600', 
                         color: '#1f2937',
-                        fontSize: '16px',
-                        marginBottom: '2px'
+                        fontSize: '15px',
+                        marginBottom: '1px'
                       }}>
                         {option.name}
                       </div>
                       <div style={{ 
-                        fontSize: '13px', 
+                        fontSize: '12px', 
                         color: '#6b7280' 
                       }}>
                         {option.description} • {option.eta} min
@@ -1128,7 +1128,7 @@ export default function RiderApp() {
                     <div style={{ 
                       fontWeight: '700', 
                       color: '#1f2937',
-                      fontSize: '18px'
+                      fontSize: '16px'
                     }}>
                       {formatPrice(option.price)}
                     </div>
@@ -1141,11 +1141,11 @@ export default function RiderApp() {
             <div style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '12px',
-              marginBottom: '16px',
-              padding: '12px 16px',
+              gap: '10px',
+              marginBottom: '12px',
+              padding: '10px 12px',
               backgroundColor: '#f8fafc',
-              borderRadius: '12px',
+              borderRadius: '10px',
               border: '2px solid #e2e8f0'
             }}>
               <input
@@ -1173,25 +1173,25 @@ export default function RiderApp() {
             {isScheduled && (
               <div style={{
                 backgroundColor: '#eff6ff',
-                padding: '20px',
-                borderRadius: '16px',
-                marginBottom: '20px',
+                padding: '14px',
+                borderRadius: '12px',
+                marginBottom: '14px',
                 border: '2px solid #3b82f6'
               }}>
                 <h4 style={{
-                  fontSize: '18px',
+                  fontSize: '16px',
                   fontWeight: '700',
                   color: '#1f2937',
-                  marginBottom: '20px',
+                  marginBottom: '14px',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '8px'
+                  gap: '6px'
                 }}>
                   📅 Schedule Your Ride
                 </h4>
 
                 {/* Calendar Picker */}
-                <div style={{ marginBottom: '24px' }}>
+                <div style={{ marginBottom: '16px' }}>
                   <label style={{
                     display: 'block',
                     fontSize: '14px',
