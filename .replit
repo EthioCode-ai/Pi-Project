@@ -15,6 +15,10 @@ build = ["npm", "run", "build"]
 publicDir = "dist"
 
 [[ports]]
+localPort = 5000
+externalPort = 5000
+
+[[ports]]
 localPort = 5173
 externalPort = 80
 
@@ -23,7 +27,7 @@ localPort = 5174
 externalPort = 3000
 
 [workflows]
-runButton = "Development Server"
+runButton = "Rider App Server"
 
 [[workflows.workflow]]
 name = "Development Server"
