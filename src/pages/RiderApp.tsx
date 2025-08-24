@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef } from 'react';
 import { MapPin, Navigation, Clock, Phone, MessageCircle, Star, User, CreditCard, Menu, Search } from 'lucide-react';
 
@@ -106,14 +105,14 @@ export default function RiderApp() {
       setMap(mapInstance);
       setIsMapLoaded(true);
       console.log('Map initialized successfully');
-      
+
       // Initialize autocomplete service
       const autoCompleteService = new window.google.maps.places.AutocompleteService();
       setAutocompleteService(autoCompleteService);
-      
+
       // Get user's current location
       getCurrentLocation(mapInstance);
-      
+
     } catch (error) {
       console.error('Error initializing map:', error);
       setIsMapLoaded(false);
@@ -129,7 +128,7 @@ export default function RiderApp() {
             lng: position.coords.longitude
           };
           setCurrentLocation(location);
-          
+
           if (mapInstance) {
             mapInstance.setCenter(location);
             addCurrentLocationMarker(mapInstance, location);
@@ -141,7 +140,7 @@ export default function RiderApp() {
           // Fallback to NYC
           const fallbackLocation = { lat: 40.7128, lng: -74.0060 };
           setCurrentLocation(fallbackLocation);
-          
+
           if (mapInstance) {
             mapInstance.setCenter(fallbackLocation);
             addCurrentLocationMarker(mapInstance, fallbackLocation);
@@ -157,7 +156,7 @@ export default function RiderApp() {
     } else {
       const fallbackLocation = { lat: 40.7128, lng: -74.0060 };
       setCurrentLocation(fallbackLocation);
-      
+
       if (mapInstance) {
         mapInstance.setCenter(fallbackLocation);
         addCurrentLocationMarker(mapInstance, fallbackLocation);
@@ -226,7 +225,7 @@ export default function RiderApp() {
 
   const updatePickupAddress = (location: {lat: number, lng: number}) => {
     if (!window.google || !window.google.maps) return;
-    
+
     const geocoder = new window.google.maps.Geocoder();
     geocoder.geocode({ location }, (results, status) => {
       if (status === 'OK' && results && results[0]) {
@@ -281,14 +280,14 @@ export default function RiderApp() {
 
   const handleDestinationInput = (value: string) => {
     setDestination(value);
-    
+
     if (value.length > 2 && autocompleteService) {
       const request = {
         input: value,
         componentRestrictions: { country: 'us' },
         types: ['establishment', 'geocode']
       };
-      
+
       autocompleteService.getPlacePredictions(request, (predictions: any[], status: any) => {
         if (status === window.google.maps.places.PlacesServiceStatus.OK && predictions) {
           const formattedSuggestions = predictions.slice(0, 5).map(prediction => ({
@@ -313,21 +312,21 @@ export default function RiderApp() {
   const selectSuggestion = (suggestion: LocationSuggestion) => {
     setDestination(suggestion.description);
     setShowSuggestions(false);
-    
+
     // Get place details and add destination marker
     const placesService = new window.google.maps.places.PlacesService(map);
     const request = {
       placeId: suggestion.place_id,
       fields: ['name', 'geometry', 'formatted_address']
     };
-    
+
     placesService.getDetails(request, (place: any, status: any) => {
       if (status === window.google.maps.places.PlacesServiceStatus.OK && place) {
         const destinationLocation = {
           lat: place.geometry.location.lat(),
           lng: place.geometry.location.lng()
         };
-        
+
         addDestinationMarker(destinationLocation, place.name);
         calculateRoute(currentLocation, destinationLocation);
       }
@@ -381,7 +380,7 @@ export default function RiderApp() {
     directionsService.route(request, (result: any, status: any) => {
       if (status === 'OK') {
         directionsRenderer.setDirections(result);
-        
+
         // Fit bounds to show both pickup and destination
         const bounds = new window.google.maps.LatLngBounds();
         bounds.extend(origin);
@@ -393,7 +392,7 @@ export default function RiderApp() {
 
   const handleBookRide = () => {
     if (!destination.trim()) return;
-    
+
     setCurrentStep('searching');
     setTimeout(() => {
       setRideData({
@@ -471,7 +470,7 @@ export default function RiderApp() {
       {/* Map Container */}
       <div style={{ height: '45vh', position: 'relative', backgroundColor: '#e5e7eb' }}>
         <div ref={mapRef} style={{ width: '100%', height: '100%' }} />
-        
+
         {!isMapLoaded && (
           <div style={{
             position: 'absolute',
@@ -494,7 +493,7 @@ export default function RiderApp() {
             </div>
           </div>
         )}
-        
+
         {currentLocation && isMapLoaded && (
           <div style={{
             position: 'absolute',
@@ -605,7 +604,7 @@ export default function RiderApp() {
                     padding: '16px 16px 16px 48px',
                     border: `2px solid ${showSuggestions ? '#3b82f6' : '#e5e7eb'}`,
                     borderRadius: showSuggestions ? '12px 12px 0 0' : '12px',
-                    fontSize: '16px',
+                    fontSize: '14px',
                     backgroundColor: '#f9fafb',
                     transition: 'all 0.2s',
                     outline: 'none',
@@ -620,7 +619,7 @@ export default function RiderApp() {
                     e.target.style.borderColor = '#e5e7eb';
                   }}
                 />
-                
+
                 {/* Autocomplete Suggestions */}
                 {showSuggestions && suggestions.length > 0 && (
                   <div style={{
@@ -660,13 +659,13 @@ export default function RiderApp() {
                             <div style={{
                               fontWeight: '600',
                               color: '#1f2937',
-                              fontSize: '14px'
+                              fontSize: '12px'
                             }}>
                               {suggestion.main_text}
                             </div>
                             {suggestion.secondary_text && (
                               <div style={{
-                                fontSize: '12px',
+                                fontSize: '10px',
                                 color: '#6b7280',
                                 marginTop: '2px'
                               }}>
@@ -692,7 +691,7 @@ export default function RiderApp() {
               }}>
                 Choose your ride
               </h3>
-              
+
               {rideOptions.map((option) => (
                 <div
                   key={option.id}
@@ -760,7 +759,7 @@ export default function RiderApp() {
                 border: 'none',
                 borderRadius: '12px',
                 padding: '16px',
-                fontSize: '18px',
+                fontSize: '15px',
                 fontWeight: '600',
                 cursor: destination.trim() ? 'pointer' : 'not-allowed',
                 transition: 'all 0.2s',
@@ -787,11 +786,11 @@ export default function RiderApp() {
             }}>
               ✓
             </div>
-            
+
             <h2 style={{ fontSize: '24px', fontWeight: '700', color: '#1f2937', marginBottom: '8px' }}>
               Driver Found!
             </h2>
-            
+
             <p style={{ color: '#6b7280', marginBottom: '24px' }}>
               {rideData.driver} is on the way
             </p>
@@ -849,7 +848,7 @@ export default function RiderApp() {
                 border: 'none',
                 borderRadius: '12px',
                 padding: '14px',
-                fontSize: '16px',
+                fontSize: '14px',
                 fontWeight: '600',
                 cursor: 'pointer',
                 display: 'flex',
@@ -867,7 +866,7 @@ export default function RiderApp() {
                 border: 'none',
                 borderRadius: '12px',
                 padding: '14px',
-                fontSize: '16px',
+                fontSize: '14px',
                 fontWeight: '600',
                 cursor: 'pointer',
                 display: 'flex',
