@@ -44,6 +44,10 @@ export default function RiderApp() {
   const [scheduleTime, setScheduleTime] = useState('');
   const [isScheduled, setIsScheduled] = useState(false);
   const [recurringType, setRecurringType] = useState('none');
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState<Date | null>(null);
+  const [timeSlots, setTimeSlots] = useState<string[]>([]);
+  const [selectedTimeSlot, setSelectedTimeSlot] = useState('');
+  const [showCalendarPicker, setShowCalendarPicker] = useState(false);
 
   const rideOptions: RideOption[] = [
     { id: 'economy', name: 'Economy', description: 'Affordable rides', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0 },
@@ -399,15 +403,26 @@ export default function RiderApp() {
     if (!destination.trim()) return;
 
     if (isScheduled) {
-      if (!scheduleDate || !scheduleTime) {
+      if (!selectedCalendarDate || !selectedTimeSlot) {
         alert('Please select both date and time for your scheduled ride');
         return;
       }
       
-      // Handle scheduled ride
-      const scheduledDateTime = new Date(`${scheduleDate}T${scheduleTime}`);
-      const now = new Date();
+      // Parse the selected time slot back to create the scheduled datetime
+      const [time, period] = selectedTimeSlot.split(' ');
+      const [hours, minutes] = time.split(':');
+      let hour24 = parseInt(hours);
       
+      if (period === 'PM' && hour24 !== 12) {
+        hour24 += 12;
+      } else if (period === 'AM' && hour24 === 12) {
+        hour24 = 0;
+      }
+      
+      const scheduledDateTime = new Date(selectedCalendarDate);
+      scheduledDateTime.setHours(hour24, parseInt(minutes), 0, 0);
+      
+      const now = new Date();
       if (scheduledDateTime <= now) {
         alert('Please select a future date and time');
         return;
@@ -422,7 +437,15 @@ export default function RiderApp() {
           plate: 'TBD',
           eta: null,
           scheduled: true,
-          scheduleDateTime: scheduledDateTime.toLocaleString(),
+          scheduleDateTime: scheduledDateTime.toLocaleString('en-US', {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true
+          }),
           recurring: recurringType !== 'none' ? recurringType : null
         });
         setCurrentStep('scheduled');
@@ -444,19 +467,227 @@ export default function RiderApp() {
     }
   };
 
+  const generateTimeSlots = () => {
+    const slots = [];
+    const now = new Date();
+    const today = new Date().toDateString();
+    const selectedDateStr = selectedCalendarDate?.toDateString();
+    
+    for (let hour = 0; hour < 24; hour++) {
+      for (let minute = 0; minute < 60; minute += 15) {
+        const timeSlot = new Date();
+        timeSlot.setHours(hour, minute, 0, 0);
+        
+        // If it's today, only show future time slots
+        if (selectedDateStr === today) {
+          if (timeSlot.getTime() <= now.getTime() + (30 * 60 * 1000)) { // 30 min buffer
+            continue;
+          }
+        }
+        
+        const timeString = timeSlot.toLocaleTimeString('en-US', {
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: true
+        });
+        
+        slots.push(timeString);
+      }
+    }
+    return slots;
+  };
+
   const handleScheduleToggle = () => {
     setIsScheduled(!isScheduled);
     if (!isScheduled) {
-      // Set default to tomorrow at current time
+      setShowCalendarPicker(true);
+      // Set default to tomorrow
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
-      setScheduleDate(tomorrow.toISOString().split('T')[0]);
-      
-      const currentTime = new Date();
-      const hours = currentTime.getHours().toString().padStart(2, '0');
-      const minutes = currentTime.getMinutes().toString().padStart(2, '0');
-      setScheduleTime(`${hours}:${minutes}`);
+      setSelectedCalendarDate(tomorrow);
+      setTimeSlots(generateTimeSlots());
+    } else {
+      setShowCalendarPicker(false);
+      setSelectedCalendarDate(null);
+      setSelectedTimeSlot('');
+      setScheduleDate('');
+      setScheduleTime('');
     }
+  };
+
+  const handleDateSelect = (date: Date) => {
+    setSelectedCalendarDate(date);
+    setScheduleDate(date.toISOString().split('T')[0]);
+    setTimeSlots(generateTimeSlots());
+    setSelectedTimeSlot('');
+  };
+
+  const handleTimeSlotSelect = (timeSlot: string) => {
+    setSelectedTimeSlot(timeSlot);
+    // Convert 12-hour format to 24-hour format for form input
+    const [time, period] = timeSlot.split(' ');
+    const [hours, minutes] = time.split(':');
+    let hour24 = parseInt(hours);
+    
+    if (period === 'PM' && hour24 !== 12) {
+      hour24 += 12;
+    } else if (period === 'AM' && hour24 === 12) {
+      hour24 = 0;
+    }
+    
+    const time24 = `${hour24.toString().padStart(2, '0')}:${minutes}`;
+    setScheduleTime(time24);
+  };
+
+  const renderCalendar = () => {
+    const today = new Date();
+    const currentMonth = selectedCalendarDate?.getMonth() || today.getMonth();
+    const currentYear = selectedCalendarDate?.getFullYear() || today.getFullYear();
+    
+    const firstDayOfMonth = new Date(currentYear, currentMonth, 1);
+    const lastDayOfMonth = new Date(currentYear, currentMonth + 1, 0);
+    const firstDayWeekday = firstDayOfMonth.getDay();
+    const daysInMonth = lastDayOfMonth.getDate();
+    
+    const monthNames = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+    
+    const days = [];
+    
+    // Add empty cells for days before the first day of the month
+    for (let i = 0; i < firstDayWeekday; i++) {
+      days.push(<div key={`empty-${i}`} style={{ padding: '12px' }}></div>);
+    }
+    
+    // Add days of the month
+    for (let day = 1; day <= daysInMonth; day++) {
+      const date = new Date(currentYear, currentMonth, day);
+      const isToday = date.toDateString() === today.toDateString();
+      const isSelected = selectedCalendarDate && date.toDateString() === selectedCalendarDate.toDateString();
+      const isPast = date < today && !isToday;
+      
+      days.push(
+        <div
+          key={day}
+          onClick={() => !isPast && handleDateSelect(date)}
+          style={{
+            padding: '12px',
+            textAlign: 'center',
+            cursor: isPast ? 'not-allowed' : 'pointer',
+            borderRadius: '8px',
+            fontSize: '14px',
+            fontWeight: isSelected ? '700' : '500',
+            backgroundColor: isSelected ? '#3b82f6' : isToday ? '#eff6ff' : 'transparent',
+            color: isSelected ? 'white' : isPast ? '#d1d5db' : isToday ? '#3b82f6' : '#1f2937',
+            border: isToday && !isSelected ? '2px solid #3b82f6' : '2px solid transparent',
+            opacity: isPast ? 0.4 : 1,
+            transition: 'all 0.2s'
+          }}
+          onMouseEnter={(e) => {
+            if (!isPast && !isSelected) {
+              e.currentTarget.style.backgroundColor = '#f3f4f6';
+            }
+          }}
+          onMouseLeave={(e) => {
+            if (!isPast && !isSelected) {
+              e.currentTarget.style.backgroundColor = 'transparent';
+            }
+          }}
+        >
+          {day}
+        </div>
+      );
+    }
+    
+    const navigateMonth = (direction: number) => {
+      const newDate = new Date(currentYear, currentMonth + direction, 1);
+      if (newDate >= today || (newDate.getMonth() === today.getMonth() && newDate.getFullYear() === today.getFullYear())) {
+        setSelectedCalendarDate(newDate);
+      }
+    };
+    
+    return (
+      <div style={{
+        backgroundColor: 'white',
+        borderRadius: '16px',
+        padding: '20px',
+        boxShadow: '0 10px 30px rgba(0,0,0,0.1)',
+        border: '2px solid #e5e7eb'
+      }}>
+        <div style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: '20px'
+        }}>
+          <button
+            onClick={() => navigateMonth(-1)}
+            disabled={currentYear === today.getFullYear() && currentMonth === today.getMonth()}
+            style={{
+              background: 'none',
+              border: 'none',
+              fontSize: '20px',
+              cursor: 'pointer',
+              padding: '8px',
+              borderRadius: '8px',
+              opacity: (currentYear === today.getFullYear() && currentMonth === today.getMonth()) ? 0.3 : 1
+            }}
+          >
+            ←
+          </button>
+          <h3 style={{
+            fontSize: '18px',
+            fontWeight: '700',
+            color: '#1f2937',
+            margin: 0
+          }}>
+            {monthNames[currentMonth]} {currentYear}
+          </h3>
+          <button
+            onClick={() => navigateMonth(1)}
+            style={{
+              background: 'none',
+              border: 'none',
+              fontSize: '20px',
+              cursor: 'pointer',
+              padding: '8px',
+              borderRadius: '8px'
+            }}
+          >
+            →
+          </button>
+        </div>
+        
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(7, 1fr)',
+          gap: '2px',
+          marginBottom: '10px'
+        }}>
+          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+            <div key={day} style={{
+              padding: '8px',
+              textAlign: 'center',
+              fontSize: '12px',
+              fontWeight: '600',
+              color: '#6b7280'
+            }}>
+              {day}
+            </div>
+          ))}
+        </div>
+        
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(7, 1fr)',
+          gap: '2px'
+        }}>
+          {days}
+        </div>
+      </div>
+    );
   };
 
   const formatPrice = (price: number) => {
@@ -835,124 +1066,203 @@ export default function RiderApp() {
               <div style={{
                 backgroundColor: '#eff6ff',
                 padding: '20px',
-                borderRadius: '12px',
+                borderRadius: '16px',
                 marginBottom: '20px',
                 border: '2px solid #3b82f6'
               }}>
                 <h4 style={{
-                  fontSize: '16px',
-                  fontWeight: '600',
+                  fontSize: '18px',
+                  fontWeight: '700',
                   color: '#1f2937',
-                  marginBottom: '16px',
+                  marginBottom: '20px',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '8px'
                 }}>
-                  📅 Schedule Details
+                  📅 Schedule Your Ride
                 </h4>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
-                  <div>
-                    <label style={{ 
-                      display: 'block', 
-                      fontSize: '12px', 
-                      fontWeight: '600', 
-                      color: '#374151', 
-                      marginBottom: '6px' 
-                    }}>
-                      Date
-                    </label>
-                    <input
-                      type="date"
-                      value={scheduleDate}
-                      onChange={(e) => setScheduleDate(e.target.value)}
-                      min={new Date().toISOString().split('T')[0]}
-                      style={{
-                        width: '100%',
-                        padding: '10px',
-                        border: '1px solid #d1d5db',
-                        borderRadius: '8px',
-                        fontSize: '14px'
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ 
-                      display: 'block', 
-                      fontSize: '12px', 
-                      fontWeight: '600', 
-                      color: '#374151', 
-                      marginBottom: '6px' 
-                    }}>
-                      Time
-                    </label>
-                    <input
-                      type="time"
-                      value={scheduleTime}
-                      onChange={(e) => setScheduleTime(e.target.value)}
-                      style={{
-                        width: '100%',
-                        padding: '10px',
-                        border: '1px solid #d1d5db',
-                        borderRadius: '8px',
-                        fontSize: '14px'
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <div style={{ marginBottom: '12px' }}>
-                  <label style={{ 
-                    display: 'block', 
-                    fontSize: '12px', 
-                    fontWeight: '600', 
-                    color: '#374151', 
-                    marginBottom: '8px' 
+                {/* Calendar Picker */}
+                <div style={{ marginBottom: '24px' }}>
+                  <label style={{
+                    display: 'block',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    color: '#374151',
+                    marginBottom: '12px'
                   }}>
-                    Repeat Options
+                    Select Date
                   </label>
-                  <select
-                    value={recurringType}
-                    onChange={(e) => setRecurringType(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '10px',
-                      border: '1px solid #d1d5db',
-                      borderRadius: '8px',
-                      fontSize: '14px',
-                      backgroundColor: 'white'
-                    }}
-                  >
-                    <option value="none">One-time ride</option>
-                    <option value="daily">Daily</option>
-                    <option value="weekly">Weekly (same day)</option>
-                    <option value="weekdays">Weekdays only</option>
-                    <option value="weekends">Weekends only</option>
-                  </select>
+                  {renderCalendar()}
                 </div>
 
-                {scheduleDate && scheduleTime && (
+                {/* Time Slot Picker */}
+                {selectedCalendarDate && (
+                  <div style={{ marginBottom: '20px' }}>
+                    <label style={{
+                      display: 'block',
+                      fontSize: '14px',
+                      fontWeight: '600',
+                      color: '#374151',
+                      marginBottom: '12px'
+                    }}>
+                      Available Time Slots
+                    </label>
+                    <div style={{
+                      maxHeight: '200px',
+                      overflowY: 'auto',
+                      backgroundColor: 'white',
+                      borderRadius: '12px',
+                      padding: '16px',
+                      border: '2px solid #e5e7eb'
+                    }}>
+                      <div style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))',
+                        gap: '8px'
+                      }}>
+                        {timeSlots.slice(0, 48).map((timeSlot, index) => (
+                          <button
+                            key={index}
+                            onClick={() => handleTimeSlotSelect(timeSlot)}
+                            style={{
+                              padding: '12px 8px',
+                              border: `2px solid ${selectedTimeSlot === timeSlot ? '#3b82f6' : '#e5e7eb'}`,
+                              borderRadius: '8px',
+                              backgroundColor: selectedTimeSlot === timeSlot ? '#3b82f6' : 'white',
+                              color: selectedTimeSlot === timeSlot ? 'white' : '#1f2937',
+                              fontSize: '12px',
+                              fontWeight: '600',
+                              cursor: 'pointer',
+                              transition: 'all 0.2s'
+                            }}
+                            onMouseEnter={(e) => {
+                              if (selectedTimeSlot !== timeSlot) {
+                                e.currentTarget.style.backgroundColor = '#f3f4f6';
+                              }
+                            }}
+                            onMouseLeave={(e) => {
+                              if (selectedTimeSlot !== timeSlot) {
+                                e.currentTarget.style.backgroundColor = 'white';
+                              }
+                            }}
+                          >
+                            {timeSlot}
+                          </button>
+                        ))}
+                      </div>
+                      {timeSlots.length > 48 && (
+                        <div style={{
+                          textAlign: 'center',
+                          marginTop: '12px',
+                          fontSize: '12px',
+                          color: '#6b7280'
+                        }}>
+                          Showing next 48 available slots. Scroll for more options.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Recurring Options */}
+                {selectedTimeSlot && (
+                  <div style={{ marginBottom: '20px' }}>
+                    <label style={{
+                      display: 'block',
+                      fontSize: '14px',
+                      fontWeight: '600',
+                      color: '#374151',
+                      marginBottom: '8px'
+                    }}>
+                      Repeat Options
+                    </label>
+                    <select
+                      value={recurringType}
+                      onChange={(e) => setRecurringType(e.target.value)}
+                      style={{
+                        width: '100%',
+                        padding: '12px',
+                        border: '2px solid #e5e7eb',
+                        borderRadius: '8px',
+                        fontSize: '14px',
+                        backgroundColor: 'white',
+                        fontWeight: '500'
+                      }}
+                    >
+                      <option value="none">One-time ride</option>
+                      <option value="daily">Daily (same time)</option>
+                      <option value="weekly">Weekly (same day & time)</option>
+                      <option value="weekdays">Weekdays only</option>
+                      <option value="weekends">Weekends only</option>
+                      <option value="custom">Custom schedule</option>
+                    </select>
+                  </div>
+                )}
+
+                {/* Schedule Summary */}
+                {selectedCalendarDate && selectedTimeSlot && (
                   <div style={{
-                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                    padding: '12px',
-                    borderRadius: '8px',
-                    fontSize: '13px',
-                    color: '#1e40af'
+                    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                    padding: '16px',
+                    borderRadius: '12px',
+                    border: '2px solid #10b981'
                   }}>
-                    <strong>🕒 Scheduled for:</strong> {new Date(`${scheduleDate}T${scheduleTime}`).toLocaleString('en-US', {
-                      weekday: 'long',
-                      year: 'numeric',
-                      month: 'long',
-                      day: 'numeric',
-                      hour: 'numeric',
-                      minute: '2-digit',
-                      hour12: true
-                    })}
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      marginBottom: '8px'
+                    }}>
+                      <span style={{ fontSize: '20px' }}>✅</span>
+                      <span style={{
+                        fontSize: '16px',
+                        fontWeight: '700',
+                        color: '#1f2937'
+                      }}>
+                        Ride Scheduled
+                      </span>
+                    </div>
+                    <div style={{
+                      fontSize: '14px',
+                      color: '#059669',
+                      fontWeight: '600',
+                      marginBottom: '8px'
+                    }}>
+                      📅 {selectedCalendarDate.toLocaleDateString('en-US', {
+                        weekday: 'long',
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric'
+                      })}
+                    </div>
+                    <div style={{
+                      fontSize: '14px',
+                      color: '#059669',
+                      fontWeight: '600',
+                      marginBottom: '8px'
+                    }}>
+                      🕐 {selectedTimeSlot}
+                    </div>
                     {recurringType !== 'none' && (
-                      <div style={{ marginTop: '4px' }}>
-                        <strong>🔄 Repeats:</strong> {recurringType.charAt(0).toUpperCase() + recurringType.slice(1)}
+                      <div style={{
+                        fontSize: '12px',
+                        color: '#6b7280',
+                        marginTop: '8px'
+                      }}>
+                        🔄 Repeats: {recurringType.charAt(0).toUpperCase() + recurringType.slice(1)}
                       </div>
                     )}
+                    <div style={{
+                      fontSize: '12px',
+                      color: '#6b7280',
+                      marginTop: '8px',
+                      padding: '8px',
+                      backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                      borderRadius: '6px'
+                    }}>
+                      💡 We'll send you a notification 15 minutes before your scheduled pickup time.
+                    </div>
                   </div>
                 )}
               </div>
@@ -961,10 +1271,10 @@ export default function RiderApp() {
             {/* Book Button */}
             <button
               onClick={handleBookRide}
-              disabled={!destination.trim() || (isScheduled && (!scheduleDate || !scheduleTime))}
+              disabled={!destination.trim() || (isScheduled && (!selectedCalendarDate || !selectedTimeSlot))}
               style={{
                 width: '100%',
-                background: (destination.trim() && (!isScheduled || (scheduleDate && scheduleTime))) 
+                background: (destination.trim() && (!isScheduled || (selectedCalendarDate && selectedTimeSlot))) 
                   ? isScheduled 
                     ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' 
                     : 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)'
@@ -973,18 +1283,23 @@ export default function RiderApp() {
                 border: 'none',
                 borderRadius: '12px',
                 padding: '16px',
-                fontSize: '15px',
-                fontWeight: '600',
-                cursor: (destination.trim() && (!isScheduled || (scheduleDate && scheduleTime))) ? 'pointer' : 'not-allowed',
+                fontSize: '16px',
+                fontWeight: '700',
+                cursor: (destination.trim() && (!isScheduled || (selectedCalendarDate && selectedTimeSlot))) ? 'pointer' : 'not-allowed',
                 transition: 'all 0.2s',
-                boxShadow: (destination.trim() && (!isScheduled || (scheduleDate && scheduleTime))) 
+                boxShadow: (destination.trim() && (!isScheduled || (selectedCalendarDate && selectedTimeSlot))) 
                   ? isScheduled 
-                    ? '0 4px 12px rgba(16, 185, 129, 0.4)' 
-                    : '0 4px 12px rgba(59, 130, 246, 0.4)' 
+                    ? '0 6px 20px rgba(16, 185, 129, 0.4)' 
+                    : '0 6px 20px rgba(59, 130, 246, 0.4)' 
                   : 'none'
               }}
             >
-              {isScheduled ? '📅 Schedule Ride' : `🚗 Book ${rideOptions.find(r => r.id === selectedRide)?.name}`}
+              {isScheduled 
+                ? selectedCalendarDate && selectedTimeSlot 
+                  ? `📅 Schedule for ${selectedTimeSlot}` 
+                  : '📅 Select Date & Time'
+                : `🚗 Book ${rideOptions.find(r => r.id === selectedRide)?.name}`
+              }
             </button>
           </>
         )}
