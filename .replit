@@ -50,3 +50,11 @@ args = "Rider App Server"
 [[workflows.workflow.tasks]]
 task = "workflow.run"
 args = "Rider App Server"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "echo \"The rider app is integrated into the main React app. Navigate to /rider route to see the maps.\""
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "echo \"Main app is running on the Development Server workflow.\""
