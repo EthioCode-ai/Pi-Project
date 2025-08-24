@@ -44,5 +44,9 @@ author = 46760603
 mode = "sequential"
 
 [[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Rider App Server"
+
+[[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "cd rider-app && npm run serve"
+args = "cd rider-app && npm run start"
