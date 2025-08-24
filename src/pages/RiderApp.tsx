@@ -1,5 +1,6 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { MapPin, Navigation, Clock, Phone, MessageCircle, Star, User, CreditCard, Menu, Search } from 'lucide-react';
 
 declare global {
   interface Window {
@@ -7,299 +8,565 @@ declare global {
   }
 }
 
+interface RideOption {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  price: number;
+  eta: number;
+  multiplier: number;
+}
+
 export default function RiderApp() {
-  const [currentLocation, setCurrentLocation] = useState<{lat: number, lng: number} | null>(null);
+  const mapRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<any>(null);
-  const [isBooking, setIsBooking] = useState(false);
-  const [currentRide, setCurrentRide] = useState<any>(null);
+  const [currentLocation, setCurrentLocation] = useState<{lat: number, lng: number} | null>(null);
+  const [destination, setDestination] = useState<string>('');
+  const [selectedRide, setSelectedRide] = useState<string>('standard');
+  const [currentStep, setCurrentStep] = useState<'booking' | 'searching' | 'matched' | 'pickup' | 'riding'>('booking');
+  const [rideData, setRideData] = useState<any>(null);
+  const [showMenu, setShowMenu] = useState(false);
+
+  const rideOptions: RideOption[] = [
+    { id: 'economy', name: 'Economy', description: 'Affordable rides', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0 },
+    { id: 'standard', name: 'Standard', description: 'Reliable everyday rides', icon: '🚙', price: 18.75, eta: 5, multiplier: 1.2 },
+    { id: 'premium', name: 'Premium', description: 'High-end vehicles', icon: '🚘', price: 28.90, eta: 7, multiplier: 1.8 },
+    { id: 'xl', name: 'XL', description: 'Extra space for groups', icon: '🚐', price: 24.60, eta: 10, multiplier: 1.5 }
+  ];
 
   useEffect(() => {
-    // Load Google Maps
-    const script = document.createElement('script');
-    script.src = 'https://maps.googleapis.com/maps/api/js?key=AIzaSyCYJnVS_4EdeLrxACl4W5eTOCQiwgYTk28&libraries=places,geometry';
-    script.async = true;
-    script.onload = initMap;
-    document.head.appendChild(script);
-
-    // Get user location
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition((position) => {
-        setCurrentLocation({
-          lat: position.coords.latitude,
-          lng: position.coords.longitude
-        });
-      });
-    }
-
-    return () => {
-      document.head.removeChild(script);
-    };
+    initializeMap();
+    getCurrentLocation();
   }, []);
 
-  const initMap = () => {
-    if (window.google && currentLocation) {
-      const mapInstance = new window.google.maps.Map(document.getElementById('rider-map'), {
-        center: currentLocation,
-        zoom: 15,
-        styles: [
-          {
-            featureType: 'poi',
-            elementType: 'labels',
-            stylers: [{ visibility: 'off' }]
-          }
-        ]
-      });
-      setMap(mapInstance);
-
-      // Add current location marker
-      new window.google.maps.Marker({
-        position: currentLocation,
-        map: mapInstance,
-        title: 'Your Location',
-        icon: {
-          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-            <svg width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-              <circle cx="10" cy="10" r="8" fill="#3b82f6" stroke="white" stroke-width="2"/>
-            </svg>
-          `),
-          scaledSize: new window.google.maps.Size(20, 20)
-        }
-      });
-
-      // Add some nearby driver markers
-      const drivers = [
-        { lat: currentLocation.lat + 0.001, lng: currentLocation.lng + 0.001 },
-        { lat: currentLocation.lat - 0.002, lng: currentLocation.lng + 0.003 },
-        { lat: currentLocation.lat + 0.003, lng: currentLocation.lng - 0.002 }
-      ];
-
-      drivers.forEach((driver, index) => {
-        new window.google.maps.Marker({
-          position: driver,
-          map: mapInstance,
-          title: `Driver ${index + 1}`,
-          icon: {
-            url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-              <svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                <circle cx="12" cy="12" r="10" fill="#10b981" stroke="white" stroke-width="2"/>
-                <text x="12" y="16" text-anchor="middle" fill="white" font-size="12" font-weight="bold">🚗</text>
-              </svg>
-            `),
-            scaledSize: new window.google.maps.Size(24, 24)
-          }
+  const initializeMap = () => {
+    const script = document.createElement('script');
+    script.src = `https://maps.googleapis.com/maps/api/js?key=AIzaSyCYJnVS_4EdeLrxACl4W5eTOCQiwgYTk28&libraries=places,geometry`;
+    script.async = true;
+    script.defer = true;
+    script.onload = () => {
+      if (mapRef.current && window.google) {
+        const mapInstance = new window.google.maps.Map(mapRef.current, {
+          center: { lat: 40.7128, lng: -74.0060 },
+          zoom: 13,
+          styles: [
+            {
+              featureType: 'poi',
+              elementType: 'labels',
+              stylers: [{ visibility: 'off' }]
+            },
+            {
+              featureType: 'transit.station',
+              elementType: 'labels',
+              stylers: [{ visibility: 'off' }]
+            }
+          ],
+          disableDefaultUI: true,
+          zoomControl: true,
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: false
         });
-      });
+        setMap(mapInstance);
+      }
+    };
+    document.head.appendChild(script);
+  };
+
+  const getCurrentLocation = () => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const location = {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude
+          };
+          setCurrentLocation(location);
+        },
+        () => {
+          // Fallback to NYC if location access denied
+          setCurrentLocation({ lat: 40.7128, lng: -74.0060 });
+        }
+      );
+    } else {
+      setCurrentLocation({ lat: 40.7128, lng: -74.0060 });
     }
   };
 
   useEffect(() => {
     if (map && currentLocation) {
-      initMap();
+      map.setCenter(currentLocation);
+      
+      // Add current location marker
+      new window.google.maps.Marker({
+        position: currentLocation,
+        map: map,
+        icon: {
+          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="12" cy="12" r="8" fill="#3B82F6" stroke="white" stroke-width="3"/>
+              <circle cx="12" cy="12" r="3" fill="white"/>
+            </svg>
+          `),
+          scaledSize: new window.google.maps.Size(24, 24),
+          anchor: new window.google.maps.Point(12, 12)
+        }
+      });
+
+      // Add nearby driver markers
+      const drivers = [
+        { lat: currentLocation.lat + 0.008, lng: currentLocation.lng + 0.005 },
+        { lat: currentLocation.lat - 0.006, lng: currentLocation.lng + 0.012 },
+        { lat: currentLocation.lat + 0.015, lng: currentLocation.lng - 0.008 },
+        { lat: currentLocation.lat - 0.012, lng: currentLocation.lng - 0.006 },
+        { lat: currentLocation.lat + 0.003, lng: currentLocation.lng + 0.018 }
+      ];
+
+      drivers.forEach((driver, index) => {
+        new window.google.maps.Marker({
+          position: driver,
+          map: map,
+          icon: {
+            url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+              <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="16" cy="16" r="14" fill="#10B981" stroke="white" stroke-width="2"/>
+                <text x="16" y="20" text-anchor="middle" fill="white" font-size="16" font-family="Arial">🚗</text>
+              </svg>
+            `),
+            scaledSize: new window.google.maps.Size(32, 32),
+            anchor: new window.google.maps.Point(16, 16)
+          }
+        });
+      });
     }
   }, [map, currentLocation]);
 
   const handleBookRide = () => {
-    setIsBooking(true);
+    setCurrentStep('searching');
     setTimeout(() => {
-      setIsBooking(false);
-      setCurrentRide({
-        id: 'RIDE123',
-        driver: 'John Doe',
-        vehicle: 'Toyota Camry',
-        plate: 'ABC-123',
-        eta: '5 min',
-        status: 'arriving'
+      setRideData({
+        driver: 'Michael Chen',
+        rating: 4.9,
+        vehicle: 'Tesla Model 3',
+        plate: 'NYU 4821',
+        eta: 3,
+        photo: '/api/placeholder/64/64'
       });
-    }, 2000);
+      setCurrentStep('matched');
+    }, 3000);
+  };
+
+  const formatPrice = (price: number) => {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD'
+    }).format(price);
   };
 
   return (
-    <div style={{ 
-      maxWidth: '400px', 
-      margin: '0 auto', 
-      background: 'white', 
-      minHeight: '100vh',
-      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    <div style={{
+      maxWidth: '450px',
+      margin: '0 auto',
+      height: '100vh',
+      backgroundColor: '#f8fafc',
+      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+      position: 'relative',
+      overflow: 'hidden'
     }}>
       {/* Header */}
       <div style={{
-        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)',
         color: 'white',
-        padding: '20px',
-        textAlign: 'center'
+        padding: '16px 20px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        position: 'sticky',
+        top: 0,
+        zIndex: 1000,
+        boxShadow: '0 2px 10px rgba(0,0,0,0.1)'
       }}>
-        <h1 style={{ fontSize: '24px', fontWeight: 'bold', margin: 0 }}>RideShare</h1>
-        <p style={{ margin: '5px 0 0 0', opacity: 0.9 }}>Book your ride</p>
+        <button 
+          onClick={() => setShowMenu(!showMenu)}
+          style={{
+            background: 'rgba(255,255,255,0.1)',
+            border: 'none',
+            borderRadius: '8px',
+            padding: '8px',
+            color: 'white',
+            cursor: 'pointer'
+          }}
+        >
+          <Menu size={20} />
+        </button>
+        <div style={{ textAlign: 'center' }}>
+          <h1 style={{ fontSize: '20px', fontWeight: '700', margin: 0 }}>RideFlow</h1>
+          <p style={{ fontSize: '12px', opacity: 0.8, margin: 0 }}>Premium Rideshare</p>
+        </div>
+        <div style={{
+          width: '36px',
+          height: '36px',
+          borderRadius: '50%',
+          background: 'rgba(255,255,255,0.1)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }}>
+          <User size={20} />
+        </div>
       </div>
 
-      {/* Map */}
-      <div style={{ height: '300px', position: 'relative' }}>
-        <div id="rider-map" style={{ width: '100%', height: '100%' }}></div>
+      {/* Map Container */}
+      <div style={{ height: '45vh', position: 'relative' }}>
+        <div ref={mapRef} style={{ width: '100%', height: '100%' }} />
+        
         {currentLocation && (
           <div style={{
             position: 'absolute',
             top: '16px',
             left: '16px',
             background: 'rgba(255,255,255,0.95)',
+            backdropFilter: 'blur(10px)',
             padding: '8px 12px',
-            borderRadius: '8px',
-            fontSize: '14px',
-            fontWeight: '600'
+            borderRadius: '20px',
+            fontSize: '12px',
+            fontWeight: '600',
+            color: '#1e293b',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            boxShadow: '0 2px 10px rgba(0,0,0,0.1)'
           }}>
-            📍 Current Location
+            <MapPin size={14} color="#10b981" />
+            Current Location
+          </div>
+        )}
+
+        {currentStep === 'searching' && (
+          <div style={{
+            position: 'absolute',
+            top: '50%',
+            left: '50%',
+            transform: 'translate(-50%, -50%)',
+            background: 'rgba(255,255,255,0.95)',
+            backdropFilter: 'blur(10px)',
+            padding: '24px',
+            borderRadius: '16px',
+            textAlign: 'center',
+            boxShadow: '0 4px 20px rgba(0,0,0,0.15)'
+          }}>
+            <div style={{
+              width: '48px',
+              height: '48px',
+              border: '3px solid #e2e8f0',
+              borderTop: '3px solid #3b82f6',
+              borderRadius: '50%',
+              animation: 'spin 1s linear infinite',
+              margin: '0 auto 16px'
+            }} />
+            <div style={{ fontWeight: '600', color: '#1e293b', marginBottom: '4px' }}>
+              Finding your driver...
+            </div>
+            <div style={{ fontSize: '14px', color: '#64748b' }}>
+              This should take just a moment
+            </div>
           </div>
         )}
       </div>
 
-      {/* Ride Options */}
-      {!currentRide && (
-        <div style={{ padding: '20px' }}>
-          <h3 style={{ marginBottom: '16px', color: '#1e293b' }}>Choose your ride</h3>
-          
-          <div style={{ marginBottom: '12px' }}>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              padding: '16px',
-              border: '2px solid #e2e8f0',
-              borderRadius: '12px',
-              cursor: 'pointer',
-              transition: 'all 0.2s'
-            }}
-            onMouseOver={(e) => e.currentTarget.style.borderColor = '#3b82f6'}
-            onMouseOut={(e) => e.currentTarget.style.borderColor = '#e2e8f0'}
+      {/* Bottom Panel */}
+      <div style={{
+        backgroundColor: 'white',
+        borderTopLeftRadius: '24px',
+        borderTopRightRadius: '24px',
+        padding: '24px 20px 20px',
+        height: '55vh',
+        overflow: 'auto',
+        boxShadow: '0 -4px 20px rgba(0,0,0,0.1)',
+        position: 'relative'
+      }}>
+        {/* Handle */}
+        <div style={{
+          width: '40px',
+          height: '4px',
+          background: '#e2e8f0',
+          borderRadius: '2px',
+          margin: '0 auto -16px',
+          position: 'absolute',
+          top: '12px',
+          left: '50%',
+          transform: 'translateX(-50%)'
+        }} />
+
+        {currentStep === 'booking' && (
+          <>
+            {/* Destination Input */}
+            <div style={{ marginBottom: '24px' }}>
+              <label style={{ 
+                display: 'block', 
+                fontSize: '14px', 
+                fontWeight: '600', 
+                color: '#374151', 
+                marginBottom: '8px' 
+              }}>
+                Where to?
+              </label>
+              <div style={{ position: 'relative' }}>
+                <Search size={20} style={{
+                  position: 'absolute',
+                  left: '16px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  color: '#9ca3af'
+                }} />
+                <input
+                  type="text"
+                  value={destination}
+                  onChange={(e) => setDestination(e.target.value)}
+                  placeholder="Enter destination address"
+                  style={{
+                    width: '100%',
+                    padding: '16px 16px 16px 48px',
+                    border: '2px solid #e5e7eb',
+                    borderRadius: '12px',
+                    fontSize: '16px',
+                    backgroundColor: '#f9fafb',
+                    transition: 'all 0.2s',
+                    outline: 'none'
+                  }}
+                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                />
+              </div>
+            </div>
+
+            {/* Ride Options */}
+            <div style={{ marginBottom: '24px' }}>
+              <h3 style={{ 
+                fontSize: '18px', 
+                fontWeight: '700', 
+                color: '#1f2937', 
+                marginBottom: '16px' 
+              }}>
+                Choose your ride
+              </h3>
+              
+              {rideOptions.map((option) => (
+                <div
+                  key={option.id}
+                  onClick={() => setSelectedRide(option.id)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '16px',
+                    border: `2px solid ${selectedRide === option.id ? '#3b82f6' : '#e5e7eb'}`,
+                    borderRadius: '12px',
+                    marginBottom: '12px',
+                    cursor: 'pointer',
+                    backgroundColor: selectedRide === option.id ? '#eff6ff' : 'white',
+                    transition: 'all 0.2s'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                    <div style={{ 
+                      fontSize: '32px',
+                      filter: selectedRide === option.id ? 'brightness(1.1)' : 'brightness(0.9)'
+                    }}>
+                      {option.icon}
+                    </div>
+                    <div>
+                      <div style={{ 
+                        fontWeight: '600', 
+                        color: '#1f2937',
+                        fontSize: '16px',
+                        marginBottom: '2px'
+                      }}>
+                        {option.name}
+                      </div>
+                      <div style={{ 
+                        fontSize: '13px', 
+                        color: '#6b7280' 
+                      }}>
+                        {option.description} • {option.eta} min
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ 
+                      fontWeight: '700', 
+                      color: '#1f2937',
+                      fontSize: '18px'
+                    }}>
+                      {formatPrice(option.price)}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Book Button */}
+            <button
+              onClick={handleBookRide}
+              disabled={!destination.trim()}
+              style={{
+                width: '100%',
+                background: destination.trim() 
+                  ? 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)' 
+                  : '#d1d5db',
+                color: 'white',
+                border: 'none',
+                borderRadius: '12px',
+                padding: '16px',
+                fontSize: '18px',
+                fontWeight: '600',
+                cursor: destination.trim() ? 'pointer' : 'not-allowed',
+                transition: 'all 0.2s',
+                boxShadow: destination.trim() ? '0 4px 12px rgba(59, 130, 246, 0.4)' : 'none'
+              }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <span style={{ fontSize: '24px' }}>🚗</span>
-                <div>
-                  <div style={{ fontWeight: '600', color: '#1e293b' }}>RideShare</div>
-                  <div style={{ fontSize: '14px', color: '#64748b' }}>Affordable, everyday rides</div>
+              Book {rideOptions.find(r => r.id === selectedRide)?.name}
+            </button>
+          </>
+        )}
+
+        {currentStep === 'matched' && rideData && (
+          <div style={{ textAlign: 'center' }}>
+            <div style={{
+              width: '80px',
+              height: '80px',
+              borderRadius: '50%',
+              background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 20px',
+              fontSize: '36px'
+            }}>
+              ✓
+            </div>
+            
+            <h2 style={{ fontSize: '24px', fontWeight: '700', color: '#1f2937', marginBottom: '8px' }}>
+              Driver Found!
+            </h2>
+            
+            <p style={{ color: '#6b7280', marginBottom: '24px' }}>
+              {rideData.driver} is on the way
+            </p>
+
+            <div style={{
+              background: '#f8fafc',
+              borderRadius: '16px',
+              padding: '20px',
+              marginBottom: '24px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
+                <div style={{
+                  width: '64px',
+                  height: '64px',
+                  borderRadius: '50%',
+                  background: '#e5e7eb',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '24px'
+                }}>
+                  👨‍💼
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontWeight: '600', fontSize: '18px', color: '#1f2937' }}>
+                    {rideData.driver}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '4px' }}>
+                    <Star size={16} fill="#fbbf24" color="#fbbf24" />
+                    <span style={{ fontWeight: '600', color: '#1f2937' }}>{rideData.rating}</span>
+                  </div>
+                  <div style={{ fontSize: '14px', color: '#6b7280' }}>
+                    {rideData.vehicle} • {rideData.plate}
+                  </div>
                 </div>
               </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontWeight: '700', color: '#1e293b' }}>$12.50</div>
-                <div style={{ fontSize: '12px', color: '#64748b' }}>5 min away</div>
+
+              <div style={{
+                background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                color: 'white',
+                padding: '12px 16px',
+                borderRadius: '8px',
+                textAlign: 'center'
+              }}>
+                <div style={{ fontSize: '14px', opacity: 0.9 }}>Arriving in</div>
+                <div style={{ fontSize: '32px', fontWeight: '700' }}>{rideData.eta} min</div>
               </div>
             </div>
-          </div>
 
-          <div style={{ marginBottom: '12px' }}>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              padding: '16px',
-              border: '2px solid #e2e8f0',
-              borderRadius: '12px',
-              cursor: 'pointer',
-              transition: 'all 0.2s'
-            }}
-            onMouseOver={(e) => e.currentTarget.style.borderColor = '#3b82f6'}
-            onMouseOut={(e) => e.currentTarget.style.borderColor = '#e2e8f0'}
+            <div style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
+              <button style={{
+                flex: 1,
+                background: '#f1f5f9',
+                color: '#475569',
+                border: 'none',
+                borderRadius: '12px',
+                padding: '14px',
+                fontSize: '16px',
+                fontWeight: '600',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px'
+              }}>
+                <MessageCircle size={18} />
+                Message
+              </button>
+              <button style={{
+                flex: 1,
+                background: '#f1f5f9',
+                color: '#475569',
+                border: 'none',
+                borderRadius: '12px',
+                padding: '14px',
+                fontSize: '16px',
+                fontWeight: '600',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px'
+              }}>
+                <Phone size={18} />
+                Call
+              </button>
+            </div>
+
+            <button
+              onClick={() => setCurrentStep('booking')}
+              style={{
+                width: '100%',
+                background: '#ef4444',
+                color: 'white',
+                border: 'none',
+                borderRadius: '12px',
+                padding: '14px',
+                fontSize: '16px',
+                fontWeight: '600',
+                cursor: 'pointer'
+              }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <span style={{ fontSize: '24px' }}>🚙</span>
-                <div>
-                  <div style={{ fontWeight: '600', color: '#1e293b' }}>RideShare XL</div>
-                  <div style={{ fontSize: '14px', color: '#64748b' }}>Extra space for groups</div>
-                </div>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontWeight: '700', color: '#1e293b' }}>$18.75</div>
-                <div style={{ fontSize: '12px', color: '#64748b' }}>3 min away</div>
-              </div>
-            </div>
-          </div>
-
-          <button
-            onClick={handleBookRide}
-            disabled={isBooking}
-            style={{
-              width: '100%',
-              background: isBooking ? '#94a3b8' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-              color: 'white',
-              border: 'none',
-              borderRadius: '12px',
-              padding: '16px',
-              fontSize: '18px',
-              fontWeight: '600',
-              cursor: isBooking ? 'not-allowed' : 'pointer',
-              transition: 'all 0.2s'
-            }}
-          >
-            {isBooking ? 'Booking...' : 'Book RideShare'}
-          </button>
-        </div>
-      )}
-
-      {/* Active Ride */}
-      {currentRide && (
-        <div style={{ padding: '20px' }}>
-          <div style={{
-            background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-            color: 'white',
-            padding: '20px',
-            borderRadius: '12px',
-            marginBottom: '16px'
-          }}>
-            <h3 style={{ margin: '0 0 8px 0' }}>Your driver is arriving</h3>
-            <div style={{ fontSize: '14px', opacity: 0.9 }}>
-              {currentRide.driver} • {currentRide.vehicle} • {currentRide.plate}
-            </div>
-            <div style={{ fontSize: '24px', fontWeight: 'bold', marginTop: '8px' }}>
-              {currentRide.eta}
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: '12px' }}>
-            <button style={{
-              flex: 1,
-              background: '#f1f5f9',
-              color: '#475569',
-              border: 'none',
-              borderRadius: '8px',
-              padding: '12px',
-              fontSize: '14px',
-              fontWeight: '600',
-              cursor: 'pointer'
-            }}>
-              💬 Message
-            </button>
-            <button style={{
-              flex: 1,
-              background: '#f1f5f9',
-              color: '#475569',
-              border: 'none',
-              borderRadius: '8px',
-              padding: '12px',
-              fontSize: '14px',
-              fontWeight: '600',
-              cursor: 'pointer'
-            }}>
-              📞 Call
+              Cancel Ride
             </button>
           </div>
+        )}
+      </div>
 
-          <button
-            onClick={() => setCurrentRide(null)}
-            style={{
-              width: '100%',
-              background: '#ef4444',
-              color: 'white',
-              border: 'none',
-              borderRadius: '8px',
-              padding: '12px',
-              fontSize: '14px',
-              fontWeight: '600',
-              cursor: 'pointer',
-              marginTop: '16px'
-            }}
-          >
-            Cancel Ride
-          </button>
-        </div>
-      )}
+      <style>
+        {`
+          @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+          }
+        `}
+      </style>
     </div>
   );
 }
