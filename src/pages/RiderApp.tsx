@@ -78,34 +78,18 @@ export default function RiderApp() {
       const mapInstance = new window.google.maps.Map(mapRef.current, {
         center: { lat: 40.7128, lng: -74.0060 },
         zoom: 15,
-        styles: [
-          {
-            featureType: 'poi',
-            elementType: 'labels',
-            stylers: [{ visibility: 'off' }]
-          },
-          {
-            featureType: 'transit.station',
-            elementType: 'labels',
-            stylers: [{ visibility: 'off' }]
-          },
-          {
-            featureType: 'road',
-            elementType: 'geometry',
-            stylers: [{ color: '#f5f5f5' }]
-          },
-          {
-            featureType: 'water',
-            elementType: 'geometry',
-            stylers: [{ color: '#c9c9c9' }]
-          }
-        ],
-        disableDefaultUI: true,
+        mapTypeId: 'roadmap',
+        disableDefaultUI: false,
         zoomControl: true,
-        mapTypeControl: false,
-        streetViewControl: false,
-        fullscreenControl: false,
-        gestureHandling: 'cooperative'
+        mapTypeControl: true,
+        streetViewControl: true,
+        fullscreenControl: true,
+        gestureHandling: 'cooperative',
+        clickableIcons: true,
+        keyboardShortcuts: true,
+        scrollwheel: true,
+        rotateControl: true,
+        scaleControl: true
       });
 
       setMap(mapInstance);
