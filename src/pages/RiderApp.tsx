@@ -1109,41 +1109,53 @@ export default function RiderApp() {
                       Available Time Slots
                     </label>
                     <div style={{
-                      maxHeight: '200px',
+                      maxHeight: '180px',
                       overflowY: 'auto',
                       backgroundColor: 'white',
                       borderRadius: '12px',
-                      padding: '16px',
-                      border: '2px solid #e5e7eb'
+                      padding: '12px',
+                      border: '2px solid #e5e7eb',
+                      boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+                      position: 'relative',
+                      zIndex: 1
                     }}>
                       <div style={{
                         display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))',
-                        gap: '8px'
+                        gridTemplateColumns: 'repeat(auto-fill, minmax(100px, 1fr))',
+                        gap: '6px'
                       }}>
-                        {timeSlots.slice(0, 48).map((timeSlot, index) => (
+                        {timeSlots.slice(0, 32).map((timeSlot, index) => (
                           <button
                             key={index}
                             onClick={() => handleTimeSlotSelect(timeSlot)}
                             style={{
-                              padding: '12px 8px',
+                              padding: '10px 6px',
                               border: `2px solid ${selectedTimeSlot === timeSlot ? '#3b82f6' : '#e5e7eb'}`,
-                              borderRadius: '8px',
+                              borderRadius: '6px',
                               backgroundColor: selectedTimeSlot === timeSlot ? '#3b82f6' : 'white',
                               color: selectedTimeSlot === timeSlot ? 'white' : '#1f2937',
-                              fontSize: '12px',
+                              fontSize: '11px',
                               fontWeight: '600',
                               cursor: 'pointer',
-                              transition: 'all 0.2s'
+                              transition: 'all 0.15s',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              minHeight: '36px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center'
                             }}
                             onMouseEnter={(e) => {
                               if (selectedTimeSlot !== timeSlot) {
                                 e.currentTarget.style.backgroundColor = '#f3f4f6';
+                                e.currentTarget.style.transform = 'scale(1.02)';
                               }
                             }}
                             onMouseLeave={(e) => {
                               if (selectedTimeSlot !== timeSlot) {
                                 e.currentTarget.style.backgroundColor = 'white';
+                                e.currentTarget.style.transform = 'scale(1)';
                               }
                             }}
                           >
@@ -1151,14 +1163,17 @@ export default function RiderApp() {
                           </button>
                         ))}
                       </div>
-                      {timeSlots.length > 48 && (
+                      {timeSlots.length > 32 && (
                         <div style={{
                           textAlign: 'center',
-                          marginTop: '12px',
-                          fontSize: '12px',
-                          color: '#6b7280'
+                          marginTop: '8px',
+                          fontSize: '11px',
+                          color: '#6b7280',
+                          padding: '4px',
+                          backgroundColor: '#f8fafc',
+                          borderRadius: '4px'
                         }}>
-                          Showing next 48 available slots. Scroll for more options.
+                          Showing next 32 slots • Scroll for more
                         </div>
                       )}
                     </div>
