@@ -1,0 +1,18 @@
+
+{
+  "name": "rideshare-rider-app",
+  "version": "1.0.0",
+  "description": "Rider Mobile App for AI-Powered RideShare Platform",
+  "main": "src/main.js",
+  "scripts": {
+    "dev": "http-server . -p 5000 -o",
+    "start": "http-server . -p 5000",
+    "serve": "http-server . -p 5000 -a 0.0.0.0"
+  },
+  "dependencies": {
+    "http-server": "^14.1.1"
+  },
+  "keywords": ["rideshare", "mobile", "maps", "ai"],
+  "author": "RideShare Team",
+  "license": "MIT"
+}
