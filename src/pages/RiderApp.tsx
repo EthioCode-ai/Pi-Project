@@ -36,13 +36,16 @@ export default function RiderApp() {
   ];
 
   useEffect(() => {
-    initializeMap();
-    getCurrentLocation();
+    // Prevent multiple initializations
+    if (!map) {
+      initializeMap();
+      getCurrentLocation();
+    }
   }, []);
 
   const initializeMap = () => {
-    // Check if Google Maps is already loaded
-    if (window.google && window.google.maps) {
+    // Check if Google Maps is already loaded and prevent duplicate initialization
+    if (window.google && window.google.maps && !map) {
       if (mapRef.current) {
         const mapInstance = new window.google.maps.Map(mapRef.current, {
           center: { lat: 40.7128, lng: -74.0060 },
@@ -83,7 +86,7 @@ export default function RiderApp() {
 
     // Load Google Maps API if not already loaded
     const script = document.createElement('script');
-    script.src = `https://maps.googleapis.com/maps/api/js?key=AIzaSyBFw0Qbyq9zTFTd-tUY6dOaTgaW8UOhvLM&libraries=places,geometry&loading=async`;
+    script.src = `https://maps.googleapis.com/maps/api/js?key=AIzaSyBFw0Qbyq9zTFTd-tUY6dOaTgaW8UOhvLM&libraries=places,geometry,marker&loading=async`;
     script.async = true;
     script.defer = true;
     script.onload = () => {
@@ -174,21 +177,31 @@ export default function RiderApp() {
     if (map && currentLocation && window.google) {
       map.setCenter(currentLocation);
       
-      // Add current location marker with pulsing effect
-      const currentLocationMarker = new window.google.maps.Marker({
+      // Add current location marker with pulsing effect using AdvancedMarkerElement
+      const currentLocationElement = document.createElement('div');
+      currentLocationElement.innerHTML = `
+        <div style="
+          width: 24px; 
+          height: 24px; 
+          background: #3B82F6; 
+          border: 3px solid white; 
+          border-radius: 50%; 
+          box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.3);
+          animation: pulse 2s infinite;
+        "></div>
+        <style>
+          @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(59, 130, 246, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+          }
+        </style>
+      `;
+      
+      const currentLocationMarker = new window.google.maps.marker.AdvancedMarkerElement({
         position: currentLocation,
         map: map,
-        icon: {
-          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <circle cx="12" cy="12" r="10" fill="#3B82F6" stroke="white" stroke-width="2" opacity="0.3"/>
-              <circle cx="12" cy="12" r="6" fill="#3B82F6" stroke="white" stroke-width="2"/>
-              <circle cx="12" cy="12" r="3" fill="white"/>
-            </svg>
-          `),
-          scaledSize: new window.google.maps.Size(24, 24),
-          anchor: new window.google.maps.Point(12, 12)
-        },
+        content: currentLocationElement,
         title: 'Your Location'
       });
 
@@ -216,22 +229,28 @@ export default function RiderApp() {
       ];
 
       drivers.forEach((driver, index) => {
-        const driverMarker = new window.google.maps.Marker({
+        const driverElement = document.createElement('div');
+        driverElement.innerHTML = `
+          <div style="
+            width: 36px; 
+            height: 36px; 
+            background: #10B981; 
+            border: 2px solid white; 
+            border-radius: 50%; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-size: 18px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+            cursor: pointer;
+          ">🚗</div>
+        `;
+        
+        const driverMarker = new window.google.maps.marker.AdvancedMarkerElement({
           position: { lat: driver.lat, lng: driver.lng },
           map: map,
-          icon: {
-            url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-              <svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <circle cx="18" cy="18" r="16" fill="#10B981" stroke="white" stroke-width="2"/>
-                <circle cx="18" cy="18" r="12" fill="#059669"/>
-                <text x="18" y="23" text-anchor="middle" fill="white" font-size="14" font-family="Arial">🚗</text>
-              </svg>
-            `),
-            scaledSize: new window.google.maps.Size(36, 36),
-            anchor: new window.google.maps.Point(18, 18)
-          },
-          title: `${driver.name} - ${driver.eta} away`,
-          animation: window.google.maps.Animation.DROP
+          content: driverElement,
+          title: `${driver.name} - ${driver.eta} away`
         });
 
         // Add info window for each driver
@@ -286,19 +305,28 @@ export default function RiderApp() {
               map.setZoom(16);
               
               // Add destination marker
-              new window.google.maps.Marker({
+              const destinationElement = document.createElement('div');
+              destinationElement.innerHTML = `
+                <div style="
+                  width: 32px; 
+                  height: 40px; 
+                  background: #EF4444; 
+                  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+                  display: flex; 
+                  align-items: center; 
+                  justify-content: center; 
+                  color: white;
+                  font-size: 16px;
+                  font-weight: bold;
+                  box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+                  position: relative;
+                ">📍</div>
+              `;
+              
+              new window.google.maps.marker.AdvancedMarkerElement({
                 position: place.geometry.location,
                 map: map,
-                icon: {
-                  url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M16 2C11.6 2 8 5.6 8 10c0 6.2 8 20 8 20s8-13.8 8-20c0-4.4-3.6-8-8-8z" fill="#EF4444"/>
-                      <circle cx="16" cy="10" r="4" fill="white"/>
-                    </svg>
-                  `),
-                  scaledSize: new window.google.maps.Size(32, 32),
-                  anchor: new window.google.maps.Point(16, 32)
-                },
+                content: destinationElement,
                 title: 'Destination'
               });
             }
