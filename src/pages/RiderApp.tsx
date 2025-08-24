@@ -19,6 +19,13 @@ interface RideOption {
   multiplier: number;
 }
 
+interface LocationSuggestion {
+  place_id: string;
+  description: string;
+  main_text: string;
+  secondary_text: string;
+}
+
 export default function RiderApp() {
   const mapRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<any>(null);
@@ -29,6 +36,10 @@ export default function RiderApp() {
   const [rideData, setRideData] = useState<any>(null);
   const [showMenu, setShowMenu] = useState(false);
   const [isMapLoaded, setIsMapLoaded] = useState(false);
+  const [suggestions, setSuggestions] = useState<LocationSuggestion[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [pickupMarker, setPickupMarker] = useState<any>(null);
+  const [autocompleteService, setAutocompleteService] = useState<any>(null);
 
   const rideOptions: RideOption[] = [
     { id: 'economy', name: 'Economy', description: 'Affordable rides', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0 },
@@ -96,6 +107,10 @@ export default function RiderApp() {
       setIsMapLoaded(true);
       console.log('Map initialized successfully');
       
+      // Initialize autocomplete service
+      const autoCompleteService = new window.google.maps.places.AutocompleteService();
+      setAutocompleteService(autoCompleteService);
+      
       // Get user's current location
       getCurrentLocation(mapInstance);
       
@@ -154,22 +169,41 @@ export default function RiderApp() {
   const addCurrentLocationMarker = (mapInstance: any, location: {lat: number, lng: number}) => {
     if (!window.google || !window.google.maps) return;
 
-    // Create current location marker
-    const currentLocationMarker = new window.google.maps.Marker({
+    // Create draggable pickup location marker
+    const pickup = new window.google.maps.Marker({
       position: location,
       map: mapInstance,
-      title: 'Your Location',
+      title: 'Pickup Location (Drag to adjust)',
+      draggable: true,
       icon: {
-        path: window.google.maps.SymbolPath.CIRCLE,
-        scale: 10,
-        fillColor: '#4285F4',
-        fillOpacity: 1,
-        strokeColor: '#ffffff',
-        strokeWeight: 3
+        url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+          <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="20" cy="20" r="18" fill="#4285F4" stroke="white" stroke-width="3"/>
+            <circle cx="20" cy="20" r="8" fill="white"/>
+            <text x="20" y="25" text-anchor="middle" fill="#4285F4" font-size="10" font-weight="bold">📍</text>
+          </svg>
+        `),
+        scaledSize: new window.google.maps.Size(40, 40),
+        anchor: new window.google.maps.Point(20, 20)
       }
     });
 
-    // Add pulsing circle around current location
+    // Add drag event listener
+    pickup.addListener('dragend', () => {
+      const newPosition = pickup.getPosition();
+      if (newPosition) {
+        const newLocation = {
+          lat: newPosition.lat(),
+          lng: newPosition.lng()
+        };
+        setCurrentLocation(newLocation);
+        updatePickupAddress(newLocation);
+      }
+    });
+
+    setPickupMarker(pickup);
+
+    // Add pulsing circle around pickup location
     const pulseCircle = new window.google.maps.Circle({
       strokeColor: '#4285F4',
       strokeOpacity: 0.3,
@@ -179,6 +213,26 @@ export default function RiderApp() {
       map: mapInstance,
       center: location,
       radius: 100
+    });
+
+    // Update circle position when marker is dragged
+    pickup.addListener('drag', () => {
+      const position = pickup.getPosition();
+      if (position) {
+        pulseCircle.setCenter(position);
+      }
+    });
+  };
+
+  const updatePickupAddress = (location: {lat: number, lng: number}) => {
+    if (!window.google || !window.google.maps) return;
+    
+    const geocoder = new window.google.maps.Geocoder();
+    geocoder.geocode({ location }, (results, status) => {
+      if (status === 'OK' && results && results[0]) {
+        // You can update UI here to show the new pickup address
+        console.log('New pickup address:', results[0].formatted_address);
+      }
     });
   };
 
@@ -222,6 +276,118 @@ export default function RiderApp() {
       driverMarker.addListener('click', () => {
         infoWindow.open(mapInstance, driverMarker);
       });
+    });
+  };
+
+  const handleDestinationInput = (value: string) => {
+    setDestination(value);
+    
+    if (value.length > 2 && autocompleteService) {
+      const request = {
+        input: value,
+        componentRestrictions: { country: 'us' },
+        types: ['establishment', 'geocode']
+      };
+      
+      autocompleteService.getPlacePredictions(request, (predictions: any[], status: any) => {
+        if (status === window.google.maps.places.PlacesServiceStatus.OK && predictions) {
+          const formattedSuggestions = predictions.slice(0, 5).map(prediction => ({
+            place_id: prediction.place_id,
+            description: prediction.description,
+            main_text: prediction.structured_formatting.main_text,
+            secondary_text: prediction.structured_formatting.secondary_text || ''
+          }));
+          setSuggestions(formattedSuggestions);
+          setShowSuggestions(true);
+        } else {
+          setSuggestions([]);
+          setShowSuggestions(false);
+        }
+      });
+    } else {
+      setSuggestions([]);
+      setShowSuggestions(false);
+    }
+  };
+
+  const selectSuggestion = (suggestion: LocationSuggestion) => {
+    setDestination(suggestion.description);
+    setShowSuggestions(false);
+    
+    // Get place details and add destination marker
+    const placesService = new window.google.maps.places.PlacesService(map);
+    const request = {
+      placeId: suggestion.place_id,
+      fields: ['name', 'geometry', 'formatted_address']
+    };
+    
+    placesService.getDetails(request, (place: any, status: any) => {
+      if (status === window.google.maps.places.PlacesServiceStatus.OK && place) {
+        const destinationLocation = {
+          lat: place.geometry.location.lat(),
+          lng: place.geometry.location.lng()
+        };
+        
+        addDestinationMarker(destinationLocation, place.name);
+        calculateRoute(currentLocation, destinationLocation);
+      }
+    });
+  };
+
+  const addDestinationMarker = (location: {lat: number, lng: number}, title: string) => {
+    if (!window.google || !window.google.maps) return;
+
+    const destinationMarker = new window.google.maps.Marker({
+      position: location,
+      map: map,
+      title: title,
+      icon: {
+        url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+          <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="20" cy="20" r="18" fill="#EF4444" stroke="white" stroke-width="3"/>
+            <circle cx="20" cy="20" r="8" fill="white"/>
+            <text x="20" y="25" text-anchor="middle" fill="#EF4444" font-size="10" font-weight="bold">🎯</text>
+          </svg>
+        `),
+        scaledSize: new window.google.maps.Size(40, 40),
+        anchor: new window.google.maps.Point(20, 40)
+      }
+    });
+  };
+
+  const calculateRoute = (origin: {lat: number, lng: number} | null, destination: {lat: number, lng: number}) => {
+    if (!origin || !window.google || !window.google.maps) return;
+
+    const directionsService = new window.google.maps.DirectionsService();
+    const directionsRenderer = new window.google.maps.DirectionsRenderer({
+      suppressMarkers: true,
+      polylineOptions: {
+        strokeColor: '#3b82f6',
+        strokeWeight: 4,
+        strokeOpacity: 0.8
+      }
+    });
+
+    directionsRenderer.setMap(map);
+
+    const request = {
+      origin: origin,
+      destination: destination,
+      travelMode: window.google.maps.TravelMode.DRIVING,
+      avoidTolls: false,
+      avoidHighways: false
+    };
+
+    directionsService.route(request, (result: any, status: any) => {
+      if (status === 'OK') {
+        directionsRenderer.setDirections(result);
+        
+        // Fit bounds to show both pickup and destination
+        const bounds = new window.google.maps.LatLngBounds();
+        bounds.extend(origin);
+        bounds.extend(destination);
+        map.fitBounds(bounds, { padding: 80 });
+      }
     });
   };
 
@@ -426,26 +592,93 @@ export default function RiderApp() {
                   left: '16px',
                   top: '50%',
                   transform: 'translateY(-50%)',
-                  color: '#9ca3af'
+                  color: '#9ca3af',
+                  zIndex: 2
                 }} />
                 <input
                   type="text"
                   value={destination}
-                  onChange={(e) => setDestination(e.target.value)}
+                  onChange={(e) => handleDestinationInput(e.target.value)}
                   placeholder="Enter destination address"
                   style={{
                     width: '100%',
                     padding: '16px 16px 16px 48px',
-                    border: '2px solid #e5e7eb',
-                    borderRadius: '12px',
+                    border: `2px solid ${showSuggestions ? '#3b82f6' : '#e5e7eb'}`,
+                    borderRadius: showSuggestions ? '12px 12px 0 0' : '12px',
                     fontSize: '16px',
                     backgroundColor: '#f9fafb',
                     transition: 'all 0.2s',
-                    outline: 'none'
+                    outline: 'none',
+                    zIndex: 1
                   }}
-                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                  onFocus={(e) => {
+                    e.target.style.borderColor = '#3b82f6';
+                    if (suggestions.length > 0) setShowSuggestions(true);
+                  }}
+                  onBlur={(e) => {
+                    setTimeout(() => setShowSuggestions(false), 200);
+                    e.target.style.borderColor = '#e5e7eb';
+                  }}
                 />
+                
+                {/* Autocomplete Suggestions */}
+                {showSuggestions && suggestions.length > 0 && (
+                  <div style={{
+                    position: 'absolute',
+                    top: '100%',
+                    left: '0',
+                    right: '0',
+                    backgroundColor: 'white',
+                    border: '2px solid #3b82f6',
+                    borderTop: 'none',
+                    borderRadius: '0 0 12px 12px',
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+                    zIndex: 10,
+                    maxHeight: '200px',
+                    overflowY: 'auto'
+                  }}>
+                    {suggestions.map((suggestion, index) => (
+                      <div
+                        key={suggestion.place_id}
+                        onClick={() => selectSuggestion(suggestion)}
+                        style={{
+                          padding: '12px 16px',
+                          cursor: 'pointer',
+                          borderBottom: index < suggestions.length - 1 ? '1px solid #f3f4f6' : 'none',
+                          transition: 'background-color 0.2s'
+                        }}
+                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f8fafc'}
+                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'white'}
+                      >
+                        <div style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '12px'
+                        }}>
+                          <MapPin size={16} color="#6b7280" />
+                          <div>
+                            <div style={{
+                              fontWeight: '600',
+                              color: '#1f2937',
+                              fontSize: '14px'
+                            }}>
+                              {suggestion.main_text}
+                            </div>
+                            {suggestion.secondary_text && (
+                              <div style={{
+                                fontSize: '12px',
+                                color: '#6b7280',
+                                marginTop: '2px'
+                              }}>
+                                {suggestion.secondary_text}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
