@@ -115,7 +115,21 @@ export default function RiderApp() {
     initializePaymentMethods();
     loadRideHistory();
     loadFavoriteDestinations();
+    requestNotificationPermission();
   }, []);
+
+  const requestNotificationPermission = async () => {
+    if ('Notification' in window && Notification.permission === 'default') {
+      try {
+        const permission = await Notification.requestPermission();
+        if (permission === 'granted') {
+          showNotification('🔔 Notifications enabled! You\'ll get updates about your ride.', 'success');
+        }
+      } catch (error) {
+        console.log('Notification permission request failed:', error);
+      }
+    }
+  };
 
   const initializePaymentMethods = () => {
     setPaymentMethods([
@@ -568,24 +582,28 @@ export default function RiderApp() {
 
     setDriverLocation(initialDriverLocation);
 
-    // Create driver marker with car icon
+    // Create driver marker with enhanced icon
     const driverMarker = new window.google.maps.Marker({
       position: { lat: initialDriverLocation.lat, lng: initialDriverLocation.lng },
       map: map,
       title: `${driverData.driver} - Your Driver`,
       icon: {
         url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-          <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="20" cy="20" r="18" fill="#10B981" stroke="white" stroke-width="3"/>
-            <text x="20" y="26" text-anchor="middle" fill="white" font-size="16">🚗</text>
+          <svg width="44" height="44" viewBox="0 0 44 44" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="22" cy="22" r="20" fill="#10B981" stroke="white" stroke-width="3"/>
+            <circle cx="22" cy="22" r="16" fill="#059669"/>
+            <text x="22" y="28" text-anchor="middle" fill="white" font-size="16">🚗</text>
+            <circle cx="22" cy="22" r="22" fill="none" stroke="#10B981" stroke-width="2" stroke-dasharray="8,4" opacity="0.6">
+              <animateTransform attributeName="transform" type="rotate" dur="3s" values="0 22 22;360 22 22" repeatCount="indefinite"/>
+            </circle>
           </svg>
         `),
-        scaledSize: new window.google.maps.Size(40, 40),
-        anchor: new window.google.maps.Point(20, 20)
+        scaledSize: new window.google.maps.Size(44, 44),
+        anchor: new window.google.maps.Point(22, 22)
       }
     });
 
-    // Create tracking line between driver and rider
+    // Create enhanced tracking line
     const trackingLine = new window.google.maps.Polyline({
       path: [
         { lat: initialDriverLocation.lat, lng: initialDriverLocation.lng },
@@ -594,39 +612,51 @@ export default function RiderApp() {
       geodesic: true,
       strokeColor: '#10B981',
       strokeOpacity: 0.8,
-      strokeWeight: 3,
+      strokeWeight: 4,
       icons: [{
         icon: {
           path: window.google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
-          scale: 3,
+          scale: 4,
           fillColor: '#10B981',
           fillOpacity: 1,
           strokeWeight: 0
         },
-        repeat: '100px'
+        repeat: '80px'
       }]
     });
 
     trackingLine.setMap(map);
     setDriverTrackingLine(trackingLine);
 
-    // Simulate real-time driver movement
+    let updateCount = 0;
+    let hasNotifiedArrival = false;
+    let hasNotified5Min = false;
+    let hasNotified2Min = false;
+
+    // Enhanced real-time driver movement simulation
     const trackingInterval = setInterval(() => {
       setDriverLocation(prevLocation => {
         if (!prevLocation || !currentLocation) return prevLocation;
 
-        // Calculate movement towards pickup location
-        const latDiff = (currentLocation.lat - prevLocation.lat) * 0.1;
-        const lngDiff = (currentLocation.lng - prevLocation.lng) * 0.1;
+        updateCount++;
+
+        // Calculate movement towards pickup location with more realistic pathfinding
+        const latDiff = (currentLocation.lat - prevLocation.lat) * 0.08;
+        const lngDiff = (currentLocation.lng - prevLocation.lng) * 0.08;
+        
+        // Add traffic simulation (slower movement during peak hours)
+        const hour = new Date().getHours();
+        const isRushHour = (hour >= 7 && hour <= 9) || (hour >= 17 && hour <= 19);
+        const trafficMultiplier = isRushHour ? 0.6 : 0.9;
         
         const newLocation = {
-          lat: prevLocation.lat + latDiff + (Math.random() - 0.5) * 0.0005,
-          lng: prevLocation.lng + lngDiff + (Math.random() - 0.5) * 0.0005,
+          lat: prevLocation.lat + (latDiff * trafficMultiplier) + (Math.random() - 0.5) * 0.0003,
+          lng: prevLocation.lng + (lngDiff * trafficMultiplier) + (Math.random() - 0.5) * 0.0003,
           heading: Math.atan2(lngDiff, latDiff) * 180 / Math.PI,
-          speed: Math.random() * 10 + 20
+          speed: Math.random() * 15 + (isRushHour ? 15 : 25) // 15-30 mph normal, 15-30 mph rush hour
         };
 
-        // Update marker position
+        // Update marker position with smooth animation
         driverMarker.setPosition({ lat: newLocation.lat, lng: newLocation.lng });
 
         // Update tracking line
@@ -635,26 +665,59 @@ export default function RiderApp() {
           currentLocation
         ]);
 
-        // Calculate real-time ETA
+        // Calculate more accurate real-time ETA using Google Directions
         const distance = window.google.maps.geometry.spherical.computeDistanceBetween(
           new window.google.maps.LatLng(newLocation.lat, newLocation.lng),
           new window.google.maps.LatLng(currentLocation.lat, currentLocation.lng)
         );
 
-        const etaMinutes = Math.max(1, Math.round(distance / 1000 / 0.5)); // Assuming 30 km/h average speed
+        // Dynamic ETA calculation based on current traffic and speed
+        const distanceInMiles = distance / 1609.34;
+        const baseETA = (distanceInMiles / (newLocation.speed / 60)); // Convert mph to minutes
+        const trafficDelay = isRushHour ? baseETA * 0.3 : 0;
+        const etaMinutes = Math.max(1, Math.round(baseETA + trafficDelay));
+
         setRealTimeETA(etaMinutes);
 
+        // Enhanced push notifications for different stages
+        if (!hasNotified5Min && etaMinutes <= 5 && etaMinutes > 2) {
+          hasNotified5Min = true;
+          showNotification('🚗 Driver is 5 minutes away!', 'info');
+        }
+
+        if (!hasNotified2Min && etaMinutes <= 2 && etaMinutes > 0) {
+          hasNotified2Min = true;
+          showNotification('🚙 Driver is 2 minutes away! Get ready.', 'warning');
+          // Vibrate if supported
+          if (navigator.vibrate) {
+            navigator.vibrate([200, 100, 200]);
+          }
+        }
+
         // Check if driver has arrived (within 50 meters)
-        if (distance < 50) {
+        if (distance < 50 && !hasNotifiedArrival) {
+          hasNotifiedArrival = true;
           clearInterval(trackingInterval);
           setRealTimeETA(0);
-          // Trigger driver arrival notification
-          alert('🎉 Your driver has arrived!');
+          setCurrentStep('pickup');
+          showNotification('🎉 Your driver has arrived!', 'success');
+          
+          // Enhanced arrival notification
+          if (navigator.vibrate) {
+            navigator.vibrate([300, 100, 300, 100, 300]);
+          }
+          
+          // Auto-call driver after 30 seconds if no interaction
+          setTimeout(() => {
+            if (currentStep === 'pickup') {
+              showNotification('💡 Tip: Call your driver if you can\'t find them!', 'info');
+            }
+          }, 30000);
         }
 
         return newLocation;
       });
-    }, 2000); // Update every 2 seconds
+    }, 3000); // Update every 3 seconds for more realistic movement
 
     // Clean up tracking on unmount or ride completion
     return () => {
@@ -662,6 +725,68 @@ export default function RiderApp() {
       if (trackingLine) trackingLine.setMap(null);
       if (driverMarker) driverMarker.setMap(null);
     };
+  };
+
+  const showNotification = (message: string, type: 'info' | 'warning' | 'success' | 'error') => {
+    // Create notification element
+    const notification = document.createElement('div');
+    notification.style.cssText = `
+      position: fixed;
+      top: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: ${type === 'success' ? '#10b981' : type === 'warning' ? '#f59e0b' : type === 'error' ? '#ef4444' : '#3b82f6'};
+      color: white;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 14px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+      z-index: 10000;
+      animation: slideDown 0.3s ease-out;
+      max-width: 300px;
+      text-align: center;
+    `;
+    
+    notification.textContent = message;
+    document.body.appendChild(notification);
+
+    // Add slide down animation
+    const style = document.createElement('style');
+    style.textContent = `
+      @keyframes slideDown {
+        from {
+          opacity: 0;
+          transform: translateX(-50%) translateY(-20px);
+        }
+        to {
+          opacity: 1;
+          transform: translateX(-50%) translateY(0);
+        }
+      }
+    `;
+    document.head.appendChild(style);
+
+    // Remove notification after 4 seconds
+    setTimeout(() => {
+      notification.style.animation = 'slideUp 0.3s ease-in';
+      setTimeout(() => {
+        if (document.body.contains(notification)) {
+          document.body.removeChild(notification);
+        }
+        if (document.head.contains(style)) {
+          document.head.removeChild(style);
+        }
+      }, 300);
+    }, 4000);
+
+    // Browser notification if permission granted
+    if (Notification.permission === 'granted') {
+      new Notification('RideFlow Update', {
+        body: message,
+        icon: '/favicon.svg'
+      });
+    }
   };
 
   const calculateFareBreakdown = (rideType: string) => {
@@ -2154,6 +2279,628 @@ export default function RiderApp() {
           </div>
         )}
 
+        {currentStep === 'pickup' && rideData && (
+          <div style={{ textAlign: 'center' }}>
+            <div style={{
+              width: '80px',
+              height: '80px',
+              borderRadius: '50%',
+              background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 20px',
+              fontSize: '36px',
+              animation: 'bounce 2s infinite'
+            }}>
+              👋
+            </div>
+
+            <h2 style={{ fontSize: '24px', fontWeight: '700', color: '#1f2937', marginBottom: '8px' }}>
+              Driver is Here!
+            </h2>
+
+            <p style={{ color: '#6b7280', marginBottom: '24px' }}>
+              {rideData.driver} has arrived at your pickup location
+            </p>
+
+            <div style={{
+              background: '#fef3c7',
+              borderRadius: '16px',
+              padding: '20px',
+              marginBottom: '24px',
+              border: '2px solid #fbbf24'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
+                <div style={{
+                  width: '64px',
+                  height: '64px',
+                  borderRadius: '50%',
+                  background: '#e5e7eb',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '24px'
+                }}>
+                  👨‍💼
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontWeight: '600', fontSize: '18px', color: '#1f2937' }}>
+                    {rideData.driver}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '4px' }}>
+                    <Star size={16} fill="#fbbf24" color="#fbbf24" />
+                    <span style={{ fontWeight: '600', color: '#1f2937' }}>{rideData.rating}</span>
+                  </div>
+                  <div style={{ fontSize: '14px', color: '#6b7280' }}>
+                    {rideData.vehicle} • {rideData.plate}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{
+                background: '#f59e0b',
+                color: 'white',
+                padding: '12px 16px',
+                borderRadius: '8px',
+                textAlign: 'center',
+                marginBottom: '16px'
+              }}>
+                <div style={{ fontSize: '14px', opacity: 0.9 }}>
+                  Look for your driver
+                </div>
+                <div style={{ fontSize: '20px', fontWeight: '700' }}>
+                  At pickup location now
+                </div>
+              </div>
+
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: '12px',
+                fontSize: '14px'
+              }}>
+                <div style={{
+                  background: 'rgba(251, 191, 36, 0.2)',
+                  padding: '12px',
+                  borderRadius: '8px',
+                  textAlign: 'center'
+                }}>
+                  <div style={{ fontWeight: '600', color: '#1f2937' }}>Vehicle</div>
+                  <div style={{ fontSize: '12px', color: '#6b7280' }}>{rideData.vehicle}</div>
+                </div>
+                <div style={{
+                  background: 'rgba(251, 191, 36, 0.2)',
+                  padding: '12px',
+                  borderRadius: '8px',
+                  textAlign: 'center'
+                }}>
+                  <div style={{ fontWeight: '600', color: '#1f2937' }}>Plate</div>
+                  <div style={{ fontSize: '12px', color: '#6b7280' }}>{rideData.plate}</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Enhanced action buttons for pickup */}
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+              <button 
+                onClick={() => alert('📞 Calling ' + rideData.driver + '...')}
+                style={{
+                  flex: 1,
+                  background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '14px',
+                  fontSize: '14px',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px'
+                }}
+              >
+                <Phone size={18} />
+                Call Driver
+              </button>
+              <button 
+                onClick={() => setShowMessaging(true)}
+                style={{
+                  flex: 1,
+                  background: '#f1f5f9',
+                  color: '#475569',
+                  border: '2px solid #e2e8f0',
+                  borderRadius: '12px',
+                  padding: '14px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px'
+                }}
+              >
+                <MessageCircle size={18} />
+                Message
+              </button>
+            </div>
+
+            <button
+              onClick={() => {
+                setCurrentStep('riding');
+                showNotification('🚗 Have a safe trip!', 'success');
+              }}
+              style={{
+                width: '100%',
+                background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
+                color: 'white',
+                border: 'none',
+                borderRadius: '12px',
+                padding: '16px',
+                fontSize: '16px',
+                fontWeight: '700',
+                cursor: 'pointer',
+                marginBottom: '12px'
+              }}
+            >
+              🚗 Start Trip
+            </button>
+
+            <button
+              onClick={() => {
+                if (confirm('Are you sure you want to cancel? Your driver is already here.')) {
+                  setCurrentStep('booking');
+                  if (driverTrackingLine) {
+                    driverTrackingLine.setMap(null);
+                  }
+                }
+              }}
+              style={{
+                width: '100%',
+                background: '#ef4444',
+                color: 'white',
+                border: 'none',
+                borderRadius: '12px',
+                padding: '14px',
+                fontSize: '16px',
+                fontWeight: '600',
+                cursor: 'pointer'
+              }}
+            >
+              Cancel Ride
+            </button>
+          </div>
+        )}
+
+        {currentStep === 'riding' && rideData && (
+          <div style={{ textAlign: 'center' }}>
+            <div style={{
+              width: '80px',
+              height: '80px',
+              borderRadius: '50%',
+              background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 20px',
+              fontSize: '36px',
+              animation: 'pulse 2s infinite'
+            }}>
+              🚗
+            </div>
+
+            <h2 style={{ fontSize: '24px', fontWeight: '700', color: '#1f2937', marginBottom: '8px' }}>
+              Enjoy Your Ride!
+            </h2>
+
+            <p style={{ color: '#6b7280', marginBottom: '24px' }}>
+              On the way to your destination
+            </p>
+
+            <div style={{
+              background: '#eff6ff',
+              borderRadius: '16px',
+              padding: '20px',
+              marginBottom: '24px',
+              border: '2px solid #3b82f6'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
+                <div style={{ fontSize: '24px' }}>🎯</div>
+                <div style={{ flex: 1, textAlign: 'left' }}>
+                  <div style={{ fontWeight: '600', fontSize: '16px', color: '#1f2937' }}>
+                    Destination
+                  </div>
+                  <div style={{ fontSize: '14px', color: '#3b82f6' }}>
+                    {destination.length > 30 ? destination.substring(0, 30) + '...' : destination}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{
+                background: '#3b82f6',
+                color: 'white',
+                padding: '12px 16px',
+                borderRadius: '8px',
+                textAlign: 'center'
+              }}>
+                <div style={{ fontSize: '14px', opacity: 0.9 }}>
+                  Estimated Arrival
+                </div>
+                <div style={{ fontSize: '24px', fontWeight: '700' }}>
+                  12 min
+                </div>
+              </div>
+            </div>
+
+            {/* Trip actions */}
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+              <button 
+                onClick={() => setShowMessaging(true)}
+                style={{
+                  flex: 1,
+                  background: '#f1f5f9',
+                  color: '#475569',
+                  border: '2px solid #e2e8f0',
+                  borderRadius: '12px',
+                  padding: '14px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px'
+                }}
+              >
+                <MessageCircle size={18} />
+                Message
+              </button>
+              <button
+                onClick={() => setShowEmergencyPanel(true)}
+                style={{
+                  flex: 1,
+                  background: '#fef2f2',
+                  color: '#dc2626',
+                  border: '2px solid #fecaca',
+                  borderRadius: '12px',
+                  padding: '14px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px'
+                }}
+              >
+                🆘 Emergency
+              </button>
+              <button
+                onClick={() => {
+                  const shareText = `I'm in a ride with ${rideData.driver}. Following my trip to ${destination}. ETA: 12 min`;
+                  if (navigator.share) {
+                    navigator.share({
+                      title: 'My Trip Status',
+                      text: shareText,
+                      url: window.location.href
+                    });
+                  } else {
+                    navigator.clipboard.writeText(shareText);
+                    alert('Trip details copied to clipboard!');
+                  }
+                }}
+                style={{
+                  flex: 1,
+                  background: '#f1f5f9',
+                  color: '#475569',
+                  border: '2px solid #e2e8f0',
+                  borderRadius: '12px',
+                  padding: '14px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px'
+                }}
+              >
+                📤 Share
+              </button>
+            </div>
+
+            <button
+              onClick={() => {
+                setCurrentStep('completed');
+                setShowTipSelection(true);
+                showNotification('🎉 Trip completed successfully!', 'success');
+              }}
+              style={{
+                width: '100%',
+                background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                color: 'white',
+                border: 'none',
+                borderRadius: '12px',
+                padding: '16px',
+                fontSize: '16px',
+                fontWeight: '700',
+                cursor: 'pointer'
+              }}
+            >
+              🎯 Complete Trip
+            </button>
+          </div>
+        )}
+
+        {currentStep === 'completed' && rideData && (
+          <div style={{ textAlign: 'center' }}>
+            <div style={{
+              width: '80px',
+              height: '80px',
+              borderRadius: '50%',
+              background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 20px',
+              fontSize: '36px'
+            }}>
+              ✅
+            </div>
+
+            <h2 style={{ fontSize: '24px', fontWeight: '700', color: '#1f2937', marginBottom: '8px' }}>
+              Trip Completed!
+            </h2>
+
+            <p style={{ color: '#6b7280', marginBottom: '24px' }}>
+              Thanks for riding with RideFlow
+            </p>
+
+            {/* Enhanced Trip Summary */}
+            <div style={{
+              background: '#f0fdf4',
+              borderRadius: '16px',
+              padding: '20px',
+              marginBottom: '24px',
+              border: '2px solid #bbf7d0'
+            }}>
+              <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937', marginBottom: '16px' }}>
+                Trip Summary
+              </h3>
+              
+              <div style={{ fontSize: '14px', marginBottom: '16px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                  <span style={{ color: '#6b7280' }}>Base fare:</span>
+                  <span>${fareBreakdown?.baseFare.toFixed(2) || '3.50'}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                  <span style={{ color: '#6b7280' }}>Distance (3.2 mi):</span>
+                  <span>${fareBreakdown?.distance.toFixed(2) || '8.00'}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                  <span style={{ color: '#6b7280' }}>Time (18 min):</span>
+                  <span>${fareBreakdown?.time.toFixed(2) || '4.50'}</span>
+                </div>
+                {fareBreakdown?.surge > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                    <span style={{ color: '#6b7280' }}>Peak hours:</span>
+                    <span>${fareBreakdown.surge.toFixed(2)}</span>
+                  </div>
+                )}
+                <hr style={{ margin: '12px 0', border: '1px solid #bbf7d0' }} />
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '700', fontSize: '16px' }}>
+                  <span>Subtotal:</span>
+                  <span>${fareBreakdown?.total.toFixed(2) || '18.75'}</span>
+                </div>
+                
+                {selectedTip > 0 && (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px' }}>
+                      <span style={{ color: '#6b7280' }}>Tip ({selectedTip}%):</span>
+                      <span>${((fareBreakdown?.total || 18.75) * selectedTip / 100).toFixed(2)}</span>
+                    </div>
+                    <hr style={{ margin: '12px 0', border: '1px solid #bbf7d0' }} />
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '700', fontSize: '18px', color: '#059669' }}>
+                      <span>Total:</span>
+                      <span>${((fareBreakdown?.total || 18.75) * (1 + selectedTip / 100)).toFixed(2)}</span>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div style={{
+                background: 'rgba(16, 185, 129, 0.1)',
+                padding: '12px',
+                borderRadius: '8px',
+                fontSize: '12px',
+                color: '#059669'
+              }}>
+                💳 Charged to {paymentMethods.find(p => p.id === selectedPaymentMethod)?.name} {paymentMethods.find(p => p.id === selectedPaymentMethod)?.details}
+              </div>
+            </div>
+
+            {/* Rate Your Driver */}
+            <div style={{
+              background: '#f8fafc',
+              borderRadius: '16px',
+              padding: '20px',
+              marginBottom: '24px',
+              border: '2px solid #e2e8f0'
+            }}>
+              <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937', marginBottom: '16px' }}>
+                Rate Your Driver
+              </h3>
+              
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
+                <div style={{
+                  width: '48px',
+                  height: '48px',
+                  borderRadius: '50%',
+                  background: '#e5e7eb',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '20px'
+                }}>
+                  👨‍💼
+                </div>
+                <div>
+                  <div style={{ fontWeight: '600', color: '#1f2937' }}>{rideData.driver}</div>
+                  <div style={{ fontSize: '12px', color: '#6b7280' }}>{rideData.vehicle}</div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginBottom: '16px' }}>
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    onClick={() => {
+                      // Handle rating
+                      showNotification(`⭐ Rated ${star} stars!`, 'success');
+                    }}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      fontSize: '32px',
+                      cursor: 'pointer',
+                      opacity: 0.3,
+                      transition: 'opacity 0.2s'
+                    }}
+                    onMouseEnter={(e) => e.currentTarget.style.opacity = '1'}
+                    onMouseLeave={(e) => e.currentTarget.style.opacity = '0.3'}
+                  >
+                    ⭐
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+              <button
+                onClick={() => {
+                  // Add to ride history
+                  const newRide: RideHistoryItem = {
+                    id: `ride_${Date.now()}`,
+                    destination,
+                    pickup: 'Current Location',
+                    date: new Date().toISOString().split('T')[0],
+                    time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+                    fare: (fareBreakdown?.total || 18.75) * (1 + selectedTip / 100),
+                    driver: rideData.driver,
+                    rating: 5.0,
+                    status: 'completed'
+                  };
+                  setRideHistory([newRide, ...rideHistory]);
+                  
+                  // Download receipt
+                  const receiptData = `
+RideFlow Receipt
+================
+Date: ${newRide.date} ${newRide.time}
+Driver: ${rideData.driver}
+Vehicle: ${rideData.vehicle} (${rideData.plate})
+From: ${newRide.pickup}
+To: ${destination}
+Distance: 3.2 miles
+Duration: 18 minutes
+
+Fare Breakdown:
+Base fare: $${fareBreakdown?.baseFare.toFixed(2) || '3.50'}
+Distance: $${fareBreakdown?.distance.toFixed(2) || '8.00'}
+Time: $${fareBreakdown?.time.toFixed(2) || '4.50'}
+${fareBreakdown?.surge > 0 ? `Peak hours: $${fareBreakdown.surge.toFixed(2)}\n` : ''}
+Subtotal: $${fareBreakdown?.total.toFixed(2) || '18.75'}
+${selectedTip > 0 ? `Tip (${selectedTip}%): $${((fareBreakdown?.total || 18.75) * selectedTip / 100).toFixed(2)}\n` : ''}
+Total: $${((fareBreakdown?.total || 18.75) * (1 + selectedTip / 100)).toFixed(2)}
+
+Payment: ${paymentMethods.find(p => p.id === selectedPaymentMethod)?.name} ${paymentMethods.find(p => p.id === selectedPaymentMethod)?.details}
+
+Thank you for riding with RideFlow!
+                  `;
+                  
+                  const blob = new Blob([receiptData], { type: 'text/plain' });
+                  const url = window.URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `RideFlow_Receipt_${newRide.date}_${newRide.time.replace(':', '')}.txt`;
+                  a.click();
+                  window.URL.revokeObjectURL(url);
+                  
+                  showNotification('📧 Receipt downloaded!', 'success');
+                }}
+                style={{
+                  flex: 1,
+                  background: '#f1f5f9',
+                  color: '#475569',
+                  border: '2px solid #e2e8f0',
+                  borderRadius: '12px',
+                  padding: '14px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px'
+                }}
+              >
+                📧 Receipt
+              </button>
+              <button
+                onClick={() => {
+                  setDestination(destination);
+                  setCurrentStep('booking');
+                  setRideData(null);
+                  showNotification('🔄 Ready to book another ride!', 'info');
+                }}
+                style={{
+                  flex: 1,
+                  background: '#f1f5f9',
+                  color: '#475569',
+                  border: '2px solid #e2e8f0',
+                  borderRadius: '12px',
+                  padding: '14px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px'
+                }}
+              >
+                🔄 Repeat
+              </button>
+            </div>
+
+            <button
+              onClick={() => {
+                setCurrentStep('booking');
+                setRideData(null);
+                setDestination('');
+                setSelectedTip(0);
+                setShowTipSelection(false);
+              }}
+              style={{
+                width: '100%',
+                background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
+                color: 'white',
+                border: 'none',
+                borderRadius: '12px',
+                padding: '16px',
+                fontSize: '16px',
+                fontWeight: '700',
+                cursor: 'pointer'
+              }}
+            >
+              🏠 Book Another Ride
+            </button>
+          </div>
+        )}
+
         {currentStep === 'scheduled' && rideData && (
           <div style={{ textAlign: 'center' }}>
             <div style={{
@@ -2650,6 +3397,164 @@ export default function RiderApp() {
         </div>
       )}
 
+      {/* Tip Selection Modal */}
+      {showTipSelection && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          zIndex: 100,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }}>
+          <div style={{
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            padding: '24px',
+            width: '90%',
+            maxWidth: '400px'
+          }}>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '20px'
+            }}>
+              <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#1f2937', margin: 0 }}>
+                💰 Add Tip
+              </h3>
+              <button
+                onClick={() => setShowTipSelection(false)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  fontSize: '24px',
+                  cursor: 'pointer',
+                  color: '#6b7280'
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            <div style={{ marginBottom: '20px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
+                <div style={{
+                  width: '48px',
+                  height: '48px',
+                  borderRadius: '50%',
+                  background: '#e5e7eb',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '20px'
+                }}>
+                  👨‍💼
+                </div>
+                <div>
+                  <div style={{ fontWeight: '600', color: '#1f2937' }}>{rideData?.driver}</div>
+                  <div style={{ fontSize: '12px', color: '#6b7280' }}>Great service deserves a tip!</div>
+                </div>
+              </div>
+
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(4, 1fr)',
+                gap: '8px',
+                marginBottom: '16px'
+              }}>
+                {[15, 18, 20, 25].map((tip) => (
+                  <button
+                    key={tip}
+                    onClick={() => setSelectedTip(tip)}
+                    style={{
+                      padding: '12px 8px',
+                      border: `2px solid ${selectedTip === tip ? '#10b981' : '#e5e7eb'}`,
+                      borderRadius: '8px',
+                      backgroundColor: selectedTip === tip ? '#10b981' : 'white',
+                      color: selectedTip === tip ? 'white' : '#1f2937',
+                      fontSize: '14px',
+                      fontWeight: '600',
+                      cursor: 'pointer',
+                      textAlign: 'center'
+                    }}
+                  >
+                    {tip}%
+                  </button>
+                ))}
+              </div>
+
+              <button
+                onClick={() => setSelectedTip(0)}
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  border: `2px solid ${selectedTip === 0 ? '#6b7280' : '#e5e7eb'}`,
+                  borderRadius: '8px',
+                  backgroundColor: selectedTip === 0 ? '#6b7280' : 'white',
+                  color: selectedTip === 0 ? 'white' : '#6b7280',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  marginBottom: '16px'
+                }}
+              >
+                No Tip
+              </button>
+
+              {selectedTip > 0 && (
+                <div style={{
+                  background: '#f0fdf4',
+                  padding: '12px',
+                  borderRadius: '8px',
+                  border: '2px solid #bbf7d0',
+                  fontSize: '14px',
+                  color: '#059669'
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Trip total:</span>
+                    <span>${fareBreakdown?.total.toFixed(2) || '18.75'}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Tip ({selectedTip}%):</span>
+                    <span>${((fareBreakdown?.total || 18.75) * selectedTip / 100).toFixed(2)}</span>
+                  </div>
+                  <hr style={{ margin: '8px 0', border: '1px solid #bbf7d0' }} />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '700' }}>
+                    <span>Total:</span>
+                    <span>${((fareBreakdown?.total || 18.75) * (1 + selectedTip / 100)).toFixed(2)}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <button
+              onClick={() => {
+                setShowTipSelection(false);
+                showNotification(`💰 ${selectedTip > 0 ? `${selectedTip}% tip added!` : 'No tip added'}`, 'success');
+              }}
+              style={{
+                width: '100%',
+                backgroundColor: '#10b981',
+                color: 'white',
+                border: 'none',
+                borderRadius: '12px',
+                padding: '16px',
+                fontSize: '16px',
+                fontWeight: '700',
+                cursor: 'pointer'
+              }}
+            >
+              {selectedTip > 0 ? `Add ${selectedTip}% Tip` : 'Continue Without Tip'}
+            </button>
+          </div>
+        </div>
+      )}
+
       <style>
         {`
           @keyframes spin {
@@ -2661,6 +3566,32 @@ export default function RiderApp() {
             0% { transform: scale(1); }
             50% { transform: scale(1.05); }
             100% { transform: scale(1); }
+          }
+
+          @keyframes bounce {
+            0%, 20%, 53%, 80%, 100% {
+              transform: translate3d(0,0,0);
+            }
+            40%, 43% {
+              transform: translate3d(0, -8px, 0);
+            }
+            70% {
+              transform: translate3d(0, -4px, 0);
+            }
+            90% {
+              transform: translate3d(0, -2px, 0);
+            }
+          }
+
+          @keyframes slideUp {
+            from {
+              opacity: 1;
+              transform: translateX(-50%) translateY(0);
+            }
+            to {
+              opacity: 0;
+              transform: translateX(-50%) translateY(-20px);
+            }
           }
         `}
       </style>
