@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { 
@@ -18,7 +17,7 @@ interface LayoutProps {
 
 const Layout: React.FC<LayoutProps> = ({ children }) => {
   const location = useLocation();
-  
+
   const navItems = [
     { path: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
     { path: '/dispatch', icon: MapPin, label: 'Live Dispatch' },
@@ -26,6 +25,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
     { path: '/drivers', icon: Users, label: 'Driver Management' },
     { path: '/analytics', icon: BarChart3, label: 'Analytics' },
     { path: '/settings', icon: Settings, label: 'Settings' },
+    { path: '/rider', icon: null, label: 'Rider App' } // Added rider app link
   ];
 
   return (
@@ -46,7 +46,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                 to={item.path}
                 className={`nav-item ${location.pathname === item.path ? 'active' : ''}`}
               >
-                <Icon size={20} />
+                {Icon ? <Icon size={20} /> : <span style={{ fontSize: '20px' }}>📱</span>}
                 {item.label}
               </Link>
             );

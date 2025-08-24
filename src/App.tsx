@@ -8,6 +8,7 @@ import DriverManagement from './pages/DriverManagement';
 import Analytics from './pages/Analytics';
 import Dispatch from './pages/Dispatch';
 import Settings from './pages/Settings';
+import RiderApp from './pages/RiderApp';
 import './App.css';
 
 export default function App() {
@@ -23,6 +24,7 @@ export default function App() {
             <Route path="/dispatch" element={<Dispatch />} />
             <Route path="/analytics" element={<Analytics />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/rider" element={<RiderApp />} />
           </Routes>
         </Layout>
       </div>
