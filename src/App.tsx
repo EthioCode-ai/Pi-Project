@@ -10,6 +10,7 @@ import Dispatch from './pages/Dispatch';
 import Settings from './pages/Settings';
 import RiderApp from './pages/RiderApp';
 import RiderAuth from './pages/RiderAuth';
+import Inbox from './pages/Inbox';
 import './App.css';
 
 export default function App() {
@@ -27,6 +28,7 @@ export default function App() {
             <Route path="/settings" element={<Settings />} />
             <Route path="/rider" element={<RiderApp />} />
             <Route path="/rider-auth" element={<RiderAuth />} />
+            <Route path="/inbox" element={<Inbox />} />
           </Routes>
         </Layout>
       </div>

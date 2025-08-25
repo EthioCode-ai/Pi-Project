@@ -10,7 +10,8 @@ import {
   Activity,
   Zap,
   User,
-  Menu // Import Menu icon
+  Menu, // Import Menu icon
+  Inbox
 } from 'lucide-react';
 
 interface LayoutProps {
@@ -37,6 +38,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
     { path: '/drivers', icon: Users, label: 'Driver Management' },
     { path: '/analytics', icon: BarChart3, label: 'Analytics' },
     { path: '/settings', icon: Settings, label: 'Settings' },
+    { path: '/inbox', icon: Inbox, label: 'Inbox' }, // Added inbox link
     { path: '/rider', icon: null, label: 'Rider App' }, // Added rider app link
     { path: '/rider-auth', icon: User, label: 'Rider Auth' } // Added rider auth link
   ];
