@@ -18,12 +18,352 @@ export default function DriverApp() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
+    // Add styles dynamically
+    const styleSheet = document.createElement('style');
+    styleSheet.textContent = `
+      .driver-app-container {
+        max-width: 375px;
+        margin: 0 auto;
+        background: white;
+        min-height: 100vh;
+        position: relative;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        box-shadow: 0 0 20px rgba(0,0,0,0.1);
+      }
+      
+      .driver-header {
+        background: linear-gradient(135deg, #10b981, #059669);
+        color: white;
+        padding: 20px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      
+      .driver-status-card {
+        margin: 16px;
+        padding: 20px;
+        border-radius: 12px;
+        text-align: center;
+        transition: all 0.3s ease;
+      }
+      
+      .status-online {
+        background: linear-gradient(135deg, #dcfce7, #bbf7d0);
+        border: 2px solid #16a34a;
+        box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
+      }
+      
+      .status-offline {
+        background: linear-gradient(135deg, #f1f5f9, #e2e8f0);
+        border: 2px solid #64748b;
+      }
+      
+      .status-indicator {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      
+      .status-dot {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        animation: pulse 2s infinite;
+      }
+      
+      .online-dot {
+        background: #16a34a;
+      }
+      
+      .offline-dot {
+        background: #6b7280;
+      }
+      
+      .toggle-btn {
+        padding: 12px 24px;
+        border: none;
+        border-radius: 25px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+      
+      .toggle-online {
+        background: linear-gradient(135deg, #ef4444, #dc2626);
+        color: white;
+      }
+      
+      .toggle-offline {
+        background: linear-gradient(135deg, #10b981, #059669);
+        color: white;
+      }
+      
+      .earnings-card {
+        margin: 16px;
+        padding: 20px;
+        background: linear-gradient(135deg, #f8fafc, #f1f5f9);
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+      }
+      
+      .earnings-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+      }
+      
+      .earning-item {
+        text-align: center;
+      }
+      
+      .earning-label {
+        font-size: 12px;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 4px;
+      }
+      
+      .earning-value {
+        font-size: 24px;
+        font-weight: 700;
+        color: #10b981;
+      }
+      
+      .driver-map-container {
+        height: 250px;
+        margin: 16px;
+        border-radius: 12px;
+        background: #e0f2fe;
+        overflow: hidden;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      }
+      
+      .ride-request-panel {
+        position: fixed;
+        bottom: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 375px;
+        max-width: 100%;
+        background: linear-gradient(135deg, #fef3c7, #fde68a);
+        border: 2px solid #f59e0b;
+        border-radius: 12px 12px 0 0;
+        padding: 20px;
+        box-shadow: 0 -4px 20px rgba(0,0,0,0.2);
+        animation: slideUpBounce 0.5s ease-out;
+      }
+      
+      .current-ride-panel {
+        position: fixed;
+        bottom: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 375px;
+        max-width: 100%;
+        background: linear-gradient(135deg, #dcfce7, #bbf7d0);
+        border: 2px solid #16a34a;
+        border-radius: 12px 12px 0 0;
+        padding: 20px;
+        box-shadow: 0 -4px 20px rgba(0,0,0,0.2);
+      }
+      
+      .request-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      
+      .request-icon {
+        font-size: 24px;
+        animation: bounce 2s infinite;
+      }
+      
+      .request-details {
+        background: white;
+        padding: 16px;
+        border-radius: 10px;
+        margin-bottom: 16px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      }
+      
+      .detail-row {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 8px;
+      }
+      
+      .detail-label {
+        font-size: 14px;
+        font-weight: 500;
+        color: #374151;
+      }
+      
+      .detail-value {
+        font-size: 14px;
+        color: #1f2937;
+      }
+      
+      .earnings-highlight {
+        font-weight: 600;
+        color: #10b981;
+      }
+      
+      .request-actions {
+        display: flex;
+        gap: 12px;
+      }
+      
+      .action-btn {
+        flex: 1;
+        padding: 14px;
+        border: none;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+      
+      .accept-btn {
+        background: linear-gradient(135deg, #10b981, #059669);
+        color: white;
+      }
+      
+      .decline-btn {
+        background: linear-gradient(135deg, #ef4444, #dc2626);
+        color: white;
+      }
+      
+      .action-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      }
+      
+      .passenger-info {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: white;
+        padding: 12px;
+        border-radius: 10px;
+        margin-bottom: 16px;
+      }
+      
+      .passenger-avatar {
+        width: 50px;
+        height: 50px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 18px;
+        font-weight: bold;
+      }
+      
+      .trip-actions {
+        display: flex;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      
+      .communication-btn {
+        flex: 1;
+        padding: 12px;
+        border: none;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: transform 0.2s ease;
+      }
+      
+      .call-btn {
+        background: #3b82f6;
+        color: white;
+      }
+      
+      .message-btn {
+        background: #8b5cf6;
+        color: white;
+      }
+      
+      .trip-btn {
+        width: 100%;
+        padding: 14px;
+        border: none;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        margin-bottom: 8px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        transition: all 0.3s ease;
+      }
+      
+      .start-trip-btn {
+        background: linear-gradient(135deg, #10b981, #059669);
+        color: white;
+      }
+      
+      .complete-trip-btn {
+        background: linear-gradient(135deg, #f59e0b, #d97706);
+        color: white;
+      }
+      
+      .offline-message {
+        padding: 40px 16px;
+        text-align: center;
+        color: #64748b;
+      }
+      
+      .offline-icon {
+        font-size: 64px;
+        margin-bottom: 16px;
+        opacity: 0.5;
+      }
+      
+      @keyframes slideUpBounce {
+        0% { transform: translateX(-50%) translateY(100%); opacity: 0; }
+        70% { transform: translateX(-50%) translateY(-10px); }
+        100% { transform: translateX(-50%) translateY(0); opacity: 1; }
+      }
+      
+      @keyframes bounce {
+        0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+        40% { transform: translateY(-10px); }
+        60% { transform: translateY(-5px); }
+      }
+      
+      @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.5; }
+      }
+    `;
+    document.head.appendChild(styleSheet);
+
     initializeMap();
     requestLocation();
     loadEarnings();
+    
     if (isOnline) {
       startReceivingRideRequests();
     }
+    
+    return () => {
+      document.head.removeChild(styleSheet);
+    };
   }, [isOnline]);
 
   const initializeMap = () => {
@@ -87,7 +427,7 @@ export default function DriverApp() {
       title: 'Your Location',
       icon: {
         path: window.google.maps.SymbolPath.CIRCLE,
-        scale: 12,
+        scale: 15,
         fillColor: isOnline ? '#10b981' : '#6b7280',
         fillOpacity: 1,
         strokeColor: '#ffffff',
@@ -104,9 +444,8 @@ export default function DriverApp() {
   };
 
   const startReceivingRideRequests = () => {
-    // Simulate ride requests
     setTimeout(() => {
-      if (isOnline && rideRequests.length === 0) {
+      if (isOnline && rideRequests.length === 0 && !currentRide) {
         const newRequest = {
           id: Date.now(),
           pickup: '123 Main St',
@@ -114,7 +453,8 @@ export default function DriverApp() {
           distance: '2.3 miles',
           estimatedEarnings: 8.50,
           passengerName: 'Sarah Johnson',
-          rating: 4.8
+          rating: 4.8,
+          estimatedTime: '12 min'
         };
         setRideRequests([newRequest]);
       }
@@ -129,7 +469,6 @@ export default function DriverApp() {
     });
     setRideRequests([]);
     
-    // Simulate ride progression
     setTimeout(() => {
       setCurrentRide((prev: any) => ({ ...prev, step: 'arrived_at_pickup' }));
     }, 8000);
@@ -137,6 +476,9 @@ export default function DriverApp() {
 
   const declineRide = (requestId: number) => {
     setRideRequests(prev => prev.filter(req => req.id !== requestId));
+    if (isOnline) {
+      setTimeout(() => startReceivingRideRequests(), 10000);
+    }
   };
 
   const completeRide = () => {
@@ -148,37 +490,38 @@ export default function DriverApp() {
     }
     setCurrentRide(null);
     if (isOnline) {
-      startReceivingRideRequests();
+      setTimeout(() => startReceivingRideRequests(), 3000);
     }
   };
 
   const toggleOnlineStatus = () => {
     setIsOnline(!isOnline);
+    setRideRequests([]);
+    setCurrentRide(null);
+    
     if (currentLocation && map) {
-      addCurrentLocationMarker(currentLocation);
+      setTimeout(() => addCurrentLocationMarker(currentLocation), 100);
+    }
+  };
+
+  const getStepDisplayText = (step: string) => {
+    switch (step) {
+      case 'driving_to_pickup':
+        return 'Driving to pickup location';
+      case 'arrived_at_pickup':
+        return 'Arrived at pickup - waiting for passenger';
+      case 'in_progress':
+        return 'Trip in progress';
+      default:
+        return 'Processing...';
     }
   };
 
   return (
-    <div style={{
-      maxWidth: '375px',
-      margin: '0 auto',
-      background: 'white',
-      minHeight: '100vh',
-      position: 'relative',
-      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-      boxShadow: '0 0 20px rgba(0,0,0,0.1)'
-    }}>
+    <div className="driver-app-container">
       {/* Header */}
-      <div style={{
-        background: 'linear-gradient(135deg, #10b981, #059669)',
-        color: 'white',
-        padding: '20px 16px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between'
-      }}>
-        <h1 style={{ fontSize: '20px', fontWeight: '600', margin: 0 }}>Driver App</h1>
+      <div className="driver-header">
+        <h1 style={{ fontSize: '20px', fontWeight: '600', margin: 0 }}>🚗 Driver Hub</h1>
         <button 
           onClick={() => setMenuOpen(!menuOpen)}
           style={{
@@ -194,196 +537,103 @@ export default function DriverApp() {
         </button>
       </div>
 
-      {/* Side Menu */}
-      {menuOpen && (
-        <div style={{
-          position: 'absolute',
-          top: '64px',
-          right: 0,
-          background: 'white',
-          boxShadow: '0 4px 6px rgba(0,0,0,0.1)',
-          borderRadius: '8px',
-          margin: '16px',
-          padding: '16px',
-          zIndex: 1000,
-          minWidth: '200px'
-        }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '8px', cursor: 'pointer' }}>
-              <span>👤</span>
-              <span>Profile</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '8px', cursor: 'pointer' }}>
-              <span>💰</span>
-              <span>Earnings</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '8px', cursor: 'pointer' }}>
-              <span>🚗</span>
-              <span>Vehicle</span>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Online Status */}
-      <div style={{
-        margin: '16px',
-        padding: '16px',
-        background: isOnline ? '#dcfce7' : '#f1f5f9',
-        border: `1px solid ${isOnline ? '#16a34a' : '#e2e8f0'}`,
-        borderRadius: '12px',
-        textAlign: 'center'
-      }}>
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '8px',
-          marginBottom: '12px'
-        }}>
-          <div style={{
-            width: '12px',
-            height: '12px',
-            borderRadius: '50%',
-            background: isOnline ? '#16a34a' : '#6b7280'
-          }} />
+      <div className={`driver-status-card ${isOnline ? 'status-online' : 'status-offline'}`}>
+        <div className="status-indicator">
+          <div className={`status-dot ${isOnline ? 'online-dot' : 'offline-dot'}`} />
           <span style={{
-            fontSize: '16px',
+            fontSize: '18px',
             fontWeight: '600',
             color: isOnline ? '#166534' : '#374151'
           }}>
-            {isOnline ? 'Online' : 'Offline'}
+            {isOnline ? '🟢 Online & Available' : '⚫ Offline'}
           </span>
         </div>
         <button
           onClick={toggleOnlineStatus}
-          style={{
-            background: isOnline ? '#ef4444' : '#10b981',
-            color: 'white',
-            border: 'none',
-            borderRadius: '8px',
-            padding: '12px 24px',
-            fontSize: '14px',
-            fontWeight: '600',
-            cursor: 'pointer'
-          }}
+          className={`toggle-btn ${isOnline ? 'toggle-online' : 'toggle-offline'}`}
         >
-          {isOnline ? 'Go Offline' : 'Go Online'}
+          {isOnline ? '🛑 Go Offline' : '🚀 Go Online'}
         </button>
       </div>
 
       {/* Earnings */}
-      <div style={{
-        margin: '16px',
-        padding: '16px',
-        background: '#f8fafc',
-        border: '1px solid #e2e8f0',
-        borderRadius: '12px'
-      }}>
-        <h3 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '12px', color: '#374151' }}>
-          Earnings
+      <div className="earnings-card">
+        <h3 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '16px', color: '#374151' }}>
+          💰 Earnings
         </h3>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <div>
-            <div style={{ fontSize: '12px', color: '#64748b' }}>Today</div>
-            <div style={{ fontSize: '20px', fontWeight: '700', color: '#10b981' }}>
-              ${earnings.today.toFixed(2)}
-            </div>
+        <div className="earnings-grid">
+          <div className="earning-item">
+            <div className="earning-label">Today</div>
+            <div className="earning-value">${earnings.today.toFixed(2)}</div>
           </div>
-          <div>
-            <div style={{ fontSize: '12px', color: '#64748b' }}>This Week</div>
-            <div style={{ fontSize: '20px', fontWeight: '700', color: '#10b981' }}>
-              ${earnings.thisWeek.toFixed(2)}
-            </div>
+          <div className="earning-item">
+            <div className="earning-label">This Week</div>
+            <div className="earning-value">${earnings.thisWeek.toFixed(2)}</div>
           </div>
         </div>
       </div>
 
       {/* Map Area */}
-      <div 
-        ref={mapRef}
-        style={{
-          height: '250px',
-          margin: '16px',
-          borderRadius: '12px',
-          background: '#e0f2fe'
-        }}
-      />
+      <div className="driver-map-container">
+        <div 
+          ref={mapRef}
+          style={{
+            width: '100%',
+            height: '100%'
+          }}
+        />
+      </div>
 
       {/* Ride Requests */}
       {rideRequests.length > 0 && (
-        <div style={{
-          position: 'fixed',
-          bottom: '0',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          width: '375px',
-          maxWidth: '100%',
-          background: '#fef3c7',
-          border: '1px solid #fbbf24',
-          borderRadius: '12px 12px 0 0',
-          padding: '20px',
-          zIndex: 1000
-        }}>
+        <div className="ride-request-panel">
           {rideRequests.map(request => (
             <div key={request.id}>
-              <h3 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '12px', color: '#92400e' }}>
-                New Ride Request
-              </h3>
+              <div className="request-header">
+                <div className="request-icon">🚨</div>
+                <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#92400e', margin: 0 }}>
+                  New Ride Request
+                </h3>
+              </div>
               
-              <div style={{ marginBottom: '16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '14px', fontWeight: '500' }}>Pickup:</span>
-                  <span style={{ fontSize: '14px' }}>{request.pickup}</span>
+              <div className="request-details">
+                <div className="detail-row">
+                  <span className="detail-label">📍 Pickup:</span>
+                  <span className="detail-value">{request.pickup}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '14px', fontWeight: '500' }}>Destination:</span>
-                  <span style={{ fontSize: '14px' }}>{request.destination}</span>
+                <div className="detail-row">
+                  <span className="detail-label">🎯 Destination:</span>
+                  <span className="detail-value">{request.destination}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '14px', fontWeight: '500' }}>Distance:</span>
-                  <span style={{ fontSize: '14px' }}>{request.distance}</span>
+                <div className="detail-row">
+                  <span className="detail-label">📏 Distance:</span>
+                  <span className="detail-value">{request.distance}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
-                  <span style={{ fontSize: '14px', fontWeight: '500' }}>Estimated earnings:</span>
-                  <span style={{ fontSize: '14px', fontWeight: '600', color: '#10b981' }}>
+                <div className="detail-row">
+                  <span className="detail-label">⏱️ Est. Time:</span>
+                  <span className="detail-value">{request.estimatedTime}</span>
+                </div>
+                <div className="detail-row">
+                  <span className="detail-label">💵 Estimated earnings:</span>
+                  <span className="detail-value earnings-highlight">
                     ${request.estimatedEarnings.toFixed(2)}
                   </span>
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: '12px' }}>
+              <div className="request-actions">
                 <button
                   onClick={() => acceptRide(request)}
-                  style={{
-                    flex: 1,
-                    background: '#10b981',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '8px',
-                    padding: '12px',
-                    fontSize: '14px',
-                    fontWeight: '600',
-                    cursor: 'pointer'
-                  }}
+                  className="action-btn accept-btn"
                 >
-                  Accept
+                  ✅ Accept
                 </button>
                 <button
                   onClick={() => declineRide(request.id)}
-                  style={{
-                    flex: 1,
-                    background: '#ef4444',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '8px',
-                    padding: '12px',
-                    fontSize: '14px',
-                    fontWeight: '600',
-                    cursor: 'pointer'
-                  }}
+                  className="action-btn decline-btn"
                 >
-                  Decline
+                  ❌ Decline
                 </button>
               </div>
             </div>
@@ -393,106 +643,53 @@ export default function DriverApp() {
 
       {/* Current Ride */}
       {currentRide && (
-        <div style={{
-          position: 'fixed',
-          bottom: '0',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          width: '375px',
-          maxWidth: '100%',
-          background: '#dcfce7',
-          border: '1px solid #16a34a',
-          borderRadius: '12px 12px 0 0',
-          padding: '20px',
-          zIndex: 1000
-        }}>
-          <h3 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '12px', color: '#166534' }}>
-            Current Ride
+        <div className="current-ride-panel">
+          <h3 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '16px', color: '#166534' }}>
+            🚗 Current Ride
           </h3>
           
-          <div style={{ marginBottom: '16px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <span style={{ fontSize: '14px', fontWeight: '500' }}>Passenger:</span>
-              <span style={{ fontSize: '14px' }}>{currentRide.passengerName}</span>
+          <div className="passenger-info">
+            <div className="passenger-avatar">
+              {currentRide.passengerName.split(' ').map((n: string) => n[0]).join('')}
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <span style={{ fontSize: '14px', fontWeight: '500' }}>Rating:</span>
-              <span style={{ fontSize: '14px' }}>⭐ {currentRide.rating}</span>
+            <div>
+              <div style={{ fontSize: '16px', fontWeight: '600' }}>{currentRide.passengerName}</div>
+              <div style={{ fontSize: '14px', color: '#64748b' }}>⭐ {currentRide.rating}</div>
+              <div style={{ fontSize: '14px', color: '#10b981', fontWeight: '600' }}>
+                ${currentRide.estimatedEarnings.toFixed(2)} trip
+              </div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
-              <span style={{ fontSize: '14px', fontWeight: '500' }}>Status:</span>
-              <span style={{ fontSize: '14px', fontWeight: '600' }}>
-                {currentRide.step === 'driving_to_pickup' && 'Driving to pickup'}
-                {currentRide.step === 'arrived_at_pickup' && 'Arrived at pickup'}
-                {currentRide.step === 'in_progress' && 'Trip in progress'}
-              </span>
+          </div>
+          
+          <div style={{ marginBottom: '16px', padding: '12px', background: 'white', borderRadius: '8px' }}>
+            <div style={{ fontSize: '14px', fontWeight: '600', color: '#166534', marginBottom: '4px' }}>
+              📍 Status: {getStepDisplayText(currentRide.step)}
+            </div>
+            <div style={{ fontSize: '12px', color: '#64748b' }}>
+              {currentRide.pickup} → {currentRide.destination}
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: '12px', marginBottom: '12px' }}>
-            <button style={{
-              flex: 1,
-              background: '#3b82f6',
-              color: 'white',
-              border: 'none',
-              borderRadius: '8px',
-              padding: '12px',
-              fontSize: '14px',
-              cursor: 'pointer'
-            }}>
-              📞 Call
-            </button>
-            <button style={{
-              flex: 1,
-              background: '#8b5cf6',
-              color: 'white',
-              border: 'none',
-              borderRadius: '8px',
-              padding: '12px',
-              fontSize: '14px',
-              cursor: 'pointer'
-            }}>
-              💬 Message
-            </button>
+          <div className="trip-actions">
+            <button className="communication-btn call-btn">📞 Call</button>
+            <button className="communication-btn message-btn">💬 Message</button>
           </div>
 
           {currentRide.step === 'arrived_at_pickup' && (
             <button
               onClick={() => setCurrentRide(prev => ({ ...prev, step: 'in_progress' }))}
-              style={{
-                width: '100%',
-                background: '#10b981',
-                color: 'white',
-                border: 'none',
-                borderRadius: '8px',
-                padding: '12px',
-                fontSize: '14px',
-                fontWeight: '600',
-                cursor: 'pointer',
-                marginBottom: '8px'
-              }}
+              className="trip-btn start-trip-btn"
             >
-              Start Trip
+              🚀 Start Trip
             </button>
           )}
 
           {currentRide.step === 'in_progress' && (
             <button
               onClick={completeRide}
-              style={{
-                width: '100%',
-                background: '#10b981',
-                color: 'white',
-                border: 'none',
-                borderRadius: '8px',
-                padding: '12px',
-                fontSize: '14px',
-                fontWeight: '600',
-                cursor: 'pointer',
-                marginBottom: '8px'
-              }}
+              className="trip-btn complete-trip-btn"
             >
-              Complete Trip
+              🏁 Complete Trip
             </button>
           )}
         </div>
@@ -500,13 +697,10 @@ export default function DriverApp() {
 
       {/* Driver Status when offline */}
       {!isOnline && !currentRide && rideRequests.length === 0 && (
-        <div style={{
-          padding: '16px',
-          textAlign: 'center',
-          color: '#64748b'
-        }}>
-          <div style={{ fontSize: '48px', marginBottom: '16px' }}>🚗</div>
-          <p>You're offline. Go online to start receiving ride requests.</p>
+        <div className="offline-message">
+          <div className="offline-icon">🚗💤</div>
+          <h3 style={{ marginBottom: '8px' }}>You're offline</h3>
+          <p>Go online to start receiving ride requests and earning money!</p>
         </div>
       )}
     </div>
