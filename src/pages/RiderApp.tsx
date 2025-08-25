@@ -396,13 +396,13 @@ export default function RiderApp() {
       draggable: true,
       icon: {
         url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-          <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="20" cy="20" r="18" fill="#3b82f6" stroke="white" stroke-width="3"/>
-            <circle cx="20" cy="20" r="8" fill="white"/>
+          <svg width="32" height="40" viewBox="0 0 32 40" xmlns="http://www.w3.org/2000/svg">
+            <path d="M16 0C7.163 0 0 7.163 0 16c0 16 16 24 16 24s16-8 16-24C32 7.163 24.837 0 16 0z" fill="#ef4444"/>
+            <circle cx="16" cy="16" r="6" fill="white"/>
           </svg>
         `),
-        scaledSize: new window.google.maps.Size(40, 40),
-        anchor: new window.google.maps.Point(20, 20)
+        scaledSize: new window.google.maps.Size(32, 40),
+        anchor: new window.google.maps.Point(16, 40)
       }
     });
 
@@ -417,22 +417,6 @@ export default function RiderApp() {
     });
 
     setPickupMarker(marker);
-
-    // Add a pulsing animation
-    const pulse = new window.google.maps.Circle({
-      strokeColor: '#3b82f6',
-      strokeOpacity: 0.4,
-      strokeWeight: 2,
-      fillColor: '#3b82f6',
-      fillOpacity: 0.2,
-      map: mapInstance,
-      center: location,
-      radius: 100 // meters
-    });
-
-    marker.addListener('drag', () => {
-      pulse.setCenter(marker.getPosition());
-    });
   };
 
   const updatePickupAddress = (location: {lat: number, lng: number}) => {
