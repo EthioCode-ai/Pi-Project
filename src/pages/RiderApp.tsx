@@ -396,13 +396,13 @@ export default function RiderApp() {
       draggable: true,
       icon: {
         url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-          <svg width="12" height="15" viewBox="0 0 12 15" xmlns="http://www.w3.org/2000/svg">
-            <path d="M6 0C2.686 0 0 2.686 0 6c0 6 6 9 6 9s6-3 6-9C12 2.686 9.314 0 6 0z" fill="#ef4444"/>
-            <circle cx="6" cy="6" r="2.5" fill="white"/>
+          <svg width="16" height="20" viewBox="0 0 16 20" xmlns="http://www.w3.org/2000/svg">
+            <path d="M8 0C3.582 0 0 3.582 0 8c0 8 8 12 8 12s8-4 8-12C16 3.582 12.418 0 8 0z" fill="#ef4444"/>
+            <circle cx="8" cy="8" r="3" fill="white"/>
           </svg>
         `),
-        scaledSize: new window.google.maps.Size(12, 15),
-        anchor: new window.google.maps.Point(6, 15)
+        scaledSize: new window.google.maps.Size(16, 20),
+        anchor: new window.google.maps.Point(8, 20)
       }
     });
 
