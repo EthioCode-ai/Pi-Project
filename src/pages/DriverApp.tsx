@@ -120,61 +120,211 @@ const DriverApp: React.FC = () => {
     surgeMultiplier: 1.2
   };
 
-  // Initialize map
+  const [driverMarker, setDriverMarker] = useState<any>(null);
+  const [directionsService, setDirectionsService] = useState<any>(null);
+  const [directionsRenderer, setDirectionsRenderer] = useState<any>(null);
+  const [isNavigating, setIsNavigating] = useState(false);
+  const [routeDistance, setRouteDistance] = useState<string>('');
+  const [routeDuration, setRouteDuration] = useState<string>('');
+  const [nextTurn, setNextTurn] = useState<string>('');
+  
+  // Initialize Google Maps
   useEffect(() => {
-    if (mapRef.current && window.google && !map) {
-      const mapInstance = new window.google.maps.Map(mapRef.current, {
-        zoom: 15,
-        center: { lat: 40.7128, lng: -74.0060 },
-        styles: [
-          {
-            featureType: 'poi',
-            elementType: 'labels',
-            stylers: [{ visibility: 'off' }]
+    const initializeMap = () => {
+      if (mapRef.current && window.google && !map) {
+        const mapInstance = new window.google.maps.Map(mapRef.current, {
+          zoom: 16,
+          center: { lat: 40.7128, lng: -74.0060 },
+          styles: [
+            {
+              featureType: 'poi.business',
+              elementType: 'labels',
+              stylers: [{ visibility: 'off' }]
+            },
+            {
+              featureType: 'road',
+              elementType: 'geometry',
+              stylers: [{ color: '#f0f0f0' }]
+            },
+            {
+              featureType: 'road',
+              elementType: 'labels.text.fill',
+              stylers: [{ color: '#333333' }]
+            }
+          ],
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: false,
+          zoomControl: true,
+          gestureHandling: 'greedy'
+        });
+        
+        const dirService = new window.google.maps.DirectionsService();
+        const dirRenderer = new window.google.maps.DirectionsRenderer({
+          suppressMarkers: false,
+          polylineOptions: {
+            strokeColor: '#3b82f6',
+            strokeWeight: 5,
+            strokeOpacity: 0.8
+          },
+          markerOptions: {
+            icon: {
+              url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+                <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+                  <circle cx="16" cy="16" r="14" fill="#ef4444" stroke="white" stroke-width="2"/>
+                  <text x="16" y="20" text-anchor="middle" fill="white" font-size="12">🎯</text>
+                </svg>
+              `),
+              scaledSize: new window.google.maps.Size(32, 32),
+              anchor: new window.google.maps.Point(16, 16)
+            }
           }
-        ],
-        mapTypeControl: false,
-        streetViewControl: false,
-        fullscreenControl: false
-      });
-      setMap(mapInstance);
+        });
+        
+        dirRenderer.setMap(mapInstance);
+        
+        setMap(mapInstance);
+        setDirectionsService(dirService);
+        setDirectionsRenderer(dirRenderer);
+      }
+    };
+
+    if (window.google) {
+      initializeMap();
+    } else {
+      // Load Google Maps API if not already loaded
+      const script = document.createElement('script');
+      script.src = `https://maps.googleapis.com/maps/api/js?key=AIzaSyCYJnVS_4EdeLrxACl4W5eTOCQiwgYTk28&libraries=places,geometry&callback=initDriverMap`;
+      script.async = true;
+      window.initDriverMap = initializeMap;
+      document.head.appendChild(script);
     }
   }, [map]);
 
-  // Get current location
+  // Get and track current location
   useEffect(() => {
     if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const location = {
-            lat: position.coords.latitude,
-            lng: position.coords.longitude
-          };
-          setCurrentLocation(location);
-          if (map) {
-            map.setCenter(location);
-            // Add driver marker
-            new window.google.maps.Marker({
+      const options = {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 60000
+      };
+
+      const updateLocation = (position: GeolocationPosition) => {
+        const location = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude
+        };
+        
+        setCurrentLocation(location);
+        
+        if (map) {
+          // Create or update driver marker
+          if (driverMarker) {
+            driverMarker.setPosition(location);
+          } else {
+            const marker = new window.google.maps.Marker({
               position: location,
               map: map,
               icon: {
                 url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-                  <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
-                    <circle cx="16" cy="16" r="14" fill="#3b82f6" stroke="white" stroke-width="2"/>
-                    <text x="16" y="20" text-anchor="middle" fill="white" font-size="16">🚗</text>
+                  <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="20" cy="20" r="18" fill="#10b981" stroke="white" stroke-width="3"/>
+                    <circle cx="20" cy="20" r="8" fill="white"/>
+                    <text x="20" y="25" text-anchor="middle" fill="#10b981" font-size="10" font-weight="bold">🚗</text>
                   </svg>
                 `),
-                scaledSize: new window.google.maps.Size(32, 32),
-                anchor: new window.google.maps.Point(16, 16)
+                scaledSize: new window.google.maps.Size(40, 40),
+                anchor: new window.google.maps.Point(20, 20)
               },
               title: 'Your Location'
             });
+            setDriverMarker(marker);
           }
-        },
-        (error) => console.error('Error getting location:', error)
+          
+          // Center map on driver location if not navigating
+          if (!isNavigating) {
+            map.setCenter(location);
+          }
+        }
+      };
+
+      navigator.geolocation.getCurrentPosition(updateLocation, 
+        (error) => console.error('Error getting location:', error), 
+        options
       );
+      
+      // Watch position if driver is online
+      let watchId: number;
+      if (driverStatus === 'online' || driverStatus === 'busy') {
+        watchId = navigator.geolocation.watchPosition(updateLocation, 
+          (error) => console.error('Error watching location:', error), 
+          options
+        );
+      }
+
+      return () => {
+        if (watchId) navigator.geolocation.clearWatch(watchId);
+      };
     }
-  }, [map]);
+  }, [map, driverMarker, driverStatus, isNavigating]);
+
+  // Navigate to destination
+  const navigateToDestination = (destination: { lat: number; lng: number }, address: string) => {
+    if (!directionsService || !directionsRenderer || !currentLocation) return;
+
+    const request = {
+      origin: currentLocation,
+      destination: destination,
+      travelMode: window.google.maps.TravelMode.DRIVING,
+      avoidHighways: false,
+      avoidTolls: false
+    };
+
+    directionsService.route(request, (result: any, status: any) => {
+      if (status === 'OK') {
+        directionsRenderer.setDirections(result);
+        setIsNavigating(true);
+        
+        // Extract route information
+        const route = result.routes[0];
+        const leg = route.legs[0];
+        setRouteDistance(leg.distance.text);
+        setRouteDuration(leg.duration.text);
+        
+        // Get first step for turn-by-turn
+        if (leg.steps.length > 0) {
+          const firstStep = leg.steps[0];
+          setNextTurn(firstStep.instructions.replace(/<[^>]*>/g, ''));
+        }
+        
+        // Fit bounds to show entire route
+        const bounds = new window.google.maps.LatLngBounds();
+        bounds.extend(currentLocation);
+        bounds.extend(destination);
+        map.fitBounds(bounds, { padding: 60 });
+      } else {
+        console.error('Directions request failed:', status);
+      }
+    });
+  };
+
+  // Clear navigation
+  const clearNavigation = () => {
+    if (directionsRenderer) {
+      directionsRenderer.setDirections({ routes: [] });
+    }
+    setIsNavigating(false);
+    setRouteDistance('');
+    setRouteDuration('');
+    setNextTurn('');
+    
+    // Recenter on driver location
+    if (currentLocation && map) {
+      map.setCenter(currentLocation);
+      map.setZoom(16);
+    }
+  };
 
   // Simulate ride request
   useEffect(() => {
@@ -242,7 +392,19 @@ const DriverApp: React.FC = () => {
   const updateTripStatus = (status: Trip['status']) => {
     if (currentTrip) {
       setCurrentTrip({ ...currentTrip, status });
-      if (status === 'completed') {
+      
+      if (status === 'pickup') {
+        // Navigate to pickup location
+        if (rideRequest) {
+          navigateToDestination(rideRequest.pickup.coordinates, rideRequest.pickup.address);
+        }
+      } else if (status === 'enroute') {
+        // Navigate to destination
+        if (rideRequest) {
+          navigateToDestination(rideRequest.destination.coordinates, rideRequest.destination.address);
+        }
+      } else if (status === 'completed') {
+        clearNavigation();
         setTimeout(() => {
           setCurrentTrip(null);
           setDriverStatus('online');
@@ -452,6 +614,162 @@ const DriverApp: React.FC = () => {
             borderRadius: '16px 16px 0 0'
           }}
         />
+        
+        {/* Navigation Overlay */}
+        {isNavigating && (
+          <div style={{
+            position: 'absolute',
+            top: '16px',
+            left: '16px',
+            right: '16px',
+            background: 'rgba(255, 255, 255, 0.95)',
+            backdropFilter: 'blur(10px)',
+            borderRadius: '12px',
+            padding: '16px',
+            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+            zIndex: 1000
+          }}>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'flex-start',
+              marginBottom: '12px'
+            }}>
+              <div style={{ flex: 1 }}>
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  marginBottom: '8px'
+                }}>
+                  <Navigation size={20} color="#3b82f6" />
+                  <span style={{ 
+                    fontSize: '16px', 
+                    fontWeight: '700',
+                    color: '#1f2937'
+                  }}>
+                    Navigation Active
+                  </span>
+                </div>
+                <div style={{
+                  display: 'flex',
+                  gap: '16px',
+                  fontSize: '14px'
+                }}>
+                  <div>
+                    <span style={{ color: '#6b7280' }}>Distance: </span>
+                    <span style={{ fontWeight: '600', color: '#1f2937' }}>{routeDistance}</span>
+                  </div>
+                  <div>
+                    <span style={{ color: '#6b7280' }}>ETA: </span>
+                    <span style={{ fontWeight: '600', color: '#1f2937' }}>{routeDuration}</span>
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={clearNavigation}
+                style={{
+                  background: '#ef4444',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '6px',
+                  padding: '6px 12px',
+                  fontSize: '12px',
+                  fontWeight: '600',
+                  cursor: 'pointer'
+                }}
+              >
+                End Nav
+              </button>
+            </div>
+            
+            {nextTurn && (
+              <div style={{
+                background: '#f0f9ff',
+                borderRadius: '8px',
+                padding: '12px',
+                border: '2px solid #3b82f6'
+              }}>
+                <div style={{
+                  fontSize: '14px',
+                  color: '#1d4ed8',
+                  fontWeight: '600',
+                  marginBottom: '4px'
+                }}>
+                  Next Turn:
+                </div>
+                <div style={{
+                  fontSize: '13px',
+                  color: '#374151',
+                  lineHeight: '1.4'
+                }}>
+                  {nextTurn}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Location Controls */}
+        <div style={{
+          position: 'absolute',
+          bottom: '20px',
+          right: '20px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px',
+          zIndex: 1000
+        }}>
+          <button
+            onClick={() => {
+              if (currentLocation && map) {
+                map.setCenter(currentLocation);
+                map.setZoom(16);
+              }
+            }}
+            style={{
+              width: '48px',
+              height: '48px',
+              borderRadius: '50%',
+              background: 'white',
+              border: '2px solid #e5e7eb',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)'
+            }}
+          >
+            <Navigation size={20} color="#3b82f6" />
+          </button>
+          
+          {currentTrip && (
+            <button
+              onClick={() => {
+                if (currentTrip.status === 'accepted' && rideRequest) {
+                  navigateToDestination(rideRequest.pickup.coordinates, rideRequest.pickup.address);
+                } else if (currentTrip.status === 'pickup' && rideRequest) {
+                  navigateToDestination(rideRequest.destination.coordinates, rideRequest.destination.address);
+                }
+              }}
+              style={{
+                width: '48px',
+                height: '48px',
+                borderRadius: '50%',
+                background: '#3b82f6',
+                border: 'none',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
+                color: 'white'
+              }}
+            >
+              <Route size={20} />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Ride Request Modal */}
@@ -794,60 +1112,119 @@ const DriverApp: React.FC = () => {
 
           {/* Trip Actions */}
           {currentTrip.status === 'accepted' && (
-            <button
-              onClick={() => updateTripStatus('pickup')}
-              style={{
-                width: '100%',
-                background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
-                color: 'white',
-                border: 'none',
-                borderRadius: '12px',
-                padding: '16px',
-                fontSize: '16px',
-                fontWeight: '600',
-                cursor: 'pointer'
-              }}
-            >
-              Navigate to Pickup
-            </button>
+            <div style={{ display: 'flex', gap: '12px' }}>
+              <button
+                onClick={() => updateTripStatus('pickup')}
+                style={{
+                  flex: 1,
+                  background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '16px',
+                  fontSize: '16px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px'
+                }}
+              >
+                <Navigation size={18} />
+                Navigate to Pickup
+              </button>
+            </div>
           )}
 
           {currentTrip.status === 'pickup' && (
-            <button
-              onClick={() => updateTripStatus('enroute')}
-              style={{
-                width: '100%',
-                background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                color: 'white',
-                border: 'none',
-                borderRadius: '12px',
-                padding: '16px',
-                fontSize: '16px',
-                fontWeight: '600',
-                cursor: 'pointer'
-              }}
-            >
-              Picked Up - Start Trip
-            </button>
+            <div style={{ display: 'flex', gap: '12px' }}>
+              <button
+                onClick={() => {
+                  if (rideRequest) {
+                    navigateToDestination(rideRequest.pickup.coordinates, rideRequest.pickup.address);
+                  }
+                }}
+                style={{
+                  flex: '0 0 auto',
+                  background: '#f3f4f6',
+                  color: '#374151',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '16px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                <Route size={16} />
+                Navigate
+              </button>
+              <button
+                onClick={() => updateTripStatus('enroute')}
+                style={{
+                  flex: 1,
+                  background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '16px',
+                  fontSize: '16px',
+                  fontWeight: '600',
+                  cursor: 'pointer'
+                }}
+              >
+                Picked Up - Start Trip
+              </button>
+            </div>
           )}
 
           {currentTrip.status === 'enroute' && (
-            <button
-              onClick={() => updateTripStatus('completed')}
-              style={{
-                width: '100%',
-                background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-                color: 'white',
-                border: 'none',
-                borderRadius: '12px',
-                padding: '16px',
-                fontSize: '16px',
-                fontWeight: '600',
-                cursor: 'pointer'
-              }}
-            >
-              Complete Trip - {formatCurrency(currentTrip.fare)}
-            </button>
+            <div style={{ display: 'flex', gap: '12px' }}>
+              <button
+                onClick={() => {
+                  if (rideRequest) {
+                    navigateToDestination(rideRequest.destination.coordinates, rideRequest.destination.address);
+                  }
+                }}
+                style={{
+                  flex: '0 0 auto',
+                  background: '#f3f4f6',
+                  color: '#374151',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '16px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                <Route size={16} />
+                Navigate
+              </button>
+              <button
+                onClick={() => updateTripStatus('completed')}
+                style={{
+                  flex: 1,
+                  background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '16px',
+                  fontSize: '16px',
+                  fontWeight: '600',
+                  cursor: 'pointer'
+                }}
+              >
+                Complete Trip - {formatCurrency(currentTrip.fare)}
+              </button>
+            </div>
           )}
 
           {currentTrip.status === 'completed' && (
