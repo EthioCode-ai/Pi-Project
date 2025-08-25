@@ -103,7 +103,7 @@ const DriverApp: React.FC = () => {
     lastRide: 18.75
   };
 
-  // Mock ride request
+  // Mock ride request with local destination
   const mockRideRequest: RideRequest = {
     id: 'R12345',
     rider: {
@@ -112,16 +112,16 @@ const DriverApp: React.FC = () => {
       phone: '+1 (555) 0123'
     },
     pickup: {
-      address: '123 Main St, New York, NY 10001',
-      coordinates: { lat: 40.7128, lng: -74.0060 }
+      address: 'Times Square, New York, NY',
+      coordinates: { lat: 40.7580, lng: -73.9855 }
     },
     destination: {
-      address: '456 Broadway, New York, NY 10013',
-      coordinates: { lat: 40.7195, lng: -74.0089 }
+      address: 'Central Park Zoo, New York, NY',
+      coordinates: { lat: 40.7678, lng: -73.9718 }
     },
     fare: 18.50,
-    distance: '2.3 mi',
-    duration: '12 min',
+    distance: '2.1 mi',
+    duration: '8 min',
     surgeMultiplier: 1.2
   };
 
@@ -132,6 +132,10 @@ const DriverApp: React.FC = () => {
   const [routeDistance, setRouteDistance] = useState<string>('');
   const [routeDuration, setRouteDuration] = useState<string>('');
   const [nextTurn, setNextTurn] = useState<string>('');
+  const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  const [routeSteps, setRouteSteps] = useState<any[]>([]);
+  const [distanceToNextTurn, setDistanceToNextTurn] = useState<string>('');
+  const [turnIcon, setTurnIcon] = useState<string>('');
   
   // Initialize Google Maps
   useEffect(() => {
@@ -166,23 +170,13 @@ const DriverApp: React.FC = () => {
         
         const dirService = new window.google.maps.DirectionsService();
         const dirRenderer = new window.google.maps.DirectionsRenderer({
-          suppressMarkers: false,
+          suppressMarkers: true,
           polylineOptions: {
-            strokeColor: '#3b82f6',
-            strokeWeight: 5,
-            strokeOpacity: 0.8
-          },
-          markerOptions: {
-            icon: {
-              url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-                <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
-                  <circle cx="16" cy="16" r="14" fill="#ef4444" stroke="white" stroke-width="2"/>
-                  <text x="16" y="20" text-anchor="middle" fill="white" font-size="12">🎯</text>
-                </svg>
-              `),
-              scaledSize: new window.google.maps.Size(32, 32),
-              anchor: new window.google.maps.Point(16, 16)
-            }
+            strokeColor: '#2563eb',
+            strokeWeight: 8,
+            strokeOpacity: 0.9,
+            strokeLineJoin: 'round',
+            strokeLineCap: 'round'
           }
         });
         
@@ -296,22 +290,81 @@ const DriverApp: React.FC = () => {
         const leg = route.legs[0];
         setRouteDistance(leg.distance.text);
         setRouteDuration(leg.duration.text);
+        setRouteSteps(leg.steps);
+        setCurrentStepIndex(0);
         
         // Get first step for turn-by-turn
         if (leg.steps.length > 0) {
           const firstStep = leg.steps[0];
-          setNextTurn(firstStep.instructions.replace(/<[^>]*>/g, ''));
+          const cleanInstruction = firstStep.instructions.replace(/<[^>]*>/g, '');
+          setNextTurn(cleanInstruction);
+          setDistanceToNextTurn(firstStep.distance.text);
+          setTurnIcon(getTurnIcon(cleanInstruction));
         }
+        
+        // Add custom markers
+        addCustomMarkers(currentLocation, destination, map);
         
         // Fit bounds to show entire route
         const bounds = new window.google.maps.LatLngBounds();
         bounds.extend(currentLocation);
         bounds.extend(destination);
-        map.fitBounds(bounds, { padding: 60 });
+        map.fitBounds(bounds, { padding: 80 });
       } else {
         console.error('Directions request failed:', status);
       }
     });
+  };
+
+  // Add custom markers for pickup and destination
+  const addCustomMarkers = (origin: any, destination: any, mapInstance: any) => {
+    // Origin marker (current location)
+    new window.google.maps.Marker({
+      position: origin,
+      map: mapInstance,
+      icon: {
+        url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+          <svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="18" cy="18" r="16" fill="#10b981" stroke="white" stroke-width="3"/>
+            <circle cx="18" cy="18" r="6" fill="white"/>
+            <text x="18" y="23" text-anchor="middle" fill="#10b981" font-size="8" font-weight="bold">START</text>
+          </svg>
+        `),
+        scaledSize: new window.google.maps.Size(36, 36),
+        anchor: new window.google.maps.Point(18, 18)
+      },
+      title: 'Your Location'
+    });
+
+    // Destination marker
+    new window.google.maps.Marker({
+      position: destination,
+      map: mapInstance,
+      icon: {
+        url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+          <svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="18" cy="18" r="16" fill="#ef4444" stroke="white" stroke-width="3"/>
+            <circle cx="18" cy="18" r="6" fill="white"/>
+            <text x="18" y="23" text-anchor="middle" fill="#ef4444" font-size="8" font-weight="bold">END</text>
+          </svg>
+        `),
+        scaledSize: new window.google.maps.Size(36, 36),
+        anchor: new window.google.maps.Point(18, 18)
+      },
+      title: 'Destination'
+    });
+  };
+
+  // Get appropriate turn icon based on instruction
+  const getTurnIcon = (instruction: string): string => {
+    const lowerInstruction = instruction.toLowerCase();
+    if (lowerInstruction.includes('left')) return '↰';
+    if (lowerInstruction.includes('right')) return '↱';
+    if (lowerInstruction.includes('straight') || lowerInstruction.includes('continue')) return '↑';
+    if (lowerInstruction.includes('u-turn')) return '↺';
+    if (lowerInstruction.includes('merge')) return '⤴';
+    if (lowerInstruction.includes('exit') || lowerInstruction.includes('ramp')) return '↗';
+    return '→';
   };
 
   // Clear navigation
@@ -323,6 +376,10 @@ const DriverApp: React.FC = () => {
     setRouteDistance('');
     setRouteDuration('');
     setNextTurn('');
+    setCurrentStepIndex(0);
+    setRouteSteps([]);
+    setDistanceToNextTurn('');
+    setTurnIcon('');
     
     // Recenter on driver location
     if (currentLocation && map) {
@@ -509,8 +566,87 @@ const DriverApp: React.FC = () => {
         </div>
       </div>
 
-      {/* Trip Destination Banner - Only shows when trip is active */}
-      {currentTrip && (
+      {/* Interactive Turn-by-Turn Guidance Banner */}
+      {currentTrip && isNavigating && (
+        <div style={{
+          background: 'linear-gradient(135deg, #1e40af 0%, #1d4ed8 100%)',
+          color: 'white',
+          padding: '16px',
+          zIndex: 1000,
+          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
+            <div style={{
+              fontSize: '28px',
+              width: '40px',
+              height: '40px',
+              background: 'rgba(255, 255, 255, 0.2)',
+              borderRadius: '50%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontWeight: 'bold'
+            }}>
+              {turnIcon}
+            </div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: '12px', opacity: 0.9, marginBottom: '2px' }}>
+                {distanceToNextTurn} ahead
+              </div>
+              <div style={{ fontSize: '16px', fontWeight: '700', lineHeight: '1.2' }}>
+                {nextTurn}
+              </div>
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ fontSize: '20px', fontWeight: '800' }}>
+                {routeDuration}
+              </div>
+              <div style={{ fontSize: '11px', opacity: 0.8 }}>
+                {routeDistance}
+              </div>
+            </div>
+          </div>
+          
+          {/* Progress bar */}
+          <div style={{
+            width: '100%',
+            height: '4px',
+            backgroundColor: 'rgba(255, 255, 255, 0.3)',
+            borderRadius: '2px',
+            overflow: 'hidden'
+          }}>
+            <div style={{
+              width: `${Math.min(100, (currentStepIndex / Math.max(1, routeSteps.length)) * 100)}%`,
+              height: '100%',
+              backgroundColor: '#10b981',
+              borderRadius: '2px',
+              transition: 'width 0.5s ease'
+            }} />
+          </div>
+          
+          {/* Current trip info */}
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginTop: '8px',
+            fontSize: '12px',
+            opacity: 0.9
+          }}>
+            <div>
+              {currentTrip.status === 'accepted' ? '📍 Going to pickup' : 
+               currentTrip.status === 'pickup' ? '🚗 Picking up rider' : 
+               '🎯 Going to destination'}
+            </div>
+            <div style={{ fontWeight: '600' }}>
+              {formatCurrency(currentTrip.fare)}
+            </div>
+          </div>
+        </div>
+      )}
+      
+      {/* Simple Trip Banner when not navigating */}
+      {currentTrip && !isNavigating && (
         <div style={{
           background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
           color: 'white',
@@ -660,8 +796,8 @@ const DriverApp: React.FC = () => {
           </div>
         )}
         
-        {/* Navigation Overlay */}
-        {isNavigating && (
+        {/* Compact Navigation Status (when not in current trip) */}
+        {isNavigating && !currentTrip && (
           <div style={{
             position: 'absolute',
             top: '16px',
@@ -670,88 +806,67 @@ const DriverApp: React.FC = () => {
             background: 'rgba(255, 255, 255, 0.95)',
             backdropFilter: 'blur(10px)',
             borderRadius: '12px',
-            padding: '16px',
+            padding: '12px 16px',
             boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
-            zIndex: 1000
+            zIndex: 1000,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center'
           }}>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'flex-start',
-              marginBottom: '12px'
-            }}>
-              <div style={{ flex: 1 }}>
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  marginBottom: '8px'
-                }}>
-                  <Navigation size={18} color="#3b82f6" />
-                  <span style={{ 
-                    fontSize: '15px', 
-                    fontWeight: '700',
-                    color: '#1f2937'
-                  }}>
-                    Navigation Active
-                  </span>
-                </div>
-                <div style={{
-                  display: 'flex',
-                  gap: '16px',
-                  fontSize: '13px'
-                }}>
-                  <div>
-                    <span style={{ color: '#6b7280' }}>Distance: </span>
-                    <span style={{ fontWeight: '600', color: '#1f2937' }}>{routeDistance}</span>
-                  </div>
-                  <div>
-                    <span style={{ color: '#6b7280' }}>ETA: </span>
-                    <span style={{ fontWeight: '600', color: '#1f2937' }}>{routeDuration}</span>
-                  </div>
-                </div>
-              </div>
-              <button
-                onClick={clearNavigation}
-                style={{
-                  background: '#ef4444',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '6px',
-                  padding: '6px 12px',
-                  fontSize: '12px',
-                  fontWeight: '600',
-                  cursor: 'pointer'
-                }}
-              >
-                End Nav
-              </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Navigation size={16} color="#3b82f6" />
+              <span style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
+                {routeDuration} • {routeDistance}
+              </span>
             </div>
-            
-            {nextTurn && (
-              <div style={{
-                background: '#f0f9ff',
-                borderRadius: '8px',
-                padding: '10px',
-                border: '2px solid #3b82f6'
-              }}>
-                <div style={{
-                  fontSize: '13px',
-                  color: '#1d4ed8',
-                  fontWeight: '600',
-                  marginBottom: '4px'
-                }}>
-                  Next Turn:
+            <button
+              onClick={clearNavigation}
+              style={{
+                background: '#ef4444',
+                color: 'white',
+                border: 'none',
+                borderRadius: '6px',
+                padding: '4px 8px',
+                fontSize: '11px',
+                fontWeight: '600',
+                cursor: 'pointer'
+              }}
+            >
+              End
+            </button>
+          </div>
+        )}
+
+        {/* Next Turn Preview (floating card when navigating) */}
+        {isNavigating && currentTrip && routeSteps.length > currentStepIndex + 1 && (
+          <div style={{
+            position: 'absolute',
+            bottom: '100px',
+            right: '16px',
+            background: 'rgba(0, 0, 0, 0.8)',
+            color: 'white',
+            borderRadius: '12px',
+            padding: '12px',
+            minWidth: '150px',
+            zIndex: 1000,
+            backdropFilter: 'blur(10px)'
+          }}>
+            <div style={{ fontSize: '11px', opacity: 0.8, marginBottom: '4px' }}>
+              NEXT
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '20px' }}>
+                {getTurnIcon(routeSteps[currentStepIndex + 1]?.instructions || '')}
+              </span>
+              <div>
+                <div style={{ fontSize: '12px', fontWeight: '600' }}>
+                  {routeSteps[currentStepIndex + 1]?.distance?.text}
                 </div>
-                <div style={{
-                  fontSize: '12px',
-                  color: '#374151',
-                  lineHeight: '1.4'
-                }}>
-                  {nextTurn}
+                <div style={{ fontSize: '10px', opacity: 0.9 }}>
+                  {routeSteps[currentStepIndex + 1]?.instructions?.replace(/<[^>]*>/g, '').substring(0, 30)}...
                 </div>
               </div>
-            )}
+            </div>
           </div>
         )}
 
