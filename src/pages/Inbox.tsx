@@ -9,7 +9,8 @@ import {
   DollarSign,
   Car,
   Mail,
-  MessageSquare
+  MessageSquare,
+  Trash2
 } from 'lucide-react';
 
 interface InboxItem {
@@ -231,7 +232,7 @@ const Inbox: React.FC = () => {
             textAlign: 'center',
             color: '#64748b'
           }}>
-            <Bell size={48} color="#e2e8f0" style={{ marginBottom: '16px' }} />
+            <MessageSquare size={48} style={{ margin: '0 auto 16px', opacity: 0.3 }} />
             <div style={{ fontSize: '18px', marginBottom: '8px' }}>No messages</div>
             <div style={{ fontSize: '14px' }}>Your inbox is empty</div>
           </div>
