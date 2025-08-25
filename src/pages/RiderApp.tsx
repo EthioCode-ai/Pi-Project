@@ -104,10 +104,10 @@ export default function RiderApp() {
   const [messages, setMessages] = useState<any[]>([]);
 
   const rideOptions: RideOption[] = [
-    { id: 'economy', name: 'Economy', description: 'Affordable rides', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0 },
-    { id: 'standard', name: 'Standard', description: 'Reliable everyday rides', icon: '🚙', price: 18.75, eta: 5, multiplier: 1.2 },
-    { id: 'premium', name: 'Premium', description: 'High-end vehicles', icon: '🚘', price: 28.90, eta: 7, multiplier: 1.8 },
-    { id: 'xl', name: 'XL', description: 'Extra space for groups', icon: '🚐', price: 24.60, eta: 10, multiplier: 1.5 }
+    { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0 },
+    { id: 'standard', name: 'Standard', description: 'Mid-size sedans • Comfortable', icon: '🚙', price: 18.75, eta: 5, multiplier: 1.2 },
+    { id: 'xl', name: 'XL', description: 'SUVs & minivans • Up to 6 passengers', icon: '🚐', price: 24.60, eta: 10, multiplier: 1.5 },
+    { id: 'premium', name: 'Premium', description: 'Luxury vehicles • Premium experience', icon: '🏎️', price: 28.90, eta: 7, multiplier: 1.8 }
   ];
 
   useEffect(() => {
@@ -477,7 +477,7 @@ export default function RiderApp() {
 
     drivers.forEach((driver) => {
       // Create realistic car icon that faces the correct direction (Uber-style)
-      const createCarIcon = (color: string, heading: number) => {
+      const createCarIcon = (color: string, heading: number, vehicleType: string = 'standard') => {
         const colorMap: { [key: string]: string } = {
           'Blue': '#2563eb',
           'Red': '#dc2626',
@@ -490,6 +490,79 @@ export default function RiderApp() {
         const strokeColor = '#1f2937';
         const lightColor = color === 'Black' ? '#ffffff' : '#fffbeb';
         
+        // Different car shapes based on vehicle type
+        let carSVG = '';
+        
+        if (vehicleType === 'economy') {
+          // Compact car - smaller, more rounded
+          carSVG = `
+            <!-- Compact car body -->
+            <rect x="8" y="13" width="16" height="6" rx="3" fill="${fillColor}" stroke="${strokeColor}" stroke-width="0.8"/>
+            <rect x="9" y="10" width="14" height="5" rx="2.5" fill="${fillColor}" stroke="${strokeColor}" stroke-width="0.8"/>
+            <!-- Compact windshield -->
+            <rect x="10" y="11" width="12" height="3" rx="1.5" fill="rgba(173,216,230,0.8)" stroke="${strokeColor}" stroke-width="0.5"/>
+            <!-- Compact wheels -->
+            <circle cx="11" cy="20" r="2" fill="#374151" stroke="${strokeColor}" stroke-width="0.6"/>
+            <circle cx="11" cy="20" r="1.2" fill="#6b7280"/>
+            <circle cx="21" cy="20" r="2" fill="#374151" stroke="${strokeColor}" stroke-width="0.6"/>
+            <circle cx="21" cy="20" r="1.2" fill="#6b7280"/>
+          `;
+        } else if (vehicleType === 'xl') {
+          // SUV/Minivan - taller, more boxy
+          carSVG = `
+            <!-- SUV body -->
+            <rect x="6" y="11" width="20" height="9" rx="2" fill="${fillColor}" stroke="${strokeColor}" stroke-width="0.8"/>
+            <rect x="7" y="7" width="18" height="7" rx="2" fill="${fillColor}" stroke="${strokeColor}" stroke-width="0.8"/>
+            <!-- SUV windshield -->
+            <rect x="8" y="8" width="16" height="5" rx="2" fill="rgba(173,216,230,0.8)" stroke="${strokeColor}" stroke-width="0.5"/>
+            <!-- SUV wheels - larger -->
+            <circle cx="10" cy="22" r="3" fill="#374151" stroke="${strokeColor}" stroke-width="0.8"/>
+            <circle cx="10" cy="22" r="2" fill="#6b7280"/>
+            <circle cx="22" cy="22" r="3" fill="#374151" stroke="${strokeColor}" stroke-width="0.8"/>
+            <circle cx="22" cy="22" r="2" fill="#6b7280"/>
+            <!-- Roof rails -->
+            <rect x="7.5" y="7.5" width="17" height="0.5" rx="0.25" fill="${strokeColor}"/>
+          `;
+        } else if (vehicleType === 'premium') {
+          // Luxury sedan - sleek, low profile
+          carSVG = `
+            <!-- Luxury car body -->
+            <rect x="5" y="13" width="22" height="7" rx="3" fill="${fillColor}" stroke="${strokeColor}" stroke-width="0.8"/>
+            <rect x="7" y="9" width="18" height="6" rx="3" fill="${fillColor}" stroke="${strokeColor}" stroke-width="0.8"/>
+            <!-- Premium windshield -->
+            <rect x="8" y="10" width="16" height="4" rx="2" fill="rgba(173,216,230,0.8)" stroke="${strokeColor}" stroke-width="0.5"/>
+            <!-- Premium wheels - stylish -->
+            <circle cx="9" cy="21" r="2.5" fill="#374151" stroke="${strokeColor}" stroke-width="0.8"/>
+            <circle cx="9" cy="21" r="1.5" fill="#6b7280"/>
+            <circle cx="23" cy="21" r="2.5" fill="#374151" stroke="${strokeColor}" stroke-width="0.8"/>
+            <circle cx="23" cy="21" r="1.5" fill="#6b7280"/>
+            <!-- Premium grille -->
+            <rect x="4.5" y="14.5" width="1" height="3" rx="0.5" fill="${lightColor}" stroke="${strokeColor}" stroke-width="0.3"/>
+            <!-- Chrome accents -->
+            <rect x="7" y="12" width="18" height="0.5" rx="0.25" fill="#e5e7eb"/>
+          `;
+        } else {
+          // Standard sedan
+          carSVG = `
+            <!-- Standard car body -->
+            <rect x="6" y="12" width="20" height="8" rx="2" fill="${fillColor}" stroke="${strokeColor}" stroke-width="0.8"/>
+            <rect x="8" y="8" width="16" height="6" rx="3" fill="${fillColor}" stroke="${strokeColor}" stroke-width="0.8"/>
+            <!-- Standard windshield -->
+            <rect x="9" y="9" width="14" height="4" rx="2" fill="rgba(173,216,230,0.8)" stroke="${strokeColor}" stroke-width="0.5"/>
+            <!-- Standard wheels -->
+            <circle cx="10" cy="21" r="2.5" fill="#374151" stroke="${strokeColor}" stroke-width="0.8"/>
+            <circle cx="10" cy="21" r="1.5" fill="#6b7280"/>
+            <circle cx="22" cy="21" r="2.5" fill="#374151" stroke="${strokeColor}" stroke-width="0.8"/>
+            <circle cx="22" cy="21" r="1.5" fill="#6b7280"/>
+            <!-- Side windows -->
+            <rect x="10" y="9.5" width="4" height="3" rx="1" fill="rgba(173,216,230,0.6)" stroke="${strokeColor}" stroke-width="0.3"/>
+            <rect x="18" y="9.5" width="4" height="3" rx="1" fill="rgba(173,216,230,0.6)" stroke="${strokeColor}" stroke-width="0.3"/>
+            <!-- Door handles -->
+            <circle cx="8.5" cy="16" r="0.4" fill="${strokeColor}"/>
+            <circle cx="23.5" cy="16" r="0.4" fill="${strokeColor}"/>
+          `;
+        }
+        
         return {
           url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
             <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
@@ -497,14 +570,7 @@ export default function RiderApp() {
                 <!-- Car shadow -->
                 <ellipse cx="16.5" cy="24.5" rx="12" ry="3" fill="rgba(0,0,0,0.2)"/>
                 
-                <!-- Main car body -->
-                <rect x="6" y="12" width="20" height="8" rx="2" fill="${fillColor}" stroke="${strokeColor}" stroke-width="0.8"/>
-                
-                <!-- Car roof/cabin -->
-                <rect x="8" y="8" width="16" height="6" rx="3" fill="${fillColor}" stroke="${strokeColor}" stroke-width="0.8"/>
-                
-                <!-- Windshield -->
-                <rect x="9" y="9" width="14" height="4" rx="2" fill="rgba(173,216,230,0.8)" stroke="${strokeColor}" stroke-width="0.5"/>
+                ${carSVG}
                 
                 <!-- Front bumper -->
                 <rect x="5" y="14" width="2" height="4" rx="1" fill="${fillColor}" stroke="${strokeColor}" stroke-width="0.8"/>
@@ -519,20 +585,6 @@ export default function RiderApp() {
                 <!-- Taillights -->
                 <circle cx="27" cy="15" r="1" fill="#ef4444" stroke="${strokeColor}" stroke-width="0.5"/>
                 <circle cx="27" cy="17" r="1" fill="#ef4444" stroke="${strokeColor}" stroke-width="0.5"/>
-                
-                <!-- Wheels -->
-                <circle cx="10" cy="21" r="2.5" fill="#374151" stroke="${strokeColor}" stroke-width="0.8"/>
-                <circle cx="10" cy="21" r="1.5" fill="#6b7280"/>
-                <circle cx="22" cy="21" r="2.5" fill="#374151" stroke="${strokeColor}" stroke-width="0.8"/>
-                <circle cx="22" cy="21" r="1.5" fill="#6b7280"/>
-                
-                <!-- Side windows -->
-                <rect x="10" y="9.5" width="4" height="3" rx="1" fill="rgba(173,216,230,0.6)" stroke="${strokeColor}" stroke-width="0.3"/>
-                <rect x="18" y="9.5" width="4" height="3" rx="1" fill="rgba(173,216,230,0.6)" stroke="${strokeColor}" stroke-width="0.3"/>
-                
-                <!-- Door handles -->
-                <circle cx="8.5" cy="16" r="0.4" fill="${strokeColor}"/>
-                <circle cx="23.5" cy="16" r="0.4" fill="${strokeColor}"/>
                 
                 <!-- Movement direction indicator -->
                 <polygon points="14,4 18,7 14,7" fill="#10b981" stroke="white" stroke-width="0.5"/>
@@ -553,7 +605,7 @@ export default function RiderApp() {
         position: { lat: driver.lat, lng: driver.lng },
         map: mapInstance,
         title: `${driver.name} - ${driver.eta} away`,
-        icon: createCarIcon(driver.color, driver.heading)
+        icon: createCarIcon(driver.color, driver.heading, 'standard')
       });
 
       const infoWindow = new window.google.maps.InfoWindow({
@@ -648,7 +700,7 @@ export default function RiderApp() {
           driverMarker.setPosition(newPosition);
           
           // Update marker icon with new heading and realistic car appearance
-          driverMarker.setIcon(createCarIcon(driver.color, driver.heading));
+          driverMarker.setIcon(createCarIcon(driver.color, driver.heading, 'standard'));
           
           // Update info window content if it's open
           if (openInfoWindow === infoWindow) {
