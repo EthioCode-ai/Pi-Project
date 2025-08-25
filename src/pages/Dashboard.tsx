@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { 
   Users, 
   Car, 
@@ -6,12 +6,49 @@ import {
   TrendingUp,
   MapPin,
   Clock,
-  Star
+  Star,
+  Navigation,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import QRCodeGenerator from '../components/QRCodeGenerator';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
+declare global {
+  interface Window {
+    google: any;
+    initDashboardMap: () => void;
+  }
+}
+
 const Dashboard: React.FC = () => {
+  const mapRef = useRef<HTMLDivElement>(null);
+  const [map, setMap] = useState<any>(null);
+  const [isMapLoaded, setIsMapLoaded] = useState(false);
+  const [showDrivers, setShowDrivers] = useState(true);
+  const [showRiders, setShowRiders] = useState(true);
+  const [showHeatmap, setShowHeatmap] = useState(false);
+  const [activeRides, setActiveRides] = useState<any[]>([]);
+  const [driverMarkers, setDriverMarkers] = useState<any[]>([]);
+  const [riderMarkers, setRiderMarkers] = useState<any[]>([]);
+
+  // Mock real-time data - in real app this would come from WebSocket/API
+  const mockDrivers = [
+    { id: 'D001', name: 'Alex R.', lat: 40.7589, lng: -73.9851, status: 'available', heading: 45, rating: 4.8 },
+    { id: 'D002', name: 'Sarah M.', lat: 40.7505, lng: -73.9934, status: 'busy', heading: 180, rating: 4.9 },
+    { id: 'D003', name: 'Mike T.', lat: 40.7614, lng: -73.9776, status: 'available', heading: 270, rating: 4.7 },
+    { id: 'D004', name: 'Lisa K.', lat: 40.7480, lng: -73.9857, status: 'offline', heading: 90, rating: 4.6 },
+    { id: 'D005', name: 'John D.', lat: 40.7635, lng: -73.9782, status: 'busy', heading: 135, rating: 4.8 },
+    { id: 'D006', name: 'Emma W.', lat: 40.7549, lng: -73.9840, status: 'available', heading: 225, rating: 4.9 },
+  ];
+
+  const mockRiders = [
+    { id: 'R001', name: 'Alice B.', lat: 40.7558, lng: -73.9862, status: 'waiting', destination: 'Central Park' },
+    { id: 'R002', name: 'Bob C.', lat: 40.7527, lng: -73.9772, status: 'matched', destination: 'JFK Airport' },
+    { id: 'R003', name: 'Carol D.', lat: 40.7590, lng: -73.9845, status: 'riding', destination: 'Brooklyn Bridge' },
+    { id: 'R004', name: 'David E.', lat: 40.7612, lng: -73.9776, status: 'waiting', destination: 'Times Square' },
+  ];
+
   // Mock data - in real app this would come from API
   const stats = [
     {
@@ -65,8 +102,373 @@ const Dashboard: React.FC = () => {
     { id: 4, user: 'System', action: 'surge pricing activated in Downtown', time: '12 min ago', avatar: 'S' },
   ];
 
+  // Initialize Google Maps
+  useEffect(() => {
+    initializeGoogleMaps();
+  }, []);
+
+  // Update markers when visibility toggles change
+  useEffect(() => {
+    if (map && isMapLoaded) {
+      updateMarkers();
+    }
+  }, [showDrivers, showRiders, map, isMapLoaded]);
+
+  const initializeGoogleMaps = () => {
+    if (window.google && window.google.maps) {
+      initializeMap();
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = `https://maps.googleapis.com/maps/api/js?key=AIzaSyCYJnVS_4EdeLrxACl4W5eTOCQiwgYTk28&libraries=places,geometry,visualization&callback=initDashboardMap`;
+    script.async = true;
+    script.defer = true;
+
+    window.initDashboardMap = () => {
+      console.log('Google Maps API loaded for dashboard');
+      initializeMap();
+    };
+
+    script.onerror = () => {
+      console.error('Failed to load Google Maps API');
+      setIsMapLoaded(false);
+    };
+
+    document.head.appendChild(script);
+  };
+
+  const initializeMap = () => {
+    if (!mapRef.current || !window.google || !window.google.maps) {
+      console.error('Map container or Google Maps API not available');
+      return;
+    }
+
+    try {
+      const mapInstance = new window.google.maps.Map(mapRef.current, {
+        center: { lat: 40.7580, lng: -73.9855 }, // Manhattan center
+        zoom: 13,
+        mapTypeId: 'roadmap',
+        styles: [
+          {
+            "featureType": "poi",
+            "elementType": "labels",
+            "stylers": [{ "visibility": "off" }]
+          },
+          {
+            "featureType": "transit",
+            "elementType": "labels",
+            "stylers": [{ "visibility": "off" }]
+          }
+        ],
+        disableDefaultUI: true,
+        zoomControl: true,
+        mapTypeControl: true,
+        streetViewControl: false,
+        fullscreenControl: true,
+        gestureHandling: 'cooperative',
+      });
+
+      setMap(mapInstance);
+      setIsMapLoaded(true);
+      console.log('Dashboard map initialized');
+
+      // Add initial markers
+      updateMarkers(mapInstance);
+
+    } catch (error) {
+      console.error('Error initializing dashboard map:', error);
+      setIsMapLoaded(false);
+    }
+  };
+
+  const updateMarkers = (mapInstance?: any) => {
+    const currentMap = mapInstance || map;
+    if (!currentMap || !window.google) return;
+
+    // Clear existing markers
+    driverMarkers.forEach(marker => marker.setMap(null));
+    riderMarkers.forEach(marker => marker.setMap(null));
+
+    const newDriverMarkers: any[] = [];
+    const newRiderMarkers: any[] = [];
+
+    // Add driver markers
+    if (showDrivers) {
+      mockDrivers.forEach(driver => {
+        const color = driver.status === 'available' ? '#10b981' : 
+                     driver.status === 'busy' ? '#f59e0b' : '#6b7280';
+        
+        const icon = {
+          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+            <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+              <g transform="rotate(${driver.heading} 16 16)">
+                <circle cx="16" cy="16" r="14" fill="${color}" stroke="white" stroke-width="2"/>
+                <polygon points="16,8 20,20 16,16 12,20" fill="white"/>
+              </g>
+            </svg>
+          `),
+          scaledSize: new window.google.maps.Size(32, 32),
+          anchor: new window.google.maps.Point(16, 16)
+        };
+
+        const marker = new window.google.maps.Marker({
+          position: { lat: driver.lat, lng: driver.lng },
+          map: currentMap,
+          icon: icon,
+          title: `Driver: ${driver.name}`
+        });
+
+        const infoWindow = new window.google.maps.InfoWindow({
+          content: `
+            <div style="padding: 8px; font-family: Arial, sans-serif;">
+              <div style="font-weight: bold; color: #1f2937;">🚗 ${driver.name}</div>
+              <div style="font-size: 12px; color: #6b7280; margin: 4px 0;">ID: ${driver.id}</div>
+              <div style="font-size: 12px; margin: 2px 0;">
+                <span style="color: ${color}; font-weight: bold;">●</span> ${driver.status.toUpperCase()}
+              </div>
+              <div style="font-size: 12px; margin: 2px 0;">
+                ⭐ ${driver.rating} rating
+              </div>
+            </div>
+          `
+        });
+
+        marker.addListener('click', () => {
+          infoWindow.open(currentMap, marker);
+        });
+
+        newDriverMarkers.push(marker);
+      });
+    }
+
+    // Add rider markers
+    if (showRiders) {
+      mockRiders.forEach(rider => {
+        const color = rider.status === 'waiting' ? '#ef4444' : 
+                     rider.status === 'matched' ? '#f59e0b' : '#3b82f6';
+        
+        const icon = {
+          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+            <svg width="24" height="30" viewBox="0 0 24 30" xmlns="http://www.w3.org/2000/svg">
+              <path d="M12 0C5.372 0 0 5.372 0 12c0 12 12 18 12 18s12-6 12-18C24 5.372 18.628 0 12 0z" fill="${color}"/>
+              <circle cx="12" cy="12" r="6" fill="white"/>
+              <text x="12" y="16" text-anchor="middle" fill="${color}" font-size="8" font-weight="bold">👤</text>
+            </svg>
+          `),
+          scaledSize: new window.google.maps.Size(24, 30),
+          anchor: new window.google.maps.Point(12, 30)
+        };
+
+        const marker = new window.google.maps.Marker({
+          position: { lat: rider.lat, lng: rider.lng },
+          map: currentMap,
+          icon: icon,
+          title: `Rider: ${rider.name}`
+        });
+
+        const infoWindow = new window.google.maps.InfoWindow({
+          content: `
+            <div style="padding: 8px; font-family: Arial, sans-serif;">
+              <div style="font-weight: bold; color: #1f2937;">👤 ${rider.name}</div>
+              <div style="font-size: 12px; color: #6b7280; margin: 4px 0;">ID: ${rider.id}</div>
+              <div style="font-size: 12px; margin: 2px 0;">
+                <span style="color: ${color}; font-weight: bold;">●</span> ${rider.status.toUpperCase()}
+              </div>
+              <div style="font-size: 12px; margin: 2px 0;">
+                📍 To: ${rider.destination}
+              </div>
+            </div>
+          `
+        });
+
+        marker.addListener('click', () => {
+          infoWindow.open(currentMap, marker);
+        });
+
+        newRiderMarkers.push(marker);
+      });
+    }
+
+    setDriverMarkers(newDriverMarkers);
+    setRiderMarkers(newRiderMarkers);
+  };
+
   return (
     <div>
+      {/* Interactive Map Section */}
+      <div style={{ 
+        backgroundColor: 'white', 
+        borderRadius: '16px', 
+        padding: '20px', 
+        marginBottom: '24px',
+        boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
+        border: '1px solid #e2e8f0'
+      }}>
+        <div style={{ 
+          display: 'flex', 
+          justifyContent: 'space-between', 
+          alignItems: 'center', 
+          marginBottom: '16px' 
+        }}>
+          <div>
+            <h2 style={{ 
+              fontSize: '20px', 
+              fontWeight: '700', 
+              color: '#1e293b', 
+              margin: '0 0 4px 0' 
+            }}>
+              Live Activity Map
+            </h2>
+            <p style={{ 
+              fontSize: '14px', 
+              color: '#64748b', 
+              margin: 0 
+            }}>
+              Real-time overview of riders and drivers in the trade area
+            </p>
+          </div>
+          
+          {/* Map Controls */}
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <button
+              onClick={() => setShowDrivers(!showDrivers)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '8px 12px',
+                backgroundColor: showDrivers ? '#10b981' : '#f1f5f9',
+                color: showDrivers ? 'white' : '#64748b',
+                border: `2px solid ${showDrivers ? '#10b981' : '#e2e8f0'}`,
+                borderRadius: '8px',
+                fontSize: '12px',
+                fontWeight: '600',
+                cursor: 'pointer',
+                transition: 'all 0.2s'
+              }}
+            >
+              {showDrivers ? <Eye size={14} /> : <EyeOff size={14} />}
+              Drivers ({mockDrivers.filter(d => d.status !== 'offline').length})
+            </button>
+            
+            <button
+              onClick={() => setShowRiders(!showRiders)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '8px 12px',
+                backgroundColor: showRiders ? '#3b82f6' : '#f1f5f9',
+                color: showRiders ? 'white' : '#64748b',
+                border: `2px solid ${showRiders ? '#3b82f6' : '#e2e8f0'}`,
+                borderRadius: '8px',
+                fontSize: '12px',
+                fontWeight: '600',
+                cursor: 'pointer',
+                transition: 'all 0.2s'
+              }}
+            >
+              {showRiders ? <Eye size={14} /> : <EyeOff size={14} />}
+              Riders ({mockRiders.length})
+            </button>
+          </div>
+        </div>
+
+        {/* Map Container */}
+        <div style={{ 
+          height: '400px', 
+          position: 'relative', 
+          backgroundColor: '#f8fafc', 
+          borderRadius: '12px', 
+          border: '2px solid #e2e8f0',
+          overflow: 'hidden'
+        }}>
+          <div ref={mapRef} style={{ width: '100%', height: '100%' }} />
+          
+          {!isMapLoaded && (
+            <div style={{ 
+              position: 'absolute', 
+              top: 0, 
+              left: 0, 
+              right: 0, 
+              bottom: 0, 
+              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', 
+              display: 'flex', 
+              alignItems: 'center', 
+              justifyContent: 'center', 
+              color: 'white', 
+              textAlign: 'center', 
+              padding: '20px' 
+            }}>
+              <div>
+                <div style={{ fontSize: '48px', marginBottom: '16px' }}>🗺️</div>
+                <div style={{ fontSize: '18px', fontWeight: '600', marginBottom: '8px' }}>Loading Live Map...</div>
+                <div style={{ fontSize: '14px', opacity: 0.8 }}>Connecting to Google Maps</div>
+              </div>
+            </div>
+          )}
+
+          {/* Map Legend */}
+          {isMapLoaded && (
+            <div style={{ 
+              position: 'absolute', 
+              bottom: '16px', 
+              left: '16px', 
+              background: 'rgba(255,255,255,0.95)', 
+              backdropFilter: 'blur(10px)', 
+              padding: '12px', 
+              borderRadius: '8px', 
+              boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
+              fontSize: '12px'
+            }}>
+              <div style={{ fontWeight: '600', marginBottom: '8px', color: '#1e293b' }}>Legend</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <div style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#10b981' }}></div>
+                  <span>Available Drivers</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <div style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#f59e0b' }}></div>
+                  <span>Busy Drivers</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <div style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#ef4444' }}></div>
+                  <span>Waiting Riders</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <div style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#3b82f6' }}></div>
+                  <span>Active Rides</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Live Stats Overlay */}
+          {isMapLoaded && (
+            <div style={{ 
+              position: 'absolute', 
+              top: '16px', 
+              right: '16px', 
+              background: 'rgba(255,255,255,0.95)', 
+              backdropFilter: 'blur(10px)', 
+              padding: '12px', 
+              borderRadius: '8px', 
+              boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
+              fontSize: '12px'
+            }}>
+              <div style={{ fontWeight: '600', marginBottom: '8px', color: '#1e293b' }}>Live Stats</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                <div>🚗 {mockDrivers.filter(d => d.status === 'available').length} Available</div>
+                <div>🟡 {mockDrivers.filter(d => d.status === 'busy').length} Busy</div>
+                <div>👤 {mockRiders.filter(r => r.status === 'waiting').length} Waiting</div>
+                <div>🚗 {mockRiders.filter(r => r.status === 'riding').length} Active Rides</div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* Stats Grid */}
       <div className="stats-grid">
         {stats.map((stat, index) => {
