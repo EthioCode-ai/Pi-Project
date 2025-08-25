@@ -356,13 +356,6 @@ const RideManagement: React.FC = () => {
   );
 };
 
-const RideManagement: React.FC = () => {
-  return (
-    <div style={{ padding: '20px' }}>
-      <h2>Ride Management</h2>
-      <p>Monitor active rides, manage ride requests, and handle disputes.</p>
-    </div>
-  );
-};
+
 
 export default RideManagement;
