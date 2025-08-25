@@ -734,3 +734,15 @@ const RiderManagement: React.FC = () => {
 };
 
 export default RiderManagement;
+import React from 'react';
+
+const RiderManagement: React.FC = () => {
+  return (
+    <div style={{ padding: '20px' }}>
+      <h2>Rider Management</h2>
+      <p>Manage riders, view their profiles, and handle support requests.</p>
+    </div>
+  );
+};
+
+export default RiderManagement;

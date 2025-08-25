@@ -204,3 +204,15 @@ const Dispatch: React.FC = () => {
 };
 
 export default Dispatch;
+import React from 'react';
+
+const Dispatch: React.FC = () => {
+  return (
+    <div style={{ padding: '20px' }}>
+      <h2>Dispatch Center</h2>
+      <p>Real-time dispatch operations and ride coordination.</p>
+    </div>
+  );
+};
+
+export default Dispatch;

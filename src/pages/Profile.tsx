@@ -995,3 +995,15 @@ const Profile: React.FC = () => {
 };
 
 export default Profile;
+import React from 'react';
+
+const Profile: React.FC = () => {
+  return (
+    <div style={{ padding: '20px' }}>
+      <h2>Profile</h2>
+      <p>Manage your admin profile and account settings.</p>
+    </div>
+  );
+};
+
+export default Profile;

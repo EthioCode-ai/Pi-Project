@@ -658,3 +658,15 @@ const DriverManagement: React.FC = () => {
 };
 
 export default DriverManagement;
+import React from 'react';
+
+const DriverManagement: React.FC = () => {
+  return (
+    <div style={{ padding: '20px' }}>
+      <h2>Driver Management</h2>
+      <p>Manage drivers, view their status, and handle driver onboarding.</p>
+    </div>
+  );
+};
+
+export default DriverManagement;

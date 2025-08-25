@@ -163,3 +163,107 @@ const Dashboard: React.FC = () => {
 };
 
 export default Dashboard;
+import React from 'react';
+import { Car, Users, DollarSign, Clock, TrendingUp, MapPin } from 'lucide-react';
+
+const Dashboard: React.FC = () => {
+  const stats = [
+    {
+      title: 'Active Rides',
+      value: '142',
+      change: '+12% from yesterday',
+      positive: true,
+      icon: Car,
+      color: '#3b82f6'
+    },
+    {
+      title: 'Online Drivers',
+      value: '89',
+      change: '+5% from yesterday',
+      positive: true,
+      icon: Users,
+      color: '#10b981'
+    },
+    {
+      title: "Today's Revenue",
+      value: '$12,847',
+      change: '+18% from yesterday',
+      positive: true,
+      icon: DollarSign,
+      color: '#f59e0b'
+    },
+    {
+      title: 'Avg Wait Time',
+      value: '3.2 min',
+      change: '-8% from yesterday',
+      positive: true,
+      icon: Clock,
+      color: '#8b5cf6'
+    }
+  ];
+
+  return (
+    <div style={{ padding: '20px' }}>
+      <h1 style={{ fontSize: '24px', fontWeight: 'bold', marginBottom: '20px' }}>
+        Dashboard Overview
+      </h1>
+      
+      <div style={{ 
+        display: 'grid', 
+        gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', 
+        gap: '20px',
+        marginBottom: '30px'
+      }}>
+        {stats.map((stat, index) => (
+          <div key={index} style={{
+            background: 'white',
+            padding: '20px',
+            borderRadius: '8px',
+            boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
+            border: '1px solid #e5e7eb'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <div>
+                <p style={{ color: '#6b7280', fontSize: '14px', margin: '0 0 8px 0' }}>
+                  {stat.title}
+                </p>
+                <p style={{ fontSize: '24px', fontWeight: 'bold', margin: '0 0 4px 0' }}>
+                  {stat.value}
+                </p>
+                <p style={{ 
+                  fontSize: '12px', 
+                  color: stat.positive ? '#10b981' : '#ef4444',
+                  margin: 0
+                }}>
+                  {stat.change}
+                </p>
+              </div>
+              <div style={{
+                padding: '8px',
+                borderRadius: '8px',
+                backgroundColor: stat.color + '20'
+              }}>
+                <stat.icon size={20} color={stat.color} />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ 
+        background: 'white', 
+        padding: '20px', 
+        borderRadius: '8px',
+        boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
+        border: '1px solid #e5e7eb'
+      }}>
+        <h3 style={{ margin: '0 0 20px 0' }}>Recent Activity</h3>
+        <div style={{ color: '#6b7280' }}>
+          Real-time ride tracking and analytics will appear here...
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Dashboard;

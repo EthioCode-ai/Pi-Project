@@ -371,3 +371,15 @@ const Inbox: React.FC = () => {
 };
 
 export default Inbox;
+import React from 'react';
+
+const Inbox: React.FC = () => {
+  return (
+    <div style={{ padding: '20px' }}>
+      <h2>Inbox</h2>
+      <p>Messages, notifications, and communication center.</p>
+    </div>
+  );
+};
+
+export default Inbox;
