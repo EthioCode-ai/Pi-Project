@@ -77,6 +77,7 @@ interface EarningsData {
   hours: number;
   rating: number;
   lastRide: number;
+  miles: number;
 }
 
 const DriverApp: React.FC = () => {
@@ -100,7 +101,8 @@ const DriverApp: React.FC = () => {
     trips: 23,
     hours: 8.5,
     rating: 4.8,
-    lastRide: 18.75
+    lastRide: 18.75,
+    miles: 142.5
   };
 
   // Mock ride request with local Bentonville locations
@@ -623,19 +625,6 @@ const DriverApp: React.FC = () => {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <button
-            onClick={() => window.location.href = '/'}
-            style={{
-              background: 'rgba(255,255,255,0.1)',
-              border: 'none',
-              borderRadius: '6px',
-              padding: '6px',
-              color: 'white',
-              cursor: 'pointer'
-            }}
-          >
-            <MapPin size={18} />
-          </button>
-          <button
             onClick={() => setShowEarnings(true)}
             style={{
               background: 'rgba(255,255,255,0.1)',
@@ -828,34 +817,40 @@ const DriverApp: React.FC = () => {
             </div>
             <div style={{
               display: 'grid',
-              gridTemplateColumns: '1fr 1fr 1fr 1fr',
-              gap: '12px',
+              gridTemplateColumns: '1fr 1fr 1fr 1fr 1fr',
+              gap: '8px',
               padding: '12px 16px',
               textAlign: 'center'
             }}>
               <div>
-                <div style={{ fontSize: '16px', fontWeight: '700', color: '#10b981' }}>
+                <div style={{ fontSize: '14px', fontWeight: '700', color: '#10b981' }}>
                   {formatCurrency(earnings.today)}
                 </div>
-                <div style={{ fontSize: '10px', color: '#6b7280' }}>Today</div>
+                <div style={{ fontSize: '9px', color: '#6b7280' }}>Today</div>
               </div>
               <div>
-                <div style={{ fontSize: '16px', fontWeight: '700', color: '#3b82f6' }}>
+                <div style={{ fontSize: '14px', fontWeight: '700', color: '#3b82f6' }}>
                   {earnings.trips}
                 </div>
-                <div style={{ fontSize: '10px', color: '#6b7280' }}>Trips</div>
+                <div style={{ fontSize: '9px', color: '#6b7280' }}>Trips</div>
               </div>
               <div>
-                <div style={{ fontSize: '16px', fontWeight: '700', color: '#f59e0b' }}>
+                <div style={{ fontSize: '14px', fontWeight: '700', color: '#f59e0b' }}>
                   {earnings.hours}h
                 </div>
-                <div style={{ fontSize: '10px', color: '#6b7280' }}>Online</div>
+                <div style={{ fontSize: '9px', color: '#6b7280' }}>Online</div>
               </div>
               <div>
-                <div style={{ fontSize: '16px', fontWeight: '700', color: '#8b5cf6' }}>
+                <div style={{ fontSize: '14px', fontWeight: '700', color: '#ef4444' }}>
+                  {earnings.miles}
+                </div>
+                <div style={{ fontSize: '9px', color: '#6b7280' }}>Miles</div>
+              </div>
+              <div>
+                <div style={{ fontSize: '14px', fontWeight: '700', color: '#8b5cf6' }}>
                   {formatCurrency(earnings.lastRide)}
                 </div>
-                <div style={{ fontSize: '10px', color: '#6b7280' }}>Last Ride</div>
+                <div style={{ fontSize: '9px', color: '#6b7280' }}>Last Ride</div>
               </div>
             </div>
           </div>
@@ -887,7 +882,7 @@ const DriverApp: React.FC = () => {
               }}
             >
               <span style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
-                {formatCurrency(earnings.today)} • {earnings.trips} trips
+                {formatCurrency(earnings.today)} • {earnings.trips} trips • {earnings.miles} mi
               </span>
               <ChevronDown size={16} color="#6b7280" />
             </button>
