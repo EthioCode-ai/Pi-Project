@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Bell, 
-  MessageCircle, 
-  AlertCircle, 
-  CheckCircle, 
-  Clock, 
+import {
+  Bell,
+  MessageCircle,
+  AlertCircle,
+  CheckCircle,
+  Clock,
   MapPin,
   DollarSign,
   Car,
@@ -368,7 +368,5 @@ const Inbox: React.FC = () => {
     </div>
   );
 };
-
-
 
 export default Inbox;

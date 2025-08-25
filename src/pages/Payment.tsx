@@ -10,9 +10,9 @@ const Payment: React.FC = () => {
         Manage payment methods, view transaction history, and handle billing
       </p>
 
-      <div style={{ 
-        backgroundColor: 'white', 
-        borderRadius: '12px', 
+      <div style={{
+        backgroundColor: 'white',
+        borderRadius: '12px',
         padding: '24px',
         boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)'
       }}>
