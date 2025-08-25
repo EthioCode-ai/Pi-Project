@@ -21,7 +21,9 @@ import {
   Route,
   Fuel,
   Battery,
-  Shield
+  Shield,
+  ChevronUp,
+  ChevronDown
 } from 'lucide-react';
 
 declare global {
@@ -74,6 +76,7 @@ interface EarningsData {
   trips: number;
   hours: number;
   rating: number;
+  lastRide: number;
 }
 
 const DriverApp: React.FC = () => {
@@ -88,6 +91,7 @@ const DriverApp: React.FC = () => {
   const [requestTimeout, setRequestTimeout] = useState<number>(0);
   const [batteryLevel, setBatteryLevel] = useState(85);
   const [fuelLevel, setFuelLevel] = useState(75);
+  const [showStatsOverlay, setShowStatsOverlay] = useState(true);
 
   const earnings: EarningsData = {
     today: 247.50,
@@ -95,7 +99,8 @@ const DriverApp: React.FC = () => {
     month: 6420.80,
     trips: 23,
     hours: 8.5,
-    rating: 4.8
+    rating: 4.8,
+    lastRide: 18.75
   };
 
   // Mock ride request
@@ -381,6 +386,7 @@ const DriverApp: React.FC = () => {
       setRideRequest(null);
       setRequestTimeout(0);
       setDriverStatus('busy');
+      setShowStatsOverlay(false); // Hide stats when trip is active
     }
   };
 
@@ -408,6 +414,7 @@ const DriverApp: React.FC = () => {
         setTimeout(() => {
           setCurrentTrip(null);
           setDriverStatus('online');
+          setShowStatsOverlay(true); // Show stats again when trip is complete
         }, 3000);
       }
     }
@@ -424,8 +431,8 @@ const DriverApp: React.FC = () => {
 
   const getStatusText = () => {
     switch (driverStatus) {
-      case 'online': return 'Online - Looking for rides';
-      case 'busy': return 'Busy - On a trip';
+      case 'online': return 'Online';
+      case 'busy': return 'Busy';
       case 'offline': return 'Offline';
       default: return 'Offline';
     }
@@ -446,174 +453,212 @@ const DriverApp: React.FC = () => {
       backgroundColor: '#f8fafc', 
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
       position: 'relative',
-      overflow: 'hidden'
+      overflow: 'hidden',
+      display: 'flex',
+      flexDirection: 'column'
     }}>
-      {/* Header */}
+      {/* Compact Header */}
       <div style={{
         background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)',
         color: 'white',
-        padding: '16px 20px',
+        padding: '12px 16px',
         display: 'flex',
         justifyContent: 'space-between',
-        alignItems: 'center'
+        alignItems: 'center',
+        minHeight: '56px'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{
-            width: '12px',
-            height: '12px',
+            width: '10px',
+            height: '10px',
             borderRadius: '50%',
             backgroundColor: getStatusColor()
           }} />
           <div>
-            <div style={{ fontSize: '18px', fontWeight: '700' }}>RideShare Driver</div>
-            <div style={{ fontSize: '12px', opacity: 0.8 }}>{getStatusText()}</div>
+            <div style={{ fontSize: '16px', fontWeight: '700' }}>RideShare Driver</div>
+            <div style={{ fontSize: '11px', opacity: 0.8 }}>{getStatusText()}</div>
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <button
             onClick={() => setShowEarnings(true)}
             style={{
               background: 'rgba(255,255,255,0.1)',
               border: 'none',
-              borderRadius: '8px',
-              padding: '8px',
+              borderRadius: '6px',
+              padding: '6px',
               color: 'white',
               cursor: 'pointer'
             }}
           >
-            <BarChart3 size={20} />
+            <BarChart3 size={18} />
           </button>
           <button
             onClick={() => setShowSettings(true)}
             style={{
               background: 'rgba(255,255,255,0.1)',
               border: 'none',
-              borderRadius: '8px',
-              padding: '8px',
+              borderRadius: '6px',
+              padding: '6px',
               color: 'white',
               cursor: 'pointer'
             }}
           >
-            <Settings size={20} />
+            <Settings size={18} />
           </button>
         </div>
       </div>
 
-      {/* Status Toggle */}
-      <div style={{ padding: '20px' }}>
+      {/* Trip Destination Banner - Only shows when trip is active */}
+      {currentTrip && (
         <div style={{
-          background: 'white',
-          borderRadius: '16px',
-          padding: '20px',
-          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-          marginBottom: '20px'
+          background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
+          color: 'white',
+          padding: '12px 16px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          zIndex: 1000
         }}>
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '16px'
-          }}>
-            <div>
-              <div style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937' }}>
-                Driver Status
-              </div>
-              <div style={{ fontSize: '14px', color: '#6b7280' }}>
-                Tap to go {driverStatus === 'offline' ? 'online' : 'offline'}
-              </div>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: '12px', opacity: 0.9 }}>
+              {currentTrip.status === 'accepted' ? 'Going to pickup' : 
+               currentTrip.status === 'pickup' ? 'Picking up rider' : 
+               'Going to destination'}
             </div>
-            <button
-              onClick={toggleDriverStatus}
-              disabled={driverStatus === 'busy'}
-              style={{
-                width: '80px',
-                height: '80px',
-                borderRadius: '50%',
-                border: 'none',
-                background: driverStatus === 'offline' 
-                  ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
-                  : 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
-                color: 'white',
-                fontSize: '32px',
-                cursor: driverStatus === 'busy' ? 'not-allowed' : 'pointer',
-                opacity: driverStatus === 'busy' ? 0.6 : 1,
-                transition: 'all 0.3s ease'
-              }}
-            >
-              <Power size={32} />
-            </button>
+            <div style={{ fontSize: '14px', fontWeight: '600' }}>
+              {currentTrip.status === 'accepted' || currentTrip.status === 'pickup' 
+                ? currentTrip.pickup 
+                : currentTrip.destination}
+            </div>
           </div>
-          
-          {/* Vehicle Status */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: '12px',
-            padding: '16px',
-            backgroundColor: '#f8fafc',
-            borderRadius: '12px'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Battery size={16} color={batteryLevel > 20 ? '#10b981' : '#ef4444'} />
-              <span style={{ fontSize: '14px' }}>{batteryLevel}%</span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Fuel size={16} color={fuelLevel > 25 ? '#10b981' : '#f59e0b'} />
-              <span style={{ fontSize: '14px' }}>{fuelLevel}%</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ fontSize: '16px', fontWeight: '700' }}>
+                {formatCurrency(currentTrip.fare)}
+              </div>
+              <div style={{ fontSize: '10px', opacity: 0.8 }}>Fare</div>
             </div>
           </div>
         </div>
+      )}
 
-        {/* Today's Earnings Summary */}
-        <div style={{
-          background: 'white',
-          borderRadius: '16px',
-          padding: '20px',
-          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-          marginBottom: '20px'
-        }}>
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr 1fr',
-            gap: '16px',
-            textAlign: 'center'
-          }}>
-            <div>
-              <div style={{ fontSize: '24px', fontWeight: '700', color: '#10b981' }}>
-                {formatCurrency(earnings.today)}
-              </div>
-              <div style={{ fontSize: '12px', color: '#6b7280' }}>Today</div>
-            </div>
-            <div>
-              <div style={{ fontSize: '24px', fontWeight: '700', color: '#3b82f6' }}>
-                {earnings.trips}
-              </div>
-              <div style={{ fontSize: '12px', color: '#6b7280' }}>Trips</div>
-            </div>
-            <div>
-              <div style={{ fontSize: '24px', fontWeight: '700', color: '#f59e0b' }}>
-                {earnings.hours}h
-              </div>
-              <div style={{ fontSize: '12px', color: '#6b7280' }}>Online</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Map */}
+      {/* Map Container - takes remaining space */}
       <div style={{ 
-        flex: 1, 
+        flex: 1,
         position: 'relative',
-        height: 'calc(100vh - 320px)'
+        minHeight: 0 // Important for flex child
       }}>
         <div
           ref={mapRef}
           style={{
             width: '100%',
-            height: '100%',
-            borderRadius: '16px 16px 0 0'
+            height: '100%'
           }}
         />
+
+        {/* Stats Overlay - Collapsible, positioned over map */}
+        {showStatsOverlay && !currentTrip && (
+          <div style={{
+            position: 'absolute',
+            top: '16px',
+            left: '16px',
+            right: '16px',
+            background: 'rgba(255, 255, 255, 0.95)',
+            backdropFilter: 'blur(10px)',
+            borderRadius: '12px',
+            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+            zIndex: 1000
+          }}>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '12px 16px',
+              borderBottom: '1px solid #e5e7eb'
+            }}>
+              <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
+                Today's Performance
+              </div>
+              <button
+                onClick={() => setShowStatsOverlay(false)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  padding: '4px'
+                }}
+              >
+                <ChevronUp size={16} color="#6b7280" />
+              </button>
+            </div>
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr 1fr 1fr',
+              gap: '12px',
+              padding: '12px 16px',
+              textAlign: 'center'
+            }}>
+              <div>
+                <div style={{ fontSize: '16px', fontWeight: '700', color: '#10b981' }}>
+                  {formatCurrency(earnings.today)}
+                </div>
+                <div style={{ fontSize: '10px', color: '#6b7280' }}>Today</div>
+              </div>
+              <div>
+                <div style={{ fontSize: '16px', fontWeight: '700', color: '#3b82f6' }}>
+                  {earnings.trips}
+                </div>
+                <div style={{ fontSize: '10px', color: '#6b7280' }}>Trips</div>
+              </div>
+              <div>
+                <div style={{ fontSize: '16px', fontWeight: '700', color: '#f59e0b' }}>
+                  {earnings.hours}h
+                </div>
+                <div style={{ fontSize: '10px', color: '#6b7280' }}>Online</div>
+              </div>
+              <div>
+                <div style={{ fontSize: '16px', fontWeight: '700', color: '#8b5cf6' }}>
+                  {formatCurrency(earnings.lastRide)}
+                </div>
+                <div style={{ fontSize: '10px', color: '#6b7280' }}>Last Ride</div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Show Stats Button when collapsed */}
+        {!showStatsOverlay && !currentTrip && (
+          <div style={{
+            position: 'absolute',
+            top: '16px',
+            left: '16px',
+            right: '16px',
+            zIndex: 1000
+          }}>
+            <button
+              onClick={() => setShowStatsOverlay(true)}
+              style={{
+                width: '100%',
+                background: 'rgba(255, 255, 255, 0.9)',
+                backdropFilter: 'blur(10px)',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '10px 16px',
+                cursor: 'pointer',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)'
+              }}
+            >
+              <span style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
+                {formatCurrency(earnings.today)} • {earnings.trips} trips
+              </span>
+              <ChevronDown size={16} color="#6b7280" />
+            </button>
+          </div>
+        )}
         
         {/* Navigation Overlay */}
         {isNavigating && (
@@ -642,9 +687,9 @@ const DriverApp: React.FC = () => {
                   gap: '8px',
                   marginBottom: '8px'
                 }}>
-                  <Navigation size={20} color="#3b82f6" />
+                  <Navigation size={18} color="#3b82f6" />
                   <span style={{ 
-                    fontSize: '16px', 
+                    fontSize: '15px', 
                     fontWeight: '700',
                     color: '#1f2937'
                   }}>
@@ -654,7 +699,7 @@ const DriverApp: React.FC = () => {
                 <div style={{
                   display: 'flex',
                   gap: '16px',
-                  fontSize: '14px'
+                  fontSize: '13px'
                 }}>
                   <div>
                     <span style={{ color: '#6b7280' }}>Distance: </span>
@@ -687,11 +732,11 @@ const DriverApp: React.FC = () => {
               <div style={{
                 background: '#f0f9ff',
                 borderRadius: '8px',
-                padding: '12px',
+                padding: '10px',
                 border: '2px solid #3b82f6'
               }}>
                 <div style={{
-                  fontSize: '14px',
+                  fontSize: '13px',
                   color: '#1d4ed8',
                   fontWeight: '600',
                   marginBottom: '4px'
@@ -699,7 +744,7 @@ const DriverApp: React.FC = () => {
                   Next Turn:
                 </div>
                 <div style={{
-                  fontSize: '13px',
+                  fontSize: '12px',
                   color: '#374151',
                   lineHeight: '1.4'
                 }}>
@@ -728,8 +773,8 @@ const DriverApp: React.FC = () => {
               }
             }}
             style={{
-              width: '48px',
-              height: '48px',
+              width: '44px',
+              height: '44px',
               borderRadius: '50%',
               background: 'white',
               border: '2px solid #e5e7eb',
@@ -740,7 +785,7 @@ const DriverApp: React.FC = () => {
               boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)'
             }}
           >
-            <Navigation size={20} color="#3b82f6" />
+            <Navigation size={18} color="#3b82f6" />
           </button>
           
           {currentTrip && (
@@ -753,8 +798,8 @@ const DriverApp: React.FC = () => {
                 }
               }}
               style={{
-                width: '48px',
-                height: '48px',
+                width: '44px',
+                height: '44px',
                 borderRadius: '50%',
                 background: '#3b82f6',
                 border: 'none',
@@ -766,9 +811,72 @@ const DriverApp: React.FC = () => {
                 color: 'white'
               }}
             >
-              <Route size={20} />
+              <Route size={18} />
             </button>
           )}
+        </div>
+      </div>
+
+      {/* Bottom Status Panel - Compact */}
+      <div style={{ 
+        background: 'white',
+        padding: '12px 16px',
+        borderTop: '1px solid #e5e7eb'
+      }}>
+        <div style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <button
+              onClick={toggleDriverStatus}
+              disabled={driverStatus === 'busy'}
+              style={{
+                width: '50px',
+                height: '50px',
+                borderRadius: '50%',
+                border: 'none',
+                background: driverStatus === 'offline' 
+                  ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
+                  : 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
+                color: 'white',
+                fontSize: '20px',
+                cursor: driverStatus === 'busy' ? 'not-allowed' : 'pointer',
+                opacity: driverStatus === 'busy' ? 0.6 : 1,
+                transition: 'all 0.3s ease',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}
+            >
+              <Power size={20} />
+            </button>
+            <div>
+              <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
+                {driverStatus === 'offline' ? 'Go Online' : driverStatus === 'online' ? 'Go Offline' : 'On Trip'}
+              </div>
+              <div style={{ fontSize: '11px', color: '#6b7280' }}>
+                Tap to {driverStatus === 'offline' ? 'start' : driverStatus === 'online' ? 'stop' : 'working'}
+              </div>
+            </div>
+          </div>
+          
+          {/* Vehicle Status Indicators */}
+          <div style={{
+            display: 'flex',
+            gap: '16px',
+            alignItems: 'center'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Battery size={14} color={batteryLevel > 20 ? '#10b981' : '#ef4444'} />
+              <span style={{ fontSize: '12px', color: '#6b7280' }}>{batteryLevel}%</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Fuel size={14} color={fuelLevel > 25 ? '#10b981' : '#f59e0b'} />
+              <span style={{ fontSize: '12px', color: '#6b7280' }}>{fuelLevel}%</span>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -998,59 +1106,61 @@ const DriverApp: React.FC = () => {
           right: 0,
           background: 'white',
           borderRadius: '20px 20px 0 0',
-          padding: '24px',
+          padding: '20px',
           boxShadow: '0 -4px 6px -1px rgba(0, 0, 0, 0.1)',
-          zIndex: 1000
+          zIndex: 1000,
+          maxHeight: '40vh',
+          overflow: 'auto'
         }}>
           <div style={{
             width: '40px',
             height: '4px',
             backgroundColor: '#e5e7eb',
             borderRadius: '2px',
-            margin: '0 auto 20px'
+            margin: '0 auto 16px'
           }} />
 
           {/* Trip Progress */}
           <div style={{
             display: 'flex',
             justifyContent: 'space-between',
-            marginBottom: '20px'
+            marginBottom: '16px'
           }}>
             <div style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '8px',
-              padding: '8px 16px',
-              borderRadius: '20px',
+              gap: '6px',
+              padding: '6px 12px',
+              borderRadius: '16px',
               backgroundColor: currentTrip.status === 'accepted' ? '#dbeafe' : '#f3f4f6',
               color: currentTrip.status === 'accepted' ? '#1d4ed8' : '#6b7280'
             }}>
-              <CheckCircle size={16} />
-              <span style={{ fontSize: '14px', fontWeight: '600' }}>Accepted</span>
+              <CheckCircle size={14} />
+              <span style={{ fontSize: '12px', fontWeight: '600' }}>Accepted</span>
             </div>
             <div style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '8px',
-              padding: '8px 16px',
-              borderRadius: '20px',
+              gap: '6px',
+              padding: '6px 12px',
+              borderRadius: '16px',
               backgroundColor: currentTrip.status === 'pickup' ? '#dbeafe' : '#f3f4f6',
               color: currentTrip.status === 'pickup' ? '#1d4ed8' : '#6b7280'
             }}>
-              <Navigation size={16} />
-              <span style={{ fontSize: '14px', fontWeight: '600' }}>Pickup</span>
+              <Navigation size={14} />
+              <span style={{ fontSize: '12px', fontWeight: '600' }}>Pickup</span>
             </div>
             <div style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '8px',
-              padding: '8px 16px',
-              borderRadius: '20px',
+              gap: '6px',
+              padding: '6px 12px',
+              borderRadius: '16px',
               backgroundColor: currentTrip.status === 'enroute' ? '#dbeafe' : '#f3f4f6',
               color: currentTrip.status === 'enroute' ? '#1d4ed8' : '#6b7280'
             }}>
-              <Route size={16} />
-              <span style={{ fontSize: '14px', fontWeight: '600' }}>En Route</span>
+              <Route size={14} />
+              <span style={{ fontSize: '12px', fontWeight: '600' }}>En Route</span>
             </div>
           </div>
 
@@ -1059,28 +1169,28 @@ const DriverApp: React.FC = () => {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            marginBottom: '20px'
+            marginBottom: '16px'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
               <div style={{
-                width: '50px',
-                height: '50px',
+                width: '40px',
+                height: '40px',
                 borderRadius: '50%',
                 backgroundColor: '#e5e7eb',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                fontSize: '20px'
+                fontSize: '16px'
               }}>
                 👤
               </div>
               <div>
-                <div style={{ fontWeight: '600', color: '#1f2937' }}>
+                <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '14px' }}>
                   {currentTrip.rider.name}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <Star size={14} fill="#fbbf24" color="#fbbf24" />
-                  <span style={{ fontSize: '14px', color: '#6b7280' }}>
+                  <Star size={12} fill="#fbbf24" color="#fbbf24" />
+                  <span style={{ fontSize: '12px', color: '#6b7280' }}>
                     {currentTrip.rider.rating}
                   </span>
                 </div>
@@ -1092,20 +1202,20 @@ const DriverApp: React.FC = () => {
                 color: 'white',
                 border: 'none',
                 borderRadius: '8px',
-                padding: '12px',
+                padding: '10px',
                 cursor: 'pointer'
               }}>
-                <Phone size={18} />
+                <Phone size={16} />
               </button>
               <button style={{
                 background: '#3b82f6',
                 color: 'white',
                 border: 'none',
                 borderRadius: '8px',
-                padding: '12px',
+                padding: '10px',
                 cursor: 'pointer'
               }}>
-                <MessageCircle size={18} />
+                <MessageCircle size={16} />
               </button>
             </div>
           </div>
@@ -1121,8 +1231,8 @@ const DriverApp: React.FC = () => {
                   color: 'white',
                   border: 'none',
                   borderRadius: '12px',
-                  padding: '16px',
-                  fontSize: '16px',
+                  padding: '14px',
+                  fontSize: '14px',
                   fontWeight: '600',
                   cursor: 'pointer',
                   display: 'flex',
@@ -1131,7 +1241,7 @@ const DriverApp: React.FC = () => {
                   gap: '8px'
                 }}
               >
-                <Navigation size={18} />
+                <Navigation size={16} />
                 Navigate to Pickup
               </button>
             </div>
@@ -1151,8 +1261,8 @@ const DriverApp: React.FC = () => {
                   color: '#374151',
                   border: 'none',
                   borderRadius: '12px',
-                  padding: '16px',
-                  fontSize: '14px',
+                  padding: '14px 16px',
+                  fontSize: '13px',
                   fontWeight: '600',
                   cursor: 'pointer',
                   display: 'flex',
@@ -1160,7 +1270,7 @@ const DriverApp: React.FC = () => {
                   gap: '6px'
                 }}
               >
-                <Route size={16} />
+                <Route size={14} />
                 Navigate
               </button>
               <button
@@ -1171,8 +1281,8 @@ const DriverApp: React.FC = () => {
                   color: 'white',
                   border: 'none',
                   borderRadius: '12px',
-                  padding: '16px',
-                  fontSize: '16px',
+                  padding: '14px',
+                  fontSize: '14px',
                   fontWeight: '600',
                   cursor: 'pointer'
                 }}
@@ -1196,8 +1306,8 @@ const DriverApp: React.FC = () => {
                   color: '#374151',
                   border: 'none',
                   borderRadius: '12px',
-                  padding: '16px',
-                  fontSize: '14px',
+                  padding: '14px 16px',
+                  fontSize: '13px',
                   fontWeight: '600',
                   cursor: 'pointer',
                   display: 'flex',
@@ -1205,7 +1315,7 @@ const DriverApp: React.FC = () => {
                   gap: '6px'
                 }}
               >
-                <Route size={16} />
+                <Route size={14} />
                 Navigate
               </button>
               <button
@@ -1216,8 +1326,8 @@ const DriverApp: React.FC = () => {
                   color: 'white',
                   border: 'none',
                   borderRadius: '12px',
-                  padding: '16px',
-                  fontSize: '16px',
+                  padding: '14px',
+                  fontSize: '14px',
                   fontWeight: '600',
                   cursor: 'pointer'
                 }}
@@ -1334,26 +1444,32 @@ const DriverApp: React.FC = () => {
 
               <div style={{
                 display: 'grid',
-                gridTemplateColumns: '1fr 1fr 1fr',
+                gridTemplateColumns: '1fr 1fr 1fr 1fr',
                 gap: '12px'
               }}>
                 <div style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: '20px', fontWeight: '700', color: '#1f2937' }}>
+                  <div style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937' }}>
                     {earnings.trips}
                   </div>
-                  <div style={{ fontSize: '12px', color: '#6b7280' }}>Trips</div>
+                  <div style={{ fontSize: '11px', color: '#6b7280' }}>Trips</div>
                 </div>
                 <div style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: '20px', fontWeight: '700', color: '#1f2937' }}>
+                  <div style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937' }}>
                     {earnings.hours}h
                   </div>
-                  <div style={{ fontSize: '12px', color: '#6b7280' }}>Online</div>
+                  <div style={{ fontSize: '11px', color: '#6b7280' }}>Online</div>
                 </div>
                 <div style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: '20px', fontWeight: '700', color: '#1f2937' }}>
+                  <div style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937' }}>
                     {earnings.rating}
                   </div>
-                  <div style={{ fontSize: '12px', color: '#6b7280' }}>Rating</div>
+                  <div style={{ fontSize: '11px', color: '#6b7280' }}>Rating</div>
+                </div>
+                <div style={{ textAlign: 'center' }}>
+                  <div style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937' }}>
+                    {formatCurrency(earnings.lastRide)}
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#6b7280' }}>Last Ride</div>
                 </div>
               </div>
             </div>
