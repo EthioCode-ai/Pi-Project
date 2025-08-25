@@ -484,6 +484,177 @@ io.on('connection', (socket) => {
   });
 });
 
+// Driver Earnings Routes
+app.get('/api/driver/earnings', authenticateToken, async (req, res) => {
+  try {
+    const { period = 'week' } = req.query;
+    const driverId = req.user.userId;
+    
+    const summary = await db.getDriverEarningsSummary(driverId, period);
+    const payoutBalance = await db.getAvailableBalance(driverId);
+    
+    res.json({
+      summary,
+      availableBalance: payoutBalance.availableBalance,
+      totalEarnings: payoutBalance.totalEarnings,
+      totalPayouts: payoutBalance.totalPayouts
+    });
+  } catch (error) {
+    console.error('Get earnings error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.get('/api/driver/earnings/detailed', authenticateToken, async (req, res) => {
+  try {
+    const { startDate, endDate } = req.query;
+    const driverId = req.user.userId;
+    
+    const earnings = await db.getDriverEarnings(
+      driverId,
+      startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+      endDate || new Date()
+    );
+    
+    res.json({ earnings });
+  } catch (error) {
+    console.error('Get detailed earnings error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Payout Routes
+app.post('/api/driver/payouts', authenticateToken, async (req, res) => {
+  try {
+    const { amount, payoutMethodId } = req.body;
+    const driverId = req.user.userId;
+    
+    // Check available balance
+    const balance = await db.getAvailableBalance(driverId);
+    if (amount > balance.availableBalance) {
+      return res.status(400).json({ error: 'Insufficient balance' });
+    }
+    
+    // Calculate fees (example: $0.50 for instant payout)
+    const fee = 0.50;
+    const netAmount = amount - fee;
+    
+    const payout = await db.createPayout({
+      driver_id: driverId,
+      amount,
+      fee,
+      net_amount: netAmount,
+      payout_method_id: payoutMethodId
+    });
+    
+    // In real implementation, integrate with payment processor
+    // For demo, mark as completed after 2 seconds
+    setTimeout(async () => {
+      await db.query(
+        'UPDATE driver_payouts SET status = $1, completed_at = CURRENT_TIMESTAMP WHERE id = $2',
+        ['completed', payout.id]
+      );
+    }, 2000);
+    
+    res.status(201).json({
+      message: 'Payout initiated successfully',
+      payout
+    });
+  } catch (error) {
+    console.error('Create payout error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.get('/api/driver/payouts', authenticateToken, async (req, res) => {
+  try {
+    const driverId = req.user.userId;
+    const payouts = await db.getDriverPayouts(driverId);
+    
+    res.json({ payouts });
+  } catch (error) {
+    console.error('Get payouts error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Payout Methods Routes
+app.post('/api/driver/payout-methods', authenticateToken, async (req, res) => {
+  try {
+    const { methodType, accountName, accountNumber, routingNumber } = req.body;
+    const driverId = req.user.userId;
+    
+    // Mask sensitive information
+    const accountNumberMasked = '****' + accountNumber.slice(-4);
+    const routingNumberMasked = '****' + routingNumber.slice(-4);
+    
+    const method = await db.addPayoutMethod({
+      driver_id: driverId,
+      method_type: methodType,
+      account_name: accountName,
+      account_number_masked: accountNumberMasked,
+      routing_number_masked: routingNumberMasked,
+      external_account_id: `ext_${Date.now()}`
+    });
+    
+    res.status(201).json({
+      message: 'Payout method added successfully',
+      method
+    });
+  } catch (error) {
+    console.error('Add payout method error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.get('/api/driver/payout-methods', authenticateToken, async (req, res) => {
+  try {
+    const driverId = req.user.userId;
+    const methods = await db.getDriverPayoutMethods(driverId);
+    
+    res.json({ methods });
+  } catch (error) {
+    console.error('Get payout methods error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Tax Documents Routes
+app.get('/api/driver/tax-documents', authenticateToken, async (req, res) => {
+  try {
+    const driverId = req.user.userId;
+    
+    // Mock tax document data
+    const documents = [
+      {
+        id: 'tax_2024',
+        tax_year: 2024,
+        document_type: '1099-NEC',
+        total_earnings: 48010.00,
+        total_fees: 12002.50,
+        net_earnings: 36007.50,
+        is_available: false,
+        generated_at: null
+      },
+      {
+        id: 'tax_2023',
+        tax_year: 2023,
+        document_type: '1099-NEC',
+        total_earnings: 42500.00,
+        total_fees: 10625.00,
+        net_earnings: 31875.00,
+        is_available: true,
+        generated_at: '2024-01-31'
+      }
+    ];
+    
+    res.json({ documents });
+  } catch (error) {
+    console.error('Get tax documents error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 // Error handling middleware
 app.use((error, req, res, next) => {
   console.error(error);

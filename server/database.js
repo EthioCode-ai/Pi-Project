@@ -101,6 +101,71 @@ const initializeDatabase = async () => {
       );
     `);
 
+    // Driver earnings table
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS driver_earnings (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        driver_id UUID REFERENCES users(id),
+        ride_id UUID REFERENCES rides(id),
+        base_fare DECIMAL(10,2) NOT NULL,
+        tip_amount DECIMAL(10,2) DEFAULT 0,
+        bonus_amount DECIMAL(10,2) DEFAULT 0,
+        platform_fee DECIMAL(10,2) NOT NULL,
+        surge_multiplier DECIMAL(3,2) DEFAULT 1.0,
+        total_earned DECIMAL(10,2) NOT NULL,
+        earned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
+    // Driver payouts table
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS driver_payouts (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        driver_id UUID REFERENCES users(id),
+        amount DECIMAL(10,2) NOT NULL,
+        fee DECIMAL(10,2) DEFAULT 0,
+        net_amount DECIMAL(10,2) NOT NULL,
+        payout_method_id UUID,
+        status VARCHAR(20) DEFAULT 'pending',
+        initiated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        completed_at TIMESTAMP,
+        external_transaction_id VARCHAR(100),
+        failure_reason TEXT
+      );
+    `);
+
+    // Driver payout methods table
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS driver_payout_methods (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        driver_id UUID REFERENCES users(id),
+        method_type VARCHAR(20) NOT NULL,
+        account_name VARCHAR(100),
+        account_number_masked VARCHAR(20),
+        routing_number_masked VARCHAR(20),
+        is_default BOOLEAN DEFAULT false,
+        is_verified BOOLEAN DEFAULT false,
+        external_account_id VARCHAR(100),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
+    // Tax documents table
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS tax_documents (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        driver_id UUID REFERENCES users(id),
+        tax_year INTEGER NOT NULL,
+        document_type VARCHAR(20) NOT NULL,
+        total_earnings DECIMAL(10,2) NOT NULL,
+        total_fees DECIMAL(10,2) NOT NULL,
+        net_earnings DECIMAL(10,2) NOT NULL,
+        file_url TEXT,
+        generated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        is_available BOOLEAN DEFAULT false
+      );
+    `);
+
     console.log('✅ Database schema initialized successfully');
   } catch (error) {
     console.error('❌ Database initialization error:', error);
@@ -211,6 +276,143 @@ const db = {
       ORDER BY distance
       LIMIT 20
     `, [lat, lng, radiusKm]);
+    return result.rows;
+  },
+
+  // Earnings operations
+  async recordDriverEarning(earningData) {
+    const {
+      driver_id, ride_id, base_fare, tip_amount, bonus_amount,
+      platform_fee, surge_multiplier, total_earned
+    } = earningData;
+    
+    const result = await pool.query(
+      `INSERT INTO driver_earnings (driver_id, ride_id, base_fare, tip_amount, 
+       bonus_amount, platform_fee, surge_multiplier, total_earned) 
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      [driver_id, ride_id, base_fare, tip_amount, bonus_amount, 
+       platform_fee, surge_multiplier, total_earned]
+    );
+    return result.rows[0];
+  },
+
+  async getDriverEarnings(driverId, startDate, endDate) {
+    const result = await pool.query(`
+      SELECT de.*, r.pickup_address, r.destination_address, r.completed_at
+      FROM driver_earnings de
+      JOIN rides r ON de.ride_id = r.id
+      WHERE de.driver_id = $1 
+      AND de.earned_at BETWEEN $2 AND $3
+      ORDER BY de.earned_at DESC
+    `, [driverId, startDate, endDate]);
+    return result.rows;
+  },
+
+  async getDriverEarningsSummary(driverId, period) {
+    let dateFilter = '';
+    const now = new Date();
+    
+    switch (period) {
+      case 'today':
+        dateFilter = "AND DATE(de.earned_at) = CURRENT_DATE";
+        break;
+      case 'week':
+        dateFilter = "AND de.earned_at >= DATE_TRUNC('week', CURRENT_DATE)";
+        break;
+      case 'month':
+        dateFilter = "AND de.earned_at >= DATE_TRUNC('month', CURRENT_DATE)";
+        break;
+      case 'year':
+        dateFilter = "AND de.earned_at >= DATE_TRUNC('year', CURRENT_DATE)";
+        break;
+    }
+
+    const result = await pool.query(`
+      SELECT 
+        COUNT(de.id) as total_rides,
+        COALESCE(SUM(de.base_fare), 0) as total_base_fare,
+        COALESCE(SUM(de.tip_amount), 0) as total_tips,
+        COALESCE(SUM(de.bonus_amount), 0) as total_bonuses,
+        COALESCE(SUM(de.platform_fee), 0) as total_fees,
+        COALESCE(SUM(de.total_earned), 0) as total_earnings,
+        COALESCE(AVG(de.total_earned), 0) as avg_per_ride
+      FROM driver_earnings de
+      WHERE de.driver_id = $1 ${dateFilter}
+    `, [driverId]);
+    return result.rows[0];
+  },
+
+  // Payout operations
+  async createPayout(payoutData) {
+    const {
+      driver_id, amount, fee, net_amount, payout_method_id
+    } = payoutData;
+    
+    const result = await pool.query(
+      `INSERT INTO driver_payouts (driver_id, amount, fee, net_amount, payout_method_id) 
+       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [driver_id, amount, fee, net_amount, payout_method_id]
+    );
+    return result.rows[0];
+  },
+
+  async getDriverPayouts(driverId) {
+    const result = await pool.query(`
+      SELECT dp.*, dpm.method_type, dpm.account_name, dpm.account_number_masked
+      FROM driver_payouts dp
+      LEFT JOIN driver_payout_methods dpm ON dp.payout_method_id = dpm.id
+      WHERE dp.driver_id = $1
+      ORDER BY dp.initiated_at DESC
+      LIMIT 50
+    `, [driverId]);
+    return result.rows;
+  },
+
+  async getAvailableBalance(driverId) {
+    const earningsResult = await pool.query(`
+      SELECT COALESCE(SUM(total_earned), 0) as total_earnings
+      FROM driver_earnings
+      WHERE driver_id = $1
+    `, [driverId]);
+
+    const payoutsResult = await pool.query(`
+      SELECT COALESCE(SUM(amount), 0) as total_payouts
+      FROM driver_payouts
+      WHERE driver_id = $1 AND status = 'completed'
+    `, [driverId]);
+
+    const totalEarnings = parseFloat(earningsResult.rows[0].total_earnings);
+    const totalPayouts = parseFloat(payoutsResult.rows[0].total_payouts);
+    
+    return {
+      totalEarnings,
+      totalPayouts,
+      availableBalance: totalEarnings - totalPayouts
+    };
+  },
+
+  // Payout methods operations
+  async addPayoutMethod(methodData) {
+    const {
+      driver_id, method_type, account_name, account_number_masked,
+      routing_number_masked, external_account_id
+    } = methodData;
+    
+    const result = await pool.query(
+      `INSERT INTO driver_payout_methods (driver_id, method_type, account_name, 
+       account_number_masked, routing_number_masked, external_account_id) 
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [driver_id, method_type, account_name, account_number_masked, 
+       routing_number_masked, external_account_id]
+    );
+    return result.rows[0];
+  },
+
+  async getDriverPayoutMethods(driverId) {
+    const result = await pool.query(
+      'SELECT * FROM driver_payout_methods WHERE driver_id = $1 ORDER BY is_default DESC, created_at DESC',
+      [driverId]
+    );
     return result.rows;
   }
 };

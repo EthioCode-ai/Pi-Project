@@ -481,7 +481,7 @@ const DriverApp: React.FC = () => {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <button
-            onClick={() => setShowEarnings(true)}
+            onClick={() => window.location.href = '/driver/earnings'}
             style={{
               background: 'rgba(255,255,255,0.1)',
               border: 'none',

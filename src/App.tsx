@@ -16,6 +16,7 @@ import Settings from './pages/Settings';
 import Payment from './pages/Payment';
 import Profile from './pages/Profile';
 import Inbox from './pages/Inbox';
+import DriverEarnings from './pages/DriverEarnings';
 
 export default function App() {
   return (
@@ -25,6 +26,7 @@ export default function App() {
         <Route path="/rider" element={<RiderApp />} />
         <Route path="/rider/auth" element={<RiderAuth />} />
         <Route path="/driver" element={<DriverApp />} />
+        <Route path="/driver/earnings" element={<DriverEarnings />} />
         
         {/* Admin Dashboard routes with Layout */}
         <Route path="/" element={<Layout />}>
