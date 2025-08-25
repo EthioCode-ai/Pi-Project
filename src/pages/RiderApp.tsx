@@ -886,7 +886,7 @@ export default function RiderApp() {
 
     setDriverLocation(initialDriverLocation);
 
-    // Create driver marker with enhanced icon
+    // Create driver marker with enhanced icon (no background color)
     const driverMarker = new window.google.maps.Marker({
       position: { lat: initialDriverLocation.lat, lng: initialDriverLocation.lng },
       map: map,
@@ -894,11 +894,52 @@ export default function RiderApp() {
       icon: {
         url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
           <svg width="44" height="44" viewBox="0 0 44 44" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="22" cy="22" r="20" fill="#10B981" stroke="white" stroke-width="3"/>
-            <circle cx="22" cy="22" r="16" fill="#059669"/>
-            <text x="22" y="28" text-anchor="middle" fill="white" font-size="16">🚗</text>
-            <circle cx="22" cy="22" r="22" fill="none" stroke="#10B981" stroke-width="2" stroke-dasharray="8,4" opacity="0.6">
-              <animateTransform attributeName="transform" type="rotate" dur="3s" values="0 22 22;360 22 22" repeatCount="indefinite"/>
+            <!-- Car shadow -->
+            <ellipse cx="22.5" cy="37.5" rx="16" ry="4" fill="rgba(0,0,0,0.2)"/>
+            
+            <!-- Main car body -->
+            <rect x="10" y="20" width="24" height="10" rx="2" fill="#2563eb" stroke="#1f2937" stroke-width="1"/>
+            
+            <!-- Car roof/cabin -->
+            <rect x="12" y="15" width="20" height="8" rx="4" fill="#2563eb" stroke="#1f2937" stroke-width="1"/>
+            
+            <!-- Windshield -->
+            <rect x="13" y="16" width="18" height="6" rx="3" fill="rgba(173,216,230,0.8)" stroke="#1f2937" stroke-width="0.5"/>
+            
+            <!-- Front bumper -->
+            <rect x="8" y="22" width="3" height="6" rx="1.5" fill="#2563eb" stroke="#1f2937" stroke-width="1"/>
+            
+            <!-- Rear bumper -->
+            <rect x="33" y="22" width="3" height="6" rx="1.5" fill="#2563eb" stroke="#1f2937" stroke-width="1"/>
+            
+            <!-- Headlights -->
+            <circle cx="8" cy="23" r="1.5" fill="#fffbeb" stroke="#1f2937" stroke-width="0.5"/>
+            <circle cx="8" cy="27" r="1.5" fill="#fffbeb" stroke="#1f2937" stroke-width="0.5"/>
+            
+            <!-- Taillights -->
+            <circle cx="36" cy="23" r="1.2" fill="#ef4444" stroke="#1f2937" stroke-width="0.5"/>
+            <circle cx="36" cy="27" r="1.2" fill="#ef4444" stroke="#1f2937" stroke-width="0.5"/>
+            
+            <!-- Wheels -->
+            <circle cx="15" cy="32" r="3.5" fill="#374151" stroke="#1f2937" stroke-width="1"/>
+            <circle cx="15" cy="32" r="2.2" fill="#6b7280"/>
+            <circle cx="29" cy="32" r="3.5" fill="#374151" stroke="#1f2937" stroke-width="1"/>
+            <circle cx="29" cy="32" r="2.2" fill="#6b7280"/>
+            
+            <!-- Side windows -->
+            <rect x="14" y="17" width="6" height="4" rx="1.5" fill="rgba(173,216,230,0.6)" stroke="#1f2937" stroke-width="0.3"/>
+            <rect x="24" y="17" width="6" height="4" rx="1.5" fill="rgba(173,216,230,0.6)" stroke="#1f2937" stroke-width="0.3"/>
+            
+            <!-- Door handles -->
+            <circle cx="12" cy="25" r="0.6" fill="#1f2937"/>
+            <circle cx="32" cy="25" r="0.6" fill="#1f2937"/>
+            
+            <!-- Movement direction indicator -->
+            <polygon points="18,5 26,10 18,10" fill="#10b981" stroke="white" stroke-width="0.5"/>
+            
+            <!-- Pulse ring for your driver -->
+            <circle cx="22" cy="25" r="35" fill="none" stroke="#10b981" stroke-width="2" stroke-dasharray="12,6" opacity="0.4">
+              <animateTransform attributeName="transform" type="rotate" dur="4s" values="0 22 25;360 22 25" repeatCount="indefinite"/>
             </circle>
           </svg>
         `),
@@ -936,29 +977,78 @@ export default function RiderApp() {
     let hasNotifiedArrival = false;
     let hasNotified5Min = false;
     let hasNotified2Min = false;
+    let routeStepIndex = 0;
+    let routeSteps: any[] = [];
 
-    // Enhanced real-time driver movement simulation
+    // Get route from driver to pickup location for realistic movement
+    const directionsService = new window.google.maps.DirectionsService();
+    directionsService.route({
+      origin: initialDriverLocation,
+      destination: currentLocation,
+      travelMode: window.google.maps.TravelMode.DRIVING,
+      avoidTolls: false,
+      avoidHighways: false
+    }, (result: any, status: any) => {
+      if (status === 'OK' && result.routes[0]) {
+        routeSteps = result.routes[0].legs[0].steps;
+      }
+    });
+
+    // Enhanced real-time driver movement simulation following streets
     const trackingInterval = setInterval(() => {
       setDriverLocation(prevLocation => {
         if (!prevLocation || !currentLocation) return prevLocation;
 
         updateCount++;
 
-        // Calculate movement towards pickup location with more realistic pathfinding
-        const latDiff = (currentLocation.lat - prevLocation.lat) * 0.08;
-        const lngDiff = (currentLocation.lng - prevLocation.lng) * 0.08;
-        
-        // Add traffic simulation (slower movement during peak hours)
-        const hour = new Date().getHours();
-        const isRushHour = (hour >= 7 && hour <= 9) || (hour >= 17 && hour <= 19);
-        const trafficMultiplier = isRushHour ? 0.6 : 0.9;
-        
-        const newLocation = {
-          lat: prevLocation.lat + (latDiff * trafficMultiplier) + (Math.random() - 0.5) * 0.0003,
-          lng: prevLocation.lng + (lngDiff * trafficMultiplier) + (Math.random() - 0.5) * 0.0003,
-          heading: Math.atan2(lngDiff, latDiff) * 180 / Math.PI,
-          speed: Math.random() * 15 + (isRushHour ? 15 : 25) // 15-30 mph normal, 15-30 mph rush hour
-        };
+        let newLocation;
+
+        // If we have route steps, follow them for realistic street movement
+        if (routeSteps.length > 0 && routeStepIndex < routeSteps.length) {
+          const currentStep = routeSteps[routeStepIndex];
+          const stepStart = currentStep.start_location;
+          const stepEnd = currentStep.end_location;
+          
+          // Calculate progress along the current step
+          const stepProgress = (updateCount % 10) / 10; // Move through each step in 10 updates
+          
+          if (stepProgress >= 1) {
+            routeStepIndex++;
+            updateCount = 0;
+          }
+          
+          // Interpolate between step start and end points
+          const lat = stepStart.lat() + (stepEnd.lat() - stepStart.lat()) * stepProgress;
+          const lng = stepStart.lng() + (stepEnd.lng() - stepStart.lng()) * stepProgress;
+          
+          // Calculate heading based on direction of travel
+          const latDiff = stepEnd.lat() - stepStart.lat();
+          const lngDiff = stepEnd.lng() - stepStart.lng();
+          const heading = Math.atan2(lngDiff, latDiff) * 180 / Math.PI + 90;
+          
+          newLocation = {
+            lat: lat,
+            lng: lng,
+            heading: heading,
+            speed: Math.random() * 10 + 20 // Realistic city driving speed 20-30 mph
+          };
+        } else {
+          // Fallback to direct movement if no route available
+          const latDiff = (currentLocation.lat - prevLocation.lat) * 0.15;
+          const lngDiff = (currentLocation.lng - prevLocation.lng) * 0.15;
+          
+          // Add slight street-following variation
+          const streetVariation = 0.0001;
+          const randomLat = (Math.random() - 0.5) * streetVariation;
+          const randomLng = (Math.random() - 0.5) * streetVariation;
+          
+          newLocation = {
+            lat: prevLocation.lat + latDiff + randomLat,
+            lng: prevLocation.lng + lngDiff + randomLng,
+            heading: Math.atan2(lngDiff, latDiff) * 180 / Math.PI + 90,
+            speed: Math.random() * 10 + 20
+          };
+        }
 
         // Update marker position with smooth animation
         driverMarker.setPosition({ lat: newLocation.lat, lng: newLocation.lng });
