@@ -396,13 +396,13 @@ export default function RiderApp() {
       draggable: true,
       icon: {
         url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-          <svg width="32" height="40" viewBox="0 0 32 40" xmlns="http://www.w3.org/2000/svg">
-            <path d="M16 0C7.163 0 0 7.163 0 16c0 16 16 24 16 24s16-8 16-24C32 7.163 24.837 0 16 0z" fill="#ef4444"/>
-            <circle cx="16" cy="16" r="6" fill="white"/>
+          <svg width="12" height="15" viewBox="0 0 12 15" xmlns="http://www.w3.org/2000/svg">
+            <path d="M6 0C2.686 0 0 2.686 0 6c0 6 6 9 6 9s6-3 6-9C12 2.686 9.314 0 6 0z" fill="#ef4444"/>
+            <circle cx="6" cy="6" r="2.5" fill="white"/>
           </svg>
         `),
-        scaledSize: new window.google.maps.Size(32, 40),
-        anchor: new window.google.maps.Point(16, 40)
+        scaledSize: new window.google.maps.Size(12, 15),
+        anchor: new window.google.maps.Point(6, 15)
       }
     });
 
@@ -414,6 +414,10 @@ export default function RiderApp() {
         setPickup(newLocation);
         updatePickupAddress(newLocation);
       }
+    });
+
+    marker.addListener('click', () => {
+      showNotification('📍 Drag the pin to adjust your pickup location', 'info');
     });
 
     setPickupMarker(marker);
@@ -1670,7 +1674,7 @@ export default function RiderApp() {
                     <div style={{ fontSize: '24px', fontWeight: '700' }}>12 min</div>
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+                <div style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
                   <button style={{ flex: 1, background: '#f1f5f9', color: '#475569', border: '2px solid #e2e8f0', borderRadius: '12px', padding: '14px', fontSize: '14px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }} onClick={() => setShowMessagePanel(!showMessagePanel)}>
                     <MessageCircle size={16} />Message
                   </button>
