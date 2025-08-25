@@ -31,7 +31,7 @@ localPort = 5175
 externalPort = 3001
 
 [workflows]
-runButton = "Main App"
+runButton = "Full Stack"
 
 [[workflows.workflow]]
 name = "Development Server"
@@ -76,6 +76,19 @@ args = "npm run dev"
 name = "Backend Server"
 author = 46760603
 mode = "sequential"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "cd server && npm start"
+
+[[workflows.workflow]]
+name = "Full Stack"
+author = 46760603
+mode = "parallel"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "npm run dev"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
