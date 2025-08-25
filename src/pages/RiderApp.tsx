@@ -61,13 +61,26 @@ interface LocationSuggestion {
   secondary_text: string;
 }
 
+// Placeholder for Driver interface, assuming it will be defined elsewhere or needs a basic structure
+interface Driver {
+  id: string;
+  name: string;
+  vehicle: {
+    model: string;
+    color: string;
+  };
+  rating: number;
+  photo?: string;
+}
+
+
 export default function RiderApp() {
   const mapRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<any>(null);
   const [currentLocation, setCurrentLocation] = useState<{lat: number, lng: number} | null>(null);
   const [destination, setDestination] = useState<string>('');
   const [selectedRide, setSelectedRide] = useState<string>('standard');
-  const [currentStep, setCurrentStep] = useState<'booking' | 'searching' | 'matched' | 'pickup' | 'riding'>('booking');
+  const [currentStep, setCurrentStep] = useState<'booking' | 'searching' | 'matched' | 'pickup' | 'riding' | 'completed'>('booking');
   const [rideData, setRideData] = useState<any>(null);
   const [showMenu, setShowMenu] = useState(false);
   const [isMapLoaded, setIsMapLoaded] = useState(false);
@@ -86,11 +99,11 @@ export default function RiderApp() {
   const [showCalendarPicker, setShowCalendarPicker] = useState(false);
   const [isListeningForVoice, setIsListeningForVoice] = useState(false);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>('');
+  // const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>(''); // Replaced by state below
   const [showPaymentMethods, setShowPaymentMethods] = useState(false);
   const [fareBreakdown, setFareBreakdown] = useState<any>(null);
-  const [showTipSelection, setShowTipSelection] = useState(false);
   const [selectedTip, setSelectedTip] = useState<number>(0);
+  const [showTipSelection, setShowTipSelection] = useState(false);
   const [rideHistory, setRideHistory] = useState<RideHistoryItem[]>([]);
   const [showRideHistory, setShowRideHistory] = useState(false);
   const [favoriteDestinations, setFavoriteDestinations] = useState<FavoriteDestination[]>([]);
@@ -102,6 +115,11 @@ export default function RiderApp() {
   const [tripSharedContacts, setTripSharedContacts] = useState<string[]>([]);
   const [showMessaging, setShowMessaging] = useState(false);
   const [messages, setMessages] = useState<any[]>([]);
+  const [pickup, setPickup] = useState<{lat: number, lng: number} | null>(null);
+  const [currentRide, setCurrentRide] = useState<any>(null);
+  const [rideStatus, setRideStatus] = useState<'idle' | 'booking' | 'confirmed' | 'in-progress' | 'completed'>('idle');
+  const [fareEstimate, setFareEstimate] = useState<any>(null);
+  // const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<any>(null); // Already declared above
 
   const rideOptions: RideOption[] = [
     { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0 },
@@ -110,9 +128,16 @@ export default function RiderApp() {
     { id: 'premium', name: 'Premium', description: 'Luxury vehicles • Premium experience', icon: '🏎️', price: 28.90, eta: 7, multiplier: 1.8 }
   ];
 
+  // Mock driver data for initial setup
+  const [drivers, setDrivers] = useState<Driver[]>([
+    { id: 'driver_1', name: 'Alex R.', vehicle: { model: 'Toyota Camry', color: 'Blue' }, rating: 4.8 },
+    { id: 'driver_2', name: 'Sarah M.', vehicle: { model: 'Honda Civic', color: 'Red' }, rating: 4.7 },
+    { id: 'driver_3', name: 'Mike T.', vehicle: { model: 'Nissan Altima', color: 'White' }, rating: 4.9 },
+  ]);
+
   useEffect(() => {
     initializeGoogleMaps();
-    initializePaymentMethods();
+    loadPaymentMethods();
     loadRideHistory();
     loadFavoriteDestinations();
     requestNotificationPermission();
@@ -307,6 +332,7 @@ export default function RiderApp() {
             lng: position.coords.longitude
           };
           setCurrentLocation(location);
+          setPickup(location); // Set current location as pickup
 
           if (mapInstance) {
             mapInstance.setCenter(location);
@@ -319,6 +345,7 @@ export default function RiderApp() {
           // Fallback to NYC
           const fallbackLocation = { lat: 40.7128, lng: -74.0060 };
           setCurrentLocation(fallbackLocation);
+          setPickup(fallbackLocation); // Set fallback location as pickup
 
           if (mapInstance) {
             mapInstance.setCenter(fallbackLocation);
@@ -335,6 +362,7 @@ export default function RiderApp() {
     } else {
       const fallbackLocation = { lat: 40.7128, lng: -74.0060 };
       setCurrentLocation(fallbackLocation);
+      setPickup(fallbackLocation); // Set fallback location as pickup
 
       if (mapInstance) {
         mapInstance.setCenter(fallbackLocation);
@@ -375,6 +403,7 @@ export default function RiderApp() {
           lng: newPosition.lng()
         };
         setCurrentLocation(newLocation);
+        setPickup(newLocation); // Update pickup location
         updatePickupAddress(newLocation);
       }
     });
@@ -410,6 +439,7 @@ export default function RiderApp() {
       if (status === 'OK' && results && results[0]) {
         // You can update UI here to show the new pickup address
         console.log('New pickup address:', results[0].formatted_address);
+        // For simplicity, we'll just log it. In a real app, you'd update state.
       }
     });
   };
@@ -420,7 +450,7 @@ export default function RiderApp() {
   const addNearbyDrivers = (mapInstance: any, location: {lat: number, lng: number}) => {
     if (!window.google || !window.google.maps) return;
 
-    const drivers = [
+    const driversData = [
       { 
         lat: location.lat + 0.005, 
         lng: location.lng + 0.003, 
@@ -475,7 +505,7 @@ export default function RiderApp() {
 
     const markers: any[] = [];
 
-    drivers.forEach((driver) => {
+    driversData.forEach((driver) => {
       // Create realistic car icon that faces the correct direction (Uber-style)
       const createCarIcon = (color: string, heading: number, vehicleType: string = 'standard') => {
         const colorMap: { [key: string]: string } = {
@@ -485,14 +515,14 @@ export default function RiderApp() {
           'Black': '#1f2937',
           'Silver': '#9ca3af'
         };
-        
+
         const fillColor = colorMap[color] || '#2563eb';
         const strokeColor = '#1f2937';
         const lightColor = color === 'Black' ? '#ffffff' : '#fffbeb';
-        
+
         // Different car shapes based on vehicle type
         let carSVG = '';
-        
+
         if (vehicleType === 'economy') {
           // Compact car - smaller, more rounded
           carSVG = `
@@ -562,34 +592,34 @@ export default function RiderApp() {
             <circle cx="23.5" cy="16" r="0.4" fill="${strokeColor}"/>
           `;
         }
-        
+
         return {
           url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
             <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
               <g transform="rotate(${heading} 16 16)">
                 <!-- Car shadow -->
                 <ellipse cx="16.5" cy="24.5" rx="12" ry="3" fill="rgba(0,0,0,0.2)"/>
-                
+
                 ${carSVG}
-                
+
                 <!-- Front bumper -->
                 <rect x="5" y="14" width="2" height="4" rx="1" fill="${fillColor}" stroke="${strokeColor}" stroke-width="0.8"/>
-                
+
                 <!-- Rear bumper -->
                 <rect x="25" y="14" width="2" height="4" rx="1" fill="${fillColor}" stroke="${strokeColor}" stroke-width="0.8"/>
-                
+
                 <!-- Headlights -->
                 <circle cx="5" cy="15" r="1.2" fill="${lightColor}" stroke="${strokeColor}" stroke-width="0.5"/>
                 <circle cx="5" cy="17" r="1.2" fill="${lightColor}" stroke="${strokeColor}" stroke-width="0.5"/>
-                
+
                 <!-- Taillights -->
                 <circle cx="27" cy="15" r="1" fill="#ef4444" stroke="${strokeColor}" stroke-width="0.5"/>
                 <circle cx="27" cy="17" r="1" fill="#ef4444" stroke="${strokeColor}" stroke-width="0.5"/>
-                
+
                 <!-- Movement direction indicator -->
                 <polygon points="14,4 18,7 14,7" fill="#10b981" stroke="white" stroke-width="0.5"/>
               </g>
-              
+
               <!-- Online status indicator -->
               <circle cx="26" cy="6" r="4" fill="#10b981" stroke="white" stroke-width="2"/>
               <circle cx="26" cy="6" r="2" fill="white"/>
@@ -656,7 +686,7 @@ export default function RiderApp() {
         infoWindow: infoWindow,
         driver: driver
       };
-      
+
       markers.push(markerData);
 
       driverMarker.addListener('click', () => {
@@ -664,7 +694,7 @@ export default function RiderApp() {
         if (openInfoWindow) {
           openInfoWindow.close();
         }
-        
+
         // Open the clicked driver's info window
         infoWindow.open(mapInstance, driverMarker);
         setOpenInfoWindow(infoWindow);
@@ -679,29 +709,29 @@ export default function RiderApp() {
           // Calculate new position with more realistic movement
           const currentLat = currentPos.lat();
           const currentLng = currentPos.lng();
-          
+
           // Simulate following roads with small random movements
           const maxMovement = 0.0002; // Smaller movements for more realistic driving
           const latChange = (Math.random() - 0.5) * maxMovement;
           const lngChange = (Math.random() - 0.5) * maxMovement;
-          
+
           const newLat = currentLat + latChange;
           const newLng = currentLng + lngChange;
-          
+
           // Update heading based on movement direction
           const newHeading = Math.atan2(lngChange, latChange) * 180 / Math.PI + 90;
           driver.heading = newHeading;
-          
+
           // Vary speed realistically
           driver.speed = Math.max(15, Math.min(45, driver.speed + (Math.random() - 0.5) * 5));
-          
+
           // Update marker position
           const newPosition = new window.google.maps.LatLng(newLat, newLng);
           driverMarker.setPosition(newPosition);
-          
+
           // Update marker icon with new heading and realistic car appearance
           driverMarker.setIcon(createCarIcon(driver.color, driver.heading, 'standard'));
-          
+
           // Update info window content if it's open
           if (openInfoWindow === infoWindow) {
             infoWindow.setContent(`
@@ -751,7 +781,7 @@ export default function RiderApp() {
     });
 
     setDriverMarkers(markers);
-    
+
     // Close info window when clicking on map
     mapInstance.addListener('click', () => {
       if (openInfoWindow) {
@@ -809,7 +839,7 @@ export default function RiderApp() {
           lat: place.geometry.location.lat(),
           lng: place.geometry.location.lng()
         };
-
+        setDestination(place.name); // Set actual place name as destination
         addDestinationMarker(destinationLocation, place.name);
         calculateRoute(currentLocation, destinationLocation);
       }
@@ -896,47 +926,47 @@ export default function RiderApp() {
           <svg width="44" height="44" viewBox="0 0 44 44" xmlns="http://www.w3.org/2000/svg">
             <!-- Car shadow -->
             <ellipse cx="22.5" cy="37.5" rx="16" ry="4" fill="rgba(0,0,0,0.2)"/>
-            
+
             <!-- Main car body -->
             <rect x="10" y="20" width="24" height="10" rx="2" fill="#2563eb" stroke="#1f2937" stroke-width="1"/>
-            
+
             <!-- Car roof/cabin -->
             <rect x="12" y="15" width="20" height="8" rx="4" fill="#2563eb" stroke="#1f2937" stroke-width="1"/>
-            
+
             <!-- Windshield -->
             <rect x="13" y="16" width="18" height="6" rx="3" fill="rgba(173,216,230,0.8)" stroke="#1f2937" stroke-width="0.5"/>
-            
+
             <!-- Front bumper -->
             <rect x="8" y="22" width="3" height="6" rx="1.5" fill="#2563eb" stroke="#1f2937" stroke-width="1"/>
-            
+
             <!-- Rear bumper -->
             <rect x="33" y="22" width="3" height="6" rx="1.5" fill="#2563eb" stroke="#1f2937" stroke-width="1"/>
-            
+
             <!-- Headlights -->
             <circle cx="8" cy="23" r="1.5" fill="#fffbeb" stroke="#1f2937" stroke-width="0.5"/>
             <circle cx="8" cy="27" r="1.5" fill="#fffbeb" stroke="#1f2937" stroke-width="0.5"/>
-            
+
             <!-- Taillights -->
             <circle cx="36" cy="23" r="1.2" fill="#ef4444" stroke="#1f2937" stroke-width="0.5"/>
             <circle cx="36" cy="27" r="1.2" fill="#ef4444" stroke="#1f2937" stroke-width="0.5"/>
-            
+
             <!-- Wheels -->
             <circle cx="15" cy="32" r="3.5" fill="#374151" stroke="#1f2937" stroke-width="1"/>
             <circle cx="15" cy="32" r="2.2" fill="#6b7280"/>
             <circle cx="29" cy="32" r="3.5" fill="#374151" stroke="#1f2937" stroke-width="1"/>
             <circle cx="29" cy="32" r="2.2" fill="#6b7280"/>
-            
+
             <!-- Side windows -->
             <rect x="14" y="17" width="6" height="4" rx="1.5" fill="rgba(173,216,230,0.6)" stroke="#1f2937" stroke-width="0.3"/>
             <rect x="24" y="17" width="6" height="4" rx="1.5" fill="rgba(173,216,230,0.6)" stroke="#1f2937" stroke-width="0.3"/>
-            
+
             <!-- Door handles -->
             <circle cx="12" cy="25" r="0.6" fill="#1f2937"/>
             <circle cx="32" cy="25" r="0.6" fill="#1f2937"/>
-            
+
             <!-- Movement direction indicator -->
             <polygon points="18,5 26,10 18,10" fill="#10b981" stroke="white" stroke-width="0.5"/>
-            
+
             <!-- Pulse ring for your driver -->
             <circle cx="22" cy="25" r="35" fill="none" stroke="#10b981" stroke-width="2" stroke-dasharray="12,6" opacity="0.4">
               <animateTransform attributeName="transform" type="rotate" dur="4s" values="0 22 25;360 22 25" repeatCount="indefinite"/>
@@ -1008,24 +1038,24 @@ export default function RiderApp() {
           const currentStep = routeSteps[routeStepIndex];
           const stepStart = currentStep.start_location;
           const stepEnd = currentStep.end_location;
-          
+
           // Calculate progress along the current step
           const stepProgress = (updateCount % 10) / 10; // Move through each step in 10 updates
-          
+
           if (stepProgress >= 1) {
             routeStepIndex++;
             updateCount = 0;
           }
-          
+
           // Interpolate between step start and end points
           const lat = stepStart.lat() + (stepEnd.lat() - stepStart.lat()) * stepProgress;
           const lng = stepStart.lng() + (stepEnd.lng() - stepStart.lng()) * stepProgress;
-          
+
           // Calculate heading based on direction of travel
           const latDiff = stepEnd.lat() - stepStart.lat();
           const lngDiff = stepEnd.lng() - stepStart.lng();
           const heading = Math.atan2(lngDiff, latDiff) * 180 / Math.PI + 90;
-          
+
           newLocation = {
             lat: lat,
             lng: lng,
@@ -1036,12 +1066,12 @@ export default function RiderApp() {
           // Fallback to direct movement if no route available
           const latDiff = (currentLocation.lat - prevLocation.lat) * 0.15;
           const lngDiff = (currentLocation.lng - prevLocation.lng) * 0.15;
-          
+
           // Add slight street-following variation
           const streetVariation = 0.0001;
           const randomLat = (Math.random() - 0.5) * streetVariation;
           const randomLng = (Math.random() - 0.5) * streetVariation;
-          
+
           newLocation = {
             lat: prevLocation.lat + latDiff + randomLat,
             lng: prevLocation.lng + lngDiff + randomLng,
@@ -1095,12 +1125,12 @@ export default function RiderApp() {
           setRealTimeETA(0);
           setCurrentStep('pickup');
           showNotification('🎉 Your driver has arrived!', 'success');
-          
+
           // Enhanced arrival notification
           if (navigator.vibrate) {
             navigator.vibrate([300, 100, 300, 100, 300]);
           }
-          
+
           // Auto-call driver after 30 seconds if no interaction
           setTimeout(() => {
             if (currentStep === 'pickup') {
@@ -1141,7 +1171,7 @@ export default function RiderApp() {
       max-width: 300px;
       text-align: center;
     `;
-    
+
     notification.textContent = message;
     document.body.appendChild(notification);
 
@@ -1183,121 +1213,130 @@ export default function RiderApp() {
     }
   };
 
-  const calculateFareBreakdown = (rideType: string) => {
-    const baseRide = rideOptions.find(r => r.id === rideType);
-    if (!baseRide) return null;
+  const calculateFare = (distance: number) => {
+    const baseFare = 3.50;
+    const perMile = 1.50;
+    const perMinute = 0.25;
+    const estimatedTime = Math.ceil(distance * 2); // Rough estimate: 2 min per mile
 
-    const breakdown = {
-      baseFare: 3.50,
-      distance: 2.5 * 3.2, // $2.50 per mile * 3.2 miles
-      time: 12 * 0.25, // $0.25 per minute * 12 minutes
-      surge: 0,
-      total: baseRide.price
-    };
+    const distanceFare = distance * perMile;
+    const timeFare = estimatedTime * perMinute;
+    const subtotal = baseFare + distanceFare + timeFare;
 
-    // Add surge pricing during peak hours
+    // Simple surge pricing (peak hours simulation)
     const hour = new Date().getHours();
-    if ((hour >= 7 && hour <= 9) || (hour >= 17 && hour <= 19)) {
-      breakdown.surge = breakdown.total * 0.2;
-      breakdown.total += breakdown.surge;
-    }
+    const surgePricing = (hour >= 17 && hour <= 19) || (hour >= 7 && hour <= 9) ? subtotal * 0.2 : 0;
 
-    return breakdown;
+    const total = subtotal + surgePricing;
+
+    return {
+      baseFare,
+      distanceFare,
+      timeFare,
+      surgePricing,
+      total,
+      estimatedTime,
+      distance
+    };
   };
 
   const handleBookRide = () => {
-    if (!destination.trim()) return;
-
-    if (isScheduled) {
-      if (!selectedCalendarDate || !selectedTimeSlot) {
-        alert('Please select both date and time for your scheduled ride');
-        return;
-      }
-      
-      // Parse the selected time slot back to create the scheduled datetime
-      const [time, period] = selectedTimeSlot.split(' ');
-      const [hours, minutes] = time.split(':');
-      let hour24 = parseInt(hours);
-      
-      if (period === 'PM' && hour24 !== 12) {
-        hour24 += 12;
-      } else if (period === 'AM' && hour24 === 12) {
-        hour24 = 0;
-      }
-      
-      const scheduledDateTime = new Date(selectedCalendarDate);
-      scheduledDateTime.setHours(hour24, parseInt(minutes), 0, 0);
-      
-      const now = new Date();
-      if (scheduledDateTime <= now) {
-        alert('Please select a future date and time');
-        return;
-      }
-
-      setCurrentStep('searching');
-      setTimeout(() => {
-        setRideData({
-          driver: 'Scheduled Ride',
-          rating: null,
-          vehicle: 'Will be assigned',
-          plate: 'TBD',
-          eta: null,
-          scheduled: true,
-          scheduleDateTime: scheduledDateTime.toLocaleString('en-US', {
-            weekday: 'long',
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-            hour: 'numeric',
-            minute: '2-digit',
-            hour12: true
-          }),
-          recurring: recurringType !== 'none' ? recurringType : null
-        });
-        setCurrentStep('scheduled');
-      }, 2000);
-    } else {
-      // Handle immediate ride
-      setCurrentStep('searching');
-      setFareBreakdown(calculateFareBreakdown(selectedRide));
-      
-      setTimeout(() => {
-        const driverData = {
-          driver: 'Michael Chen',
-          rating: 4.9,
-          vehicle: 'Tesla Model 3',
-          plate: 'NYU 4821',
-          eta: realTimeETA || 3,
-          photo: '/api/placeholder/64/64'
-        };
-        setRideData(driverData);
-        setCurrentStep('matched');
-        
-        // Start real-time driver tracking
-        startDriverTracking(driverData);
-      }, 3000);
+    if (!pickup || !destination) {
+      alert('Please set both pickup and destination locations');
+      return;
     }
+
+    if (!selectedPaymentMethod) {
+      alert('Please select a payment method in your profile');
+      return;
+    }
+
+    setRideStatus('booking');
+
+    // Calculate distance (simplified)
+    const distance = Math.sqrt(
+      Math.pow(destination.lat - pickup.lat, 2) + 
+      Math.pow(destination.lng - pickup.lng, 2)
+    ) * 69; // Rough miles conversion
+
+    const fare = calculateFare(distance);
+    setFareEstimate(fare);
+
+    // Simulate booking process
+    setTimeout(() => {
+      const ride = {
+        id: 'ride_' + Date.now(),
+        pickup,
+        destination,
+        fare,
+        paymentMethod: selectedPaymentMethod,
+        driver: drivers.find(d => d.id === selectedDriver) || drivers[0], // Fallback to first driver
+        status: 'confirmed',
+        estimatedArrival: new Date(Date.now() + fare.estimatedTime * 60000),
+        bookedAt: new Date()
+      };
+
+      setCurrentRide(ride);
+      setRideStatus('confirmed');
+
+      // Auto-progress to in-progress after 30 seconds
+      setTimeout(() => {
+        setRideStatus('in-progress');
+      }, 30000);
+
+    }, 2000);
+  };
+
+  const cancelRide = () => {
+    if (confirm('Are you sure you want to cancel this ride?')) {
+      setCurrentRide(null);
+      setRideStatus('idle');
+      setFareEstimate(null);
+      setDestination(''); // Clear destination when cancelling
+      setPickup(null); // Clear pickup when cancelling
+    }
+  };
+
+  const completeRide = () => {
+    setRideStatus('completed');
+    // Save ride to history
+    const rideHistory = JSON.parse(localStorage.getItem('ride_history') || '[]');
+    rideHistory.unshift({
+      ...currentRide,
+      completedAt: new Date(),
+      finalFare: fareEstimate.total
+    });
+    localStorage.setItem('ride_history', JSON.stringify(rideHistory));
+
+    // Reset state after 5 seconds
+    setTimeout(() => {
+      setCurrentRide(null);
+      setRideStatus('idle');
+      setFareEstimate(null);
+      setDestination('');
+      setPickup(null);
+    }, 5000);
   };
 
   const handleVoiceCommand = () => {
     setIsListeningForVoice(true);
-    
+
     if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
       const SpeechRecognition = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
       const recognition = new SpeechRecognition();
-      
+
       recognition.continuous = false;
       recognition.interimResults = false;
       recognition.lang = 'en-US';
-      
+
       recognition.onstart = () => {
         console.log('Voice recognition started');
       };
-      
+
       recognition.onresult = (event: any) => {
         const transcript = event.results[0][0].transcript.toLowerCase();
         console.log('Voice input:', transcript);
-        
+
         // Parse voice commands like "hey pi book me a ride to downtown"
         if (transcript.includes('book') && transcript.includes('ride') && transcript.includes('to')) {
           const destinationMatch = transcript.match(/to\s+(.+)$/);
@@ -1305,7 +1344,7 @@ export default function RiderApp() {
             const spokenDestination = destinationMatch[1].trim();
             setDestination(spokenDestination);
             handleDestinationInput(spokenDestination);
-            
+
             // Show feedback
             setTimeout(() => {
               alert(`🎤 Voice command received: "Book ride to ${spokenDestination}"`);
@@ -1314,20 +1353,20 @@ export default function RiderApp() {
         } else {
           alert('🎤 Try saying: "Hey Pi, book me a ride to downtown" or similar');
         }
-        
+
         setIsListeningForVoice(false);
       };
-      
+
       recognition.onerror = (event: any) => {
         console.error('Voice recognition error:', event.error);
         setIsListeningForVoice(false);
         alert('Voice recognition not available. Please type your destination.');
       };
-      
+
       recognition.onend = () => {
         setIsListeningForVoice(false);
       };
-      
+
       recognition.start();
     } else {
       setIsListeningForVoice(false);
@@ -1340,25 +1379,25 @@ export default function RiderApp() {
     const now = new Date();
     const today = new Date().toDateString();
     const selectedDateStr = selectedCalendarDate?.toDateString();
-    
+
     for (let hour = 0; hour < 24; hour++) {
       for (let minute = 0; minute < 60; minute += 15) {
         const timeSlot = new Date();
         timeSlot.setHours(hour, minute, 0, 0);
-        
+
         // If it's today, only show future time slots
         if (selectedDateStr === today) {
           if (timeSlot.getTime() <= now.getTime() + (30 * 60 * 1000)) { // 30 min buffer
             continue;
           }
         }
-        
+
         const timeString = timeSlot.toLocaleTimeString('en-US', {
           hour: 'numeric',
           minute: '2-digit',
           hour12: true
         });
-        
+
         slots.push(timeString);
       }
     }
@@ -1396,13 +1435,13 @@ export default function RiderApp() {
     const [time, period] = timeSlot.split(' ');
     const [hours, minutes] = time.split(':');
     let hour24 = parseInt(hours);
-    
+
     if (period === 'PM' && hour24 !== 12) {
       hour24 += 12;
     } else if (period === 'AM' && hour24 === 12) {
       hour24 = 0;
     }
-    
+
     const time24 = `${hour24.toString().padStart(2, '0')}:${minutes}`;
     setScheduleTime(time24);
   };
@@ -1411,31 +1450,31 @@ export default function RiderApp() {
     const today = new Date();
     const currentMonth = selectedCalendarDate?.getMonth() || today.getMonth();
     const currentYear = selectedCalendarDate?.getFullYear() || today.getFullYear();
-    
+
     const firstDayOfMonth = new Date(currentYear, currentMonth, 1);
     const lastDayOfMonth = new Date(currentYear, currentMonth + 1, 0);
     const firstDayWeekday = firstDayOfMonth.getDay();
     const daysInMonth = lastDayOfMonth.getDate();
-    
+
     const monthNames = [
       'January', 'February', 'March', 'April', 'May', 'June',
       'July', 'August', 'September', 'October', 'November', 'December'
     ];
-    
+
     const days = [];
-    
+
     // Add empty cells for days before the first day of the month
     for (let i = 0; i < firstDayWeekday; i++) {
       days.push(<div key={`empty-${i}`} style={{ padding: '12px' }}></div>);
     }
-    
+
     // Add days of the month
     for (let day = 1; day <= daysInMonth; day++) {
       const date = new Date(currentYear, currentMonth, day);
       const isToday = date.toDateString() === today.toDateString();
       const isSelected = selectedCalendarDate && date.toDateString() === selectedCalendarDate.toDateString();
       const isPast = date < today && !isToday;
-      
+
       days.push(
         <div
           key={day}
@@ -1468,14 +1507,15 @@ export default function RiderApp() {
         </div>
       );
     }
-    
+
     const navigateMonth = (direction: number) => {
       const newDate = new Date(currentYear, currentMonth + direction, 1);
+      // Ensure we don't navigate to months before the current month if it's the current year
       if (newDate >= today || (newDate.getMonth() === today.getMonth() && newDate.getFullYear() === today.getFullYear())) {
         setSelectedCalendarDate(newDate);
       }
     };
-    
+
     return (
       <div style={{
         backgroundColor: 'white',
@@ -1527,7 +1567,7 @@ export default function RiderApp() {
             →
           </button>
         </div>
-        
+
         <div style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(7, 1fr)',
@@ -1546,7 +1586,7 @@ export default function RiderApp() {
             </div>
           ))}
         </div>
-        
+
         <div style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(7, 1fr)',
@@ -1849,7 +1889,7 @@ export default function RiderApp() {
             <div style={{ fontWeight: '600', color: '#1e293b', marginBottom: '4px' }}>
               Finding your driver...
             </div>
-            <div style={{ fontSize: '14px', color: '#64748b' }}>
+            <div style={{ fontSize: '14px', color: '#6b7280' }}>
               This should take just a moment
             </div>
           </div>
@@ -1880,6 +1920,36 @@ export default function RiderApp() {
           transform: 'translateX(-50%)'
         }} />
 
+        {/* Ride Status Bar */}
+        {rideStatus !== 'idle' && (
+          <div style={{
+            background: rideStatus === 'completed' ? '#10b981' : '#3b82f6',
+            color: 'white',
+            padding: '16px',
+            borderRadius: '12px',
+            marginBottom: '20px',
+            textAlign: 'center'
+          }}>
+            <div style={{ fontSize: '18px', fontWeight: '600', marginBottom: '4px' }}>
+              {rideStatus === 'booking' && '🔍 Finding your driver...'}
+              {rideStatus === 'confirmed' && '✅ Ride Confirmed!'}
+              {rideStatus === 'in-progress' && '🚗 Your ride is on the way'}
+              {rideStatus === 'completed' && '✨ Ride completed! Thank you!'}
+            </div>
+            {currentRide && (
+              <div style={{ fontSize: '14px', opacity: 0.9 }}>
+                {rideStatus === 'confirmed' && `${currentRide.driver.name} will arrive in ${currentRide.fare.estimatedTime} minutes`}
+                {rideStatus === 'in-progress' && `Driver: ${currentRide.driver.name} • ${currentRide.driver.vehicle.color} ${currentRide.driver.vehicle.model}`}
+                {rideStatus === 'completed' && `Total: $${currentRide.fare.total.toFixed(2)} • Paid with ${currentRide.paymentMethod.name}`}
+              </div>
+            )}
+          </div>
+        )}
+
+        <h1 style={{ fontSize: '24px', fontWeight: '700', color: '#1e293b', marginBottom: '24px' }}>
+          Book a Ride
+        </h1>
+
         {currentStep === 'booking' && (
           <>
 
@@ -1897,7 +1967,11 @@ export default function RiderApp() {
               {rideOptions.map((option) => (
                 <div
                   key={option.id}
-                  onClick={() => setSelectedRide(option.id)}
+                  onClick={() => {
+                    setSelectedRide(option.id);
+                    // Optionally update fare estimate here based on selected ride
+                    // For now, fare is calculated based on distance/time, not ride type directly
+                  }}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -2253,7 +2327,7 @@ export default function RiderApp() {
                     <div
                       key={method.id}
                       onClick={() => {
-                        setSelectedPaymentMethod(method.id);
+                        setSelectedPaymentMethod(method); // Store the whole object
                         setShowPaymentMethods(false);
                       }}
                       style={{
@@ -2263,7 +2337,7 @@ export default function RiderApp() {
                         gap: '12px',
                         cursor: 'pointer',
                         borderBottom: '1px solid #f3f4f6',
-                        backgroundColor: selectedPaymentMethod === method.id ? '#eff6ff' : 'white'
+                        backgroundColor: selectedPaymentMethod?.id === method.id ? '#eff6ff' : 'white'
                       }}
                     >
                       <span style={{ fontSize: '20px' }}>{method.icon}</span>
@@ -2305,135 +2379,153 @@ export default function RiderApp() {
               )}
             </div>
 
-            {/* Fare Breakdown */}
-            {fareBreakdown && (
+            {/* Fare Estimate */}
+            {fareEstimate && rideStatus === 'booking' && (
               <div style={{
-                backgroundColor: '#f0fdf4',
+                background: 'white',
                 borderRadius: '12px',
-                padding: '16px',
-                marginBottom: '16px',
-                border: '2px solid #bbf7d0'
+                padding: '20px',
+                boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
+                marginTop: '20px'
               }}>
-                <h4 style={{
-                  fontSize: '14px',
-                  fontWeight: '700',
-                  color: '#1f2937',
-                  marginBottom: '12px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px'
-                }}>
-                  💰 Fare Breakdown
-                </h4>
-                <div style={{ fontSize: '13px', color: '#059669' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                    <span>Base fare:</span>
-                    <span>${fareBreakdown.baseFare.toFixed(2)}</span>
+                <h3 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '16px' }}>
+                  💰 Fare Estimate
+                </h3>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '14px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Base fare</span>
+                    <span>${fareEstimate.baseFare.toFixed(2)}</span>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                    <span>Distance (3.2 mi):</span>
-                    <span>${fareBreakdown.distance.toFixed(2)}</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Distance ({fareEstimate.distance.toFixed(1)} mi)</span>
+                    <span>${fareEstimate.distanceFare.toFixed(2)}</span>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                    <span>Time (12 min):</span>
-                    <span>${fareBreakdown.time.toFixed(2)}</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Time ({fareEstimate.estimatedTime} min)</span>
+                    <span>${fareEstimate.timeFare.toFixed(2)}</span>
                   </div>
-                  {fareBreakdown.surge > 0 && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                      <span>Peak hours (20%):</span>
-                      <span>${fareBreakdown.surge.toFixed(2)}</span>
+                  {fareEstimate.surgePricing > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', color: '#f59e0b' }}>
+                      <span>Surge pricing</span>
+                      <span>+${fareEstimate.surgePricing.toFixed(2)}</span>
                     </div>
                   )}
-                  <hr style={{ margin: '8px 0', border: '1px solid #bbf7d0' }} />
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '700', fontSize: '14px' }}>
-                    <span>Total:</span>
-                    <span>${fareBreakdown.total.toFixed(2)}</span>
+                  <div style={{
+                    borderTop: '1px solid #e5e7eb',
+                    paddingTop: '8px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontSize: '18px',
+                    fontWeight: '600'
+                  }}>
+                    <span>Total</span>
+                    <span>${fareEstimate.total.toFixed(2)}</span>
                   </div>
                 </div>
               </div>
             )}
 
-            {/* Quick Actions */}
-            <div style={{
-              display: 'flex',
-              gap: '8px',
-              marginBottom: '16px'
-            }}>
-              <button
-                onClick={() => setShowRideHistory(true)}
-                style={{
-                  flex: 1,
-                  padding: '10px',
-                  backgroundColor: '#f1f5f9',
-                  border: '2px solid #e2e8f0',
-                  borderRadius: '8px',
-                  fontSize: '12px',
-                  fontWeight: '600',
-                  color: '#475569',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px'
-                }}
-              >
-                📋 History
-              </button>
-              <button
-                onClick={() => setShowEmergencyPanel(true)}
-                style={{
-                  flex: 1,
-                  padding: '10px',
-                  backgroundColor: '#fef2f2',
-                  border: '2px solid #fecaca',
-                  borderRadius: '8px',
-                  fontSize: '12px',
-                  fontWeight: '600',
-                  color: '#dc2626',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px'
-                }}
-              >
-                🆘 Emergency
-              </button>
-            </div>
-
-            {/* Book Button */}
-            <button
-              onClick={handleBookRide}
-              disabled={!destination.trim() || (isScheduled && (!selectedCalendarDate || !selectedTimeSlot))}
-              style={{
-                width: '100%',
-                background: (destination.trim() && (!isScheduled || (selectedCalendarDate && selectedTimeSlot))) 
-                  ? isScheduled 
-                    ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)' 
-                    : 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)'
-                  : '#d1d5db',
-                color: 'white',
-                border: 'none',
+            {/* Payment Method Display */}
+            {selectedPaymentMethod && (
+              <div style={{
+                background: 'white',
                 borderRadius: '12px',
                 padding: '16px',
-                fontSize: '16px',
-                fontWeight: '700',
-                cursor: (destination.trim() && (!isScheduled || (selectedCalendarDate && selectedTimeSlot))) ? 'pointer' : 'not-allowed',
-                transition: 'all 0.2s',
-                boxShadow: (destination.trim() && (!isScheduled || (selectedCalendarDate && selectedTimeSlot))) 
-                  ? isScheduled 
-                    ? '0 6px 20px rgba(16, 185, 129, 0.4)' 
-                    : '0 6px 20px rgba(59, 130, 246, 0.4)' 
-                  : 'none'
-              }}
-            >
-              {isScheduled 
-                ? selectedCalendarDate && selectedTimeSlot 
-                  ? `📅 Schedule for ${selectedTimeSlot}` 
-                  : '📅 Select Date & Time'
-                : `🚗 Book ${rideOptions.find(r => r.id === selectedRide)?.name}`
-              }
-            </button>
+                boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
+                marginTop: '20px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px'
+              }}>
+                <span style={{ fontSize: '24px' }}>{selectedPaymentMethod.icon}</span>
+                <div>
+                  <div style={{ fontWeight: '600', fontSize: '16px' }}>
+                    {selectedPaymentMethod.name}
+                  </div>
+                  <div style={{ fontSize: '14px', color: '#6b7280' }}>
+                    {selectedPaymentMethod.details}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {rideStatus === 'idle' && (
+              <button
+                onClick={handleBookRide}
+                disabled={!pickup || !destination}
+                style={{
+                  width: '100%',
+                  background: (!pickup || !destination) ? '#9ca3af' : '#3b82f6',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '16px',
+                  fontSize: '18px',
+                  fontWeight: '600',
+                  cursor: (!pickup || !destination) ? 'not-allowed' : 'pointer',
+                  marginTop: '20px'
+                }}
+              >
+                Book Ride Now
+              </button>
+            )}
+
+            {rideStatus === 'confirmed' && (
+              <div style={{ marginTop: '20px', display: 'flex', gap: '12px' }}>
+                <button
+                  onClick={cancelRide}
+                  style={{
+                    flex: 1,
+                    background: '#ef4444',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '12px',
+                    padding: '16px',
+                    fontSize: '16px',
+                    fontWeight: '600',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Cancel Ride
+                </button>
+                <button
+                  onClick={() => alert('Contacting driver...')} // Placeholder action
+                  style={{
+                    flex: 1,
+                    background: '#10b981',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '12px',
+                    padding: '16px',
+                    fontSize: '16px',
+                    fontWeight: '600',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Contact Driver
+                </button>
+              </div>
+            )}
+
+            {rideStatus === 'in-progress' && (
+              <button
+                onClick={completeRide}
+                style={{
+                  width: '100%',
+                  background: '#10b981',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '16px',
+                  fontSize: '18px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  marginTop: '20px'
+                }}
+              >
+                Mark as Completed
+              </button>
+            )}
           </>
         )}
 
@@ -2518,7 +2610,7 @@ export default function RiderApp() {
                     Speed: {driverLocation.speed.toFixed(0)} mph • Distance updating...
                   </div>
                 )}
-                
+
                 {/* Animated progress bar */}
                 <div style={{
                   position: 'absolute',
@@ -2593,7 +2685,7 @@ export default function RiderApp() {
                 )}
               </button>
               <button 
-                onClick={() => alert('📞 Calling ' + rideData.driver + '...')}
+                onClick={() => alert('Calling ' + rideData.driver + '...')}
                 style={{
                   flex: 1,
                   background: '#f1f5f9',
@@ -2778,7 +2870,7 @@ export default function RiderApp() {
             {/* Enhanced action buttons for pickup */}
             <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
               <button 
-                onClick={() => alert('📞 Calling ' + rideData.driver + '...')}
+                onClick={() => alert('Calling ' + rideData.driver + '...')}
                 style={{
                   flex: 1,
                   background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
@@ -3063,7 +3155,7 @@ export default function RiderApp() {
               <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937', marginBottom: '16px' }}>
                 Trip Summary
               </h3>
-              
+
               <div style={{ fontSize: '14px', marginBottom: '16px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
                   <span style={{ color: '#6b7280' }}>Base fare:</span>
@@ -3088,7 +3180,7 @@ export default function RiderApp() {
                   <span>Subtotal:</span>
                   <span>${fareBreakdown?.total.toFixed(2) || '18.75'}</span>
                 </div>
-                
+
                 {selectedTip > 0 && (
                   <>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px' }}>
@@ -3126,7 +3218,7 @@ export default function RiderApp() {
               <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937', marginBottom: '16px' }}>
                 Rate Your Driver
               </h3>
-              
+
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
                 <div style={{
                   width: '48px',
@@ -3188,7 +3280,7 @@ export default function RiderApp() {
                     status: 'completed'
                   };
                   setRideHistory([newRide, ...rideHistory]);
-                  
+
                   // Download receipt
                   const receiptData = `
 RideFlow Receipt
@@ -3214,7 +3306,7 @@ Payment: ${paymentMethods.find(p => p.id === selectedPaymentMethod)?.name} ${pay
 
 Thank you for riding with RideFlow!
                   `;
-                  
+
                   const blob = new Blob([receiptData], { type: 'text/plain' });
                   const url = window.URL.createObjectURL(blob);
                   const a = document.createElement('a');
@@ -3222,7 +3314,7 @@ Thank you for riding with RideFlow!
                   a.download = `RideFlow_Receipt_${newRide.date}_${newRide.time.replace(':', '')}.txt`;
                   a.click();
                   window.URL.revokeObjectURL(url);
-                  
+
                   showNotification('📧 Receipt downloaded!', 'success');
                 }}
                 style={{
@@ -3619,7 +3711,7 @@ Thank you for riding with RideFlow!
               >
                 🚨 Call Emergency Services
               </button>
-              
+
               <button
                 onClick={() => {
                   const message = `Emergency! I'm in a ride and need help. My location: [Current GPS Location]. Driver: ${rideData?.driver || 'Unknown'}`;
@@ -3955,7 +4047,7 @@ Thank you for riding with RideFlow!
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
           }
-          
+
           @keyframes pulse {
             0% { transform: scale(1); }
             50% { transform: scale(1.05); }

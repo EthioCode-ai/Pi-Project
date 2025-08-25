@@ -13,6 +13,7 @@ import RiderAuth from './pages/RiderAuth';
 import Inbox from './pages/Inbox';
 import Payment from './pages/Payment';
 import Profile from './pages/Profile';
+import RideHistory from './pages/RideHistory';
 import './App.css';
 
 export default function App() {
@@ -33,6 +34,7 @@ export default function App() {
             <Route path="/inbox" element={<Inbox />} />
             <Route path="/payment" element={<Payment />} />
             <Route path="/profile" element={<Profile />} />
+            <Route path="/ride-history" element={<RideHistory />} />
           </Routes>
         </Layout>
       </div>

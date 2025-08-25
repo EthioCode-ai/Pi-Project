@@ -13,7 +13,8 @@ import {
   Menu, // Import Menu icon
   Inbox,
   CreditCard,
-  UserCircle
+  UserCircle,
+  Clock
 } from 'lucide-react';
 
 interface LayoutProps {
@@ -43,6 +44,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
     { path: '/inbox', icon: Inbox, label: 'Inbox' }, // Added inbox link
     { path: '/payment', icon: CreditCard, label: 'Payment' }, // Added payment link
     { path: '/profile', icon: UserCircle, label: 'Profile' }, // Added profile link
+    { path: '/ride-history', icon: Clock, label: 'Ride History' }, // Added ride history link
     { path: '/rider', icon: null, label: 'Rider App' }, // Added rider app link
     { path: '/rider-auth', icon: User, label: 'Rider Auth' } // Added rider auth link
   ];
