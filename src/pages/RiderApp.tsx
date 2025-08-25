@@ -414,46 +414,263 @@ export default function RiderApp() {
     });
   };
 
+  const [openInfoWindow, setOpenInfoWindow] = useState<any>(null);
+  const [driverMarkers, setDriverMarkers] = useState<any[]>([]);
+
   const addNearbyDrivers = (mapInstance: any, location: {lat: number, lng: number}) => {
     if (!window.google || !window.google.maps) return;
 
     const drivers = [
-      { lat: location.lat + 0.005, lng: location.lng + 0.003, name: 'Alex R.', eta: '2 min' },
-      { lat: location.lat - 0.003, lng: location.lng + 0.007, name: 'Sarah M.', eta: '4 min' },
-      { lat: location.lat + 0.008, lng: location.lng - 0.004, name: 'Mike T.', eta: '5 min' },
-      { lat: location.lat - 0.007, lng: location.lng - 0.003, name: 'Lisa K.', eta: '6 min' },
-      { lat: location.lat + 0.002, lng: location.lng + 0.009, name: 'John D.', eta: '7 min' }
+      { 
+        lat: location.lat + 0.005, 
+        lng: location.lng + 0.003, 
+        name: 'Alex R.', 
+        eta: '2 min',
+        vehicle: 'Toyota Camry',
+        color: 'Blue',
+        heading: 45,
+        speed: 25
+      },
+      { 
+        lat: location.lat - 0.003, 
+        lng: location.lng + 0.007, 
+        name: 'Sarah M.', 
+        eta: '4 min',
+        vehicle: 'Honda Civic',
+        color: 'Red',
+        heading: 180,
+        speed: 30
+      },
+      { 
+        lat: location.lat + 0.008, 
+        lng: location.lng - 0.004, 
+        name: 'Mike T.', 
+        eta: '5 min',
+        vehicle: 'Nissan Altima',
+        color: 'White',
+        heading: 270,
+        speed: 20
+      },
+      { 
+        lat: location.lat - 0.007, 
+        lng: location.lng - 0.003, 
+        name: 'Lisa K.', 
+        eta: '6 min',
+        vehicle: 'Ford Fusion',
+        color: 'Black',
+        heading: 90,
+        speed: 35
+      },
+      { 
+        lat: location.lat + 0.002, 
+        lng: location.lng + 0.009, 
+        name: 'John D.', 
+        eta: '7 min',
+        vehicle: 'Hyundai Elantra',
+        color: 'Silver',
+        heading: 135,
+        speed: 28
+      }
     ];
 
+    const markers: any[] = [];
+
     drivers.forEach((driver) => {
+      // Create realistic car icon that faces the correct direction
+      const createCarIcon = (color: string, heading: number) => {
+        const colorMap: { [key: string]: string } = {
+          'Blue': '#3b82f6',
+          'Red': '#ef4444',
+          'White': '#f8fafc',
+          'Black': '#1f2937',
+          'Silver': '#94a3b8'
+        };
+        
+        const fillColor = colorMap[color] || '#3b82f6';
+        const strokeColor = color === 'White' ? '#6b7280' : '#ffffff';
+        
+        return {
+          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+            <svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <g transform="rotate(${heading} 12 12)">
+                <!-- Car body -->
+                <ellipse cx="12" cy="12" rx="8" ry="4" fill="${fillColor}" stroke="${strokeColor}" stroke-width="1"/>
+                <!-- Car front -->
+                <ellipse cx="12" cy="8" rx="6" ry="2" fill="${fillColor}" stroke="${strokeColor}" stroke-width="1"/>
+                <!-- Windshield -->
+                <ellipse cx="12" cy="9" rx="4" ry="1.5" fill="rgba(135,206,235,0.6)" stroke="${strokeColor}" stroke-width="0.5"/>
+                <!-- Front lights -->
+                <circle cx="9" cy="7" r="0.8" fill="#fffacd"/>
+                <circle cx="15" cy="7" r="0.8" fill="#fffacd"/>
+                <!-- Direction indicator -->
+                <polygon points="12,4 14,6 10,6" fill="#fbbf24"/>
+              </g>
+              <!-- Online indicator -->
+              <circle cx="20" cy="4" r="3" fill="#10b981" stroke="white" stroke-width="1"/>
+            </svg>
+          `),
+          scaledSize: new window.google.maps.Size(24, 24),
+          anchor: new window.google.maps.Point(12, 12)
+        };
+      };
+
       const driverMarker = new window.google.maps.Marker({
         position: { lat: driver.lat, lng: driver.lng },
         map: mapInstance,
         title: `${driver.name} - ${driver.eta} away`,
-        icon: {
-          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-            <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
-              <circle cx="16" cy="16" r="14" fill="#10B981" stroke="white" stroke-width="2"/>
-              <text x="16" y="21" text-anchor="middle" fill="white" font-size="16">🚗</text>
-            </svg>
-          `),
-          scaledSize: new window.google.maps.Size(32, 32)
-        }
+        icon: createCarIcon(driver.color, driver.heading)
       });
 
       const infoWindow = new window.google.maps.InfoWindow({
         content: `
-          <div style="padding: 12px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-            <div style="font-weight: 600; color: #1f2937; margin-bottom: 4px;">${driver.name}</div>
-            <div style="font-size: 12px; color: #10b981; margin-bottom: 4px;">Available • ${driver.eta}</div>
-            <div style="font-size: 12px; color: #6b7280;">4.8 ⭐ • Toyota Camry</div>
+          <div style="padding: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; min-width: 200px;">
+            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+              <div style="width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #3b82f6, #1d4ed8); display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 14px;">
+                ${driver.name.split(' ').map(n => n[0]).join('')}
+              </div>
+              <div>
+                <div style="font-weight: 600; color: #1f2937; font-size: 16px;">${driver.name}</div>
+                <div style="font-size: 12px; color: #10b981; font-weight: 500;">🟢 Available • ${driver.eta}</div>
+              </div>
+            </div>
+            <div style="background: #f8fafc; padding: 10px; border-radius: 8px; margin-bottom: 8px;">
+              <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                <span style="font-size: 12px; color: #6b7280;">Vehicle:</span>
+                <span style="font-size: 12px; font-weight: 600; color: #1f2937;">${driver.vehicle}</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                <span style="font-size: 12px; color: #6b7280;">Color:</span>
+                <span style="font-size: 12px; font-weight: 600; color: #1f2937;">${driver.color}</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                <span style="font-size: 12px; color: #6b7280;">Speed:</span>
+                <span style="font-size: 12px; font-weight: 600; color: #1f2937;">${driver.speed} mph</span>
+              </div>
+              <div style="display: flex; justify-content: space-between;">
+                <span style="font-size: 12px; color: #6b7280;">Rating:</span>
+                <span style="font-size: 12px; font-weight: 600; color: #1f2937;">4.8 ⭐</span>
+              </div>
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <button style="flex: 1; background: #3b82f6; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;">
+                📞 Call
+              </button>
+              <button style="flex: 1; background: #10b981; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;">
+                💬 Message
+              </button>
+            </div>
           </div>
         `
       });
 
+      // Store marker and info window data
+      const markerData = {
+        marker: driverMarker,
+        infoWindow: infoWindow,
+        driver: driver
+      };
+      
+      markers.push(markerData);
+
       driverMarker.addListener('click', () => {
+        // Close any previously open info window
+        if (openInfoWindow) {
+          openInfoWindow.close();
+        }
+        
+        // Open the clicked driver's info window
         infoWindow.open(mapInstance, driverMarker);
+        setOpenInfoWindow(infoWindow);
       });
+
+      // Animate driver movement with realistic street-following behavior
+      const animateDriver = () => {
+        setInterval(() => {
+          const currentPos = driverMarker.getPosition();
+          if (!currentPos) return;
+
+          // Calculate new position with more realistic movement
+          const currentLat = currentPos.lat();
+          const currentLng = currentPos.lng();
+          
+          // Simulate following roads with small random movements
+          const maxMovement = 0.0002; // Smaller movements for more realistic driving
+          const latChange = (Math.random() - 0.5) * maxMovement;
+          const lngChange = (Math.random() - 0.5) * maxMovement;
+          
+          const newLat = currentLat + latChange;
+          const newLng = currentLng + lngChange;
+          
+          // Update heading based on movement direction
+          const newHeading = Math.atan2(lngChange, latChange) * 180 / Math.PI + 90;
+          driver.heading = newHeading;
+          
+          // Vary speed realistically
+          driver.speed = Math.max(15, Math.min(45, driver.speed + (Math.random() - 0.5) * 5));
+          
+          // Update marker position
+          const newPosition = new window.google.maps.LatLng(newLat, newLng);
+          driverMarker.setPosition(newPosition);
+          
+          // Update marker icon with new heading
+          driverMarker.setIcon(createCarIcon(driver.color, driver.heading));
+          
+          // Update info window content if it's open
+          if (openInfoWindow === infoWindow) {
+            infoWindow.setContent(`
+              <div style="padding: 14px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; min-width: 200px;">
+                <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+                  <div style="width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #3b82f6, #1d4ed8); display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 14px;">
+                    ${driver.name.split(' ').map(n => n[0]).join('')}
+                  </div>
+                  <div>
+                    <div style="font-weight: 600; color: #1f2937; font-size: 16px;">${driver.name}</div>
+                    <div style="font-size: 12px; color: #10b981; font-weight: 500;">🟢 Available • ${driver.eta}</div>
+                  </div>
+                </div>
+                <div style="background: #f8fafc; padding: 10px; border-radius: 8px; margin-bottom: 8px;">
+                  <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                    <span style="font-size: 12px; color: #6b7280;">Vehicle:</span>
+                    <span style="font-size: 12px; font-weight: 600; color: #1f2937;">${driver.vehicle}</span>
+                  </div>
+                  <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                    <span style="font-size: 12px; color: #6b7280;">Color:</span>
+                    <span style="font-size: 12px; font-weight: 600; color: #1f2937;">${driver.color}</span>
+                  </div>
+                  <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                    <span style="font-size: 12px; color: #6b7280;">Speed:</span>
+                    <span style="font-size: 12px; font-weight: 600; color: #1f2937;">${Math.round(driver.speed)} mph</span>
+                  </div>
+                  <div style="display: flex; justify-content: space-between;">
+                    <span style="font-size: 12px; color: #6b7280;">Rating:</span>
+                    <span style="font-size: 12px; font-weight: 600; color: #1f2937;">4.8 ⭐</span>
+                  </div>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                  <button style="flex: 1; background: #3b82f6; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;">
+                    📞 Call
+                  </button>
+                  <button style="flex: 1; background: #10b981; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;">
+                    💬 Message
+                  </button>
+                </div>
+              </div>
+            `);
+          }
+        }, 3000);
+      };
+
+      animateDriver();
+    });
+
+    setDriverMarkers(markers);
+    
+    // Close info window when clicking on map
+    mapInstance.addListener('click', () => {
+      if (openInfoWindow) {
+        openInfoWindow.close();
+        setOpenInfoWindow(null);
+      }
     });
   };
 
