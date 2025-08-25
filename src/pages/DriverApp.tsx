@@ -623,7 +623,20 @@ const DriverApp: React.FC = () => {
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <button
-            onClick={() => window.location.href = '/driver/earnings'}
+            onClick={() => window.location.href = '/'}
+            style={{
+              background: 'rgba(255,255,255,0.1)',
+              border: 'none',
+              borderRadius: '6px',
+              padding: '6px',
+              color: 'white',
+              cursor: 'pointer'
+            }}
+          >
+            <MapPin size={18} />
+          </button>
+          <button
+            onClick={() => setShowEarnings(true)}
             style={{
               background: 'rgba(255,255,255,0.1)',
               border: 'none',
@@ -1560,7 +1573,7 @@ const DriverApp: React.FC = () => {
           left: 0,
           right: 0,
           bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.5)',
+          backgroundColor: 'rgba(0,0,0,0.7)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -1572,7 +1585,10 @@ const DriverApp: React.FC = () => {
             borderRadius: '20px',
             padding: '24px',
             width: '100%',
-            maxWidth: '400px'
+            maxWidth: '400px',
+            maxHeight: '80vh',
+            overflow: 'auto',
+            boxShadow: '0 10px 25px rgba(0, 0, 0, 0.3)'
           }}>
             <div style={{
               display: 'flex',
@@ -1586,11 +1602,26 @@ const DriverApp: React.FC = () => {
               <button
                 onClick={() => setShowEarnings(false)}
                 style={{
-                  background: 'none',
+                  background: '#f3f4f6',
                   border: 'none',
-                  fontSize: '24px',
+                  borderRadius: '50%',
+                  width: '32px',
+                  height: '32px',
+                  fontSize: '18px',
                   cursor: 'pointer',
-                  padding: '4px'
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#6b7280',
+                  transition: 'all 0.2s ease'
+                }}
+                onMouseOver={(e) => {
+                  e.target.style.background = '#e5e7eb';
+                  e.target.style.color = '#374151';
+                }}
+                onMouseOut={(e) => {
+                  e.target.style.background = '#f3f4f6';
+                  e.target.style.color = '#6b7280';
                 }}
               >
                 ×
