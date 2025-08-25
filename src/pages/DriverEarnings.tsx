@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { 
   DollarSign, 
@@ -6,7 +5,6 @@ import {
   Calendar, 
   Download, 
   CreditCard, 
-  Bank, 
   FileText, 
   BarChart3,
   PieChart,
@@ -190,7 +188,7 @@ const DriverEarnings: React.FC = () => {
 
   const getPayoutMethodIcon = (type: string) => {
     switch (type) {
-      case 'bank': return <Bank size={20} />;
+      case 'bank': return <CreditCard size={20} />;
       case 'debit': return <CreditCard size={20} />;
       case 'paypal': return <ExternalLink size={20} />;
       default: return <CreditCard size={20} />;
@@ -221,7 +219,7 @@ const DriverEarnings: React.FC = () => {
             Driver Earnings
           </h1>
         </div>
-        
+
         {/* Tab Navigation */}
         <div style={{
           display: 'flex',
@@ -232,7 +230,7 @@ const DriverEarnings: React.FC = () => {
           {[
             { key: 'overview', label: 'Overview', icon: BarChart3 },
             { key: 'detailed', label: 'Details', icon: PieChart },
-            { key: 'payouts', label: 'Payouts', icon: Bank },
+            { key: 'payouts', label: 'Payouts', icon: CreditCard },
             { key: 'tax', label: 'Tax', icon: FileText }
           ].map((tab) => (
             <button
@@ -344,7 +342,7 @@ const DriverEarnings: React.FC = () => {
               <h3 style={{ fontSize: '16px', fontWeight: '700', marginBottom: '16px', color: '#1f2937' }}>
                 Earnings Breakdown
               </h3>
-              
+
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -355,7 +353,7 @@ const DriverEarnings: React.FC = () => {
                     {formatCurrency(currentData.rideFare)}
                   </span>
                 </div>
-                
+
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981' }} />
@@ -365,7 +363,7 @@ const DriverEarnings: React.FC = () => {
                     {formatCurrency(currentData.tips)}
                   </span>
                 </div>
-                
+
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#f59e0b' }} />
@@ -375,7 +373,7 @@ const DriverEarnings: React.FC = () => {
                     {formatCurrency(currentData.bonuses)}
                   </span>
                 </div>
-                
+
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#ef4444' }} />
@@ -385,9 +383,9 @@ const DriverEarnings: React.FC = () => {
                     {formatCurrency(currentData.fees)}
                   </span>
                 </div>
-                
+
                 <div style={{ height: '1px', background: '#e5e7eb', margin: '8px 0' }} />
-                
+
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontSize: '16px', fontWeight: '700', color: '#1f2937' }}>Net Earnings</span>
                   <span style={{ fontSize: '16px', fontWeight: '700', color: '#10b981' }}>
@@ -419,12 +417,12 @@ const DriverEarnings: React.FC = () => {
                   transition: 'all 0.2s ease'
                 }}
               >
-                <Bank size={20} color="#3b82f6" />
+                <CreditCard size={20} color="#3b82f6" />
                 <span style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
                   Instant Payout
                 </span>
               </button>
-              
+
               <button
                 onClick={() => setSelectedView('tax')}
                 style={{
@@ -462,7 +460,7 @@ const DriverEarnings: React.FC = () => {
               <h3 style={{ fontSize: '16px', fontWeight: '700', marginBottom: '16px', color: '#1f2937' }}>
                 Performance Metrics
               </h3>
-              
+
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                 <div style={{ textAlign: 'center' }}>
                   <div style={{ fontSize: '20px', fontWeight: '700', color: '#3b82f6' }}>
@@ -490,7 +488,7 @@ const DriverEarnings: React.FC = () => {
               <h3 style={{ fontSize: '16px', fontWeight: '700', marginBottom: '16px', color: '#1f2937' }}>
                 Commission Structure
               </h3>
-              
+
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div style={{
                   display: 'flex',
@@ -506,7 +504,7 @@ const DriverEarnings: React.FC = () => {
                   </div>
                   <div style={{ fontSize: '16px', fontWeight: '700', color: '#ef4444' }}>25%</div>
                 </div>
-                
+
                 <div style={{
                   display: 'flex',
                   justifyContent: 'space-between',
@@ -535,7 +533,7 @@ const DriverEarnings: React.FC = () => {
               <h3 style={{ fontSize: '16px', fontWeight: '700', marginBottom: '16px', color: '#1f2937' }}>
                 Weekly Goals
               </h3>
-              
+
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
@@ -557,7 +555,7 @@ const DriverEarnings: React.FC = () => {
                     }} />
                   </div>
                 </div>
-                
+
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                     <span style={{ fontSize: '14px', color: '#6b7280' }}>Earnings Goal</span>
@@ -646,7 +644,7 @@ const DriverEarnings: React.FC = () => {
                   Add Method
                 </button>
               </div>
-              
+
               {payoutMethods.map((method) => (
                 <div key={method.id} style={{
                   display: 'flex',
@@ -692,7 +690,7 @@ const DriverEarnings: React.FC = () => {
               <h3 style={{ fontSize: '16px', fontWeight: '700', marginBottom: '16px', color: '#1f2937' }}>
                 Payout History
               </h3>
-              
+
               {payoutHistory.map((payout) => (
                 <div key={payout.id} style={{
                   display: 'flex',
@@ -746,7 +744,7 @@ const DriverEarnings: React.FC = () => {
               <h3 style={{ fontSize: '16px', fontWeight: '700', marginBottom: '16px', color: '#1f2937' }}>
                 2024 Tax Summary
               </h3>
-              
+
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
                 <div style={{
                   padding: '16px',
@@ -771,7 +769,7 @@ const DriverEarnings: React.FC = () => {
                   <div style={{ fontSize: '12px', color: '#6b7280' }}>Estimated Tax</div>
                 </div>
               </div>
-              
+
               <div style={{
                 background: '#fef3c7',
                 borderRadius: '8px',
@@ -798,7 +796,7 @@ const DriverEarnings: React.FC = () => {
               <h3 style={{ fontSize: '16px', fontWeight: '700', marginBottom: '16px', color: '#1f2937' }}>
                 Tax Documents
               </h3>
-              
+
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div style={{
                   display: 'flex',
@@ -832,7 +830,7 @@ const DriverEarnings: React.FC = () => {
                     Pending
                   </button>
                 </div>
-                
+
                 <div style={{
                   display: 'flex',
                   justifyContent: 'space-between',
@@ -882,7 +880,7 @@ const DriverEarnings: React.FC = () => {
               <h3 style={{ fontSize: '16px', fontWeight: '700', marginBottom: '16px', color: '#1f2937' }}>
                 Tax Tips for Drivers
               </h3>
-              
+
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div style={{
                   padding: '12px',
@@ -897,7 +895,7 @@ const DriverEarnings: React.FC = () => {
                     Business mileage is tax deductible at $0.655 per mile for 2023.
                   </div>
                 </div>
-                
+
                 <div style={{
                   padding: '12px',
                   background: '#f8fafc',
@@ -911,7 +909,7 @@ const DriverEarnings: React.FC = () => {
                     Gas, maintenance, insurance, and car payments may be deductible.
                   </div>
                 </div>
-                
+
                 <div style={{
                   padding: '12px',
                   background: '#f8fafc',
