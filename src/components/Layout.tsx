@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react'; // Added useState and useEffect imports
 import { Link, useLocation } from 'react-router-dom';
 import { 
   LayoutDashboard, 
@@ -9,7 +9,8 @@ import {
   Settings,
   Activity,
   Zap,
-  User // Import User icon
+  User,
+  Menu // Import Menu icon
 } from 'lucide-react';
 
 interface LayoutProps {
@@ -18,6 +19,16 @@ interface LayoutProps {
 
 const Layout: React.FC<LayoutProps> = ({ children }) => {
   const location = useLocation();
+  const [activeTab, setActiveTab] = useState('/dashboard');
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false); // State to manage mobile menu
+
+  useEffect(() => {
+    setActiveTab(location.pathname);
+  }, [location]);
+
+  const toggleMobileMenu = () => { // Function to toggle mobile menu
+    setIsMobileMenuOpen(!isMobileMenuOpen);
+  };
 
   const navItems = [
     { path: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
@@ -32,7 +43,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
 
   return (
     <div className="layout">
-      <aside className="sidebar">
+      <aside className={`sidebar ${isMobileMenuOpen ? 'open' : ''}`}> {/* Conditionally apply 'open' class */}
         <div className="sidebar-header">
           <div className="logo">
             <Zap size={32} />
@@ -61,6 +72,19 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
             {navItems.find(item => item.path === location.pathname)?.label || 'Dashboard'}
           </h1>
           <div className="header-actions">
+            {/* Hamburger menu button */}
+            <button 
+              onClick={toggleMobileMenu}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: 'white',
+                cursor: 'pointer',
+                padding: '8px'
+              }}
+            >
+              <Menu size={20} />
+            </button>
             <div className="status-badge">
               <Activity size={16} />
               System Online
