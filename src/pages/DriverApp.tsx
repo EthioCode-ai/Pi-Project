@@ -622,9 +622,13 @@ const DriverApp: React.FC = () => {
               fontSize: '18px', 
               fontWeight: '800',
               color: 'white',
-              letterSpacing: '0.5px'
+              letterSpacing: '0.5px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px'
             }}>
-              π DRIVER
+              <span style={{ fontSize: '18px' }}>π</span>
+              <span>DRIVER</span>
             </div>
             <div style={{ fontSize: '11px', opacity: 0.8 }}>{getStatusText()}</div>
           </div>
