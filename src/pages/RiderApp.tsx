@@ -1744,7 +1744,7 @@ export default function RiderApp() {
                 </button>
               </div>
             )}
-          </>
+          </div>
         )}
       </div>
 
