@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Bell, 
-  Message, 
+  MessageCircle, 
   AlertCircle, 
   CheckCircle, 
   Clock, 
@@ -85,7 +85,7 @@ const Inbox: React.FC = () => {
 
   const getTypeIcon = (type: string) => {
     switch (type) {
-      case 'message': return <Message size={20} color="#3b82f6" />;
+      case 'message': return <MessageCircle size={20} color="#3b82f6" />;
       case 'notification': return <Bell size={20} color="#10b981" />;
       case 'alert': return <AlertCircle size={20} color="#f59e0b" />;
       case 'receipt': return <DollarSign size={20} color="#8b5cf6" />;
