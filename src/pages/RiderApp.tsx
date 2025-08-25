@@ -144,6 +144,7 @@ export default function RiderApp() {
   const [isRushHour, setIsRushHour] = useState(false);
   const [isConnected, setIsConnected] = useState(false); // WebSocket connection status
   const [socket, setSocket] = useState<any>(null); // WebSocket instance
+  const [rideData, setRideData] = useState<any>(null); // To store ride details when not using currentRide state directly
 
   const rideOptions: RideOption[] = [
     { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0 },
@@ -1232,6 +1233,17 @@ export default function RiderApp() {
     );
   };
 
+  // Handle destination input change
+  const handleDestinationInput = (value: string) => {
+    setDestination(value);
+    if (value.length > 2) {
+      fetchSuggestions(value);
+    } else {
+      setShowSuggestions(false);
+      setSuggestions([]);
+    }
+  };
+
   // Main render logic
   return (
     <div style={{ maxWidth: '450px', margin: '0 auto', height: '100vh', backgroundColor: '#f8fafc', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', position: 'relative', overflow: 'hidden' }}>
@@ -1552,7 +1564,7 @@ export default function RiderApp() {
                 </div>
 
                 <div style={{
-                  background: realTimeETA && realTimeETA <= 1 ? 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)' : 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                  background: realTimeETA && realTimeETA <= 1 ? 'linear-gradient(135deg, #f59b0b 0%, #d97706 100%)' : 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
                   color: 'white', padding: '12px 16px', borderRadius: '8px', textAlign: 'center', position: 'relative', overflow: 'hidden'
                 }}>
                   <div style={{ fontSize: '14px', opacity: 0.9 }}>{realTimeETA && realTimeETA <= 1 ? 'Driver Arriving!' : 'Arriving in'}</div>
@@ -1639,7 +1651,7 @@ export default function RiderApp() {
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-                  <button style={{ flex: 1, background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: 'white', border: 'none', borderRadius: '12px', padding: '14px', fontSize: '14px', fontWeight: '700', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }} onClick={() => { const driver = currentRide?.driver || rideData?.driver; if (driver?.phone) window.open(`tel:${driver.phone}`); }}>
+                  <button style={{ flex: 1, background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: 'white', border: 'none', borderRadius: '12px', padding: '14px', fontSize: '14px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }} onClick={() => { const driver = currentRide?.driver || rideData?.driver; if (driver?.phone) window.open(`tel:${driver.phone}`); }}>
                     <Phone size={16} />Call Driver
                   </button>
                   <button style={{ flex: 1, background: '#f1f5f9', color: '#475569', border: '2px solid #e2e8f0', borderRadius: '12px', padding: '14px', fontSize: '14px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }} onClick={() => setShowMessagePanel(!showMessagePanel)}>
