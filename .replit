@@ -27,7 +27,7 @@ localPort = 5174
 externalPort = 3000
 
 [workflows]
-runButton = "Rider App Server"
+runButton = "Main App"
 
 [[workflows.workflow]]
 name = "Development Server"
@@ -58,3 +58,12 @@ args = "echo \"The rider app is integrated into the main React app. Navigate to 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "echo \"Main app is running on the Development Server workflow.\""
+
+[[workflows.workflow]]
+name = "Main App"
+author = 46760603
+mode = "sequential"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "npm run dev"

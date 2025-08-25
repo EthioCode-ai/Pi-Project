@@ -9,7 +9,7 @@ import {
   DollarSign,
   Car,
   Trash2,
-  MailOpen
+  Mail
 } from 'lucide-react';
 
 interface InboxItem {
@@ -340,7 +340,7 @@ const Inbox: React.FC = () => {
                     }}
                     title={item.read ? 'Mark as unread' : 'Mark as read'}
                   >
-                    <MailOpen size={16} color="#64748b" />
+                    <Mail size={16} color="#64748b" />
                   </button>
 
                   <button
