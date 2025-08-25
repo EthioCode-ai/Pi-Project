@@ -14,7 +14,8 @@ const io = socketIo(server, {
   cors: {
     origin: "*", 
     methods: ["GET", "POST"]
-  }
+  },
+  allowEIO3: true
 });
 
 // Middleware

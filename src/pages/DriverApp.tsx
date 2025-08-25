@@ -92,6 +92,8 @@ const DriverApp: React.FC = () => {
   const [batteryLevel, setBatteryLevel] = useState(85);
   const [fuelLevel, setFuelLevel] = useState(75);
   const [showStatsOverlay, setShowStatsOverlay] = useState(true);
+  const [socket, setSocket] = useState<any>(null);
+  const [isConnected, setIsConnected] = useState(false);
 
   const earnings: EarningsData = {
     today: 247.50,
@@ -137,6 +139,51 @@ const DriverApp: React.FC = () => {
   const [distanceToNextTurn, setDistanceToNextTurn] = useState<string>('');
   const [turnIcon, setTurnIcon] = useState<string>('');
   
+  // WebSocket connection setup
+  useEffect(() => {
+    const ws = new WebSocket('ws://0.0.0.0:5000');
+    
+    ws.onopen = () => {
+      console.log('🔗 Driver WebSocket connected to backend');
+      setIsConnected(true);
+      ws.send(JSON.stringify({ 
+        type: 'join-room', 
+        userId: 'driver_123', // Mock driver ID
+        userType: 'driver'
+      }));
+    };
+
+    ws.onmessage = (event) => {
+      const message = JSON.parse(event.data);
+      console.log('📨 Driver received message:', message);
+      
+      if (message.type === 'new-ride-request') {
+        // Set the incoming ride request
+        setRideRequest(message);
+        setRequestTimeout(30);
+        console.log('🚨 New ride request received!', message);
+      }
+    };
+
+    ws.onclose = () => {
+      console.log('📴 Driver WebSocket disconnected');
+      setIsConnected(false);
+    };
+
+    ws.onerror = (error) => {
+      console.error('❌ Driver WebSocket error:', error);
+      setIsConnected(false);
+    };
+
+    setSocket(ws);
+
+    return () => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.close();
+      }
+    };
+  }, []);
+
   // Initialize Google Maps
   useEffect(() => {
     const initializeMap = () => {
@@ -452,19 +499,7 @@ const DriverApp: React.FC = () => {
     }
   };
 
-  // Simulate ride request
-  useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (driverStatus === 'online' && !rideRequest && !currentTrip) {
-      interval = setInterval(() => {
-        if (Math.random() > 0.7) { // 30% chance every 10 seconds
-          setRideRequest(mockRideRequest);
-          setRequestTimeout(30); // 30 second timeout
-        }
-      }, 10000);
-    }
-    return () => clearInterval(interval);
-  }, [driverStatus, rideRequest, currentTrip]);
+  // Real-time ride requests come through WebSocket, no simulation needed
 
   // Request timeout countdown
   useEffect(() => {
@@ -486,15 +521,47 @@ const DriverApp: React.FC = () => {
   const toggleDriverStatus = () => {
     const newStatus = driverStatus === 'offline' ? 'online' : 'offline';
     setDriverStatus(newStatus);
+    
     if (newStatus === 'offline') {
       setRideRequest(null);
       setCurrentTrip(null);
       setRequestTimeout(0);
+      
+      // Send offline status to backend
+      if (socket && currentLocation) {
+        socket.send(JSON.stringify({
+          type: 'driver-location',
+          latitude: currentLocation.lat,
+          longitude: currentLocation.lng,
+          heading: 0,
+          speed: 0,
+          isAvailable: false
+        }));
+      }
+    } else {
+      // Send online status to backend
+      if (socket && currentLocation) {
+        socket.send(JSON.stringify({
+          type: 'driver-location',
+          latitude: currentLocation.lat,
+          longitude: currentLocation.lng,
+          heading: 0,
+          speed: 0,
+          isAvailable: true
+        }));
+      }
     }
   };
 
   const acceptRide = () => {
-    if (rideRequest) {
+    if (rideRequest && socket) {
+      // Send acceptance to backend
+      socket.send(JSON.stringify({
+        type: 'accept-ride',
+        rideId: rideRequest.id,
+        driverId: 'driver_123'
+      }));
+
       setCurrentTrip({
         id: rideRequest.id,
         rider: rideRequest.rider,
@@ -508,6 +575,8 @@ const DriverApp: React.FC = () => {
       setRequestTimeout(0);
       setDriverStatus('busy');
       setShowStatsOverlay(false); // Hide stats when trip is active
+      
+      console.log('✅ Ride accepted and sent to backend');
     }
   };
 

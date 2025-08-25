@@ -162,34 +162,43 @@ export default function RiderApp() {
 
   // WebSocket connection setup
   useEffect(() => {
-    // In a real app, you'd connect to a WebSocket server here
-    // const ws = new WebSocket('ws://localhost:5000');
-    // ws.onopen = () => {
-    //   console.log('WebSocket connected');
-    //   setIsConnected(true);
-    //   ws.send(JSON.stringify({ type: 'register', userId: getUserIdFromToken(authToken) }));
-    // };
-    // ws.onmessage = (event) => {
-    //   const message = JSON.parse(event.data);
-    //   handleWebSocketMessage(message);
-    // };
-    // ws.onclose = () => {
-    //   console.log('WebSocket disconnected');
-    //   setIsConnected(false);
-    // };
-    // ws.onerror = (error) => {
-    //   console.error('WebSocket error:', error);
-    // };
-    // setSocket(ws);
+    const ws = new WebSocket('ws://0.0.0.0:5000');
+    
+    ws.onopen = () => {
+      console.log('🔗 WebSocket connected to backend');
+      setIsConnected(true);
+      const userId = getUserIdFromToken(authToken);
+      ws.send(JSON.stringify({ 
+        type: 'join-room', 
+        userId: userId,
+        userType: 'rider'
+      }));
+    };
 
-    // Mock connection for now
-    setIsConnected(true);
-    setSocket({}); // Use an empty object as a mock socket
+    ws.onmessage = (event) => {
+      const message = JSON.parse(event.data);
+      console.log('📨 Received message:', message);
+      handleWebSocketMessage(message);
+    };
+
+    ws.onclose = () => {
+      console.log('📴 WebSocket disconnected');
+      setIsConnected(false);
+    };
+
+    ws.onerror = (error) => {
+      console.error('❌ WebSocket error:', error);
+      setIsConnected(false);
+    };
+
+    setSocket(ws);
 
     // Cleanup on unmount
-    // return () => {
-    //   if (ws) ws.close();
-    // };
+    return () => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.close();
+      }
+    };
   }, []);
 
   const handleWebSocketMessage = (message: any) => {
@@ -783,11 +792,11 @@ export default function RiderApp() {
     showNotification('🔍 Searching for drivers...', 'info');
 
     try {
-      const response = await fetch('http://localhost:5000/api/rides/request', { // Replace with your API endpoint
+      const response = await fetch('http://0.0.0.0:5000/api/rides/request', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${authToken}`,
+          'Authorization': `Bearer ${authToken || 'mock_token_rider_123'}`,
           'Accept': 'application/json'
         },
         body: JSON.stringify({
@@ -813,8 +822,7 @@ export default function RiderApp() {
 
       setCurrentRide(data.ride);
       setFareEstimate(data.ride.estimatedFare);
-      setCurrentStep('matched');
-      showNotification(`🚗 Driver found! ${data.driver.name} is on the way`, 'success');
+      showNotification(`🚗 Request sent! Waiting for driver...`, 'success');
 
       // Save to ride history upon booking confirmation
       const rideHistoryItem = {
@@ -823,17 +831,12 @@ export default function RiderApp() {
         pickup: 'Current Location',
         date: new Date().toLocaleDateString(),
         time: new Date().toLocaleTimeString(),
-        fare: data.ride.estimatedFare.total,
-        driver: data.driver.name,
-        rating: data.driver.rating,
+        fare: data.ride.estimatedFare ? data.ride.estimatedFare.total : 0,
+        driver: 'Searching...',
+        rating: 0,
         status: 'searching' // Initial status
       };
       setRideHistory(prev => [rideHistoryItem, ...prev]);
-
-      // Start driver tracking simulation
-      if (map) {
-        startDriverTrackingSimulation(data.driver, currentLocation!, destinationCoords!);
-      }
 
     } catch (error: any) {
       console.error('Booking error:', error);
