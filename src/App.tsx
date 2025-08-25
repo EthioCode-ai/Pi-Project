@@ -11,6 +11,8 @@ import Settings from './pages/Settings';
 import RiderApp from './pages/RiderApp';
 import RiderAuth from './pages/RiderAuth';
 import Inbox from './pages/Inbox';
+import Payment from './pages/Payment';
+import Profile from './pages/Profile';
 import './App.css';
 
 export default function App() {
@@ -29,6 +31,8 @@ export default function App() {
             <Route path="/rider" element={<RiderApp />} />
             <Route path="/rider-auth" element={<RiderAuth />} />
             <Route path="/inbox" element={<Inbox />} />
+            <Route path="/payment" element={<Payment />} />
+            <Route path="/profile" element={<Profile />} />
           </Routes>
         </Layout>
       </div>
