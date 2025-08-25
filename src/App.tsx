@@ -1,38 +1,44 @@
+
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-
-// Simple test component
-function TestPage() {
-  return (
-    <div style={{ padding: '20px', textAlign: 'center' }}>
-      <h1>🚗 RideShare App is Working!</h1>
-      <p>Your React app is now rendering successfully.</p>
-      <div style={{ marginTop: '20px' }}>
-        <a href="/rider" style={{ color: 'blue', textDecoration: 'underline' }}>
-          Go to Rider App →
-        </a>
-      </div>
-    </div>
-  );
-}
-
-// Simple rider component for testing
-function SimpleRider() {
-  return (
-    <div style={{ padding: '20px', backgroundColor: '#f0f0f0', minHeight: '100vh' }}>
-      <h2>🗺️ Rider App</h2>
-      <p>This is where your maps and ride booking would go.</p>
-      <button style={{ padding: '10px 20px', marginTop: '10px' }}>Book a Ride</button>
-    </div>
-  );
-}
+import Layout from './components/Layout';
+import Dashboard from './pages/Dashboard';
+import RiderApp from './pages/RiderApp';
+import RiderAuth from './pages/RiderAuth';
+import DriverManagement from './pages/DriverManagement';
+import RiderManagement from './pages/RiderManagement';
+import RideManagement from './pages/RideManagement';
+import Analytics from './pages/Analytics';
+import Dispatch from './pages/Dispatch';
+import RideHistory from './pages/RideHistory';
+import Settings from './pages/Settings';
+import Payment from './pages/Payment';
+import Profile from './pages/Profile';
+import Inbox from './pages/Inbox';
 
 export default function App() {
   return (
     <Router>
       <Routes>
-        <Route path="/" element={<TestPage />} />
-        <Route path="/rider" element={<SimpleRider />} />
+        {/* Public routes */}
+        <Route path="/rider" element={<RiderApp />} />
+        <Route path="/rider/auth" element={<RiderAuth />} />
+        
+        {/* Admin Dashboard routes with Layout */}
+        <Route path="/" element={<Layout />}>
+          <Route index element={<Dashboard />} />
+          <Route path="dashboard" element={<Dashboard />} />
+          <Route path="drivers" element={<DriverManagement />} />
+          <Route path="riders" element={<RiderManagement />} />
+          <Route path="rides" element={<RideManagement />} />
+          <Route path="analytics" element={<Analytics />} />
+          <Route path="dispatch" element={<Dispatch />} />
+          <Route path="history" element={<RideHistory />} />
+          <Route path="settings" element={<Settings />} />
+          <Route path="payment" element={<Payment />} />
+          <Route path="profile" element={<Profile />} />
+          <Route path="inbox" element={<Inbox />} />
+        </Route>
       </Routes>
     </Router>
   );
