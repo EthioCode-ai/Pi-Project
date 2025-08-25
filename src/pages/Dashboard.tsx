@@ -65,11 +65,6 @@ const Dashboard: React.FC = () => {
     { id: 4, user: 'System', action: 'surge pricing activated in Downtown', time: '12 min ago', avatar: 'S' },
   ];
 
-  // Dynamically get the Replit domain
-  const replitDomain = window.location.hostname;
-  const riderAppUrl = `https://${replitDomain}/rider`;
-  const driverAppUrl = `https://${replitDomain}/driver`;
-
   return (
     <div>
       {/* Stats Grid */}
@@ -135,17 +130,11 @@ const Dashboard: React.FC = () => {
             ))}
           </div>
         </div>
-
+        
         {/* QR Code for Rider App */}
         <div className="qr-code-card">
           <h3 className="chart-title">Rider App QR Code</h3>
-          <QRCodeGenerator url={riderAppUrl} /> 
-        </div>
-
-        {/* QR Code for Driver App */}
-        <div className="qr-code-card">
-          <h3 className="chart-title">Driver App QR Code</h3>
-          <QRCodeGenerator url={driverAppUrl} /> 
+          <QRCodeGenerator url="http://localhost:3000/rider" /> 
         </div>
       </div>
     </div>

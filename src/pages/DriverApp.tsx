@@ -1,5 +1,30 @@
 
 import React, { useState, useEffect, useRef } from 'react';
+import { 
+  MapPin, 
+  Navigation, 
+  Phone, 
+  MessageCircle, 
+  Star, 
+  DollarSign, 
+  Clock, 
+  User, 
+  Menu,
+  Power,
+  CheckCircle,
+  XCircle,
+  AlertCircle,
+  BarChart3,
+  Settings,
+  Bell,
+  CarFront,
+  Route,
+  Fuel,
+  Battery,
+  Shield,
+  ChevronUp,
+  ChevronDown
+} from 'lucide-react';
 
 declare global {
   interface Window {
@@ -7,702 +32,1713 @@ declare global {
   }
 }
 
-export default function DriverApp() {
+interface RideRequest {
+  id: string;
+  rider: {
+    name: string;
+    rating: number;
+    photo?: string;
+    phone: string;
+  };
+  pickup: {
+    address: string;
+    coordinates: { lat: number; lng: number };
+  };
+  destination: {
+    address: string;
+    coordinates: { lat: number; lng: number };
+  };
+  fare: number;
+  distance: string;
+  duration: string;
+  surgeMultiplier?: number;
+}
+
+interface Trip {
+  id: string;
+  rider: {
+    name: string;
+    rating: number;
+    photo?: string;
+    phone: string;
+  };
+  pickup: string;
+  destination: string;
+  fare: number;
+  status: 'accepted' | 'pickup' | 'enroute' | 'completed';
+  startTime: string;
+}
+
+interface EarningsData {
+  today: number;
+  week: number;
+  month: number;
+  trips: number;
+  hours: number;
+  rating: number;
+  lastRide: number;
+}
+
+const DriverApp: React.FC = () => {
   const mapRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<any>(null);
-  const [currentLocation, setCurrentLocation] = useState<any>(null);
-  const [isOnline, setIsOnline] = useState(false);
-  const [earnings, setEarnings] = useState({ today: 0, thisWeek: 0 });
-  const [currentRide, setCurrentRide] = useState<any>(null);
-  const [rideRequests, setRideRequests] = useState<any[]>([]);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [driverStatus, setDriverStatus] = useState<'offline' | 'online' | 'busy'>('offline');
+  const [currentLocation, setCurrentLocation] = useState<{lat: number; lng: number} | null>(null);
+  const [rideRequest, setRideRequest] = useState<RideRequest | null>(null);
+  const [currentTrip, setCurrentTrip] = useState<Trip | null>(null);
+  const [showEarnings, setShowEarnings] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [requestTimeout, setRequestTimeout] = useState<number>(0);
+  const [batteryLevel, setBatteryLevel] = useState(85);
+  const [fuelLevel, setFuelLevel] = useState(75);
+  const [showStatsOverlay, setShowStatsOverlay] = useState(true);
 
+  const earnings: EarningsData = {
+    today: 247.50,
+    week: 1580.25,
+    month: 6420.80,
+    trips: 23,
+    hours: 8.5,
+    rating: 4.8,
+    lastRide: 18.75
+  };
+
+  // Mock ride request with local pickup to JFK Airport
+  const mockRideRequest: RideRequest = {
+    id: 'R12345',
+    rider: {
+      name: 'Sarah Johnson',
+      rating: 4.9,
+      phone: '+1 (555) 0123'
+    },
+    pickup: {
+      address: '350 5th Ave, New York, NY 10118 (Near Empire State Building)',
+      coordinates: { lat: 40.7484, lng: -73.9857 }
+    },
+    destination: {
+      address: 'John F. Kennedy International Airport (JFK), Queens, NY',
+      coordinates: { lat: 40.6413, lng: -73.7781 }
+    },
+    fare: 65.75,
+    distance: '17.8 mi',
+    duration: '45 min',
+    surgeMultiplier: 1.3
+  };
+
+  const [driverMarker, setDriverMarker] = useState<any>(null);
+  const [directionsService, setDirectionsService] = useState<any>(null);
+  const [directionsRenderer, setDirectionsRenderer] = useState<any>(null);
+  const [isNavigating, setIsNavigating] = useState(false);
+  const [routeDistance, setRouteDistance] = useState<string>('');
+  const [routeDuration, setRouteDuration] = useState<string>('');
+  const [nextTurn, setNextTurn] = useState<string>('');
+  const [currentStepIndex, setCurrentStepIndex] = useState(0);
+  const [routeSteps, setRouteSteps] = useState<any[]>([]);
+  const [distanceToNextTurn, setDistanceToNextTurn] = useState<string>('');
+  const [turnIcon, setTurnIcon] = useState<string>('');
+  
+  // Initialize Google Maps
   useEffect(() => {
-    // Add styles dynamically
-    const styleSheet = document.createElement('style');
-    styleSheet.textContent = `
-      .driver-app-container {
-        max-width: 375px;
-        margin: 0 auto;
-        background: white;
-        min-height: 100vh;
-        position: relative;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        box-shadow: 0 0 20px rgba(0,0,0,0.1);
+    const initializeMap = () => {
+      if (mapRef.current && window.google && !map) {
+        const mapInstance = new window.google.maps.Map(mapRef.current, {
+          zoom: 16,
+          center: { lat: 40.7128, lng: -74.0060 },
+          styles: [
+            {
+              featureType: 'poi.business',
+              elementType: 'labels',
+              stylers: [{ visibility: 'off' }]
+            },
+            {
+              featureType: 'road',
+              elementType: 'geometry',
+              stylers: [{ color: '#2d3748' }] // Very dark gray streets
+            },
+            {
+              featureType: 'road.highway',
+              elementType: 'geometry',
+              stylers: [{ color: '#1a202c' }] // Even darker for highways
+            },
+            {
+              featureType: 'road.arterial',
+              elementType: 'geometry',
+              stylers: [{ color: '#2d3748' }] // Dark gray for main roads
+            },
+            {
+              featureType: 'road.local',
+              elementType: 'geometry',
+              stylers: [{ color: '#4a5568' }] // Slightly lighter for local roads
+            },
+            {
+              featureType: 'road',
+              elementType: 'labels.text.fill',
+              stylers: [{ color: '#ffffff' }] // White text on dark roads
+            },
+            {
+              featureType: 'road',
+              elementType: 'labels.text.stroke',
+              stylers: [{ color: '#2d3748', weight: 2 }] // Dark stroke for readability
+            },
+            {
+              featureType: 'water',
+              elementType: 'geometry',
+              stylers: [{ color: '#2563eb' }]
+            },
+            {
+              featureType: 'landscape',
+              elementType: 'geometry',
+              stylers: [{ color: '#f7fafc' }]
+            }
+          ],
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: false,
+          zoomControl: true,
+          gestureHandling: 'greedy'
+        });
+        
+        const dirService = new window.google.maps.DirectionsService();
+        const dirRenderer = new window.google.maps.DirectionsRenderer({
+          suppressMarkers: true,
+          polylineOptions: {
+            strokeColor: '#1d4ed8', // Bright blue route
+            strokeWeight: 12,
+            strokeOpacity: 1.0,
+            strokeLineJoin: 'round',
+            strokeLineCap: 'round',
+            zIndex: 1000 // Ensure route appears above streets
+          }
+        });
+        
+        dirRenderer.setMap(mapInstance);
+        
+        setMap(mapInstance);
+        setDirectionsService(dirService);
+        setDirectionsRenderer(dirRenderer);
       }
-      
-      .driver-header {
-        background: linear-gradient(135deg, #10b981, #059669);
-        color: white;
-        padding: 20px 16px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-      
-      .driver-status-card {
-        margin: 16px;
-        padding: 20px;
-        border-radius: 12px;
-        text-align: center;
-        transition: all 0.3s ease;
-      }
-      
-      .status-online {
-        background: linear-gradient(135deg, #dcfce7, #bbf7d0);
-        border: 2px solid #16a34a;
-        box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
-      }
-      
-      .status-offline {
-        background: linear-gradient(135deg, #f1f5f9, #e2e8f0);
-        border: 2px solid #64748b;
-      }
-      
-      .status-indicator {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        margin-bottom: 16px;
-      }
-      
-      .status-dot {
-        width: 16px;
-        height: 16px;
-        border-radius: 50%;
-        animation: pulse 2s infinite;
-      }
-      
-      .online-dot {
-        background: #16a34a;
-      }
-      
-      .offline-dot {
-        background: #6b7280;
-      }
-      
-      .toggle-btn {
-        padding: 12px 24px;
-        border: none;
-        border-radius: 25px;
-        font-size: 14px;
-        font-weight: 600;
-        cursor: pointer;
-        transition: all 0.3s ease;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-      }
-      
-      .toggle-online {
-        background: linear-gradient(135deg, #ef4444, #dc2626);
-        color: white;
-      }
-      
-      .toggle-offline {
-        background: linear-gradient(135deg, #10b981, #059669);
-        color: white;
-      }
-      
-      .earnings-card {
-        margin: 16px;
-        padding: 20px;
-        background: linear-gradient(135deg, #f8fafc, #f1f5f9);
-        border: 1px solid #e2e8f0;
-        border-radius: 12px;
-      }
-      
-      .earnings-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 20px;
-      }
-      
-      .earning-item {
-        text-align: center;
-      }
-      
-      .earning-label {
-        font-size: 12px;
-        color: #64748b;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        margin-bottom: 4px;
-      }
-      
-      .earning-value {
-        font-size: 24px;
-        font-weight: 700;
-        color: #10b981;
-      }
-      
-      .driver-map-container {
-        height: 250px;
-        margin: 16px;
-        border-radius: 12px;
-        background: #e0f2fe;
-        overflow: hidden;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-      }
-      
-      .ride-request-panel {
-        position: fixed;
-        bottom: 0;
-        left: 50%;
-        transform: translateX(-50%);
-        width: 375px;
-        max-width: 100%;
-        background: linear-gradient(135deg, #fef3c7, #fde68a);
-        border: 2px solid #f59e0b;
-        border-radius: 12px 12px 0 0;
-        padding: 20px;
-        box-shadow: 0 -4px 20px rgba(0,0,0,0.2);
-        animation: slideUpBounce 0.5s ease-out;
-      }
-      
-      .current-ride-panel {
-        position: fixed;
-        bottom: 0;
-        left: 50%;
-        transform: translateX(-50%);
-        width: 375px;
-        max-width: 100%;
-        background: linear-gradient(135deg, #dcfce7, #bbf7d0);
-        border: 2px solid #16a34a;
-        border-radius: 12px 12px 0 0;
-        padding: 20px;
-        box-shadow: 0 -4px 20px rgba(0,0,0,0.2);
-      }
-      
-      .request-header {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        margin-bottom: 16px;
-      }
-      
-      .request-icon {
-        font-size: 24px;
-        animation: bounce 2s infinite;
-      }
-      
-      .request-details {
-        background: white;
-        padding: 16px;
-        border-radius: 10px;
-        margin-bottom: 16px;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-      }
-      
-      .detail-row {
-        display: flex;
-        justify-content: space-between;
-        margin-bottom: 8px;
-      }
-      
-      .detail-label {
-        font-size: 14px;
-        font-weight: 500;
-        color: #374151;
-      }
-      
-      .detail-value {
-        font-size: 14px;
-        color: #1f2937;
-      }
-      
-      .earnings-highlight {
-        font-weight: 600;
-        color: #10b981;
-      }
-      
-      .request-actions {
-        display: flex;
-        gap: 12px;
-      }
-      
-      .action-btn {
-        flex: 1;
-        padding: 14px;
-        border: none;
-        border-radius: 10px;
-        font-size: 14px;
-        font-weight: 600;
-        cursor: pointer;
-        transition: all 0.3s ease;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-      }
-      
-      .accept-btn {
-        background: linear-gradient(135deg, #10b981, #059669);
-        color: white;
-      }
-      
-      .decline-btn {
-        background: linear-gradient(135deg, #ef4444, #dc2626);
-        color: white;
-      }
-      
-      .action-btn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 4px 12px rgba(0,0,0,0.2);
-      }
-      
-      .passenger-info {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        background: white;
-        padding: 12px;
-        border-radius: 10px;
-        margin-bottom: 16px;
-      }
-      
-      .passenger-avatar {
-        width: 50px;
-        height: 50px;
-        border-radius: 50%;
-        background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: white;
-        font-size: 18px;
-        font-weight: bold;
-      }
-      
-      .trip-actions {
-        display: flex;
-        gap: 12px;
-        margin-bottom: 12px;
-      }
-      
-      .communication-btn {
-        flex: 1;
-        padding: 12px;
-        border: none;
-        border-radius: 8px;
-        font-weight: 600;
-        cursor: pointer;
-        transition: transform 0.2s ease;
-      }
-      
-      .call-btn {
-        background: #3b82f6;
-        color: white;
-      }
-      
-      .message-btn {
-        background: #8b5cf6;
-        color: white;
-      }
-      
-      .trip-btn {
-        width: 100%;
-        padding: 14px;
-        border: none;
-        border-radius: 10px;
-        font-size: 14px;
-        font-weight: 600;
-        cursor: pointer;
-        margin-bottom: 8px;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        transition: all 0.3s ease;
-      }
-      
-      .start-trip-btn {
-        background: linear-gradient(135deg, #10b981, #059669);
-        color: white;
-      }
-      
-      .complete-trip-btn {
-        background: linear-gradient(135deg, #f59e0b, #d97706);
-        color: white;
-      }
-      
-      .offline-message {
-        padding: 40px 16px;
-        text-align: center;
-        color: #64748b;
-      }
-      
-      .offline-icon {
-        font-size: 64px;
-        margin-bottom: 16px;
-        opacity: 0.5;
-      }
-      
-      @keyframes slideUpBounce {
-        0% { transform: translateX(-50%) translateY(100%); opacity: 0; }
-        70% { transform: translateX(-50%) translateY(-10px); }
-        100% { transform: translateX(-50%) translateY(0); opacity: 1; }
-      }
-      
-      @keyframes bounce {
-        0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
-        40% { transform: translateY(-10px); }
-        60% { transform: translateY(-5px); }
-      }
-      
-      @keyframes pulse {
-        0%, 100% { opacity: 1; }
-        50% { opacity: 0.5; }
-      }
-    `;
-    document.head.appendChild(styleSheet);
+    };
 
-    initializeMap();
-    requestLocation();
-    loadEarnings();
-    
-    if (isOnline) {
-      startReceivingRideRequests();
+    if (window.google) {
+      initializeMap();
+    } else {
+      // Load Google Maps API if not already loaded
+      const script = document.createElement('script');
+      script.src = `https://maps.googleapis.com/maps/api/js?key=AIzaSyCYJnVS_4EdeLrxACl4W5eTOCQiwgYTk28&libraries=places,geometry&callback=initDriverMap`;
+      script.async = true;
+      window.initDriverMap = initializeMap;
+      document.head.appendChild(script);
     }
-    
-    return () => {
-      document.head.removeChild(styleSheet);
-    };
-  }, [isOnline]);
+  }, [map]);
 
-  const initializeMap = () => {
-    if (!window.google || !mapRef.current) return;
-
-    const mapOptions = {
-      zoom: 15,
-      center: { lat: 40.7128, lng: -74.0060 },
-      styles: [
-        {
-          featureType: 'poi',
-          elementType: 'labels',
-          stylers: [{ visibility: 'off' }]
-        }
-      ],
-      disableDefaultUI: true,
-      zoomControl: false,
-      mapTypeControl: false,
-      streetViewControl: false,
-      fullscreenControl: false
-    };
-
-    const newMap = new window.google.maps.Map(mapRef.current, mapOptions);
-    setMap(newMap);
-  };
-
-  const requestLocation = () => {
+  // Get and track current location
+  useEffect(() => {
     if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const location = {
-            lat: position.coords.latitude,
-            lng: position.coords.longitude
-          };
-          setCurrentLocation(location);
-          
-          if (map) {
-            map.setCenter(location);
-            addCurrentLocationMarker(location);
+      const options = {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 60000
+      };
+
+      const updateLocation = (position: GeolocationPosition) => {
+        const location = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude
+        };
+        
+        setCurrentLocation(location);
+        
+        if (map) {
+          // Create or update driver marker
+          if (driverMarker) {
+            driverMarker.setPosition(location);
+          } else {
+            const marker = new window.google.maps.Marker({
+              position: location,
+              map: map,
+              icon: {
+                url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+                  <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="20" cy="20" r="18" fill="#10b981" stroke="white" stroke-width="3"/>
+                    <circle cx="20" cy="20" r="8" fill="white"/>
+                    <text x="20" y="25" text-anchor="middle" fill="#10b981" font-size="10" font-weight="bold">🚗</text>
+                  </svg>
+                `),
+                scaledSize: new window.google.maps.Size(40, 40),
+                anchor: new window.google.maps.Point(20, 20)
+              },
+              title: 'Your Location'
+            });
+            setDriverMarker(marker);
           }
-        },
-        (error) => {
-          console.error('Error getting location:', error);
-          const defaultLocation = { lat: 40.7128, lng: -74.0060 };
-          setCurrentLocation(defaultLocation);
-          if (map) {
-            map.setCenter(defaultLocation);
-            addCurrentLocationMarker(defaultLocation);
+          
+          // Center map on driver location with appropriate zoom
+          if (!isNavigating) {
+            map.setCenter(location);
+            map.setZoom(16);
+          } else if (currentTrip) {
+            // During active trip, keep closer zoom and center on driver
+            map.setCenter(location);
+            map.setZoom(18); // Closer zoom during trip
           }
         }
+      };
+
+      navigator.geolocation.getCurrentPosition(updateLocation, 
+        (error) => console.error('Error getting location:', error), 
+        options
       );
+      
+      // Watch position if driver is online
+      let watchId: number;
+      if (driverStatus === 'online' || driverStatus === 'busy') {
+        watchId = navigator.geolocation.watchPosition(updateLocation, 
+          (error) => console.error('Error watching location:', error), 
+          options
+        );
+      }
+
+      return () => {
+        if (watchId) navigator.geolocation.clearWatch(watchId);
+      };
     }
+  }, [map, driverMarker, driverStatus, isNavigating]);
+
+  // Navigate to destination
+  const navigateToDestination = (destination: { lat: number; lng: number }, address: string) => {
+    if (!directionsService || !directionsRenderer || !currentLocation) return;
+
+    const request = {
+      origin: currentLocation,
+      destination: destination,
+      travelMode: window.google.maps.TravelMode.DRIVING,
+      avoidHighways: false,
+      avoidTolls: false
+    };
+
+    directionsService.route(request, (result: any, status: any) => {
+      if (status === 'OK') {
+        directionsRenderer.setDirections(result);
+        setIsNavigating(true);
+        
+        // Extract route information
+        const route = result.routes[0];
+        const leg = route.legs[0];
+        setRouteDistance(leg.distance.text);
+        setRouteDuration(leg.duration.text);
+        setRouteSteps(leg.steps);
+        setCurrentStepIndex(0);
+        
+        // Get first step for turn-by-turn
+        if (leg.steps.length > 0) {
+          const firstStep = leg.steps[0];
+          const cleanInstruction = firstStep.instructions.replace(/<[^>]*>/g, '');
+          setNextTurn(cleanInstruction);
+          setDistanceToNextTurn(firstStep.distance.text);
+          setTurnIcon(getTurnIcon(cleanInstruction));
+        }
+        
+        // Add custom markers
+        addCustomMarkers(currentLocation, destination, map);
+        
+        // Fit bounds to show entire route with closer zoom for active trips
+        const bounds = new window.google.maps.LatLngBounds();
+        bounds.extend(currentLocation);
+        bounds.extend(destination);
+        map.fitBounds(bounds, { padding: 60 });
+        
+        // Zoom in closer when trip is active
+        setTimeout(() => {
+          if (currentTrip) {
+            map.setZoom(18); // Closer zoom for active trip
+            map.setCenter(currentLocation);
+          }
+        }, 1000);
+      } else {
+        console.error('Directions request failed:', status);
+      }
+    });
   };
 
-  const addCurrentLocationMarker = (location: any) => {
-    if (!map || !window.google) return;
-
+  // Add custom markers for pickup and destination
+  const addCustomMarkers = (origin: any, destination: any, mapInstance: any) => {
+    // Origin marker (current location)
     new window.google.maps.Marker({
-      position: location,
-      map: map,
-      title: 'Your Location',
+      position: origin,
+      map: mapInstance,
       icon: {
-        path: window.google.maps.SymbolPath.CIRCLE,
-        scale: 15,
-        fillColor: isOnline ? '#10b981' : '#6b7280',
-        fillOpacity: 1,
-        strokeColor: '#ffffff',
-        strokeWeight: 3
-      }
+        url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+          <svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="18" cy="18" r="16" fill="#10b981" stroke="white" stroke-width="3"/>
+            <circle cx="18" cy="18" r="6" fill="white"/>
+            <text x="18" y="23" text-anchor="middle" fill="#10b981" font-size="8" font-weight="bold">START</text>
+          </svg>
+        `),
+        scaledSize: new window.google.maps.Size(36, 36),
+        anchor: new window.google.maps.Point(18, 18)
+      },
+      title: 'Your Location'
+    });
+
+    // Destination marker
+    new window.google.maps.Marker({
+      position: destination,
+      map: mapInstance,
+      icon: {
+        url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+          <svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="18" cy="18" r="16" fill="#ef4444" stroke="white" stroke-width="3"/>
+            <circle cx="18" cy="18" r="6" fill="white"/>
+            <text x="18" y="23" text-anchor="middle" fill="#ef4444" font-size="8" font-weight="bold">END</text>
+          </svg>
+        `),
+        scaledSize: new window.google.maps.Size(36, 36),
+        anchor: new window.google.maps.Point(18, 18)
+      },
+      title: 'Destination'
     });
   };
 
-  const loadEarnings = () => {
-    setEarnings({
-      today: 0,
-      thisWeek: 0
-    });
+  // Get appropriate turn icon based on instruction
+  const getTurnIcon = (instruction: string): string => {
+    const lowerInstruction = instruction.toLowerCase();
+    if (lowerInstruction.includes('left')) return '↰';
+    if (lowerInstruction.includes('right')) return '↱';
+    if (lowerInstruction.includes('straight') || lowerInstruction.includes('continue')) return '↑';
+    if (lowerInstruction.includes('u-turn')) return '↺';
+    if (lowerInstruction.includes('merge')) return '⤴';
+    if (lowerInstruction.includes('exit') || lowerInstruction.includes('ramp')) return '↗';
+    return '→';
   };
 
-  const startReceivingRideRequests = () => {
-    setTimeout(() => {
-      if (isOnline && rideRequests.length === 0 && !currentRide) {
-        const newRequest = {
-          id: Date.now(),
-          pickup: '123 Main St',
-          destination: '456 Oak Ave',
-          distance: '2.3 miles',
-          estimatedEarnings: 8.50,
-          passengerName: 'Sarah Johnson',
-          rating: 4.8,
-          estimatedTime: '12 min'
-        };
-        setRideRequests([newRequest]);
-      }
-    }, 5000);
-  };
-
-  const acceptRide = (request: any) => {
-    setCurrentRide({
-      ...request,
-      status: 'accepted',
-      step: 'driving_to_pickup'
-    });
-    setRideRequests([]);
+  // Clear navigation
+  const clearNavigation = () => {
+    if (directionsRenderer) {
+      directionsRenderer.setDirections({ routes: [] });
+    }
+    setIsNavigating(false);
+    setRouteDistance('');
+    setRouteDuration('');
+    setNextTurn('');
+    setCurrentStepIndex(0);
+    setRouteSteps([]);
+    setDistanceToNextTurn('');
+    setTurnIcon('');
     
-    setTimeout(() => {
-      setCurrentRide((prev: any) => ({ ...prev, step: 'arrived_at_pickup' }));
-    }, 8000);
-  };
-
-  const declineRide = (requestId: number) => {
-    setRideRequests(prev => prev.filter(req => req.id !== requestId));
-    if (isOnline) {
-      setTimeout(() => startReceivingRideRequests(), 10000);
-    }
-  };
-
-  const completeRide = () => {
-    if (currentRide) {
-      setEarnings(prev => ({
-        today: prev.today + currentRide.estimatedEarnings,
-        thisWeek: prev.thisWeek + currentRide.estimatedEarnings
-      }));
-    }
-    setCurrentRide(null);
-    if (isOnline) {
-      setTimeout(() => startReceivingRideRequests(), 3000);
-    }
-  };
-
-  const toggleOnlineStatus = () => {
-    setIsOnline(!isOnline);
-    setRideRequests([]);
-    setCurrentRide(null);
-    
+    // Recenter on driver location
     if (currentLocation && map) {
-      setTimeout(() => addCurrentLocationMarker(currentLocation), 100);
+      map.setCenter(currentLocation);
+      map.setZoom(16);
     }
   };
 
-  const getStepDisplayText = (step: string) => {
-    switch (step) {
-      case 'driving_to_pickup':
-        return 'Driving to pickup location';
-      case 'arrived_at_pickup':
-        return 'Arrived at pickup - waiting for passenger';
-      case 'in_progress':
-        return 'Trip in progress';
-      default:
-        return 'Processing...';
+  // Simulate ride request
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (driverStatus === 'online' && !rideRequest && !currentTrip) {
+      interval = setInterval(() => {
+        if (Math.random() > 0.7) { // 30% chance every 10 seconds
+          setRideRequest(mockRideRequest);
+          setRequestTimeout(30); // 30 second timeout
+        }
+      }, 10000);
     }
+    return () => clearInterval(interval);
+  }, [driverStatus, rideRequest, currentTrip]);
+
+  // Request timeout countdown
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (requestTimeout > 0) {
+      interval = setInterval(() => {
+        setRequestTimeout(prev => {
+          if (prev <= 1) {
+            setRideRequest(null);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [requestTimeout]);
+
+  const toggleDriverStatus = () => {
+    const newStatus = driverStatus === 'offline' ? 'online' : 'offline';
+    setDriverStatus(newStatus);
+    if (newStatus === 'offline') {
+      setRideRequest(null);
+      setCurrentTrip(null);
+      setRequestTimeout(0);
+    }
+  };
+
+  const acceptRide = () => {
+    if (rideRequest) {
+      setCurrentTrip({
+        id: rideRequest.id,
+        rider: rideRequest.rider,
+        pickup: rideRequest.pickup.address,
+        destination: rideRequest.destination.address,
+        fare: rideRequest.fare,
+        status: 'accepted',
+        startTime: new Date().toISOString()
+      });
+      setRideRequest(null);
+      setRequestTimeout(0);
+      setDriverStatus('busy');
+      setShowStatsOverlay(false); // Hide stats when trip is active
+    }
+  };
+
+  const declineRide = () => {
+    setRideRequest(null);
+    setRequestTimeout(0);
+  };
+
+  const updateTripStatus = (status: Trip['status']) => {
+    if (currentTrip) {
+      setCurrentTrip({ ...currentTrip, status });
+      
+      if (status === 'pickup') {
+        // Navigate to pickup location
+        if (rideRequest) {
+          navigateToDestination(rideRequest.pickup.coordinates, rideRequest.pickup.address);
+        }
+      } else if (status === 'enroute') {
+        // Navigate to destination
+        if (rideRequest) {
+          navigateToDestination(rideRequest.destination.coordinates, rideRequest.destination.address);
+        }
+      } else if (status === 'completed') {
+        clearNavigation();
+        setTimeout(() => {
+          setCurrentTrip(null);
+          setDriverStatus('online');
+          setShowStatsOverlay(true); // Show stats again when trip is complete
+        }, 3000);
+      }
+    }
+  };
+
+  const getStatusColor = () => {
+    switch (driverStatus) {
+      case 'online': return '#10b981';
+      case 'busy': return '#f59e0b';
+      case 'offline': return '#6b7280';
+      default: return '#6b7280';
+    }
+  };
+
+  const getStatusText = () => {
+    switch (driverStatus) {
+      case 'online': return 'Online';
+      case 'busy': return 'Busy';
+      case 'offline': return 'Offline';
+      default: return 'Offline';
+    }
+  };
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD'
+    }).format(amount);
   };
 
   return (
-    <div className="driver-app-container">
-      {/* Header */}
-      <div className="driver-header">
-        <h1 style={{ fontSize: '20px', fontWeight: '600', margin: 0 }}>🚗 Driver Hub</h1>
-        <button 
-          onClick={() => setMenuOpen(!menuOpen)}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: 'white',
-            cursor: 'pointer',
-            padding: '8px',
-            fontSize: '18px'
-          }}
-        >
-          {menuOpen ? '✕' : '☰'}
-        </button>
+    <div style={{ 
+      maxWidth: '450px', 
+      margin: '0 auto', 
+      height: '100vh', 
+      backgroundColor: '#f8fafc', 
+      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      position: 'relative',
+      overflow: 'hidden',
+      display: 'flex',
+      flexDirection: 'column'
+    }}>
+      {/* Compact Header */}
+      <div style={{
+        background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)',
+        color: 'white',
+        padding: '12px 16px',
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        minHeight: '56px'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div style={{
+            width: '10px',
+            height: '10px',
+            borderRadius: '50%',
+            backgroundColor: getStatusColor()
+          }} />
+          <div>
+            <div style={{ fontSize: '16px', fontWeight: '700' }}>RideShare Driver</div>
+            <div style={{ fontSize: '11px', opacity: 0.8 }}>{getStatusText()}</div>
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <button
+            onClick={() => window.location.href = '/driver/earnings'}
+            style={{
+              background: 'rgba(255,255,255,0.1)',
+              border: 'none',
+              borderRadius: '6px',
+              padding: '6px',
+              color: 'white',
+              cursor: 'pointer'
+            }}
+          >
+            <BarChart3 size={18} />
+          </button>
+          <button
+            onClick={() => setShowSettings(true)}
+            style={{
+              background: 'rgba(255,255,255,0.1)',
+              border: 'none',
+              borderRadius: '6px',
+              padding: '6px',
+              color: 'white',
+              cursor: 'pointer'
+            }}
+          >
+            <Settings size={18} />
+          </button>
+        </div>
       </div>
 
-      {/* Online Status */}
-      <div className={`driver-status-card ${isOnline ? 'status-online' : 'status-offline'}`}>
-        <div className="status-indicator">
-          <div className={`status-dot ${isOnline ? 'online-dot' : 'offline-dot'}`} />
-          <span style={{
-            fontSize: '18px',
-            fontWeight: '600',
-            color: isOnline ? '#166534' : '#374151'
+      {/* Interactive Turn-by-Turn Guidance Banner */}
+      {currentTrip && isNavigating && (
+        <div style={{
+          background: 'linear-gradient(135deg, #1e40af 0%, #1d4ed8 100%)',
+          color: 'white',
+          padding: '16px',
+          zIndex: 1000,
+          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
+            <div style={{
+              fontSize: '28px',
+              width: '40px',
+              height: '40px',
+              background: 'rgba(255, 255, 255, 0.2)',
+              borderRadius: '50%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontWeight: 'bold'
+            }}>
+              {turnIcon}
+            </div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: '12px', opacity: 0.9, marginBottom: '2px' }}>
+                {distanceToNextTurn} ahead
+              </div>
+              <div style={{ fontSize: '16px', fontWeight: '700', lineHeight: '1.2' }}>
+                {nextTurn}
+              </div>
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ fontSize: '20px', fontWeight: '800' }}>
+                {routeDuration}
+              </div>
+              <div style={{ fontSize: '11px', opacity: 0.8 }}>
+                {routeDistance}
+              </div>
+            </div>
+          </div>
+          
+          {/* Progress bar */}
+          <div style={{
+            width: '100%',
+            height: '4px',
+            backgroundColor: 'rgba(255, 255, 255, 0.3)',
+            borderRadius: '2px',
+            overflow: 'hidden'
           }}>
-            {isOnline ? '🟢 Online & Available' : '⚫ Offline'}
-          </span>
-        </div>
-        <button
-          onClick={toggleOnlineStatus}
-          className={`toggle-btn ${isOnline ? 'toggle-online' : 'toggle-offline'}`}
-        >
-          {isOnline ? '🛑 Go Offline' : '🚀 Go Online'}
-        </button>
-      </div>
-
-      {/* Earnings */}
-      <div className="earnings-card">
-        <h3 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '16px', color: '#374151' }}>
-          💰 Earnings
-        </h3>
-        <div className="earnings-grid">
-          <div className="earning-item">
-            <div className="earning-label">Today</div>
-            <div className="earning-value">${earnings.today.toFixed(2)}</div>
+            <div style={{
+              width: `${Math.min(100, (currentStepIndex / Math.max(1, routeSteps.length)) * 100)}%`,
+              height: '100%',
+              backgroundColor: '#10b981',
+              borderRadius: '2px',
+              transition: 'width 0.5s ease'
+            }} />
           </div>
-          <div className="earning-item">
-            <div className="earning-label">This Week</div>
-            <div className="earning-value">${earnings.thisWeek.toFixed(2)}</div>
+          
+          {/* Current trip info */}
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginTop: '8px',
+            fontSize: '12px',
+            opacity: 0.9
+          }}>
+            <div>
+              {currentTrip.status === 'accepted' ? '📍 Going to pickup' : 
+               currentTrip.status === 'pickup' ? '🚗 Picking up rider' : 
+               '🎯 Going to destination'}
+            </div>
+            <div style={{ fontWeight: '600' }}>
+              {formatCurrency(currentTrip.fare)}
+            </div>
           </div>
         </div>
-      </div>
+      )}
+      
+      {/* Simple Trip Banner when not navigating */}
+      {currentTrip && !isNavigating && (
+        <div style={{
+          background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
+          color: 'white',
+          padding: '12px 16px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          zIndex: 1000
+        }}>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: '12px', opacity: 0.9 }}>
+              {currentTrip.status === 'accepted' ? 'Going to pickup' : 
+               currentTrip.status === 'pickup' ? 'Picking up rider' : 
+               'Going to destination'}
+            </div>
+            <div style={{ fontSize: '14px', fontWeight: '600' }}>
+              {currentTrip.status === 'accepted' || currentTrip.status === 'pickup' 
+                ? currentTrip.pickup 
+                : currentTrip.destination}
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ textAlign: 'right' }}>
+              <div style={{ fontSize: '16px', fontWeight: '700' }}>
+                {formatCurrency(currentTrip.fare)}
+              </div>
+              <div style={{ fontSize: '10px', opacity: 0.8 }}>Fare</div>
+            </div>
+          </div>
+        </div>
+      )}
 
-      {/* Map Area */}
-      <div className="driver-map-container">
-        <div 
+      {/* Map Container - takes remaining space */}
+      <div style={{ 
+        flex: 1,
+        position: 'relative',
+        minHeight: 0 // Important for flex child
+      }}>
+        <div
           ref={mapRef}
           style={{
             width: '100%',
             height: '100%'
           }}
         />
+
+        {/* Stats Overlay - Collapsible, positioned over map */}
+        {showStatsOverlay && !currentTrip && (
+          <div style={{
+            position: 'absolute',
+            top: '16px',
+            left: '16px',
+            right: '16px',
+            background: 'rgba(255, 255, 255, 0.95)',
+            backdropFilter: 'blur(10px)',
+            borderRadius: '12px',
+            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+            zIndex: 1000
+          }}>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '12px 16px',
+              borderBottom: '1px solid #e5e7eb'
+            }}>
+              <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
+                Today's Performance
+              </div>
+              <button
+                onClick={() => setShowStatsOverlay(false)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  padding: '4px'
+                }}
+              >
+                <ChevronUp size={16} color="#6b7280" />
+              </button>
+            </div>
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr 1fr 1fr',
+              gap: '12px',
+              padding: '12px 16px',
+              textAlign: 'center'
+            }}>
+              <div>
+                <div style={{ fontSize: '16px', fontWeight: '700', color: '#10b981' }}>
+                  {formatCurrency(earnings.today)}
+                </div>
+                <div style={{ fontSize: '10px', color: '#6b7280' }}>Today</div>
+              </div>
+              <div>
+                <div style={{ fontSize: '16px', fontWeight: '700', color: '#3b82f6' }}>
+                  {earnings.trips}
+                </div>
+                <div style={{ fontSize: '10px', color: '#6b7280' }}>Trips</div>
+              </div>
+              <div>
+                <div style={{ fontSize: '16px', fontWeight: '700', color: '#f59e0b' }}>
+                  {earnings.hours}h
+                </div>
+                <div style={{ fontSize: '10px', color: '#6b7280' }}>Online</div>
+              </div>
+              <div>
+                <div style={{ fontSize: '16px', fontWeight: '700', color: '#8b5cf6' }}>
+                  {formatCurrency(earnings.lastRide)}
+                </div>
+                <div style={{ fontSize: '10px', color: '#6b7280' }}>Last Ride</div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Show Stats Button when collapsed */}
+        {!showStatsOverlay && !currentTrip && (
+          <div style={{
+            position: 'absolute',
+            top: '16px',
+            left: '16px',
+            right: '16px',
+            zIndex: 1000
+          }}>
+            <button
+              onClick={() => setShowStatsOverlay(true)}
+              style={{
+                width: '100%',
+                background: 'rgba(255, 255, 255, 0.9)',
+                backdropFilter: 'blur(10px)',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '10px 16px',
+                cursor: 'pointer',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)'
+              }}
+            >
+              <span style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
+                {formatCurrency(earnings.today)} • {earnings.trips} trips
+              </span>
+              <ChevronDown size={16} color="#6b7280" />
+            </button>
+          </div>
+        )}
+        
+        {/* Compact Navigation Status (when not in current trip) */}
+        {isNavigating && !currentTrip && (
+          <div style={{
+            position: 'absolute',
+            top: '16px',
+            left: '16px',
+            right: '16px',
+            background: 'rgba(255, 255, 255, 0.95)',
+            backdropFilter: 'blur(10px)',
+            borderRadius: '12px',
+            padding: '12px 16px',
+            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+            zIndex: 1000,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Navigation size={16} color="#3b82f6" />
+              <span style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
+                {routeDuration} • {routeDistance}
+              </span>
+            </div>
+            <button
+              onClick={clearNavigation}
+              style={{
+                background: '#ef4444',
+                color: 'white',
+                border: 'none',
+                borderRadius: '6px',
+                padding: '4px 8px',
+                fontSize: '11px',
+                fontWeight: '600',
+                cursor: 'pointer'
+              }}
+            >
+              End
+            </button>
+          </div>
+        )}
+
+        {/* Next Turn Preview (floating card when navigating) */}
+        {isNavigating && currentTrip && routeSteps.length > currentStepIndex + 1 && (
+          <div style={{
+            position: 'absolute',
+            bottom: '100px',
+            right: '16px',
+            background: 'rgba(0, 0, 0, 0.8)',
+            color: 'white',
+            borderRadius: '12px',
+            padding: '12px',
+            minWidth: '150px',
+            zIndex: 1000,
+            backdropFilter: 'blur(10px)'
+          }}>
+            <div style={{ fontSize: '11px', opacity: 0.8, marginBottom: '4px' }}>
+              NEXT
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '20px' }}>
+                {getTurnIcon(routeSteps[currentStepIndex + 1]?.instructions || '')}
+              </span>
+              <div>
+                <div style={{ fontSize: '12px', fontWeight: '600' }}>
+                  {routeSteps[currentStepIndex + 1]?.distance?.text}
+                </div>
+                <div style={{ fontSize: '10px', opacity: 0.9 }}>
+                  {routeSteps[currentStepIndex + 1]?.instructions?.replace(/<[^>]*>/g, '').substring(0, 30)}...
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Location Controls */}
+        <div style={{
+          position: 'absolute',
+          bottom: '20px',
+          right: '20px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px',
+          zIndex: 1000
+        }}>
+          <button
+            onClick={() => {
+              if (currentLocation && map) {
+                map.setCenter(currentLocation);
+                // Use closer zoom if trip is active, normal zoom otherwise
+                map.setZoom(currentTrip ? 18 : 16);
+              }
+            }}
+            style={{
+              width: '44px',
+              height: '44px',
+              borderRadius: '50%',
+              background: 'white',
+              border: '2px solid #e5e7eb',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)'
+            }}
+          >
+            <Navigation size={18} color="#3b82f6" />
+          </button>
+          
+          {currentTrip && (
+            <button
+              onClick={() => {
+                if (currentTrip.status === 'accepted' && rideRequest) {
+                  navigateToDestination(rideRequest.pickup.coordinates, rideRequest.pickup.address);
+                } else if (currentTrip.status === 'pickup' && rideRequest) {
+                  navigateToDestination(rideRequest.destination.coordinates, rideRequest.destination.address);
+                }
+              }}
+              style={{
+                width: '44px',
+                height: '44px',
+                borderRadius: '50%',
+                background: '#3b82f6',
+                border: 'none',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
+                color: 'white'
+              }}
+            >
+              <Route size={18} />
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Ride Requests */}
-      {rideRequests.length > 0 && (
-        <div className="ride-request-panel">
-          {rideRequests.map(request => (
-            <div key={request.id}>
-              <div className="request-header">
-                <div className="request-icon">🚨</div>
-                <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#92400e', margin: 0 }}>
-                  New Ride Request
-                </h3>
+      {/* Bottom Status Panel - Compact */}
+      <div style={{ 
+        background: 'white',
+        padding: '12px 16px',
+        borderTop: '1px solid #e5e7eb'
+      }}>
+        <div style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <button
+              onClick={toggleDriverStatus}
+              disabled={driverStatus === 'busy'}
+              style={{
+                width: '50px',
+                height: '50px',
+                borderRadius: '50%',
+                border: 'none',
+                background: driverStatus === 'offline' 
+                  ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
+                  : 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
+                color: 'white',
+                fontSize: '20px',
+                cursor: driverStatus === 'busy' ? 'not-allowed' : 'pointer',
+                opacity: driverStatus === 'busy' ? 0.6 : 1,
+                transition: 'all 0.3s ease',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}
+            >
+              <Power size={20} />
+            </button>
+            <div>
+              <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
+                {driverStatus === 'offline' ? 'Go Online' : driverStatus === 'online' ? 'Go Offline' : 'On Trip'}
               </div>
-              
-              <div className="request-details">
-                <div className="detail-row">
-                  <span className="detail-label">📍 Pickup:</span>
-                  <span className="detail-value">{request.pickup}</span>
+              <div style={{ fontSize: '11px', color: '#6b7280' }}>
+                Tap to {driverStatus === 'offline' ? 'start' : driverStatus === 'online' ? 'stop' : 'working'}
+              </div>
+            </div>
+          </div>
+          
+          {/* Vehicle Status Indicators */}
+          <div style={{
+            display: 'flex',
+            gap: '16px',
+            alignItems: 'center'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Battery size={14} color={batteryLevel > 20 ? '#10b981' : '#ef4444'} />
+              <span style={{ fontSize: '12px', color: '#6b7280' }}>{batteryLevel}%</span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Fuel size={14} color={fuelLevel > 25 ? '#10b981' : '#f59e0b'} />
+              <span style={{ fontSize: '12px', color: '#6b7280' }}>{fuelLevel}%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Ride Request Modal */}
+      {rideRequest && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.7)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '20px',
+          zIndex: 1000
+        }}>
+          <div style={{
+            background: 'white',
+            borderRadius: '20px',
+            padding: '24px',
+            width: '100%',
+            maxWidth: '400px',
+            animation: 'slideUp 0.3s ease-out'
+          }}>
+            {/* Timeout indicator */}
+            <div style={{
+              width: '100%',
+              height: '4px',
+              backgroundColor: '#e5e7eb',
+              borderRadius: '2px',
+              marginBottom: '20px',
+              overflow: 'hidden'
+            }}>
+              <div style={{
+                width: `${(requestTimeout / 30) * 100}%`,
+                height: '100%',
+                backgroundColor: requestTimeout <= 10 ? '#ef4444' : '#f59e0b',
+                transition: 'width 1s linear'
+              }} />
+            </div>
+
+            <div style={{ textAlign: 'center', marginBottom: '20px' }}>
+              <div style={{ fontSize: '24px', fontWeight: '700', color: '#1f2937' }}>
+                New Ride Request
+              </div>
+              <div style={{ fontSize: '14px', color: '#6b7280' }}>
+                {requestTimeout} seconds to accept
+              </div>
+            </div>
+
+            {/* Rider Info */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              padding: '16px',
+              backgroundColor: '#f8fafc',
+              borderRadius: '12px',
+              marginBottom: '16px'
+            }}>
+              <div style={{
+                width: '50px',
+                height: '50px',
+                borderRadius: '50%',
+                backgroundColor: '#e5e7eb',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '20px'
+              }}>
+                👤
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: '600', color: '#1f2937' }}>
+                  {rideRequest.rider.name}
                 </div>
-                <div className="detail-row">
-                  <span className="detail-label">🎯 Destination:</span>
-                  <span className="detail-value">{request.destination}</span>
-                </div>
-                <div className="detail-row">
-                  <span className="detail-label">📏 Distance:</span>
-                  <span className="detail-value">{request.distance}</span>
-                </div>
-                <div className="detail-row">
-                  <span className="detail-label">⏱️ Est. Time:</span>
-                  <span className="detail-value">{request.estimatedTime}</span>
-                </div>
-                <div className="detail-row">
-                  <span className="detail-label">💵 Estimated earnings:</span>
-                  <span className="detail-value earnings-highlight">
-                    ${request.estimatedEarnings.toFixed(2)}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <Star size={14} fill="#fbbf24" color="#fbbf24" />
+                  <span style={{ fontSize: '14px', color: '#6b7280' }}>
+                    {rideRequest.rider.rating}
                   </span>
                 </div>
               </div>
+              <button style={{
+                background: '#10b981',
+                color: 'white',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '8px',
+                cursor: 'pointer'
+              }}>
+                <Phone size={16} />
+              </button>
+            </div>
 
-              <div className="request-actions">
-                <button
-                  onClick={() => acceptRide(request)}
-                  className="action-btn accept-btn"
-                >
-                  ✅ Accept
-                </button>
-                <button
-                  onClick={() => declineRide(request.id)}
-                  className="action-btn decline-btn"
-                >
-                  ❌ Decline
-                </button>
+            {/* Trip Details */}
+            <div style={{ marginBottom: '20px' }}>
+              <div style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '12px',
+                marginBottom: '12px'
+              }}>
+                <div style={{
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  backgroundColor: '#10b981',
+                  marginTop: '6px'
+                }} />
+                <div>
+                  <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
+                    Pickup
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                    {rideRequest.pickup.address}
+                  </div>
+                </div>
+              </div>
+              <div style={{
+                width: '2px',
+                height: '20px',
+                backgroundColor: '#e5e7eb',
+                marginLeft: '3px',
+                marginBottom: '12px'
+              }} />
+              <div style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '12px'
+              }}>
+                <div style={{
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  backgroundColor: '#ef4444',
+                  marginTop: '6px'
+                }} />
+                <div>
+                  <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
+                    Destination
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                    {rideRequest.destination.address}
+                  </div>
+                </div>
               </div>
             </div>
-          ))}
+
+            {/* Trip Stats */}
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr 1fr',
+              gap: '12px',
+              marginBottom: '20px',
+              padding: '16px',
+              backgroundColor: '#f8fafc',
+              borderRadius: '12px'
+            }}>
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: '18px', fontWeight: '700', color: '#10b981' }}>
+                  {formatCurrency(rideRequest.fare)}
+                </div>
+                <div style={{ fontSize: '12px', color: '#6b7280' }}>Fare</div>
+              </div>
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: '18px', fontWeight: '700', color: '#3b82f6' }}>
+                  {rideRequest.distance}
+                </div>
+                <div style={{ fontSize: '12px', color: '#6b7280' }}>Distance</div>
+              </div>
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: '18px', fontWeight: '700', color: '#f59e0b' }}>
+                  {rideRequest.duration}
+                </div>
+                <div style={{ fontSize: '12px', color: '#6b7280' }}>Duration</div>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div style={{ display: 'flex', gap: '12px' }}>
+              <button
+                onClick={declineRide}
+                style={{
+                  flex: 1,
+                  background: '#f3f4f6',
+                  color: '#374151',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '16px',
+                  fontSize: '16px',
+                  fontWeight: '600',
+                  cursor: 'pointer'
+                }}
+              >
+                Decline
+              </button>
+              <button
+                onClick={acceptRide}
+                style={{
+                  flex: 1,
+                  background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '16px',
+                  fontSize: '16px',
+                  fontWeight: '600',
+                  cursor: 'pointer'
+                }}
+              >
+                Accept
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
-      {/* Current Ride */}
-      {currentRide && (
-        <div className="current-ride-panel">
-          <h3 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '16px', color: '#166534' }}>
-            🚗 Current Ride
-          </h3>
-          
-          <div className="passenger-info">
-            <div className="passenger-avatar">
-              {currentRide.passengerName.split(' ').map((n: string) => n[0]).join('')}
+      {/* Current Trip Modal */}
+      {currentTrip && (
+        <div style={{
+          position: 'fixed',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          background: 'white',
+          borderRadius: '20px 20px 0 0',
+          padding: '20px',
+          boxShadow: '0 -4px 6px -1px rgba(0, 0, 0, 0.1)',
+          zIndex: 1000,
+          maxHeight: '40vh',
+          overflow: 'auto'
+        }}>
+          <div style={{
+            width: '40px',
+            height: '4px',
+            backgroundColor: '#e5e7eb',
+            borderRadius: '2px',
+            margin: '0 auto 16px'
+          }} />
+
+          {/* Trip Progress */}
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            marginBottom: '16px'
+          }}>
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 12px',
+              borderRadius: '16px',
+              backgroundColor: currentTrip.status === 'accepted' ? '#dbeafe' : '#f3f4f6',
+              color: currentTrip.status === 'accepted' ? '#1d4ed8' : '#6b7280'
+            }}>
+              <CheckCircle size={14} />
+              <span style={{ fontSize: '12px', fontWeight: '600' }}>Accepted</span>
             </div>
-            <div>
-              <div style={{ fontSize: '16px', fontWeight: '600' }}>{currentRide.passengerName}</div>
-              <div style={{ fontSize: '14px', color: '#64748b' }}>⭐ {currentRide.rating}</div>
-              <div style={{ fontSize: '14px', color: '#10b981', fontWeight: '600' }}>
-                ${currentRide.estimatedEarnings.toFixed(2)} trip
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 12px',
+              borderRadius: '16px',
+              backgroundColor: currentTrip.status === 'pickup' ? '#dbeafe' : '#f3f4f6',
+              color: currentTrip.status === 'pickup' ? '#1d4ed8' : '#6b7280'
+            }}>
+              <Navigation size={14} />
+              <span style={{ fontSize: '12px', fontWeight: '600' }}>Pickup</span>
+            </div>
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 12px',
+              borderRadius: '16px',
+              backgroundColor: currentTrip.status === 'enroute' ? '#dbeafe' : '#f3f4f6',
+              color: currentTrip.status === 'enroute' ? '#1d4ed8' : '#6b7280'
+            }}>
+              <Route size={14} />
+              <span style={{ fontSize: '12px', fontWeight: '600' }}>En Route</span>
+            </div>
+          </div>
+
+          {/* Rider Info */}
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: '16px'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '50%',
+                backgroundColor: '#e5e7eb',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '16px'
+              }}>
+                👤
+              </div>
+              <div>
+                <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '14px' }}>
+                  {currentTrip.rider.name}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <Star size={12} fill="#fbbf24" color="#fbbf24" />
+                  <span style={{ fontSize: '12px', color: '#6b7280' }}>
+                    {currentTrip.rider.rating}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button style={{
+                background: '#10b981',
+                color: 'white',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '10px',
+                cursor: 'pointer'
+              }}>
+                <Phone size={16} />
+              </button>
+              <button style={{
+                background: '#3b82f6',
+                color: 'white',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '10px',
+                cursor: 'pointer'
+              }}>
+                <MessageCircle size={16} />
+              </button>
+            </div>
+          </div>
+
+          {/* Trip Actions */}
+          {currentTrip.status === 'accepted' && (
+            <div style={{ display: 'flex', gap: '12px' }}>
+              <button
+                onClick={() => updateTripStatus('pickup')}
+                style={{
+                  flex: 1,
+                  background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '14px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px'
+                }}
+              >
+                <Navigation size={16} />
+                Navigate to Pickup
+              </button>
+            </div>
+          )}
+
+          {currentTrip.status === 'pickup' && (
+            <div style={{ display: 'flex', gap: '12px' }}>
+              <button
+                onClick={() => {
+                  if (rideRequest) {
+                    navigateToDestination(rideRequest.pickup.coordinates, rideRequest.pickup.address);
+                  }
+                }}
+                style={{
+                  flex: '0 0 auto',
+                  background: '#f3f4f6',
+                  color: '#374151',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '14px 16px',
+                  fontSize: '13px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                <Route size={14} />
+                Navigate
+              </button>
+              <button
+                onClick={() => updateTripStatus('enroute')}
+                style={{
+                  flex: 1,
+                  background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '14px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer'
+                }}
+              >
+                Picked Up - Start Trip
+              </button>
+            </div>
+          )}
+
+          {currentTrip.status === 'enroute' && (
+            <div style={{ display: 'flex', gap: '12px' }}>
+              <button
+                onClick={() => {
+                  if (rideRequest) {
+                    navigateToDestination(rideRequest.destination.coordinates, rideRequest.destination.address);
+                  }
+                }}
+                style={{
+                  flex: '0 0 auto',
+                  background: '#f3f4f6',
+                  color: '#374151',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '14px 16px',
+                  fontSize: '13px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                <Route size={14} />
+                Navigate
+              </button>
+              <button
+                onClick={() => updateTripStatus('completed')}
+                style={{
+                  flex: 1,
+                  background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '14px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer'
+                }}
+              >
+                Complete Trip - {formatCurrency(currentTrip.fare)}
+              </button>
+            </div>
+          )}
+
+          {currentTrip.status === 'completed' && (
+            <div style={{ textAlign: 'center', padding: '20px 0' }}>
+              <CheckCircle size={48} color="#10b981" style={{ margin: '0 auto 12px' }} />
+              <div style={{ fontSize: '20px', fontWeight: '700', color: '#1f2937' }}>
+                Trip Completed!
+              </div>
+              <div style={{ fontSize: '16px', color: '#10b981', fontWeight: '600' }}>
+                {formatCurrency(currentTrip.fare)} earned
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Earnings Modal */}
+      {showEarnings && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '20px',
+          zIndex: 1000
+        }}>
+          <div style={{
+            background: 'white',
+            borderRadius: '20px',
+            padding: '24px',
+            width: '100%',
+            maxWidth: '400px'
+          }}>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '24px'
+            }}>
+              <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#1f2937', margin: 0 }}>
+                Earnings Summary
+              </h3>
+              <button
+                onClick={() => setShowEarnings(false)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  fontSize: '24px',
+                  cursor: 'pointer',
+                  padding: '4px'
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr',
+              gap: '16px'
+            }}>
+              <div style={{
+                padding: '20px',
+                backgroundColor: '#f0f9ff',
+                borderRadius: '12px',
+                textAlign: 'center'
+              }}>
+                <div style={{ fontSize: '32px', fontWeight: '700', color: '#0284c7' }}>
+                  {formatCurrency(earnings.today)}
+                </div>
+                <div style={{ color: '#6b7280' }}>Today's Earnings</div>
+              </div>
+
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: '12px'
+              }}>
+                <div style={{
+                  padding: '16px',
+                  backgroundColor: '#f0fdf4',
+                  borderRadius: '12px',
+                  textAlign: 'center'
+                }}>
+                  <div style={{ fontSize: '24px', fontWeight: '700', color: '#16a34a' }}>
+                    {formatCurrency(earnings.week)}
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#6b7280' }}>This Week</div>
+                </div>
+                <div style={{
+                  padding: '16px',
+                  backgroundColor: '#fef3c7',
+                  borderRadius: '12px',
+                  textAlign: 'center'
+                }}>
+                  <div style={{ fontSize: '24px', fontWeight: '700', color: '#d97706' }}>
+                    {formatCurrency(earnings.month)}
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#6b7280' }}>This Month</div>
+                </div>
+              </div>
+
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr 1fr 1fr',
+                gap: '12px'
+              }}>
+                <div style={{ textAlign: 'center' }}>
+                  <div style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937' }}>
+                    {earnings.trips}
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#6b7280' }}>Trips</div>
+                </div>
+                <div style={{ textAlign: 'center' }}>
+                  <div style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937' }}>
+                    {earnings.hours}h
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#6b7280' }}>Online</div>
+                </div>
+                <div style={{ textAlign: 'center' }}>
+                  <div style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937' }}>
+                    {earnings.rating}
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#6b7280' }}>Rating</div>
+                </div>
+                <div style={{ textAlign: 'center' }}>
+                  <div style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937' }}>
+                    {formatCurrency(earnings.lastRide)}
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#6b7280' }}>Last Ride</div>
+                </div>
               </div>
             </div>
           </div>
-          
-          <div style={{ marginBottom: '16px', padding: '12px', background: 'white', borderRadius: '8px' }}>
-            <div style={{ fontSize: '14px', fontWeight: '600', color: '#166534', marginBottom: '4px' }}>
-              📍 Status: {getStepDisplayText(currentRide.step)}
-            </div>
-            <div style={{ fontSize: '12px', color: '#64748b' }}>
-              {currentRide.pickup} → {currentRide.destination}
-            </div>
-          </div>
-
-          <div className="trip-actions">
-            <button className="communication-btn call-btn">📞 Call</button>
-            <button className="communication-btn message-btn">💬 Message</button>
-          </div>
-
-          {currentRide.step === 'arrived_at_pickup' && (
-            <button
-              onClick={() => setCurrentRide(prev => ({ ...prev, step: 'in_progress' }))}
-              className="trip-btn start-trip-btn"
-            >
-              🚀 Start Trip
-            </button>
-          )}
-
-          {currentRide.step === 'in_progress' && (
-            <button
-              onClick={completeRide}
-              className="trip-btn complete-trip-btn"
-            >
-              🏁 Complete Trip
-            </button>
-          )}
         </div>
       )}
 
-      {/* Driver Status when offline */}
-      {!isOnline && !currentRide && rideRequests.length === 0 && (
-        <div className="offline-message">
-          <div className="offline-icon">🚗💤</div>
-          <h3 style={{ marginBottom: '8px' }}>You're offline</h3>
-          <p>Go online to start receiving ride requests and earning money!</p>
+      {/* Settings Modal */}
+      {showSettings && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '20px',
+          zIndex: 1000
+        }}>
+          <div style={{
+            background: 'white',
+            borderRadius: '20px',
+            padding: '24px',
+            width: '100%',
+            maxWidth: '400px'
+          }}>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '24px'
+            }}>
+              <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#1f2937', margin: 0 }}>
+                Settings
+              </h3>
+              <button
+                onClick={() => setShowSettings(false)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  fontSize: '24px',
+                  cursor: 'pointer',
+                  padding: '4px'
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px'
+              }}>
+                <span style={{ fontWeight: '600', color: '#1f2937' }}>Notifications</span>
+                <Bell size={20} color="#6b7280" />
+              </div>
+
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px'
+              }}>
+                <span style={{ fontWeight: '600', color: '#1f2937' }}>Vehicle Info</span>
+                <CarFront size={20} color="#6b7280" />
+              </div>
+
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px'
+              }}>
+                <span style={{ fontWeight: '600', color: '#1f2937' }}>Insurance</span>
+                <Shield size={20} color="#6b7280" />
+              </div>
+            </div>
+          </div>
         </div>
       )}
+
+      <style>
+        {`
+          @keyframes slideUp {
+            from {
+              transform: translateY(50px);
+              opacity: 0;
+            }
+            to {
+              transform: translateY(0);
+              opacity: 1;
+            }
+          }
+        `}
+      </style>
     </div>
   );
-}
+};
+
+export default DriverApp;
