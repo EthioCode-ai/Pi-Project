@@ -99,7 +99,7 @@ export default function RiderApp() {
   const [showCalendarPicker, setShowCalendarPicker] = useState(false);
   const [isListeningForVoice, setIsListeningForVoice] = useState(false);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
-  // const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>(''); // Replaced by state below
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod | null>(null);
   const [showPaymentMethods, setShowPaymentMethods] = useState(false);
   const [fareBreakdown, setFareBreakdown] = useState<any>(null);
   const [selectedTip, setSelectedTip] = useState<number>(0);
@@ -119,7 +119,8 @@ export default function RiderApp() {
   const [currentRide, setCurrentRide] = useState<any>(null);
   const [rideStatus, setRideStatus] = useState<'idle' | 'booking' | 'confirmed' | 'in-progress' | 'completed'>('idle');
   const [fareEstimate, setFareEstimate] = useState<any>(null);
-  // const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<any>(null); // Already declared above
+  const [selectedDriver, setSelectedDriver] = useState<string>('');
+  const [isRushHour, setIsRushHour] = useState(false);
 
   const rideOptions: RideOption[] = [
     { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0 },
@@ -156,11 +157,11 @@ export default function RiderApp() {
     }
   };
 
-  const initializePaymentMethods = () => {
-    setPaymentMethods([
+  const loadPaymentMethods = () => {
+    const methods = [
       {
         id: 'visa_4567',
-        type: 'credit',
+        type: 'credit' as const,
         name: 'Visa',
         details: '****4567',
         icon: '💳',
@@ -168,27 +169,28 @@ export default function RiderApp() {
       },
       {
         id: 'apple_pay',
-        type: 'apple_pay',
+        type: 'apple_pay' as const,
         name: 'Apple Pay',
         details: 'iPhone',
         icon: '🍎'
       },
       {
         id: 'google_pay',
-        type: 'google_pay',
+        type: 'google_pay' as const,
         name: 'Google Pay',
         details: 'Linked',
         icon: '🔵'
       },
       {
         id: 'paypal',
-        type: 'paypal',
+        type: 'paypal' as const,
         name: 'PayPal',
         details: 'john@email.com',
         icon: '🌐'
       }
-    ]);
-    setSelectedPaymentMethod('visa_4567');
+    ];
+    setPaymentMethods(methods);
+    setSelectedPaymentMethod(methods[0]);
   };
 
   const loadRideHistory = () => {
@@ -2292,11 +2294,11 @@ export default function RiderApp() {
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                   <span style={{ fontSize: '20px' }}>
-                    {paymentMethods.find(p => p.id === selectedPaymentMethod)?.icon}
+                    {paymentMethods.find(p => p.id === selectedPaymentMethod?.id)?.icon}
                   </span>
                   <div>
                     <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '14px' }}>
-                      {paymentMethods.find(p => p.id === selectedPaymentMethod)?.name} {paymentMethods.find(p => p.id === selectedPaymentMethod)?.details}
+                      {paymentMethods.find(p => p.id === selectedPaymentMethod?.id)?.name} {paymentMethods.find(p => p.id === selectedPaymentMethod?.id)?.details}
                     </div>
                     <div style={{ fontSize: '12px', color: '#6b7280' }}>
                       Default payment method
@@ -3170,7 +3172,7 @@ export default function RiderApp() {
                   <span>${fareBreakdown?.time.toFixed(2) || '4.50'}</span>
                 </div>
                 {fareBreakdown?.surge > 0 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#f59e0b' }}>
                     <span style={{ color: '#6b7280' }}>Peak hours:</span>
                     <span>${fareBreakdown.surge.toFixed(2)}</span>
                   </div>
@@ -3203,7 +3205,7 @@ export default function RiderApp() {
                 fontSize: '12px',
                 color: '#059669'
               }}>
-                💳 Charged to {paymentMethods.find(p => p.id === selectedPaymentMethod)?.name} {paymentMethods.find(p => p.id === selectedPaymentMethod)?.details}
+                💳 Charged to {paymentMethods.find(p => p.id === selectedPaymentMethod?.id)?.name} {paymentMethods.find(p => p.id === selectedPaymentMethod?.id)?.details}
               </div>
             </div>
 
@@ -3233,8 +3235,8 @@ export default function RiderApp() {
                   👨‍💼
                 </div>
                 <div>
-                  <div style={{ fontWeight: '600', color: '#1f2937' }}>{rideData.driver}</div>
-                  <div style={{ fontSize: '12px', color: '#6b7280' }}>{rideData.vehicle}</div>
+                  <div style={{ fontWeight: '600', color: '#1f2937' }}>{rideData?.driver}</div>
+                  <div style={{ fontSize: '12px', color: '#6b7280' }}>{rideData?.vehicle}</div>
                 </div>
               </div>
 
@@ -3302,7 +3304,7 @@ Subtotal: $${fareBreakdown?.total.toFixed(2) || '18.75'}
 ${selectedTip > 0 ? `Tip (${selectedTip}%): $${((fareBreakdown?.total || 18.75) * selectedTip / 100).toFixed(2)}\n` : ''}
 Total: $${((fareBreakdown?.total || 18.75) * (1 + selectedTip / 100)).toFixed(2)}
 
-Payment: ${paymentMethods.find(p => p.id === selectedPaymentMethod)?.name} ${paymentMethods.find(p => p.id === selectedPaymentMethod)?.details}
+Payment: ${paymentMethods.find(p => p.id === selectedPaymentMethod?.id)?.name} ${paymentMethods.find(p => p.id === selectedPaymentMethod?.id)?.details}
 
 Thank you for riding with RideFlow!
                   `;
@@ -3365,10 +3367,11 @@ Thank you for riding with RideFlow!
             <button
               onClick={() => {
                 setCurrentStep('booking');
-                setRideData(null);
-                setDestination('');
-                setSelectedTip(0);
-                setShowTipSelection(false);
+                setIsScheduled(false);
+                setScheduleDate('');
+                setScheduleTime('');
+                setRecurringType('none');
+                showNotification('✅ Ready to book another ride!', 'info');
               }}
               style={{
                 width: '100%',
