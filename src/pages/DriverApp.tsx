@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   MapPin, 
@@ -138,7 +137,7 @@ const DriverApp: React.FC = () => {
   const [routeSteps, setRouteSteps] = useState<any[]>([]);
   const [distanceToNextTurn, setDistanceToNextTurn] = useState<string>('');
   const [turnIcon, setTurnIcon] = useState<string>('');
-  
+
   // Initialize Google Maps
   useEffect(() => {
     const initializeMap = () => {
@@ -244,7 +243,7 @@ const DriverApp: React.FC = () => {
           zoomControl: true,
           gestureHandling: 'greedy'
         });
-        
+
         const dirService = new window.google.maps.DirectionsService();
         const dirRenderer = new window.google.maps.DirectionsRenderer({
           suppressMarkers: true,
@@ -257,9 +256,9 @@ const DriverApp: React.FC = () => {
             zIndex: 1000
           }
         });
-        
+
         dirRenderer.setMap(mapInstance);
-        
+
         setMap(mapInstance);
         setDirectionsService(dirService);
         setDirectionsRenderer(dirRenderer);
@@ -292,9 +291,9 @@ const DriverApp: React.FC = () => {
           lat: position.coords.latitude,
           lng: position.coords.longitude
         };
-        
+
         setCurrentLocation(location);
-        
+
         if (map) {
           // Create or update driver marker
           if (driverMarker) {
@@ -318,7 +317,7 @@ const DriverApp: React.FC = () => {
             });
             setDriverMarker(marker);
           }
-          
+
           // Center map on driver location with appropriate zoom
           if (!isNavigating) {
             map.setCenter(location);
@@ -335,7 +334,7 @@ const DriverApp: React.FC = () => {
         (error) => console.error('Error getting location:', error), 
         options
       );
-      
+
       // Watch position if driver is online
       let watchId: number;
       if (driverStatus === 'online' || driverStatus === 'busy') {
@@ -367,7 +366,7 @@ const DriverApp: React.FC = () => {
       if (status === 'OK') {
         directionsRenderer.setDirections(result);
         setIsNavigating(true);
-        
+
         // Extract route information
         const route = result.routes[0];
         const leg = route.legs[0];
@@ -375,7 +374,7 @@ const DriverApp: React.FC = () => {
         setRouteDuration(leg.duration.text);
         setRouteSteps(leg.steps);
         setCurrentStepIndex(0);
-        
+
         // Get first step for turn-by-turn
         if (leg.steps.length > 0) {
           const firstStep = leg.steps[0];
@@ -384,16 +383,16 @@ const DriverApp: React.FC = () => {
           setDistanceToNextTurn(firstStep.distance.text);
           setTurnIcon(getTurnIcon(cleanInstruction));
         }
-        
+
         // Add custom markers
         addCustomMarkers(currentLocation, destination, map);
-        
+
         // Fit bounds to show entire route with closer zoom for active trips
         const bounds = new window.google.maps.LatLngBounds();
         bounds.extend(currentLocation);
         bounds.extend(destination);
         map.fitBounds(bounds, { padding: 60 });
-        
+
         // Zoom in closer when trip is active
         setTimeout(() => {
           if (currentTrip) {
@@ -467,7 +466,7 @@ const DriverApp: React.FC = () => {
     setRouteSteps([]);
     setDistanceToNextTurn('');
     setTurnIcon('');
-    
+
     // Recenter on driver location
     if (currentLocation && map) {
       map.setCenter(currentLocation);
@@ -542,7 +541,7 @@ const DriverApp: React.FC = () => {
   const updateTripStatus = (status: Trip['status']) => {
     if (currentTrip) {
       setCurrentTrip({ ...currentTrip, status });
-      
+
       if (status === 'pickup') {
         // Navigate to pickup location
         if (rideRequest) {
@@ -618,8 +617,16 @@ const DriverApp: React.FC = () => {
             borderRadius: '50%',
             backgroundColor: getStatusColor()
           }} />
-          <div>
-            <div style={{ fontSize: '16px', fontWeight: '700' }}>RideShare Driver</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <img 
+              src="/pi-driver-logo.png" 
+              alt="Pi Driver" 
+              style={{ 
+                height: '32px', 
+                width: 'auto',
+                filter: 'brightness(1.2) contrast(1.1)'
+              }} 
+            />
             <div style={{ fontSize: '11px', opacity: 0.8 }}>{getStatusText()}</div>
           </div>
         </div>
@@ -693,7 +700,7 @@ const DriverApp: React.FC = () => {
               </div>
             </div>
           </div>
-          
+
           {/* Progress bar */}
           <div style={{
             width: '100%',
@@ -710,7 +717,7 @@ const DriverApp: React.FC = () => {
               transition: 'width 0.5s ease'
             }} />
           </div>
-          
+
           {/* Current trip info */}
           <div style={{
             display: 'flex',
@@ -731,7 +738,7 @@ const DriverApp: React.FC = () => {
           </div>
         </div>
       )}
-      
+
       {/* Simple Trip Banner when not navigating */}
       {currentTrip && !isNavigating && (
         <div style={{
@@ -888,7 +895,7 @@ const DriverApp: React.FC = () => {
             </button>
           </div>
         )}
-        
+
         {/* Compact Navigation Status (when not in current trip) */}
         {isNavigating && !currentTrip && (
           <div style={{
@@ -915,6 +922,8 @@ const DriverApp: React.FC = () => {
             <button
               onClick={clearNavigation}
               style={{
+                width: '40px',
+                height: '40px',
                 background: '#ef4444',
                 color: 'white',
                 border: 'none',
@@ -922,7 +931,10 @@ const DriverApp: React.FC = () => {
                 padding: '4px 8px',
                 fontSize: '11px',
                 fontWeight: '600',
-                cursor: 'pointer'
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
               }}
             >
               End
@@ -996,7 +1008,7 @@ const DriverApp: React.FC = () => {
           >
             <Navigation size={18} color="#3b82f6" />
           </button>
-          
+
           {currentTrip && (
             <button
               onClick={() => {
@@ -1070,7 +1082,7 @@ const DriverApp: React.FC = () => {
               </div>
             </div>
           </div>
-          
+
           {/* Vehicle Status Indicators */}
           <div style={{
             display: 'flex',
