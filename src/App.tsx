@@ -9,6 +9,7 @@ import Analytics from './pages/Analytics';
 import Dispatch from './pages/Dispatch';
 import Settings from './pages/Settings';
 import RiderApp from './pages/RiderApp';
+import RiderAuth from './pages/RiderAuth';
 import './App.css';
 
 export default function App() {
@@ -25,6 +26,7 @@ export default function App() {
             <Route path="/analytics" element={<Analytics />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/rider" element={<RiderApp />} />
+            <Route path="/rider-auth" element={<RiderAuth />} />
           </Routes>
         </Layout>
       </div>
