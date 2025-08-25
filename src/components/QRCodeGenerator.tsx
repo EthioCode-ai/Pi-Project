@@ -39,13 +39,13 @@ const QRCodeGenerator: React.FC<QRCodeGeneratorProps> = ({ url, size = 200 }) =>
         marginBottom: '16px',
         textAlign: 'center'
       }}>
-        📱 Rider App QR Code
+        📱 App QR Code
       </h3>
       
       {qrCodeUrl && (
         <img
           src={qrCodeUrl}
-          alt="QR Code for Rider App"
+          alt="QR Code for App"
           style={{
             width: `${size}px`,
             height: `${size}px`,
@@ -70,7 +70,7 @@ const QRCodeGenerator: React.FC<QRCodeGeneratorProps> = ({ url, size = 200 }) =>
           marginBottom: '8px',
           textAlign: 'center'
         }}>
-          Scan to access Rider App:
+          Scan to access app:
         </p>
         <p style={{
           fontSize: '14px',
