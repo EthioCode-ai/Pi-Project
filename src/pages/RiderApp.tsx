@@ -601,7 +601,7 @@ export default function RiderApp() {
         return {
           url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
             <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
-              <g transform="rotate(${normalizedHeading - 90} 16 16)">
+              <g transform="rotate(${normalizedHeading} 16 16)">
                 <!-- Car shadow -->
                 <ellipse cx="16.5" cy="24.5" rx="12" ry="3" fill="rgba(0,0,0,0.2)"/>
 
