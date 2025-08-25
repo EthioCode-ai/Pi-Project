@@ -103,7 +103,7 @@ const DriverApp: React.FC = () => {
     lastRide: 18.75
   };
 
-  // Mock ride request with local destination
+  // Mock ride request with local pickup to JFK Airport
   const mockRideRequest: RideRequest = {
     id: 'R12345',
     rider: {
@@ -112,17 +112,17 @@ const DriverApp: React.FC = () => {
       phone: '+1 (555) 0123'
     },
     pickup: {
-      address: 'Times Square, New York, NY',
-      coordinates: { lat: 40.7580, lng: -73.9855 }
+      address: '350 5th Ave, New York, NY 10118 (Near Empire State Building)',
+      coordinates: { lat: 40.7484, lng: -73.9857 }
     },
     destination: {
-      address: 'Central Park Zoo, New York, NY',
-      coordinates: { lat: 40.7678, lng: -73.9718 }
+      address: 'John F. Kennedy International Airport (JFK), Queens, NY',
+      coordinates: { lat: 40.6413, lng: -73.7781 }
     },
-    fare: 18.50,
-    distance: '2.1 mi',
-    duration: '8 min',
-    surgeMultiplier: 1.2
+    fare: 65.75,
+    distance: '17.8 mi',
+    duration: '45 min',
+    surgeMultiplier: 1.3
   };
 
   const [driverMarker, setDriverMarker] = useState<any>(null);
