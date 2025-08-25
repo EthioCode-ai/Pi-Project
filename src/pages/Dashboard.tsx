@@ -1,14 +1,14 @@
-
 import React from 'react';
 import { 
-  Car, 
   Users, 
+  Car, 
   DollarSign, 
   TrendingUp,
   MapPin,
   Clock,
-  User
+  Star
 } from 'lucide-react';
+import QRCodeGenerator from '../components/QRCodeGenerator';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 const Dashboard: React.FC = () => {
@@ -129,6 +129,12 @@ const Dashboard: React.FC = () => {
               </div>
             ))}
           </div>
+        </div>
+        
+        {/* QR Code for Rider App */}
+        <div className="qr-code-card">
+          <h3 className="chart-title">Rider App QR Code</h3>
+          <QRCodeGenerator url="http://localhost:3000/rider" /> 
         </div>
       </div>
     </div>
