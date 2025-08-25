@@ -22,1452 +22,70 @@ export default function RiderApp() {
   const [rideHistory, setRideHistory] = useState<any[]>([]);
   const [isTracking, setIsTracking] = useState(false);
   const [weatherData, setWeatherData] = useState({ temp: 72, condition: 'Sunny' });
+  const [isListening, setIsListening] = useState(false);
+  const [recognition, setRecognition] = useState<any>(null);
 
   useEffect(() => {
-    const styleSheet = document.createElement('style');
-    styleSheet.textContent = `
-      .rider-app-container {
-        max-width: 375px;
-        margin: 0 auto;
-        background: white;
-        min-height: 100vh;
-        position: relative;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        box-shadow: 0 0 20px rgba(0,0,0,0.1);
-        overflow: hidden;
-      }
-      
-      .rider-header {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-        padding: 20px 16px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        position: relative;
-        z-index: 100;
-        box-shadow: 0 2px 20px rgba(0,0,0,0.1);
-      }
-      
-      .location-bar {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        flex: 1;
-      }
-      
-      .location-icon {
-        font-size: 20px;
-        animation: pulse 2s infinite;
-      }
-      
-      .location-text {
-        flex: 1;
-      }
-      
-      .current-location {
-        font-size: 16px;
-        font-weight: 600;
-        color: white;
-      }
-      
-      .location-subtext {
-        font-size: 12px;
-        color: rgba(255,255,255,0.8);
-      }
-      
-      .header-actions {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-      }
-      
-      .notification-btn {
-        position: relative;
-        background: rgba(255,255,255,0.2);
-        border: none;
-        border-radius: 50%;
-        width: 40px;
-        height: 40px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 16px;
-        cursor: pointer;
-        backdrop-filter: blur(10px);
-      }
-      
-      .notification-badge {
-        position: absolute;
-        top: -4px;
-        right: -4px;
-        background: #ef4444;
-        color: white;
-        border-radius: 50%;
-        width: 18px;
-        height: 18px;
-        font-size: 10px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 600;
-      }
-      
-      .profile-btn {
-        width: 40px;
-        height: 40px;
-        border-radius: 50%;
-        background: rgba(255,255,255,0.2);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 16px;
-        cursor: pointer;
-        backdrop-filter: blur(10px);
-      }
-      
-      .rider-map-container {
-        height: 300px;
-        margin: 16px;
-        border-radius: 12px;
-        background: #e0f2fe;
-        position: relative;
-        overflow: hidden;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-      }
-      
-      .map-overlay {
-        position: absolute;
-        top: 16px;
-        right: 16px;
-        z-index: 10;
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-      }
-      
-      .current-location-btn {
-        width: 44px;
-        height: 44px;
-        border-radius: 50%;
-        background: white;
-        border: none;
-        box-shadow: 0 2px 12px rgba(0,0,0,0.15);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 16px;
-        cursor: pointer;
-        transition: transform 0.2s ease;
-      }
-      
-      .current-location-btn:hover {
-        transform: scale(1.1);
-      }
-      
-      .weather-widget {
-        position: absolute;
-        top: 16px;
-        left: 16px;
-        background: rgba(255,255,255,0.9);
-        backdrop-filter: blur(10px);
-        border-radius: 12px;
-        padding: 12px;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 14px;
-        box-shadow: 0 2px 12px rgba(0,0,0,0.1);
-        z-index: 10;
-      }
-      
-      .weather-icon {
-        font-size: 18px;
-      }
-      
-      .weather-temp {
-        font-weight: 600;
-        color: #1f2937;
-      }
-      
-      .weather-desc {
-        color: #64748b;
-        font-size: 12px;
-      }
-      
-      .ride-timer {
-        background: rgba(16, 185, 129, 0.9);
-        color: white;
-        border-radius: 12px;
-        padding: 8px 12px;
-        text-align: center;
-        backdrop-filter: blur(10px);
-      }
-      
-      .timer-text {
-        font-size: 10px;
-        opacity: 0.8;
-      }
-      
-      .timer-value {
-        font-size: 14px;
-        font-weight: 600;
-      }
-      
-      .bottom-panel {
-        background: white;
-        border-radius: 20px 20px 0 0;
-        margin-top: auto;
-        box-shadow: 0 -4px 20px rgba(0,0,0,0.1);
-        max-height: 60vh;
-        overflow-y: auto;
-      }
-      
-      .location-setup {
-        padding: 20px;
-      }
-      
-      .panel-header h2 {
-        font-size: 24px;
-        font-weight: 700;
-        margin-bottom: 16px;
-        color: #1f2937;
-      }
-      
-      .search-suggestions {
-        display: flex;
-        gap: 8px;
-        margin-bottom: 20px;
-        flex-wrap: wrap;
-      }
-      
-      .suggestion-chip {
-        background: #f1f5f9;
-        border: 1px solid #e2e8f0;
-        border-radius: 20px;
-        padding: 8px 12px;
-        font-size: 12px;
-        cursor: pointer;
-        transition: all 0.2s ease;
-        white-space: nowrap;
-      }
-      
-      .suggestion-chip:hover {
-        background: #3b82f6;
-        color: white;
-        transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
-      }
-      
-      .search-container {
-        display: flex;
-        gap: 12px;
-        margin-bottom: 24px;
-        align-items: center;
-      }
-      
-      .search-input-wrapper {
-        flex: 1;
-        position: relative;
-      }
-      
-      .destination-input {
-        width: 100%;
-        padding: 16px 20px;
-        border: 2px solid #e2e8f0;
-        border-radius: 25px;
-        font-size: 16px;
-        outline: none;
-        transition: all 0.3s ease;
-        background: #f8fafc;
-      }
-      
-      .destination-input:focus {
-        border-color: #3b82f6;
-        background: white;
-        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-      }
-      
-      .search-btn {
-        background: linear-gradient(135deg, #667eea, #764ba2);
-        color: white;
-        border: none;
-        border-radius: 50%;
-        width: 50px;
-        height: 50px;
-        cursor: pointer;
-        fontSize: 18px;
-        transition: transform 0.2s ease;
-        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
-      }
-      
-      .search-btn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 16px rgba(102, 126, 234, 0.4);
-      }
-      
-      .voice-search-btn {
-        background: #f59e0b;
-        color: white;
-        border: none;
-        border-radius: 50%;
-        width: 50px;
-        height: 50px;
-        cursor: pointer;
-        fontSize: 18px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        transition: transform 0.2s ease;
-        box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
-      }
-      
-      .voice-search-btn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 16px rgba(245, 158, 11, 0.4);
-      }
-      
-      .recent-destinations h4 {
-        font-size: 16px;
-        font-weight: 600;
-        margin-bottom: 12px;
-        color: #374151;
-      }
-      
-      .destination-list {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-      }
-      
-      .destination-item {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 12px;
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-radius: 12px;
-        cursor: pointer;
-        transition: all 0.2s ease;
-      }
-      
-      .destination-item:hover {
-        background: white;
-        border-color: #3b82f6;
-        transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-      }
-      
-      .destination-icon {
-        font-size: 18px;
-        width: 40px;
-        height: 40px;
-        background: white;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-      }
-      
-      .destination-info {
-        flex: 1;
-      }
-      
-      .destination-name {
-        font-weight: 600;
-        color: #1f2937;
-        font-size: 14px;
-      }
-      
-      .destination-address {
-        color: #64748b;
-        font-size: 12px;
-        margin-top: 2px;
-      }
-      
-      .destination-distance {
-        font-size: 12px;
-        color: #10b981;
-        font-weight: 600;
-      }
-      
-      .booking-panel {
-        padding: 20px;
-      }
-      
-      .route-summary {
-        background: linear-gradient(135deg, #f8fafc, #f1f5f9);
-        border: 1px solid #e2e8f0;
-        border-radius: 16px;
-        padding: 20px;
-        margin-bottom: 24px;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.05);
-      }
-      
-      .route-info-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-      
-      .route-time {
-        text-align: center;
-      }
-      
-      .time-value {
-        font-size: 32px;
-        font-weight: 700;
-        color: #1e293b;
-        line-height: 1;
-      }
-      
-      .time-unit {
-        font-size: 14px;
-        color: #64748b;
-      }
-      
-      .route-details {
-        text-align: center;
-        flex: 1;
-        margin: 0 20px;
-      }
-      
-      .distance {
-        font-size: 16px;
-        font-weight: 600;
-        color: #1e293b;
-        margin-bottom: 4px;
-      }
-      
-      .traffic-status {
-        font-size: 12px;
-        color: #10b981;
-        background: rgba(16, 185, 129, 0.1);
-        padding: 4px 8px;
-        border-radius: 12px;
-        display: inline-block;
-      }
-      
-      .route-price {
-        text-align: center;
-      }
-      
-      .price-value {
-        font-size: 32px;
-        font-weight: 700;
-        color: #667eea;
-        line-height: 1;
-      }
-      
-      .ride-options-container h3 {
-        font-size: 18px;
-        font-weight: 600;
-        margin-bottom: 16px;
-        color: #1f2937;
-      }
-      
-      .ride-options {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        margin-bottom: 24px;
-      }
-      
-      .ride-option {
-        background: white;
-        border: 2px solid #e2e8f0;
-        border-radius: 16px;
-        padding: 16px;
-        cursor: pointer;
-        transition: all 0.3s ease;
-        position: relative;
-        overflow: hidden;
-      }
-      
-      .ride-option:hover {
-        border-color: #3b82f6;
-        transform: translateY(-2px);
-        box-shadow: 0 8px 25px rgba(0,0,0,0.1);
-      }
-      
-      .ride-option.selected {
-        border-color: #3b82f6;
-        background: linear-gradient(135deg, #f0f8ff, #e6f3ff);
-        box-shadow: 0 8px 25px rgba(59, 130, 246, 0.2);
-      }
-      
-      .ride-option.selected::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 3px;
-        background: linear-gradient(135deg, #667eea, #764ba2);
-      }
-      
-      .option-content {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-      }
-      
-      .option-icon {
-        font-size: 24px;
-        width: 50px;
-        height: 50px;
-        background: linear-gradient(135deg, #f8fafc, #f1f5f9);
-        border-radius: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-      }
-      
-      .option-info {
-        flex: 1;
-      }
-      
-      .option-name {
-        font-size: 16px;
-        font-weight: 600;
-        color: #1f2937;
-        margin-bottom: 4px;
-      }
-      
-      .option-features {
-        font-size: 12px;
-        color: #64748b;
-        margin-bottom: 6px;
-      }
-      
-      .option-time {
-        font-size: 12px;
-        color: #10b981;
-        font-weight: 500;
-        display: flex;
-        align-items: center;
-        gap: 4px;
-      }
-      
-      .eta-dot {
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: #10b981;
-        animation: pulse 2s infinite;
-      }
-      
-      .option-pricing {
-        text-align: right;
-      }
-      
-      .option-price {
-        font-size: 20px;
-        font-weight: 700;
-        color: #1f2937;
-        margin-bottom: 2px;
-      }
-      
-      .price-breakdown {
-        font-size: 10px;
-        color: #64748b;
-      }
-      
-      .booking-footer {
-        border-top: 1px solid #e2e8f0;
-        padding-top: 20px;
-      }
-      
-      .payment-section {
-        margin-bottom: 20px;
-      }
-      
-      .payment-method {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 16px;
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-radius: 12px;
-      }
-      
-      .payment-icon {
-        font-size: 20px;
-        width: 40px;
-        height: 40px;
-        background: white;
-        border-radius: 8px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-      }
-      
-      .payment-info {
-        flex: 1;
-      }
-      
-      .payment-name {
-        font-weight: 600;
-        color: #1f2937;
-        font-size: 14px;
-      }
-      
-      .payment-default {
-        color: #64748b;
-        font-size: 12px;
-      }
-      
-      .change-payment {
-        background: none;
-        border: 1px solid #d1d5db;
-        border-radius: 6px;
-        padding: 8px 12px;
-        font-size: 12px;
-        cursor: pointer;
-        color: #374151;
-        transition: all 0.2s ease;
-      }
-      
-      .change-payment:hover {
-        border-color: #3b82f6;
-        color: #3b82f6;
-      }
-      
-      .book-ride-btn {
-        width: 100%;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        color: white;
-        border: none;
-        border-radius: 16px;
-        padding: 18px;
-        font-size: 16px;
-        font-weight: 600;
-        cursor: pointer;
-        transition: all 0.3s ease;
-        position: relative;
-        overflow: hidden;
-        box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
-      }
-      
-      .book-ride-btn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
-      }
-      
-      .book-ride-btn:active {
-        transform: translateY(0);
-      }
-      
-      .btn-text {
-        transition: opacity 0.3s ease;
-      }
-      
-      .btn-loader {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        opacity: 0;
-        transition: opacity 0.3s ease;
-      }
-      
-      .book-ride-btn.loading .btn-text {
-        opacity: 0;
-      }
-      
-      .book-ride-btn.loading .btn-loader {
-        opacity: 1;
-      }
-      
-      .spinner-small {
-        width: 20px;
-        height: 20px;
-        border: 2px solid rgba(255,255,255,0.3);
-        border-top: 2px solid white;
-        border-radius: 50%;
-        animation: spin 1s linear infinite;
-      }
-      
-      .ride-status-panel {
-        position: fixed;
-        bottom: 0;
-        left: 50%;
-        transform: translateX(-50%);
-        width: 375px;
-        max-width: 100%;
-        background: linear-gradient(135deg, #dcfce7, #bbf7d0);
-        border: 2px solid #16a34a;
-        border-radius: 20px 20px 0 0;
-        padding: 24px;
-        box-shadow: 0 -8px 32px rgba(0,0,0,0.2);
-        z-index: 1000;
-        animation: slideUpBounce 0.5s ease-out;
-      }
-      
-      .status-progress {
-        margin-bottom: 20px;
-      }
-      
-      .progress-bar {
-        width: 100%;
-        height: 8px;
-        background: rgba(255,255,255,0.3);
-        border-radius: 4px;
-        overflow: hidden;
-        margin-bottom: 12px;
-      }
-      
-      .progress-fill {
-        height: 100%;
-        background: linear-gradient(135deg, #16a34a, #10b981);
-        border-radius: 4px;
-        transition: width 0.5s ease;
-      }
-      
-      .driver-card {
-        background: white;
-        border-radius: 16px;
-        padding: 20px;
-        margin-bottom: 20px;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.1);
-      }
-      
-      .driver-info {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-      }
-      
-      .driver-avatar-large {
-        width: 60px;
-        height: 60px;
-        border-radius: 50%;
-        overflow: hidden;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-      }
-      
-      .driver-avatar-large img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-      }
-      
-      .driver-details {
-        flex: 1;
-      }
-      
-      .driver-name {
-        font-size: 18px;
-        font-weight: 600;
-        color: #1f2937;
-        margin-bottom: 4px;
-      }
-      
-      .driver-rating {
-        font-size: 14px;
-        color: #64748b;
-        margin-bottom: 4px;
-      }
-      
-      .vehicle-info {
-        font-size: 12px;
-        color: #64748b;
-      }
-      
-      .driver-actions {
-        display: flex;
-        gap: 8px;
-      }
-      
-      .action-btn {
-        width: 44px;
-        height: 44px;
-        border-radius: 50%;
-        border: none;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 16px;
-        transition: all 0.2s ease;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-      }
-      
-      .call-btn {
-        background: #3b82f6;
-        color: white;
-      }
-      
-      .call-btn:hover {
-        background: #2563eb;
-        transform: translateY(-2px);
-      }
-      
-      .message-btn {
-        background: #8b5cf6;
-        color: white;
-      }
-      
-      .message-btn:hover {
-        background: #7c3aed;
-        transform: translateY(-2px);
-      }
-      
-      .ride-progress-status {
-        background: rgba(255,255,255,0.7);
-        border-radius: 12px;
-        padding: 16px;
-        margin-bottom: 20px;
-      }
-      
-      .status-step {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 8px 0;
-        border-bottom: 1px solid rgba(255,255,255,0.3);
-      }
-      
-      .status-step:last-child {
-        border-bottom: none;
-      }
-      
-      .status-step.completed .step-icon {
-        background: #10b981;
-        color: white;
-      }
-      
-      .status-step.active .step-icon {
-        background: #f59e0b;
-        color: white;
-        animation: pulse 2s infinite;
-      }
-      
-      .step-icon {
-        width: 32px;
-        height: 32px;
-        border-radius: 50%;
-        background: #e5e7eb;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 14px;
-      }
-      
-      .step-content {
-        flex: 1;
-      }
-      
-      .step-title {
-        font-weight: 600;
-        color: #1f2937;
-        font-size: 14px;
-        margin-bottom: 2px;
-      }
-      
-      .step-time {
-        font-size: 12px;
-        color: #64748b;
-      }
-      
-      .live-tracking {
-        background: rgba(16, 185, 129, 0.1);
-        border-radius: 12px;
-        padding: 16px;
-        margin-bottom: 20px;
-      }
-      
-      .tracking-info {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-      }
-      
-      .speed-info {
-        text-align: center;
-      }
-      
-      .speed-value {
-        font-size: 24px;
-        font-weight: 700;
-        color: #10b981;
-        line-height: 1;
-      }
-      
-      .speed-unit {
-        font-size: 12px;
-        color: #64748b;
-      }
-      
-      .eta-info {
-        text-align: center;
-      }
-      
-      .eta-label {
-        font-size: 12px;
-        color: #64748b;
-        margin-bottom: 2px;
-      }
-      
-      .eta-value {
-        font-size: 20px;
-        font-weight: 600;
-        color: #1f2937;
-      }
-      
-      .cancel-ride-btn {
-        width: 100%;
-        background: linear-gradient(135deg, #ef4444, #dc2626);
-        color: white;
-        border: none;
-        border-radius: 12px;
-        padding: 14px;
-        font-size: 14px;
-        font-weight: 600;
-        cursor: pointer;
-        transition: all 0.3s ease;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-      }
-      
-      .cancel-ride-btn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 20px rgba(239, 68, 68, 0.4);
-      }
-      
-      .ride-complete-panel {
-        padding: 20px;
-        text-align: center;
-      }
-      
-      .complete-header {
-        margin-bottom: 32px;
-      }
-      
-      .complete-icon {
-        font-size: 64px;
-        margin-bottom: 16px;
-      }
-      
-      .complete-header h2 {
-        font-size: 24px;
-        font-weight: 700;
-        color: #1f2937;
-        margin-bottom: 8px;
-      }
-      
-      .complete-header p {
-        color: #64748b;
-        font-size: 16px;
-      }
-      
-      .trip-summary {
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-radius: 12px;
-        padding: 20px;
-        margin-bottom: 32px;
-      }
-      
-      .summary-item {
-        display: flex;
-        justify-content: space-between;
-        padding: 8px 0;
-        border-bottom: 1px solid #e2e8f0;
-      }
-      
-      .summary-item:last-child {
-        border-bottom: none;
-      }
-      
-      .summary-label {
-        color: #64748b;
-        font-size: 14px;
-      }
-      
-      .summary-value {
-        font-weight: 600;
-        color: #1f2937;
-        font-size: 14px;
-      }
-      
-      .driver-rating {
-        margin-bottom: 24px;
-      }
-      
-      .driver-rating h3 {
-        font-size: 18px;
-        font-weight: 600;
-        color: #1f2937;
-        margin-bottom: 16px;
-      }
-      
-      .driver-info-small {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 12px;
-        margin-bottom: 16px;
-      }
-      
-      .driver-avatar-small {
-        width: 40px;
-        height: 40px;
-        border-radius: 50%;
-        background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 16px;
-        color: white;
-      }
-      
-      .driver-name {
-        font-weight: 600;
-        color: #1f2937;
-      }
-      
-      .rating-stars {
-        display: flex;
-        justify-content: center;
-        gap: 8px;
-        margin-bottom: 24px;
-      }
-      
-      .star {
-        font-size: 32px;
-        cursor: pointer;
-        transition: all 0.2s ease;
-        opacity: 0.3;
-      }
-      
-      .star:hover {
-        transform: scale(1.2);
-        opacity: 1;
-      }
-      
-      .trip-actions {
-        display: flex;
-        gap: 12px;
-      }
-      
-      .receipt-btn {
-        flex: 1;
-        background: #f1f5f9;
-        color: #475569;
-        border: 1px solid #d1d5db;
-        border-radius: 12px;
-        padding: 12px;
-        font-size: 14px;
-        font-weight: 500;
-        cursor: pointer;
-        transition: all 0.2s ease;
-      }
-      
-      .receipt-btn:hover {
-        background: #e2e8f0;
-        border-color: #94a3b8;
-      }
-      
-      .new-ride-btn {
-        flex: 2;
-        background: linear-gradient(135deg, #667eea, #764ba2);
-        color: white;
-        border: none;
-        border-radius: 12px;
-        padding: 12px;
-        font-size: 14px;
-        font-weight: 600;
-        cursor: pointer;
-        transition: all 0.3s ease;
-        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
-      }
-      
-      .new-ride-btn:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 16px rgba(102, 126, 234, 0.4);
-      }
-      
-      .notifications-panel {
-        position: fixed;
-        top: 0;
-        right: 0;
-        width: 320px;
-        height: 100vh;
-        background: white;
-        box-shadow: -4px 0 20px rgba(0,0,0,0.1);
-        z-index: 2000;
-        transform: translateX(100%);
-        transition: transform 0.3s ease;
-        overflow-y: auto;
-      }
-      
-      .notifications-panel.show {
-        transform: translateX(0);
-      }
-      
-      .notifications-header {
-        padding: 20px;
-        border-bottom: 1px solid #e2e8f0;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-      }
-      
-      .notifications-header h3 {
-        font-size: 18px;
-        font-weight: 600;
-        color: #1f2937;
-        margin: 0;
-      }
-      
-      .close-notifications {
-        background: none;
-        border: none;
-        font-size: 24px;
-        cursor: pointer;
-        color: #64748b;
-        width: 32px;
-        height: 32px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 50%;
-        transition: all 0.2s ease;
-      }
-      
-      .close-notifications:hover {
-        background: #f1f5f9;
-        color: #374151;
-      }
-      
-      .notifications-list {
-        padding: 8px;
-      }
-      
-      .notification-item {
-        display: flex;
-        gap: 12px;
-        padding: 16px 12px;
-        border-radius: 12px;
-        margin-bottom: 8px;
-        cursor: pointer;
-        transition: all 0.2s ease;
-        border-left: 3px solid transparent;
-      }
-      
-      .notification-item:hover {
-        background: #f8fafc;
-      }
-      
-      .notification-item.unread {
-        background: linear-gradient(135deg, #f0f9ff, #e0f2fe);
-        border-left-color: #3b82f6;
-      }
-      
-      .notification-icon {
-        font-size: 20px;
-        width: 40px;
-        height: 40px;
-        border-radius: 50%;
-        background: #f1f5f9;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-      }
-      
-      .notification-content {
-        flex: 1;
-      }
-      
-      .notification-title {
-        font-weight: 600;
-        color: #1f2937;
-        font-size: 14px;
-        margin-bottom: 4px;
-      }
-      
-      .notification-message {
-        color: #64748b;
-        font-size: 13px;
-        line-height: 1.4;
-        margin-bottom: 4px;
-      }
-      
-      .notification-time {
-        color: #9ca3af;
-        font-size: 11px;
-      }
-      
-      .profile-panel {
-        position: fixed;
-        top: 0;
-        right: 0;
-        width: 320px;
-        height: 100vh;
-        background: white;
-        box-shadow: -4px 0 20px rgba(0,0,0,0.1);
-        z-index: 2000;
-        transform: translateX(100%);
-        transition: transform 0.3s ease;
-        overflow-y: auto;
-      }
-      
-      .profile-panel.show {
-        transform: translateX(0);
-      }
-      
-      .profile-header {
-        background: linear-gradient(135deg, #667eea, #764ba2);
-        color: white;
-        padding: 24px 20px;
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        position: relative;
-      }
-      
-      .profile-avatar {
-        width: 60px;
-        height: 60px;
-        border-radius: 50%;
-        background: rgba(255,255,255,0.2);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 24px;
-        backdrop-filter: blur(10px);
-      }
-      
-      .profile-info {
-        flex: 1;
-      }
-      
-      .profile-name {
-        font-size: 20px;
-        font-weight: 600;
-        margin-bottom: 4px;
-      }
-      
-      .profile-rating {
-        font-size: 14px;
-        opacity: 0.9;
-      }
-      
-      .close-profile {
-        position: absolute;
-        top: 16px;
-        right: 16px;
-        background: rgba(255,255,255,0.2);
-        border: none;
-        border-radius: 50%;
-        width: 32px;
-        height: 32px;
-        color: white;
-        font-size: 18px;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        backdrop-filter: blur(10px);
-        transition: all 0.2s ease;
-      }
-      
-      .close-profile:hover {
-        background: rgba(255,255,255,0.3);
-      }
-      
-      .profile-content {
-        padding: 24px 20px;
-      }
-      
-      .profile-stats {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 16px;
-        margin-bottom: 32px;
-        text-align: center;
-      }
-      
-      .stat-item {
-        padding: 16px 12px;
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-radius: 12px;
-      }
-      
-      .stat-value {
-        font-size: 24px;
-        font-weight: 700;
-        color: #1f2937;
-        margin-bottom: 4px;
-      }
-      
-      .stat-label {
-        font-size: 12px;
-        color: #64748b;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-      }
-      
-      .profile-menu {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-      }
-      
-      .menu-item {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        padding: 16px 12px;
-        border-radius: 12px;
-        cursor: pointer;
-        transition: all 0.2s ease;
-        border: 1px solid transparent;
-      }
-      
-      .menu-item:hover {
-        background: #f8fafc;
-        border-color: #e2e8f0;
-        transform: translateX(4px);
-      }
-      
-      .menu-icon {
-        font-size: 18px;
-        width: 40px;
-        height: 40px;
-        border-radius: 10px;
-        background: linear-gradient(135deg, #f1f5f9, #e2e8f0);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
-      
-      .menu-text {
-        font-weight: 500;
-        color: #374151;
-      }
-      
-      .loading-overlay {
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: rgba(0,0,0,0.7);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        z-index: 3000;
-        backdrop-filter: blur(4px);
-      }
-      
-      .loading-spinner {
-        width: 60px;
-        height: 60px;
-        border: 4px solid rgba(255,255,255,0.3);
-        border-top: 4px solid white;
-        border-radius: 50%;
-        animation: spin 1s linear infinite;
-        margin-bottom: 24px;
-      }
-      
-      .loading-text {
-        color: white;
-        font-size: 18px;
-        font-weight: 500;
-        text-align: center;
-      }
-      
-      @keyframes spin {
-        0% { transform: rotate(0deg); }
-        100% { transform: rotate(360deg); }
-      }
-      
-      @keyframes pulse {
-        0%, 100% { 
-          opacity: 1;
-          transform: scale(1);
-        }
-        50% { 
-          opacity: 0.7;
-          transform: scale(0.95);
-        }
-      }
-      
-      @keyframes slideUpBounce {
-        0% { 
-          transform: translateX(-50%) translateY(100%); 
-          opacity: 0; 
-        }
-        70% { 
-          transform: translateX(-50%) translateY(-10px); 
-        }
-        100% { 
-          transform: translateX(-50%) translateY(0); 
-          opacity: 1; 
-        }
-      }
-      
-      .slide-up {
-        animation: slideUp 0.3s ease-out;
-      }
-      
-      @keyframes slideUp {
-        from { 
-          transform: translateY(100%); 
-          opacity: 0; 
-        }
-        to { 
-          transform: translateY(0); 
-          opacity: 1; 
-        }
-      }
-      
-      .fade-in {
-        animation: fadeIn 0.5s ease-out;
-      }
-      
-      @keyframes fadeIn {
-        from { opacity: 0; }
-        to { opacity: 1; }
-      }
-      
-      @media (max-width: 375px) {
-        .rider-app-container {
-          max-width: 100%;
-        }
-        
-        .ride-status-panel {
-          width: 100%;
-        }
-        
-        .notifications-panel,
-        .profile-panel {
-          width: 100%;
-        }
-      }
-    `;
-    document.head.appendChild(styleSheet);
+    // Load Google Maps API if not already loaded
+    if (!window.google) {
+      const script = document.createElement('script');
+      script.src = `https://maps.googleapis.com/maps/api/js?key=AIzaSyCYJnVS_4EdeLrxACl4W5eTOCQiwgYTk28&libraries=places,geometry&callback=initMap`;
+      script.async = true;
+      script.defer = true;
+      window.initMap = initializeMap;
+      document.head.appendChild(script);
+    } else {
+      initializeMap();
+    }
 
-    initializeMap();
+    // Initialize Speech Recognition
+    initializeSpeechRecognition();
+    
     requestLocation();
     startNotificationSystem();
     loadRideHistory();
     updateWeather();
     
     return () => {
-      document.head.removeChild(styleSheet);
+      if (recognition) {
+        recognition.stop();
+      }
     };
   }, []);
+
+  const initializeSpeechRecognition = () => {
+    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      const newRecognition = new SpeechRecognition();
+      
+      newRecognition.continuous = false;
+      newRecognition.interimResults = false;
+      newRecognition.lang = 'en-US';
+      
+      newRecognition.onstart = () => {
+        setIsListening(true);
+        addNotification('🎤', 'Voice Search', 'Listening... Say your destination');
+      };
+      
+      newRecognition.onresult = (event: any) => {
+        const transcript = event.results[0][0].transcript;
+        setDestinationInput(transcript);
+        searchDestination(transcript);
+        setIsListening(false);
+      };
+      
+      newRecognition.onerror = () => {
+        setIsListening(false);
+        addNotification('❌', 'Voice Search', 'Voice search failed. Please try again.');
+      };
+      
+      newRecognition.onend = () => {
+        setIsListening(false);
+      };
+      
+      setRecognition(newRecognition);
+    }
+  };
 
   const initializeMap = () => {
     if (!window.google || !mapRef.current) return;
@@ -1477,14 +95,29 @@ export default function RiderApp() {
       center: { lat: 40.7128, lng: -74.0060 },
       styles: [
         {
-          featureType: 'poi',
-          elementType: 'labels',
-          stylers: [{ visibility: 'off' }]
+          featureType: 'all',
+          elementType: 'geometry',
+          stylers: [{ color: '#1a1a1a' }]
         },
         {
-          featureType: 'transit',
-          elementType: 'labels',
-          stylers: [{ visibility: 'off' }]
+          featureType: 'all',
+          elementType: 'labels.text.fill',
+          stylers: [{ color: '#ffffff' }]
+        },
+        {
+          featureType: 'all',
+          elementType: 'labels.text.stroke',
+          stylers: [{ color: '#1a1a1a' }]
+        },
+        {
+          featureType: 'road',
+          elementType: 'geometry',
+          stylers: [{ color: '#2a2a2a' }]
+        },
+        {
+          featureType: 'water',
+          elementType: 'geometry',
+          stylers: [{ color: '#0f172a' }]
         }
       ],
       disableDefaultUI: true,
@@ -1600,12 +233,20 @@ export default function RiderApp() {
     });
   };
 
-  const searchDestination = () => {
-    if (!destinationInput || !window.google || !map) return;
+  const startVoiceSearch = () => {
+    if (recognition && !isListening) {
+      recognition.start();
+    } else {
+      addNotification('❌', 'Voice Search', 'Voice search not supported in this browser');
+    }
+  };
+
+  const searchDestination = (query: string) => {
+    if (!query || !window.google || !map) return;
 
     const service = new window.google.maps.places.PlacesService(map);
     const request = {
-      query: destinationInput,
+      query: query,
       fields: ['name', 'geometry', 'formatted_address']
     };
 
@@ -1821,114 +462,357 @@ export default function RiderApp() {
   };
 
   return (
-    <div className="rider-app-container">
-      {/* Header */}
-      <div className="rider-header">
-        <div className="location-bar">
-          <div className="location-icon">📍</div>
-          <div className="location-text">
-            <div className="current-location">Locating you...</div>
-            <div className="location-subtext">Tap to change pickup location</div>
+    <div style={{
+      maxWidth: '375px',
+      margin: '0 auto',
+      background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+      minHeight: '100vh',
+      position: 'relative',
+      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      boxShadow: '0 0 20px rgba(0,0,0,0.3)',
+      overflow: 'hidden'
+    }}>
+      {/* Enhanced Header */}
+      <div style={{
+        background: 'linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.05))',
+        backdropFilter: 'blur(20px)',
+        color: 'white',
+        padding: '20px 16px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        position: 'relative',
+        zIndex: 100,
+        boxShadow: '0 4px 20px rgba(0,0,0,0.1)'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1 }}>
+          <div style={{ fontSize: '20px', animation: 'pulse 2s infinite' }}>📍</div>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: '16px', fontWeight: '600', color: 'white' }}>
+              Current Location
+            </div>
+            <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.8)' }}>
+              Tap to change pickup location
+            </div>
           </div>
         </div>
-        <div className="header-actions">
-          <button className="notification-btn" onClick={toggleNotifications}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <button 
+            onClick={toggleNotifications}
+            style={{
+              position: 'relative',
+              background: 'rgba(255,255,255,0.2)',
+              border: 'none',
+              borderRadius: '50%',
+              width: '40px',
+              height: '40px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '16px',
+              cursor: 'pointer',
+              backdropFilter: 'blur(10px)'
+            }}
+          >
             🔔
-            <span className="notification-badge">{notifications.filter(n => !n.read).length}</span>
+            <span style={{
+              position: 'absolute',
+              top: '-4px',
+              right: '-4px',
+              background: '#ef4444',
+              color: 'white',
+              borderRadius: '50%',
+              width: '18px',
+              height: '18px',
+              fontSize: '10px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontWeight: '600'
+            }}>
+              {notifications.filter(n => !n.read).length}
+            </span>
           </button>
-          <div className="profile-btn" onClick={toggleProfile}>👤</div>
+          <div 
+            onClick={toggleProfile}
+            style={{
+              width: '40px',
+              height: '40px',
+              borderRadius: '50%',
+              background: 'rgba(255,255,255,0.2)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '16px',
+              cursor: 'pointer',
+              backdropFilter: 'blur(10px)'
+            }}
+          >
+            👤
+          </div>
         </div>
       </div>
 
-      {/* Map Area */}
-      <div className="rider-map-container">
+      {/* Enhanced Map Area */}
+      <div style={{
+        height: '350px',
+        margin: '16px',
+        borderRadius: '20px',
+        background: '#0f172a',
+        position: 'relative',
+        overflow: 'hidden',
+        boxShadow: '0 8px 32px rgba(0,0,0,0.3)',
+        border: '2px solid rgba(255,255,255,0.1)'
+      }}>
         <div 
           ref={mapRef}
           style={{
             width: '100%',
             height: '100%',
-            borderRadius: '12px'
+            borderRadius: '18px'
           }}
         />
-        <div className="map-overlay">
+        
+        {/* Map Overlay Controls */}
+        <div style={{
+          position: 'absolute',
+          top: '16px',
+          right: '16px',
+          zIndex: 10,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px'
+        }}>
           <button 
-            className="current-location-btn"
             onClick={() => {
               if (currentLocation && map) {
                 map.setCenter(currentLocation);
                 map.setZoom(16);
               }
             }}
+            style={{
+              width: '44px',
+              height: '44px',
+              borderRadius: '50%',
+              background: 'rgba(255,255,255,0.9)',
+              border: 'none',
+              boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '16px',
+              cursor: 'pointer',
+              transition: 'transform 0.2s ease',
+              backdropFilter: 'blur(10px)'
+            }}
           >
             🎯
           </button>
           {currentStep === 'ride-active' && (
-            <div className="ride-timer">
-              <div className="timer-text">Ride Time</div>
-              <div className="timer-value">12:34</div>
+            <div style={{
+              background: 'rgba(16, 185, 129, 0.9)',
+              color: 'white',
+              borderRadius: '12px',
+              padding: '8px 12px',
+              textAlign: 'center',
+              backdropFilter: 'blur(10px)'
+            }}>
+              <div style={{ fontSize: '10px', opacity: 0.8 }}>Ride Time</div>
+              <div style={{ fontSize: '14px', fontWeight: '600' }}>12:34</div>
             </div>
           )}
         </div>
-      </div>
 
-      {/* Weather Widget */}
-      <div className="weather-widget">
-        <div className="weather-icon">{weatherData.condition.split(' ')[0]}</div>
-        <div className="weather-info">
-          <div className="weather-temp">{weatherData.temp}°F</div>
-          <div className="weather-desc">{weatherData.condition.split(' ').slice(1).join(' ')}</div>
+        {/* Weather Widget */}
+        <div style={{
+          position: 'absolute',
+          top: '16px',
+          left: '16px',
+          background: 'rgba(255,255,255,0.9)',
+          backdropFilter: 'blur(10px)',
+          borderRadius: '12px',
+          padding: '12px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px',
+          fontSize: '14px',
+          boxShadow: '0 2px 12px rgba(0,0,0,0.1)',
+          zIndex: 10
+        }}>
+          <div style={{ fontSize: '18px' }}>{weatherData.condition.split(' ')[0]}</div>
+          <div>
+            <div style={{ fontWeight: '600', color: '#1f2937' }}>{weatherData.temp}°F</div>
+            <div style={{ color: '#64748b', fontSize: '12px' }}>
+              {weatherData.condition.split(' ').slice(1).join(' ')}
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Bottom Panel */}
-      <div className="bottom-panel">
+      {/* Enhanced Bottom Panel */}
+      <div style={{
+        background: 'linear-gradient(135deg, rgba(255,255,255,0.95), rgba(255,255,255,0.9))',
+        borderRadius: '25px 25px 0 0',
+        marginTop: 'auto',
+        boxShadow: '0 -8px 32px rgba(0,0,0,0.2)',
+        maxHeight: '60vh',
+        overflowY: 'auto',
+        backdropFilter: 'blur(20px)',
+        border: '1px solid rgba(255,255,255,0.2)'
+      }}>
         {/* Location Search */}
         {currentStep === 'location' && (
-          <div className="location-setup fade-in">
-            <div className="panel-header">
-              <h2>🎯 Where to?</h2>
-              <div className="search-suggestions">
-                <div className="suggestion-chip" onClick={() => setDestinationInput('Home')}>🏠 Home</div>
-                <div className="suggestion-chip" onClick={() => setDestinationInput('Work')}>💼 Work</div>
-                <div className="suggestion-chip" onClick={() => setDestinationInput('Airport')}>✈️ Airport</div>
+          <div style={{ padding: '24px' }}>
+            <div style={{ marginBottom: '20px' }}>
+              <h2 style={{
+                fontSize: '28px',
+                fontWeight: '700',
+                marginBottom: '16px',
+                color: '#1f2937',
+                background: 'linear-gradient(135deg, #667eea, #764ba2)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent'
+              }}>
+                🎯 Where to?
+              </h2>
+              <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', flexWrap: 'wrap' }}>
+                {['🏠 Home', '💼 Work', '✈️ Airport'].map(suggestion => (
+                  <div 
+                    key={suggestion}
+                    onClick={() => setDestinationInput(suggestion.split(' ')[1])}
+                    style={{
+                      background: 'linear-gradient(135deg, #f1f5f9, #e2e8f0)',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '20px',
+                      padding: '8px 12px',
+                      fontSize: '12px',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s ease',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    {suggestion}
+                  </div>
+                ))}
               </div>
             </div>
             
-            <div className="search-container">
-              <div className="search-input-wrapper">
+            <div style={{ display: 'flex', gap: '12px', marginBottom: '24px', alignItems: 'center' }}>
+              <div style={{ flex: 1, position: 'relative' }}>
                 <input
                   type="text"
                   value={destinationInput}
                   onChange={(e) => setDestinationInput(e.target.value)}
                   placeholder="Enter destination or tap on map"
-                  className="destination-input"
+                  style={{
+                    width: '100%',
+                    padding: '16px 20px',
+                    border: '2px solid #e2e8f0',
+                    borderRadius: '25px',
+                    fontSize: '16px',
+                    outline: 'none',
+                    transition: 'all 0.3s ease',
+                    background: 'rgba(248, 250, 252, 0.8)',
+                    backdropFilter: 'blur(10px)'
+                  }}
                   onKeyPress={(e) => {
                     if (e.key === 'Enter') {
-                      searchDestination();
+                      searchDestination(destinationInput);
                     }
                   }}
                 />
               </div>
               <button
-                onClick={searchDestination}
-                className="search-btn"
+                onClick={() => searchDestination(destinationInput)}
+                style={{
+                  background: 'linear-gradient(135deg, #667eea, #764ba2)',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '50%',
+                  width: '50px',
+                  height: '50px',
+                  cursor: 'pointer',
+                  fontSize: '18px',
+                  transition: 'transform 0.2s ease',
+                  boxShadow: '0 4px 12px rgba(102, 126, 234, 0.3)'
+                }}
               >
                 🔍
               </button>
-              <button className="voice-search-btn">🎤</button>
+              <button 
+                onClick={startVoiceSearch}
+                style={{
+                  background: isListening ? 
+                    'linear-gradient(135deg, #ef4444, #dc2626)' : 
+                    'linear-gradient(135deg, #f59e0b, #d97706)',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '50%',
+                  width: '50px',
+                  height: '50px',
+                  cursor: 'pointer',
+                  fontSize: '18px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  transition: 'all 0.2s ease',
+                  boxShadow: '0 4px 12px rgba(245, 158, 11, 0.3)',
+                  animation: isListening ? 'pulse 1s infinite' : 'none'
+                }}
+              >
+                🎤
+              </button>
             </div>
 
-            <div className="recent-destinations">
-              <h4>📍 Recent destinations</h4>
-              <div className="destination-list">
+            <div>
+              <h4 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '12px', color: '#374151' }}>
+                📍 Recent destinations
+              </h4>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {rideHistory.map((ride, index) => (
-                  <div key={index} className="destination-item">
-                    <div className="destination-icon">📍</div>
-                    <div className="destination-info">
-                      <div className="destination-name">{ride.destination}</div>
-                      <div className="destination-address">{ride.date}</div>
+                  <div 
+                    key={index}
+                    onClick={() => {
+                      setDestinationInput(ride.destination);
+                      searchDestination(ride.destination);
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      padding: '12px',
+                      background: 'rgba(248, 250, 252, 0.8)',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '12px',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s ease',
+                      backdropFilter: 'blur(10px)'
+                    }}
+                  >
+                    <div style={{
+                      fontSize: '18px',
+                      width: '40px',
+                      height: '40px',
+                      background: 'white',
+                      borderRadius: '50%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
+                    }}>
+                      📍
                     </div>
-                    <div className="destination-distance">{ride.price}</div>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '14px' }}>
+                        {ride.destination}
+                      </div>
+                      <div style={{ color: '#64748b', fontSize: '12px', marginTop: '2px' }}>
+                        {ride.date}
+                      </div>
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#10b981', fontWeight: '600' }}>
+                      {ride.price}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1938,104 +822,189 @@ export default function RiderApp() {
 
         {/* Booking Interface */}
         {currentStep === 'booking' && (
-          <div className="booking-panel slide-up">
-            <div className="route-summary">
-              <div className="route-info-header">
-                <div className="route-time">
-                  <span className="time-value">12</span>
-                  <span className="time-unit">min</span>
+          <div style={{ padding: '24px' }}>
+            <div style={{
+              background: 'linear-gradient(135deg, #f8fafc, #f1f5f9)',
+              border: '1px solid #e2e8f0',
+              borderRadius: '16px',
+              padding: '20px',
+              marginBottom: '24px',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.05)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ textAlign: 'center' }}>
+                  <span style={{ fontSize: '32px', fontWeight: '700', color: '#1e293b', lineHeight: '1' }}>12</span>
+                  <span style={{ fontSize: '14px', color: '#64748b' }}>min</span>
                 </div>
-                <div className="route-details">
-                  <div className="distance">3.2 mi</div>
-                  <div className="traffic-status">✅ Light traffic</div>
+                <div style={{ textAlign: 'center', flex: 1, margin: '0 20px' }}>
+                  <div style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b', marginBottom: '4px' }}>
+                    3.2 mi
+                  </div>
+                  <div style={{
+                    fontSize: '12px',
+                    color: '#10b981',
+                    background: 'rgba(16, 185, 129, 0.1)',
+                    padding: '4px 8px',
+                    borderRadius: '12px',
+                    display: 'inline-block'
+                  }}>
+                    ✅ Light traffic
+                  </div>
                 </div>
-                <div className="route-price">
-                  <span className="price-value">{getRideTypePrice()}</span>
+                <div style={{ textAlign: 'center' }}>
+                  <span style={{ fontSize: '32px', fontWeight: '700', color: '#667eea', lineHeight: '1' }}>
+                    {getRideTypePrice()}
+                  </span>
                 </div>
               </div>
             </div>
             
-            <div className="ride-options-container">
-              <h3>🚗 Choose your ride</h3>
-              <div className="ride-options">
-                <div 
-                  className={`ride-option ${selectedRideType === 'economy' ? 'selected' : ''}`}
-                  onClick={() => setSelectedRideType('economy')}
-                >
-                  <div className="option-content">
-                    <div className="option-icon">🚗</div>
-                    <div className="option-info">
-                      <div className="option-name">RideShare</div>
-                      <div className="option-features">Affordable • 4 seats</div>
-                      <div className="option-time">
-                        <span className="eta-dot"></span>
-                        2 min away
+            <div style={{ marginBottom: '24px' }}>
+              <h3 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '16px', color: '#1f2937' }}>
+                🚗 Choose your ride
+              </h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {[
+                  { type: 'economy', icon: '🚗', name: 'RideShare', features: 'Affordable • 4 seats', price: '$12.50', eta: '2 min' },
+                  { type: 'premium', icon: '🚙', name: 'Premium', features: 'Luxury • High-end cars', price: '$18.75', eta: '4 min' },
+                  { type: 'xl', icon: '🚐', name: 'RideXL', features: '6+ passengers • Extra space', price: '$22.00', eta: '6 min' }
+                ].map(option => (
+                  <div 
+                    key={option.type}
+                    onClick={() => setSelectedRideType(option.type)}
+                    style={{
+                      background: selectedRideType === option.type ? 
+                        'linear-gradient(135deg, #f0f8ff, #e6f3ff)' : 'white',
+                      border: selectedRideType === option.type ? '2px solid #3b82f6' : '2px solid #e2e8f0',
+                      borderRadius: '16px',
+                      padding: '16px',
+                      cursor: 'pointer',
+                      transition: 'all 0.3s ease',
+                      position: 'relative',
+                      overflow: 'hidden',
+                      boxShadow: selectedRideType === option.type ? 
+                        '0 8px 25px rgba(59, 130, 246, 0.2)' : '0 2px 8px rgba(0,0,0,0.05)'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                      <div style={{
+                        fontSize: '24px',
+                        width: '50px',
+                        height: '50px',
+                        background: 'linear-gradient(135deg, #f8fafc, #f1f5f9)',
+                        borderRadius: '12px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
+                      }}>
+                        {option.icon}
+                      </div>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '4px' }}>
+                          {option.name}
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '6px' }}>
+                          {option.features}
+                        </div>
+                        <div style={{
+                          fontSize: '12px',
+                          color: '#10b981',
+                          fontWeight: '500',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '4px'
+                        }}>
+                          <div style={{
+                            width: '6px',
+                            height: '6px',
+                            borderRadius: '50%',
+                            background: '#10b981',
+                            animation: 'pulse 2s infinite'
+                          }} />
+                          {option.eta} away
+                        </div>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <div style={{ fontSize: '20px', fontWeight: '700', color: '#1f2937', marginBottom: '2px' }}>
+                          {option.price}
+                        </div>
+                        <div style={{ fontSize: '10px', color: '#64748b' }}>
+                          Base + time + distance
+                        </div>
                       </div>
                     </div>
-                    <div className="option-pricing">
-                      <div className="option-price">$12.50</div>
-                      <div className="price-breakdown">Base + time + distance</div>
-                    </div>
                   </div>
-                </div>
-                
-                <div 
-                  className={`ride-option ${selectedRideType === 'premium' ? 'selected' : ''}`}
-                  onClick={() => setSelectedRideType('premium')}
-                >
-                  <div className="option-content">
-                    <div className="option-icon">🚙</div>
-                    <div className="option-info">
-                      <div className="option-name">Premium</div>
-                      <div className="option-features">Luxury • High-end cars</div>
-                      <div className="option-time">
-                        <span className="eta-dot"></span>
-                        4 min away
-                      </div>
-                    </div>
-                    <div className="option-pricing">
-                      <div className="option-price">$18.75</div>
-                      <div className="price-breakdown">Premium experience</div>
-                    </div>
-                  </div>
-                </div>
-                
-                <div 
-                  className={`ride-option ${selectedRideType === 'xl' ? 'selected' : ''}`}
-                  onClick={() => setSelectedRideType('xl')}
-                >
-                  <div className="option-content">
-                    <div className="option-icon">🚐</div>
-                    <div className="option-info">
-                      <div className="option-name">RideXL</div>
-                      <div className="option-features">6+ passengers • Extra space</div>
-                      <div className="option-time">
-                        <span className="eta-dot"></span>
-                        6 min away
-                      </div>
-                    </div>
-                    <div className="option-pricing">
-                      <div className="option-price">$22.00</div>
-                      <div className="price-breakdown">Group travel</div>
-                    </div>
-                  </div>
-                </div>
+                ))}
               </div>
             </div>
 
-            <div className="booking-footer">
-              <div className="payment-section">
-                <div className="payment-method">
-                  <div className="payment-icon">💳</div>
-                  <div className="payment-info">
-                    <div className="payment-name">Visa ****4567</div>
-                    <div className="payment-default">Default payment</div>
+            <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '20px' }}>
+              <div style={{ marginBottom: '20px' }}>
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '16px',
+                  background: 'rgba(248, 250, 252, 0.8)',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '12px',
+                  backdropFilter: 'blur(10px)'
+                }}>
+                  <div style={{
+                    fontSize: '20px',
+                    width: '40px',
+                    height: '40px',
+                    background: 'white',
+                    borderRadius: '8px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+                  }}>
+                    💳
                   </div>
-                  <button className="change-payment">Change</button>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '14px' }}>
+                      Visa ****4567
+                    </div>
+                    <div style={{ color: '#64748b', fontSize: '12px' }}>
+                      Default payment
+                    </div>
+                  </div>
+                  <button style={{
+                    background: 'none',
+                    border: '1px solid #d1d5db',
+                    borderRadius: '6px',
+                    padding: '8px 12px',
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                    color: '#374151',
+                    transition: 'all 0.2s ease'
+                  }}>
+                    Change
+                  </button>
                 </div>
               </div>
-              <button onClick={bookRide} className="book-ride-btn">
-                <span className="btn-text">🚀 Request {selectedRideType.charAt(0).toUpperCase() + selectedRideType.slice(1)} - {getRideTypePrice()}</span>
+              <button 
+                onClick={bookRide}
+                style={{
+                  width: '100%',
+                  background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '16px',
+                  padding: '18px',
+                  fontSize: '16px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  transition: 'all 0.3s ease',
+                  position: 'relative',
+                  overflow: 'hidden',
+                  boxShadow: '0 4px 15px rgba(102, 126, 234, 0.4)'
+                }}
+              >
+                🚀 Request {selectedRideType.charAt(0).toUpperCase() + selectedRideType.slice(1)} - {getRideTypePrice()}
               </button>
             </div>
           </div>
@@ -2043,47 +1012,79 @@ export default function RiderApp() {
 
         {/* Trip Complete */}
         {currentStep === 'ride-complete' && (
-          <div className="ride-complete-panel slide-up">
-            <div className="complete-header">
-              <div className="complete-icon">🎉</div>
-              <h2>Trip completed!</h2>
-              <p>Hope you enjoyed your ride</p>
+          <div style={{ padding: '24px', textAlign: 'center' }}>
+            <div style={{ marginBottom: '32px' }}>
+              <div style={{ fontSize: '64px', marginBottom: '16px' }}>🎉</div>
+              <h2 style={{ fontSize: '24px', fontWeight: '700', color: '#1f2937', marginBottom: '8px' }}>
+                Trip completed!
+              </h2>
+              <p style={{ color: '#64748b', fontSize: '16px' }}>
+                Hope you enjoyed your ride
+              </p>
             </div>
             
-            <div className="trip-summary">
-              <div className="summary-item">
-                <div className="summary-label">Total fare</div>
-                <div className="summary-value">{getRideTypePrice()}</div>
-              </div>
-              <div className="summary-item">
-                <div className="summary-label">Trip time</div>
-                <div className="summary-value">14 min</div>
-              </div>
-              <div className="summary-item">
-                <div className="summary-label">Distance</div>
-                <div className="summary-value">3.2 mi</div>
-              </div>
+            <div style={{
+              background: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              borderRadius: '12px',
+              padding: '20px',
+              marginBottom: '32px'
+            }}>
+              {[
+                { label: 'Total fare', value: getRideTypePrice() },
+                { label: 'Trip time', value: '14 min' },
+                { label: 'Distance', value: '3.2 mi' }
+              ].map(item => (
+                <div key={item.label} style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  padding: '8px 0',
+                  borderBottom: '1px solid #e2e8f0'
+                }}>
+                  <div style={{ color: '#64748b', fontSize: '14px' }}>{item.label}</div>
+                  <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '14px' }}>{item.value}</div>
+                </div>
+              ))}
             </div>
 
-            <div className="driver-rating">
-              <h3>⭐ Rate your driver</h3>
-              <div className="driver-info-small">
-                <div className="driver-avatar-small">JD</div>
-                <div className="driver-name">John Driver</div>
+            <div style={{ marginBottom: '24px' }}>
+              <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#1f2937', marginBottom: '16px' }}>
+                ⭐ Rate your driver
+              </h3>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', marginBottom: '16px' }}>
+                <div style={{
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '50%',
+                  background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '16px',
+                  color: 'white'
+                }}>
+                  JD
+                </div>
+                <div style={{ fontWeight: '600', color: '#1f2937' }}>John Driver</div>
               </div>
-              <div className="rating-stars">
+              <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginBottom: '24px' }}>
                 {[1, 2, 3, 4, 5].map(star => (
                   <span
                     key={star}
-                    className="star"
                     onClick={() => rateDriver(star)}
-                    style={{ opacity: 0.3 }}
+                    style={{
+                      fontSize: '32px',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s ease',
+                      opacity: 0.3
+                    }}
                     onMouseEnter={(e) => {
-                      const stars = document.querySelectorAll('.star');
+                      const stars = document.querySelectorAll('[data-star]');
                       stars.forEach((s, i) => {
                         (s as HTMLElement).style.opacity = i < star ? '1' : '0.3';
                       });
                     }}
+                    data-star={star}
                   >
                     ⭐
                   </span>
@@ -2091,87 +1092,170 @@ export default function RiderApp() {
               </div>
             </div>
 
-            <div className="trip-actions">
-              <button className="receipt-btn">📧 Email receipt</button>
-              <button onClick={startNewRide} className="new-ride-btn">🚗 Book another ride</button>
+            <div style={{ display: 'flex', gap: '12px' }}>
+              <button style={{
+                flex: 1,
+                background: '#f1f5f9',
+                color: '#475569',
+                border: '1px solid #d1d5db',
+                borderRadius: '12px',
+                padding: '12px',
+                fontSize: '14px',
+                fontWeight: '500',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease'
+              }}>
+                📧 Email receipt
+              </button>
+              <button 
+                onClick={startNewRide}
+                style={{
+                  flex: 2,
+                  background: 'linear-gradient(135deg, #667eea, #764ba2)',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '12px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  transition: 'all 0.3s ease',
+                  boxShadow: '0 4px 12px rgba(102, 126, 234, 0.3)'
+                }}
+              >
+                🚗 Book another ride
+              </button>
             </div>
           </div>
         )}
       </div>
 
-      {/* Active Ride Status */}
+      {/* Active Ride Status - Enhanced */}
       {currentStep === 'ride-active' && currentRide && (
-        <div className="ride-status-panel">
-          <div className="status-progress">
-            <div className="progress-bar">
-              <div className="progress-fill" style={{ width: `${currentRide.progress}%` }}></div>
+        <div style={{
+          position: 'fixed',
+          bottom: 0,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          width: '375px',
+          maxWidth: '100%',
+          background: 'linear-gradient(135deg, #dcfce7, #bbf7d0)',
+          border: '2px solid #16a34a',
+          borderRadius: '20px 20px 0 0',
+          padding: '24px',
+          boxShadow: '0 -8px 32px rgba(0,0,0,0.2)',
+          zIndex: 1000,
+          animation: 'slideUpBounce 0.5s ease-out'
+        }}>
+          <div style={{ marginBottom: '20px' }}>
+            <div style={{
+              width: '100%',
+              height: '8px',
+              background: 'rgba(255,255,255,0.3)',
+              borderRadius: '4px',
+              overflow: 'hidden',
+              marginBottom: '12px'
+            }}>
+              <div style={{
+                height: '100%',
+                background: 'linear-gradient(135deg, #16a34a, #10b981)',
+                borderRadius: '4px',
+                transition: 'width 0.5s ease',
+                width: `${currentRide.progress}%`
+              }} />
             </div>
           </div>
 
-          <div className="driver-card">
-            <div className="driver-info">
-              <div className="driver-avatar-large">
-                <img src="https://ui-avatars.com/api/?name=John+Driver&background=3b82f6&color=fff" alt="Driver" />
+          <div style={{
+            background: 'white',
+            borderRadius: '16px',
+            padding: '20px',
+            marginBottom: '20px',
+            boxShadow: '0 4px 16px rgba(0,0,0,0.1)'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+              <div style={{
+                width: '60px',
+                height: '60px',
+                borderRadius: '50%',
+                overflow: 'hidden',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.15)'
+              }}>
+                <img 
+                  src="https://ui-avatars.com/api/?name=John+Driver&background=3b82f6&color=fff" 
+                  alt="Driver"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
               </div>
-              <div className="driver-details">
-                <div className="driver-name">{currentRide.driverName}</div>
-                <div className="driver-rating">⭐ 4.9 • 1,247 trips</div>
-                <div className="vehicle-info">Honda Civic • ABC-123</div>
-              </div>
-              <div className="driver-actions">
-                <button className="action-btn call-btn">📞</button>
-                <button className="action-btn message-btn">💬</button>
-              </div>
-            </div>
-          </div>
-
-          <div className="ride-progress-status">
-            <div className={`status-step ${currentRide.step >= 1 ? 'completed' : 'active'}`}>
-              <div className="step-icon">{currentRide.step >= 1 ? '✅' : '🚗'}</div>
-              <div className="step-content">
-                <div className="step-title">{currentRide.step >= 1 ? 'Driver found' : 'Finding driver'}</div>
-                <div className="step-time">{currentRide.step >= 1 ? 'Found in 8 seconds' : 'Searching...'}</div>
-              </div>
-            </div>
-            
-            <div className={`status-step ${currentRide.step >= 2 ? 'completed' : currentRide.step === 1 ? 'active' : ''}`}>
-              <div className="step-icon">{currentRide.step >= 2 ? '✅' : '📍'}</div>
-              <div className="step-content">
-                <div className="step-title">{currentRide.step >= 2 ? 'Driver arrived' : 'Driver en route'}</div>
-                <div className="step-time">{currentRide.step >= 2 ? 'Waiting for you' : '2 min away'}</div>
-              </div>
-            </div>
-
-            <div className={`status-step ${currentRide.step >= 3 ? 'active' : ''}`}>
-              <div className="step-icon">🎯</div>
-              <div className="step-content">
-                <div className="step-title">On your way</div>
-                <div className="step-time">12 min to destination</div>
-              </div>
-            </div>
-          </div>
-
-          {currentRide.step >= 3 && (
-            <div className="live-tracking">
-              <div className="tracking-info">
-                <div className="speed-info">
-                  <div className="speed-value">35</div>
-                  <div className="speed-unit">mph</div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '18px', fontWeight: '600', color: '#1f2937', marginBottom: '4px' }}>
+                  {currentRide.driverName}
                 </div>
-                <div className="eta-info">
-                  <div className="eta-label">Arriving in</div>
-                  <div className="eta-value">12 min</div>
+                <div style={{ fontSize: '14px', color: '#64748b', marginBottom: '4px' }}>
+                  ⭐ 4.9 • 1,247 trips
+                </div>
+                <div style={{ fontSize: '12px', color: '#64748b' }}>
+                  Honda Civic • ABC-123
                 </div>
               </div>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button style={{
+                  width: '44px',
+                  height: '44px',
+                  borderRadius: '50%',
+                  border: 'none',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '16px',
+                  transition: 'all 0.2s ease',
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+                  background: '#3b82f6',
+                  color: 'white'
+                }}>
+                  📞
+                </button>
+                <button style={{
+                  width: '44px',
+                  height: '44px',
+                  borderRadius: '50%',
+                  border: 'none',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '16px',
+                  transition: 'all 0.2s ease',
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+                  background: '#8b5cf6',
+                  color: 'white'
+                }}>
+                  💬
+                </button>
+              </div>
             </div>
-          )}
+          </div>
 
           <button 
-            className="cancel-ride-btn" 
             onClick={() => {
               if (confirm('Are you sure you want to cancel this ride?')) {
                 startNewRide();
               }
+            }}
+            style={{
+              width: '100%',
+              background: 'linear-gradient(135deg, #ef4444, #dc2626)',
+              color: 'white',
+              border: 'none',
+              borderRadius: '12px',
+              padding: '14px',
+              fontSize: '14px',
+              fontWeight: '600',
+              cursor: 'pointer',
+              transition: 'all 0.3s ease',
+              textTransform: 'uppercase',
+              letterSpacing: '0.5px'
             }}
           >
             ❌ Cancel ride
@@ -2179,67 +1263,268 @@ export default function RiderApp() {
         </div>
       )}
 
-      {/* Notifications Panel */}
-      <div className="notifications-panel" id="notificationsPanel">
-        <div className="notifications-header">
-          <h3>🔔 Notifications</h3>
-          <button className="close-notifications" onClick={toggleNotifications}>×</button>
+      {/* Enhanced Notifications Panel */}
+      <div 
+        id="notificationsPanel"
+        style={{
+          position: 'fixed',
+          top: 0,
+          right: 0,
+          width: '320px',
+          height: '100vh',
+          background: 'rgba(255,255,255,0.95)',
+          backdropFilter: 'blur(20px)',
+          boxShadow: '-4px 0 20px rgba(0,0,0,0.1)',
+          zIndex: 2000,
+          transform: 'translateX(100%)',
+          transition: 'transform 0.3s ease',
+          overflowY: 'auto'
+        }}
+        className={menuOpen ? 'show' : ''}
+      >
+        <div style={{
+          padding: '20px',
+          borderBottom: '1px solid #e2e8f0',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center'
+        }}>
+          <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#1f2937', margin: 0 }}>
+            🔔 Notifications
+          </h3>
+          <button 
+            onClick={toggleNotifications}
+            style={{
+              background: 'none',
+              border: 'none',
+              fontSize: '24px',
+              cursor: 'pointer',
+              color: '#64748b',
+              width: '32px',
+              height: '32px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: '50%',
+              transition: 'all 0.2s ease'
+            }}
+          >
+            ×
+          </button>
         </div>
-        <div className="notifications-list">
+        <div style={{ padding: '8px' }}>
           {notifications.map(notif => (
-            <div key={notif.id} className={`notification-item ${notif.read ? '' : 'unread'}`}>
-              <div className="notification-icon">{notif.icon}</div>
-              <div className="notification-content">
-                <div className="notification-title">{notif.title}</div>
-                <div className="notification-message">{notif.message}</div>
-                <div className="notification-time">{notif.time}</div>
+            <div 
+              key={notif.id}
+              style={{
+                display: 'flex',
+                gap: '12px',
+                padding: '16px 12px',
+                borderRadius: '12px',
+                marginBottom: '8px',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease',
+                borderLeft: '3px solid transparent',
+                background: notif.read ? 'transparent' : 'linear-gradient(135deg, #f0f9ff, #e0f2fe)',
+                borderLeftColor: notif.read ? 'transparent' : '#3b82f6'
+              }}
+            >
+              <div style={{
+                fontSize: '20px',
+                width: '40px',
+                height: '40px',
+                borderRadius: '50%',
+                background: '#f1f5f9',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}>
+                {notif.icon}
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '14px', marginBottom: '4px' }}>
+                  {notif.title}
+                </div>
+                <div style={{ color: '#64748b', fontSize: '13px', lineHeight: '1.4', marginBottom: '4px' }}>
+                  {notif.message}
+                </div>
+                <div style={{ color: '#9ca3af', fontSize: '11px' }}>
+                  {notif.time}
+                </div>
               </div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* Profile Panel */}
-      <div className="profile-panel" id="profilePanel">
-        <div className="profile-header">
-          <div className="profile-avatar">👤</div>
-          <div className="profile-info">
-            <div className="profile-name">John Rider</div>
-            <div className="profile-rating">⭐ 4.8 • Gold Member</div>
+      {/* Enhanced Profile Panel */}
+      <div 
+        id="profilePanel"
+        style={{
+          position: 'fixed',
+          top: 0,
+          right: 0,
+          width: '320px',
+          height: '100vh',
+          background: 'rgba(255,255,255,0.95)',
+          backdropFilter: 'blur(20px)',
+          boxShadow: '-4px 0 20px rgba(0,0,0,0.1)',
+          zIndex: 2000,
+          transform: 'translateX(100%)',
+          transition: 'transform 0.3s ease',
+          overflowY: 'auto'
+        }}
+      >
+        <div style={{
+          background: 'linear-gradient(135deg, #667eea, #764ba2)',
+          color: 'white',
+          padding: '24px 20px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '16px',
+          position: 'relative'
+        }}>
+          <div style={{
+            width: '60px',
+            height: '60px',
+            borderRadius: '50%',
+            background: 'rgba(255,255,255,0.2)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: '24px',
+            backdropFilter: 'blur(10px)'
+          }}>
+            👤
           </div>
-          <button className="close-profile" onClick={toggleProfile}>×</button>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: '20px', fontWeight: '600', marginBottom: '4px' }}>
+              John Rider
+            </div>
+            <div style={{ fontSize: '14px', opacity: 0.9 }}>
+              ⭐ 4.8 • Gold Member
+            </div>
+          </div>
+          <button 
+            onClick={toggleProfile}
+            style={{
+              position: 'absolute',
+              top: '16px',
+              right: '16px',
+              background: 'rgba(255,255,255,0.2)',
+              border: 'none',
+              borderRadius: '50%',
+              width: '32px',
+              height: '32px',
+              color: 'white',
+              fontSize: '18px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              backdropFilter: 'blur(10px)',
+              transition: 'all 0.2s ease'
+            }}
+          >
+            ×
+          </button>
         </div>
-        <div className="profile-content">
-          <div className="profile-stats">
-            <div className="stat-item">
-              <div className="stat-value">{rideHistory.length}</div>
-              <div className="stat-label">Total Rides</div>
-            </div>
-            <div className="stat-item">
-              <div className="stat-value">$247</div>
-              <div className="stat-label">This Month</div>
-            </div>
-            <div className="stat-item">
-              <div className="stat-value">4.8</div>
-              <div className="stat-label">Rating</div>
-            </div>
+        <div style={{ padding: '24px 20px' }}>
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, 1fr)',
+            gap: '16px',
+            marginBottom: '32px',
+            textAlign: 'center'
+          }}>
+            {[
+              { value: rideHistory.length, label: 'Total Rides' },
+              { value: '$247', label: 'This Month' },
+              { value: '4.8', label: 'Rating' }
+            ].map(stat => (
+              <div key={stat.label} style={{
+                padding: '16px 12px',
+                background: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: '12px'
+              }}>
+                <div style={{ fontSize: '24px', fontWeight: '700', color: '#1f2937', marginBottom: '4px' }}>
+                  {stat.value}
+                </div>
+                <div style={{ fontSize: '12px', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  {stat.label}
+                </div>
+              </div>
+            ))}
           </div>
-          <div className="profile-menu">
-            <div className="menu-item">
-              <div className="menu-icon">📋</div>
-              <div className="menu-text">Ride History</div>
-            </div>
-            <div className="menu-item">
-              <div className="menu-icon">💳</div>
-              <div className="menu-text">Payment Methods</div>
-            </div>
-            <div className="menu-item">
-              <div className="menu-icon">⚙️</div>
-              <div className="menu-text">Settings</div>
-            </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {[
+              { icon: '📋', text: 'Ride History' },
+              { icon: '💳', text: 'Payment Methods' },
+              { icon: '⚙️', text: 'Settings' }
+            ].map(item => (
+              <div key={item.text} style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '16px',
+                padding: '16px 12px',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease',
+                border: '1px solid transparent'
+              }}>
+                <div style={{
+                  fontSize: '18px',
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '10px',
+                  background: 'linear-gradient(135deg, #f1f5f9, #e2e8f0)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}>
+                  {item.icon}
+                </div>
+                <div style={{ fontWeight: '500', color: '#374151' }}>
+                  {item.text}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </div>
+
+      <style>{`
+        @keyframes pulse {
+          0%, 100% { 
+            opacity: 1;
+            transform: scale(1);
+          }
+          50% { 
+            opacity: 0.7;
+            transform: scale(0.95);
+          }
+        }
+        
+        @keyframes slideUpBounce {
+          0% { 
+            transform: translateX(-50%) translateY(100%); 
+            opacity: 0; 
+          }
+          70% { 
+            transform: translateX(-50%) translateY(-10px); 
+          }
+          100% { 
+            transform: translateX(-50%) translateY(0); 
+            opacity: 1; 
+          }
+        }
+
+        .show {
+          transform: translateX(0) !important;
+        }
+      `}</style>
     </div>
   );
 }
