@@ -318,7 +318,7 @@ export default function RiderApp() {
 
     try {
       const mapInstance = new window.google.maps.Map(mapRef.current, {
-        center: { lat: 40.7128, lng: -74.0060 },
+        center: { lat: 36.3729, lng: -94.2088 }, // Bentonville, AR
         zoom: 13, // Slightly zoomed out to show more drivers
         mapTypeId: 'roadmap',
         disableDefaultUI: true, // Hide default controls
@@ -366,7 +366,7 @@ export default function RiderApp() {
         },
         (error) => {
           console.warn('Geolocation error:', error);
-          const fallbackLocation = { lat: 40.7128, lng: -74.0060 }; // Fallback to NYC
+          const fallbackLocation = { lat: 36.3729, lng: -94.2088 }; // Fallback to Bentonville, AR
           setCurrentLocation(fallbackLocation);
           setPickup(fallbackLocation);
           if (mapInstance) {
@@ -377,7 +377,7 @@ export default function RiderApp() {
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
       );
     } else {
-      const fallbackLocation = { lat: 40.7128, lng: -74.0060 };
+      const fallbackLocation = { lat: 36.3729, lng: -94.2088 };
       setCurrentLocation(fallbackLocation);
       setPickup(fallbackLocation);
       if (mapInstance) {
@@ -439,9 +439,9 @@ export default function RiderApp() {
     if (!window.google || !window.google.maps) return;
 
     const driverData = [
-      { id: 'd1', name: 'Alex R.', lat: 40.715, lng: -74.005, heading: 45, speed: 25, vehicle: 'Toyota Camry', color: 'Blue', eta: '3 min', phone: '555-1234' },
-      { id: 'd2', name: 'Sarah M.', lat: 40.705, lng: -74.015, heading: 180, speed: 30, vehicle: 'Honda Civic', color: 'Red', eta: '5 min', phone: '555-5678' },
-      { id: 'd3', name: 'Mike T.', lat: 40.725, lng: -73.995, heading: 270, speed: 20, vehicle: 'Nissan Altima', color: 'White', eta: '6 min', phone: '555-9012' },
+      { id: 'd1', name: 'Alex R.', lat: 36.375, lng: -94.205, heading: 45, speed: 25, vehicle: 'Toyota Camry', color: 'Blue', eta: '3 min', phone: '555-1234' },
+      { id: 'd2', name: 'Sarah M.', lat: 36.370, lng: -94.215, heading: 180, speed: 30, vehicle: 'Honda Civic', color: 'Red', eta: '5 min', phone: '555-5678' },
+      { id: 'd3', name: 'Mike T.', lat: 36.380, lng: -94.200, heading: 270, speed: 20, vehicle: 'Nissan Altima', color: 'White', eta: '6 min', phone: '555-9012' },
     ];
 
     const markers = [];

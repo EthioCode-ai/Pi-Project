@@ -34,19 +34,19 @@ const Dashboard: React.FC = () => {
 
   // Mock real-time data - in real app this would come from WebSocket/API
   const mockDrivers = [
-    { id: 'D001', name: 'Alex R.', lat: 40.7589, lng: -73.9851, status: 'available', heading: 45, rating: 4.8 },
-    { id: 'D002', name: 'Sarah M.', lat: 40.7505, lng: -73.9934, status: 'busy', heading: 180, rating: 4.9 },
-    { id: 'D003', name: 'Mike T.', lat: 40.7614, lng: -73.9776, status: 'available', heading: 270, rating: 4.7 },
-    { id: 'D004', name: 'Lisa K.', lat: 40.7480, lng: -73.9857, status: 'offline', heading: 90, rating: 4.6 },
-    { id: 'D005', name: 'John D.', lat: 40.7635, lng: -73.9782, status: 'busy', heading: 135, rating: 4.8 },
-    { id: 'D006', name: 'Emma W.', lat: 40.7549, lng: -73.9840, status: 'available', heading: 225, rating: 4.9 },
+    { id: 'D001', name: 'Alex R.', lat: 36.3789, lng: -94.2051, status: 'available', heading: 45, rating: 4.8 },
+    { id: 'D002', name: 'Sarah M.', lat: 36.3705, lng: -94.2134, status: 'busy', heading: 180, rating: 4.9 },
+    { id: 'D003', name: 'Mike T.', lat: 36.3814, lng: -94.2076, status: 'available', heading: 270, rating: 4.7 },
+    { id: 'D004', name: 'Lisa K.', lat: 36.3680, lng: -94.2057, status: 'offline', heading: 90, rating: 4.6 },
+    { id: 'D005', name: 'John D.', lat: 36.3835, lng: -94.2082, status: 'busy', heading: 135, rating: 4.8 },
+    { id: 'D006', name: 'Emma W.', lat: 36.3749, lng: -94.2140, status: 'available', heading: 225, rating: 4.9 },
   ];
 
   const mockRiders = [
-    { id: 'R001', name: 'Alice B.', lat: 40.7558, lng: -73.9862, status: 'waiting', destination: 'Central Park' },
-    { id: 'R002', name: 'Bob C.', lat: 40.7527, lng: -73.9772, status: 'matched', destination: 'JFK Airport' },
-    { id: 'R003', name: 'Carol D.', lat: 40.7590, lng: -73.9845, status: 'riding', destination: 'Brooklyn Bridge' },
-    { id: 'R004', name: 'David E.', lat: 40.7612, lng: -73.9776, status: 'waiting', destination: 'Times Square' },
+    { id: 'R001', name: 'Alice B.', lat: 36.3758, lng: -94.2062, status: 'waiting', destination: 'Crystal Bridges Museum' },
+    { id: 'R002', name: 'Bob C.', lat: 36.3727, lng: -94.2072, status: 'matched', destination: 'Walmart Supercenter' },
+    { id: 'R003', name: 'Carol D.', lat: 36.3790, lng: -94.2045, status: 'riding', destination: 'Bentonville Square' },
+    { id: 'R004', name: 'David E.', lat: 36.3812, lng: -94.2076, status: 'waiting', destination: 'The Momentary' },
   ];
 
   // Mock data - in real app this would come from API
@@ -146,7 +146,7 @@ const Dashboard: React.FC = () => {
 
     try {
       const mapInstance = new window.google.maps.Map(mapRef.current, {
-        center: { lat: 40.7580, lng: -73.9855 }, // Manhattan center
+        center: { lat: 36.3729, lng: -94.2088 }, // Bentonville, AR center
         zoom: 13,
         mapTypeId: 'roadmap',
         styles: [

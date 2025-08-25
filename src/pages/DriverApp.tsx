@@ -103,7 +103,7 @@ const DriverApp: React.FC = () => {
     lastRide: 18.75
   };
 
-  // Mock ride request with local pickup to JFK Airport
+  // Mock ride request with local Bentonville locations
   const mockRideRequest: RideRequest = {
     id: 'R12345',
     rider: {
@@ -112,17 +112,17 @@ const DriverApp: React.FC = () => {
       phone: '+1 (555) 0123'
     },
     pickup: {
-      address: '350 5th Ave, New York, NY 10118 (Near Empire State Building)',
-      coordinates: { lat: 40.7484, lng: -73.9857 }
+      address: '702 SW 8th St, Bentonville, AR 72712 (Walmart Museum)',
+      coordinates: { lat: 36.3729, lng: -94.2088 }
     },
     destination: {
-      address: 'John F. Kennedy International Airport (JFK), Queens, NY',
-      coordinates: { lat: 40.6413, lng: -73.7781 }
+      address: '200 NE A St, Bentonville, AR 72712 (Crystal Bridges Museum)',
+      coordinates: { lat: 36.3818, lng: -94.2087 }
     },
-    fare: 65.75,
-    distance: '17.8 mi',
-    duration: '45 min',
-    surgeMultiplier: 1.3
+    fare: 12.50,
+    distance: '2.1 mi',
+    duration: '8 min',
+    surgeMultiplier: 1.0
   };
 
   const [driverMarker, setDriverMarker] = useState<any>(null);
@@ -143,7 +143,7 @@ const DriverApp: React.FC = () => {
       if (mapRef.current && window.google && !map) {
         const mapInstance = new window.google.maps.Map(mapRef.current, {
           zoom: 16,
-          center: { lat: 40.7128, lng: -74.0060 },
+          center: { lat: 36.3729, lng: -94.2088 }, // Bentonville, AR
           styles: [
             {
               featureType: 'all',
