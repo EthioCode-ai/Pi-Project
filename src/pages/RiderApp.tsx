@@ -1725,7 +1725,7 @@ export default function RiderApp() {
                       </>
                     )}
                   </div>
-                  <div style={{ backgroundColor: ''rgba(16, 185, 129, 0.1)', padding: '12px', borderRadius: '8px', fontSize: '12px', color: '#059669' }}>
+                  <div style={{ backgroundColor: 'rgba(16, 185, 129, 0.1)', padding: '12px', borderRadius: '8px', fontSize: '12px', color: '#059669' }}>
                     💳 Charged to {paymentMethods.find(p => p.id === selectedPaymentMethod?.id)?.name} {paymentMethods.find(p => p.id === selectedPaymentMethod?.id)?.details}
                   </div>
                 </div>
