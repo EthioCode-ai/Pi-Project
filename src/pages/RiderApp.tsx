@@ -476,41 +476,76 @@ export default function RiderApp() {
     const markers: any[] = [];
 
     drivers.forEach((driver) => {
-      // Create realistic car icon that faces the correct direction
+      // Create realistic car icon that faces the correct direction (Uber-style)
       const createCarIcon = (color: string, heading: number) => {
         const colorMap: { [key: string]: string } = {
-          'Blue': '#3b82f6',
-          'Red': '#ef4444',
-          'White': '#f8fafc',
+          'Blue': '#2563eb',
+          'Red': '#dc2626',
+          'White': '#ffffff',
           'Black': '#1f2937',
-          'Silver': '#94a3b8'
+          'Silver': '#9ca3af'
         };
         
-        const fillColor = colorMap[color] || '#3b82f6';
-        const strokeColor = color === 'White' ? '#6b7280' : '#ffffff';
+        const fillColor = colorMap[color] || '#2563eb';
+        const strokeColor = '#1f2937';
+        const lightColor = color === 'Black' ? '#ffffff' : '#fffbeb';
         
         return {
           url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-            <svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <g transform="rotate(${heading} 12 12)">
-                <!-- Car body -->
-                <ellipse cx="12" cy="12" rx="8" ry="4" fill="${fillColor}" stroke="${strokeColor}" stroke-width="1"/>
-                <!-- Car front -->
-                <ellipse cx="12" cy="8" rx="6" ry="2" fill="${fillColor}" stroke="${strokeColor}" stroke-width="1"/>
+            <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+              <g transform="rotate(${heading} 16 16)">
+                <!-- Car shadow -->
+                <ellipse cx="16.5" cy="24.5" rx="12" ry="3" fill="rgba(0,0,0,0.2)"/>
+                
+                <!-- Main car body -->
+                <rect x="6" y="12" width="20" height="8" rx="2" fill="${fillColor}" stroke="${strokeColor}" stroke-width="0.8"/>
+                
+                <!-- Car roof/cabin -->
+                <rect x="8" y="8" width="16" height="6" rx="3" fill="${fillColor}" stroke="${strokeColor}" stroke-width="0.8"/>
+                
                 <!-- Windshield -->
-                <ellipse cx="12" cy="9" rx="4" ry="1.5" fill="rgba(135,206,235,0.6)" stroke="${strokeColor}" stroke-width="0.5"/>
-                <!-- Front lights -->
-                <circle cx="9" cy="7" r="0.8" fill="#fffacd"/>
-                <circle cx="15" cy="7" r="0.8" fill="#fffacd"/>
-                <!-- Direction indicator -->
-                <polygon points="12,4 14,6 10,6" fill="#fbbf24"/>
+                <rect x="9" y="9" width="14" height="4" rx="2" fill="rgba(173,216,230,0.8)" stroke="${strokeColor}" stroke-width="0.5"/>
+                
+                <!-- Front bumper -->
+                <rect x="5" y="14" width="2" height="4" rx="1" fill="${fillColor}" stroke="${strokeColor}" stroke-width="0.8"/>
+                
+                <!-- Rear bumper -->
+                <rect x="25" y="14" width="2" height="4" rx="1" fill="${fillColor}" stroke="${strokeColor}" stroke-width="0.8"/>
+                
+                <!-- Headlights -->
+                <circle cx="5" cy="15" r="1.2" fill="${lightColor}" stroke="${strokeColor}" stroke-width="0.5"/>
+                <circle cx="5" cy="17" r="1.2" fill="${lightColor}" stroke="${strokeColor}" stroke-width="0.5"/>
+                
+                <!-- Taillights -->
+                <circle cx="27" cy="15" r="1" fill="#ef4444" stroke="${strokeColor}" stroke-width="0.5"/>
+                <circle cx="27" cy="17" r="1" fill="#ef4444" stroke="${strokeColor}" stroke-width="0.5"/>
+                
+                <!-- Wheels -->
+                <circle cx="10" cy="21" r="2.5" fill="#374151" stroke="${strokeColor}" stroke-width="0.8"/>
+                <circle cx="10" cy="21" r="1.5" fill="#6b7280"/>
+                <circle cx="22" cy="21" r="2.5" fill="#374151" stroke="${strokeColor}" stroke-width="0.8"/>
+                <circle cx="22" cy="21" r="1.5" fill="#6b7280"/>
+                
+                <!-- Side windows -->
+                <rect x="10" y="9.5" width="4" height="3" rx="1" fill="rgba(173,216,230,0.6)" stroke="${strokeColor}" stroke-width="0.3"/>
+                <rect x="18" y="9.5" width="4" height="3" rx="1" fill="rgba(173,216,230,0.6)" stroke="${strokeColor}" stroke-width="0.3"/>
+                
+                <!-- Door handles -->
+                <circle cx="8.5" cy="16" r="0.4" fill="${strokeColor}"/>
+                <circle cx="23.5" cy="16" r="0.4" fill="${strokeColor}"/>
+                
+                <!-- Movement direction indicator -->
+                <polygon points="14,4 18,7 14,7" fill="#10b981" stroke="white" stroke-width="0.5"/>
               </g>
-              <!-- Online indicator -->
-              <circle cx="20" cy="4" r="3" fill="#10b981" stroke="white" stroke-width="1"/>
+              
+              <!-- Online status indicator -->
+              <circle cx="26" cy="6" r="4" fill="#10b981" stroke="white" stroke-width="2"/>
+              <circle cx="26" cy="6" r="2" fill="white"/>
+              <text x="26" y="8.5" text-anchor="middle" fill="#10b981" font-size="4" font-weight="bold">✓</text>
             </svg>
           `),
-          scaledSize: new window.google.maps.Size(24, 24),
-          anchor: new window.google.maps.Point(12, 12)
+          scaledSize: new window.google.maps.Size(32, 32),
+          anchor: new window.google.maps.Point(16, 16)
         };
       };
 
@@ -612,7 +647,7 @@ export default function RiderApp() {
           const newPosition = new window.google.maps.LatLng(newLat, newLng);
           driverMarker.setPosition(newPosition);
           
-          // Update marker icon with new heading
+          // Update marker icon with new heading and realistic car appearance
           driverMarker.setIcon(createCarIcon(driver.color, driver.heading));
           
           // Update info window content if it's open
