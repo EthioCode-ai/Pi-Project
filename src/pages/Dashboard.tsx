@@ -21,6 +21,16 @@ declare global {
   }
 }
 
+interface Market {
+  id: string;
+  name: string;
+  center: { lat: number; lng: number };
+  zoom: number;
+  radius: number;
+  timezone: string;
+  currency: string;
+}
+
 const Dashboard: React.FC = () => {
   const mapRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<any>(null);
@@ -31,23 +41,122 @@ const Dashboard: React.FC = () => {
   const [activeRides, setActiveRides] = useState<any[]>([]);
   const [driverMarkers, setDriverMarkers] = useState<any[]>([]);
   const [riderMarkers, setRiderMarkers] = useState<any[]>([]);
+  const [selectedMarket, setSelectedMarket] = useState<Market>({
+    id: 'bentonville',
+    name: 'Bentonville, AR',
+    center: { lat: 36.3729, lng: -94.2088 },
+    zoom: 13,
+    radius: 15,
+    timezone: 'America/Chicago',
+    currency: 'USD'
+  });
+  const [marketRadius, setMarketRadius] = useState(15);
+  const [radiusCircle, setRadiusCircle] = useState<any>(null);
+
+  // Available markets
+  const availableMarkets: Market[] = [
+    {
+      id: 'bentonville',
+      name: 'Bentonville, AR',
+      center: { lat: 36.3729, lng: -94.2088 },
+      zoom: 13,
+      radius: 15,
+      timezone: 'America/Chicago',
+      currency: 'USD'
+    },
+    {
+      id: 'fayetteville',
+      name: 'Fayetteville, AR',
+      center: { lat: 36.0625, lng: -94.1574 },
+      zoom: 13,
+      radius: 20,
+      timezone: 'America/Chicago',
+      currency: 'USD'
+    },
+    {
+      id: 'springdale',
+      name: 'Springdale, AR',
+      center: { lat: 36.1867, lng: -94.1288 },
+      zoom: 13,
+      radius: 12,
+      timezone: 'America/Chicago',
+      currency: 'USD'
+    },
+    {
+      id: 'rogers',
+      name: 'Rogers, AR',
+      center: { lat: 36.3320, lng: -94.1185 },
+      zoom: 13,
+      radius: 18,
+      timezone: 'America/Chicago',
+      currency: 'USD'
+    },
+    {
+      id: 'tulsa',
+      name: 'Tulsa, OK',
+      center: { lat: 36.1539, lng: -95.9928 },
+      zoom: 12,
+      radius: 25,
+      timezone: 'America/Chicago',
+      currency: 'USD'
+    }
+  ];
 
   // Mock real-time data - in real app this would come from WebSocket/API
-  const mockDrivers = [
-    { id: 'D001', name: 'Alex R.', lat: 36.3789, lng: -94.2051, status: 'available', heading: 45, rating: 4.8 },
-    { id: 'D002', name: 'Sarah M.', lat: 36.3705, lng: -94.2134, status: 'busy', heading: 180, rating: 4.9 },
-    { id: 'D003', name: 'Mike T.', lat: 36.3814, lng: -94.2076, status: 'available', heading: 270, rating: 4.7 },
-    { id: 'D004', name: 'Lisa K.', lat: 36.3680, lng: -94.2057, status: 'offline', heading: 90, rating: 4.6 },
-    { id: 'D005', name: 'John D.', lat: 36.3835, lng: -94.2082, status: 'busy', heading: 135, rating: 4.8 },
-    { id: 'D006', name: 'Emma W.', lat: 36.3749, lng: -94.2140, status: 'available', heading: 225, rating: 4.9 },
-  ];
+  // Generate mock data based on selected market
+  const generateMockData = (market: Market) => {
+    const drivers = [];
+    const riders = [];
+    const driverNames = ['Alex R.', 'Sarah M.', 'Mike T.', 'Lisa K.', 'John D.', 'Emma W.'];
+    const riderNames = ['Alice B.', 'Bob C.', 'Carol D.', 'David E.', 'Frank G.', 'Grace H.'];
+    const statuses = ['available', 'busy', 'offline'];
+    const riderStatuses = ['waiting', 'matched', 'riding'];
 
-  const mockRiders = [
-    { id: 'R001', name: 'Alice B.', lat: 36.3758, lng: -94.2062, status: 'waiting', destination: 'Crystal Bridges Museum' },
-    { id: 'R002', name: 'Bob C.', lat: 36.3727, lng: -94.2072, status: 'matched', destination: 'Walmart Supercenter' },
-    { id: 'R003', name: 'Carol D.', lat: 36.3790, lng: -94.2045, status: 'riding', destination: 'Bentonville Square' },
-    { id: 'R004', name: 'David E.', lat: 36.3812, lng: -94.2076, status: 'waiting', destination: 'The Momentary' },
-  ];
+    // Generate drivers around market center
+    for (let i = 0; i < 6; i++) {
+      const angle = Math.random() * 2 * Math.PI;
+      const radius = Math.random() * 0.02; // Roughly within 2km
+      drivers.push({
+        id: `D${(i + 1).toString().padStart(3, '0')}`,
+        name: driverNames[i],
+        lat: market.center.lat + Math.cos(angle) * radius,
+        lng: market.center.lng + Math.sin(angle) * radius,
+        status: statuses[Math.floor(Math.random() * statuses.length)],
+        heading: Math.floor(Math.random() * 360),
+        rating: 4.6 + Math.random() * 0.4
+      });
+    }
+
+    // Generate riders around market center
+    for (let i = 0; i < 4; i++) {
+      const angle = Math.random() * 2 * Math.PI;
+      const radius = Math.random() * 0.015; // Roughly within 1.5km
+      riders.push({
+        id: `R${(i + 1).toString().padStart(3, '0')}`,
+        name: riderNames[i],
+        lat: market.center.lat + Math.cos(angle) * radius,
+        lng: market.center.lng + Math.sin(angle) * radius,
+        status: riderStatuses[Math.floor(Math.random() * riderStatuses.length)],
+        destination: getLocalDestination(market.id)
+      });
+    }
+
+    return { drivers, riders };
+  };
+
+  const getLocalDestination = (marketId: string) => {
+    const destinations: { [key: string]: string[] } = {
+      bentonville: ['Crystal Bridges Museum', 'Walmart Supercenter', 'Bentonville Square', 'The Momentary'],
+      fayetteville: ['University of Arkansas', 'Dickson Street', 'Devil\'s Den State Park', 'Fayetteville Square'],
+      springdale: ['Northwest Arkansas Mall', 'Lake Atalanta', 'Jones Park', 'Downtown Springdale'],
+      rogers: ['Pinnacle Hills Promenade', 'Lake Atalanta', 'Rogers Historical Museum', 'War Eagle Cavern'],
+      tulsa: ['Gathering Place', 'Golden Driller', 'Tulsa Zoo', 'BOK Center']
+    };
+    const marketDestinations = destinations[marketId] || destinations.bentonville;
+    return marketDestinations[Math.floor(Math.random() * marketDestinations.length)];
+  };
+
+  const { drivers: mockDrivers, riders: mockRiders } = generateMockData(selectedMarket);
 
   // Mock data - in real app this would come from API
   const stats = [
@@ -114,6 +223,20 @@ const Dashboard: React.FC = () => {
     }
   }, [showDrivers, showRiders, map, isMapLoaded]);
 
+  // Update map when market changes
+  useEffect(() => {
+    if (map && isMapLoaded) {
+      updateMapForMarket();
+    }
+  }, [selectedMarket, map, isMapLoaded]);
+
+  // Update radius circle when radius changes
+  useEffect(() => {
+    if (map && isMapLoaded) {
+      updateRadiusCircle();
+    }
+  }, [marketRadius, selectedMarket, map, isMapLoaded]);
+
   const initializeGoogleMaps = () => {
     if (window.google && window.google.maps) {
       initializeMap();
@@ -146,8 +269,8 @@ const Dashboard: React.FC = () => {
 
     try {
       const mapInstance = new window.google.maps.Map(mapRef.current, {
-        center: { lat: 36.3729, lng: -94.2088 }, // Bentonville, AR center
-        zoom: 13,
+        center: selectedMarket.center,
+        zoom: selectedMarket.zoom,
         mapTypeId: 'roadmap',
         styles: [
           {
@@ -294,8 +417,161 @@ const Dashboard: React.FC = () => {
     setRiderMarkers(newRiderMarkers);
   };
 
+  const updateMapForMarket = () => {
+    if (!map || !window.google) return;
+
+    // Update map center and zoom
+    map.setCenter(selectedMarket.center);
+    map.setZoom(selectedMarket.zoom);
+    
+    // Update radius
+    setMarketRadius(selectedMarket.radius);
+    
+    // Clear and update markers for new market
+    updateMarkers();
+    updateRadiusCircle();
+  };
+
+  const updateRadiusCircle = () => {
+    if (!map || !window.google) return;
+
+    // Remove existing circle
+    if (radiusCircle) {
+      radiusCircle.setMap(null);
+    }
+
+    // Create new radius circle
+    const circle = new window.google.maps.Circle({
+      strokeColor: '#3b82f6',
+      strokeOpacity: 0.6,
+      strokeWeight: 2,
+      fillColor: '#3b82f6',
+      fillOpacity: 0.1,
+      map: map,
+      center: selectedMarket.center,
+      radius: marketRadius * 1609.34 // Convert miles to meters
+    });
+
+    setRadiusCircle(circle);
+  };
+
+  const handleMarketChange = (marketId: string) => {
+    const market = availableMarkets.find(m => m.id === marketId);
+    if (market) {
+      setSelectedMarket(market);
+    }
+  };
+
+  const handleRadiusChange = (radius: number) => {
+    setMarketRadius(radius);
+    setSelectedMarket(prev => ({ ...prev, radius }));
+  };
+
   return (
     <div>
+      {/* Market Selector */}
+      <div style={{ 
+        backgroundColor: 'white', 
+        borderRadius: '16px', 
+        padding: '20px', 
+        marginBottom: '24px',
+        boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
+        border: '1px solid #e2e8f0'
+      }}>
+        <div style={{ 
+          display: 'grid', 
+          gridTemplateColumns: '1fr 1fr auto', 
+          gap: '20px', 
+          alignItems: 'end' 
+        }}>
+          <div>
+            <label style={{ 
+              display: 'block', 
+              fontSize: '14px', 
+              fontWeight: '600', 
+              color: '#374151', 
+              marginBottom: '8px' 
+            }}>
+              Select Market
+            </label>
+            <select
+              value={selectedMarket.id}
+              onChange={(e) => handleMarketChange(e.target.value)}
+              style={{
+                width: '100%',
+                padding: '12px 16px',
+                border: '2px solid #e5e7eb',
+                borderRadius: '8px',
+                fontSize: '14px',
+                fontWeight: '500',
+                backgroundColor: 'white',
+                cursor: 'pointer',
+                outline: 'none'
+              }}
+            >
+              {availableMarkets.map(market => (
+                <option key={market.id} value={market.id}>
+                  {market.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label style={{ 
+              display: 'block', 
+              fontSize: '14px', 
+              fontWeight: '600', 
+              color: '#374151', 
+              marginBottom: '8px' 
+            }}>
+              Service Radius: {marketRadius} miles
+            </label>
+            <input
+              type="range"
+              min="5"
+              max="50"
+              step="1"
+              value={marketRadius}
+              onChange={(e) => handleRadiusChange(Number(e.target.value))}
+              style={{
+                width: '100%',
+                height: '6px',
+                borderRadius: '5px',
+                background: '#e5e7eb',
+                outline: 'none',
+                cursor: 'pointer'
+              }}
+            />
+            <div style={{ 
+              display: 'flex', 
+              justifyContent: 'space-between', 
+              fontSize: '12px', 
+              color: '#6b7280', 
+              marginTop: '4px' 
+            }}>
+              <span>5 miles</span>
+              <span>50 miles</span>
+            </div>
+          </div>
+
+          <div style={{ 
+            background: '#f8fafc', 
+            padding: '12px', 
+            borderRadius: '8px', 
+            border: '1px solid #e2e8f0' 
+          }}>
+            <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>Coverage Area</div>
+            <div style={{ fontSize: '18px', fontWeight: '700', color: '#1e293b' }}>
+              {(Math.PI * marketRadius * marketRadius).toFixed(0)} mi²
+            </div>
+            <div style={{ fontSize: '11px', color: '#6b7280' }}>
+              {selectedMarket.timezone}
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Interactive Map Section */}
       <div style={{ 
         backgroundColor: 'white', 
