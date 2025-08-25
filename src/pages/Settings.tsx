@@ -16,7 +16,7 @@ import {
   EyeOff
 } from 'lucide-react';
 
-const Settings: React.FC = () => {
+const SettingsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState('general');
   const [showPassword, setShowPassword] = useState(false);
   const [settings, setSettings] = useState({
@@ -579,4 +579,4 @@ const Settings: React.FC = () => {
   );
 };
 
-export default Settings;
+export default SettingsPage;
