@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { 
   Bell, 
@@ -10,7 +9,7 @@ import {
   DollarSign,
   Car,
   Trash2,
-  MarkAsUnread
+  MailOpen
 } from 'lucide-react';
 
 interface InboxItem {
@@ -256,7 +255,7 @@ const Inbox: React.FC = () => {
                 <div style={{ marginTop: '2px' }}>
                   {getTypeIcon(item.type)}
                 </div>
-                
+
                 <div style={{ flex: 1 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
                     <h3 style={{
@@ -276,7 +275,7 @@ const Inbox: React.FC = () => {
                       }} />
                     )}
                   </div>
-                  
+
                   <p style={{
                     margin: '0 0 12px 0',
                     fontSize: '14px',
@@ -285,7 +284,7 @@ const Inbox: React.FC = () => {
                   }}>
                     {item.content}
                   </p>
-                  
+
                   <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
                     <div style={{
                       display: 'flex',
@@ -297,7 +296,7 @@ const Inbox: React.FC = () => {
                       <Clock size={12} />
                       {formatTimestamp(item.timestamp)}
                     </div>
-                    
+
                     {item.metadata?.location && (
                       <div style={{
                         display: 'flex',
@@ -310,7 +309,7 @@ const Inbox: React.FC = () => {
                         {item.metadata.location}
                       </div>
                     )}
-                    
+
                     {item.metadata?.amount && (
                       <div style={{
                         background: '#10b981',
@@ -325,7 +324,7 @@ const Inbox: React.FC = () => {
                     )}
                   </div>
                 </div>
-                
+
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <button
                     onClick={(e) => {
@@ -341,9 +340,9 @@ const Inbox: React.FC = () => {
                     }}
                     title={item.read ? 'Mark as unread' : 'Mark as read'}
                   >
-                    <MarkAsUnread size={16} />
+                    <MailOpen size={16} color="#64748b" />
                   </button>
-                  
+
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
