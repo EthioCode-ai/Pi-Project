@@ -20,23 +20,68 @@ export default function App() {
   return (
     <Router>
       <div className="app">
-        <Layout>
-          <Routes>
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/rides" element={<RideManagement />} />
-            <Route path="/drivers" element={<DriverManagement />} />
-            <Route path="/dispatch" element={<Dispatch />} />
-            <Route path="/analytics" element={<Analytics />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="/rider" element={<RiderApp />} />
-            <Route path="/rider-auth" element={<RiderAuth />} />
-            <Route path="/inbox" element={<Inbox />} />
-            <Route path="/payment" element={<Payment />} />
-            <Route path="/profile" element={<Profile />} />
-            <Route path="/ride-history" element={<RideHistory />} />
-          </Routes>
-        </Layout>
+        <Routes>
+          {/* Rider routes without layout */}
+          <Route path="/rider" element={<RiderApp />} />
+          <Route path="/rider-auth" element={<RiderAuth />} />
+          
+          {/* Admin/Dashboard routes with layout */}
+          <Route path="/" element={
+            <Layout>
+              <Navigate to="/dashboard" replace />
+            </Layout>
+          } />
+          <Route path="/dashboard" element={
+            <Layout>
+              <Dashboard />
+            </Layout>
+          } />
+          <Route path="/rides" element={
+            <Layout>
+              <RideManagement />
+            </Layout>
+          } />
+          <Route path="/drivers" element={
+            <Layout>
+              <DriverManagement />
+            </Layout>
+          } />
+          <Route path="/dispatch" element={
+            <Layout>
+              <Dispatch />
+            </Layout>
+          } />
+          <Route path="/analytics" element={
+            <Layout>
+              <Analytics />
+            </Layout>
+          } />
+          <Route path="/settings" element={
+            <Layout>
+              <Settings />
+            </Layout>
+          } />
+          <Route path="/inbox" element={
+            <Layout>
+              <Inbox />
+            </Layout>
+          } />
+          <Route path="/payment" element={
+            <Layout>
+              <Payment />
+            </Layout>
+          } />
+          <Route path="/profile" element={
+            <Layout>
+              <Profile />
+            </Layout>
+          } />
+          <Route path="/ride-history" element={
+            <Layout>
+              <RideHistory />
+            </Layout>
+          } />
+        </Routes>
       </div>
     </Router>
   );
