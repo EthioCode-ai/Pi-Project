@@ -1310,9 +1310,52 @@ export default function RiderApp() {
         )}
 
         {currentLocation && isMapLoaded && (
-          <div style={{ position: 'absolute', top: '16px', left: '16px', background: 'rgba(255,255,255,0.95)', backdropFilter: 'blur(10px)', padding: '8px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: '600', color: '#1e293b', display: 'flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 10px rgba(0,0,0,0.1)' }}>
+          <button 
+            onClick={() => {
+              if (currentLocation && map) {
+                map.setCenter(currentLocation);
+                map.setZoom(18);
+                if (pickupMarker) {
+                  pickupMarker.setAnimation(window.google.maps.Animation.BOUNCE);
+                  setTimeout(() => pickupMarker.setAnimation(null), 1500);
+                }
+                showNotification('📍 Centered on your location. Drag the pin to adjust pickup spot', 'info');
+              }
+            }}
+            style={{ 
+              position: 'absolute', 
+              top: '16px', 
+              left: '16px', 
+              background: 'rgba(255,255,255,0.95)', 
+              backdropFilter: 'blur(10px)', 
+              padding: '8px 12px', 
+              borderRadius: '20px', 
+              fontSize: '12px', 
+              fontWeight: '600', 
+              color: '#1e293b', 
+              display: 'flex', 
+              alignItems: 'center', 
+              gap: '6px', 
+              boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
+              border: 'none',
+              cursor: 'pointer',
+              transition: 'all 0.2s ease',
+              ':hover': {
+                background: 'rgba(255,255,255,1)',
+                boxShadow: '0 4px 15px rgba(0,0,0,0.15)'
+              }
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = 'rgba(255,255,255,1)';
+              e.currentTarget.style.boxShadow = '0 4px 15px rgba(0,0,0,0.15)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = 'rgba(255,255,255,0.95)';
+              e.currentTarget.style.boxShadow = '0 2px 10px rgba(0,0,0,0.1)';
+            }}
+          >
             <MapPin size={14} color="#10b981" />Current Location
-          </div>
+          </button>
         )}
 
         {/* Dynamic UI based on currentStep */}
