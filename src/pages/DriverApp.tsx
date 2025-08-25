@@ -153,32 +153,52 @@ const DriverApp: React.FC = () => {
             {
               featureType: 'road',
               elementType: 'geometry',
-              stylers: [{ color: '#2d3748' }] // Very dark gray streets
+              stylers: [{ color: '#4a5568' }] // Dark gray streets
             },
             {
               featureType: 'road.highway',
               elementType: 'geometry',
-              stylers: [{ color: '#1a202c' }] // Even darker for highways
+              stylers: [{ color: '#374151' }] // Darker gray for highways
             },
             {
               featureType: 'road.arterial',
               elementType: 'geometry',
-              stylers: [{ color: '#2d3748' }] // Dark gray for main roads
+              stylers: [{ color: '#4a5568' }] // Dark gray for main roads
             },
             {
               featureType: 'road.local',
               elementType: 'geometry',
-              stylers: [{ color: '#4a5568' }] // Slightly lighter for local roads
+              stylers: [{ color: '#6b7280' }] // Medium gray for local roads
             },
             {
               featureType: 'road',
               elementType: 'labels.text.fill',
-              stylers: [{ color: '#ffffff' }] // White text on dark roads
+              stylers: [{ color: '#ffffff' }] // White text for high contrast
             },
             {
               featureType: 'road',
               elementType: 'labels.text.stroke',
-              stylers: [{ color: '#2d3748', weight: 2 }] // Dark stroke for readability
+              stylers: [{ color: '#1f2937', weight: 3 }] // Strong dark stroke for readability
+            },
+            {
+              featureType: 'administrative',
+              elementType: 'labels.text.fill',
+              stylers: [{ color: '#1f2937' }] // Dark text for area labels
+            },
+            {
+              featureType: 'administrative',
+              elementType: 'labels.text.stroke',
+              stylers: [{ color: '#ffffff', weight: 2 }] // White stroke for contrast
+            },
+            {
+              featureType: 'poi',
+              elementType: 'labels.text.fill',
+              stylers: [{ color: '#374151' }] // Dark gray for POI labels
+            },
+            {
+              featureType: 'poi',
+              elementType: 'labels.text.stroke',
+              stylers: [{ color: '#ffffff', weight: 2 }] // White stroke for readability
             },
             {
               featureType: 'water',
