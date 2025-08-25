@@ -618,15 +618,14 @@ const DriverApp: React.FC = () => {
             backgroundColor: getStatusColor()
           }} />
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <img 
-              src="/pi-driver-logo.png" 
-              alt="Pi Driver" 
-              style={{ 
-                height: '32px', 
-                width: 'auto',
-                filter: 'brightness(1.2) contrast(1.1)'
-              }} 
-            />
+            <div style={{ 
+              fontSize: '18px', 
+              fontWeight: '800',
+              color: 'white',
+              letterSpacing: '0.5px'
+            }}>
+              π DRIVER
+            </div>
             <div style={{ fontSize: '11px', opacity: 0.8 }}>{getStatusText()}</div>
           </div>
         </div>
