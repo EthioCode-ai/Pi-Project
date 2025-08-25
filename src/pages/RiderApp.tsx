@@ -595,10 +595,13 @@ export default function RiderApp() {
           `;
         }
 
+        // Normalize heading to 0-360 range and adjust for proper orientation
+        const normalizedHeading = ((heading % 360) + 360) % 360;
+
         return {
           url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
             <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
-              <g transform="rotate(${heading} 16 16)">
+              <g transform="rotate(${normalizedHeading - 90} 16 16)">
                 <!-- Car shadow -->
                 <ellipse cx="16.5" cy="24.5" rx="12" ry="3" fill="rgba(0,0,0,0.2)"/>
 
@@ -619,13 +622,8 @@ export default function RiderApp() {
                 <circle cx="27" cy="17" r="1" fill="#ef4444" stroke="${strokeColor}" stroke-width="0.5"/>
 
                 <!-- Movement direction indicator -->
-                <polygon points="14,4 18,7 14,7" fill="#10b981" stroke="white" stroke-width="0.5"/>
+                <polygon points="2,14 2,18 6,16" fill="#10b981" stroke="${strokeColor}" stroke-width="0.5"/>
               </g>
-
-              <!-- Online status indicator -->
-              <circle cx="26" cy="6" r="4" fill="#10b981" stroke="white" stroke-width="2"/>
-              <circle cx="26" cy="6" r="2" fill="white"/>
-              <text x="26" y="8.5" text-anchor="middle" fill="#10b981" font-size="4" font-weight="bold">✓</text>
             </svg>
           `),
           scaledSize: new window.google.maps.Size(32, 32),
@@ -3199,7 +3197,7 @@ export default function RiderApp() {
               </div>
 
               <div style={{
-                background: 'rgba(16, 185, 129, 0.1)',
+                backgroundColor: 'rgba(16, 185, 129, 0.1)',
                 padding: '12px',
                 borderRadius: '8px',
                 fontSize: '12px',
