@@ -8,8 +8,8 @@ import {
   MapPin,
   DollarSign,
   Car,
-  Trash2,
-  Mail
+  Mail,
+  MessageSquare
 } from 'lucide-react';
 
 interface InboxItem {
