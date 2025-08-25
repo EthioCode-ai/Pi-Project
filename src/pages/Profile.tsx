@@ -1,999 +1,400 @@
-
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { 
   User, 
-  Edit3, 
-  Phone, 
   Mail, 
-  MapPin, 
-  Calendar,
+  Phone, 
+  Calendar, 
+  MapPin,
+  Edit,
+  Save,
   Camera,
   Shield,
   Bell,
-  CreditCard,
-  Star,
-  Award,
-  Settings,
-  LogOut,
-  Save,
-  X
+  Settings
 } from 'lucide-react';
 
-interface UserProfile {
-  firstName: string;
-  lastName: string;
-  email: string;
-  phone: string;
-  dateOfBirth: string;
-  address: string;
-  profilePicture: string;
-  joinDate: Date;
-  totalRides: number;
-  rating: number;
-  verified: boolean;
-}
-
-interface EmergencyContact {
-  id: string;
-  name: string;
-  phone: string;
-  relationship: string;
-}
-
-interface NotificationSettings {
-  pushNotifications: boolean;
-  emailNotifications: boolean;
-  smsNotifications: boolean;
-  tripUpdates: boolean;
-  promotions: boolean;
-  newFeatures: boolean;
-}
-
 const Profile: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'profile' | 'emergency' | 'notifications' | 'privacy'>('profile');
   const [isEditing, setIsEditing] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const [profile, setProfile] = useState<UserProfile>({
-    firstName: 'Sarah',
-    lastName: 'Johnson',
-    email: 'sarah.johnson@email.com',
+  const [profile, setProfile] = useState({
+    name: 'Administrator',
+    email: 'admin@rideflow.com',
     phone: '+1 (555) 123-4567',
-    dateOfBirth: '1990-05-15',
-    address: '123 Main Street, San Francisco, CA 94102',
-    profilePicture: '',
-    joinDate: new Date(2023, 0, 15),
-    totalRides: 247,
-    rating: 4.9,
-    verified: true
+    role: 'System Administrator',
+    joinDate: 'January 15, 2023',
+    location: 'San Francisco, CA',
+    timezone: 'Pacific Time (PT)',
+    lastLogin: '2 hours ago'
   });
 
-  const [editedProfile, setEditedProfile] = useState<UserProfile>(profile);
+  const handleInputChange = (key: string, value: string) => {
+    setProfile(prev => ({ ...prev, [key]: value }));
+  };
 
-  const [emergencyContacts, setEmergencyContacts] = useState<EmergencyContact[]>([
-    {
-      id: '1',
-      name: 'John Johnson',
-      phone: '+1 (555) 987-6543',
-      relationship: 'Spouse'
-    },
-    {
-      id: '2',
-      name: 'Mary Smith',
-      phone: '+1 (555) 456-7890',
-      relationship: 'Sister'
-    }
-  ]);
-
-  const [notifications, setNotifications] = useState<NotificationSettings>({
-    pushNotifications: true,
-    emailNotifications: true,
-    smsNotifications: false,
-    tripUpdates: true,
-    promotions: false,
-    newFeatures: true
-  });
-
-  const [newEmergencyContact, setNewEmergencyContact] = useState({
-    name: '',
-    phone: '',
-    relationship: ''
-  });
-
-  const [showAddContact, setShowAddContact] = useState(false);
-
-  const handleProfileSave = () => {
-    setProfile(editedProfile);
+  const handleSave = () => {
     setIsEditing(false);
-    // In a real app, this would make an API call
+    // Here you would typically save to your backend
+    console.log('Saving profile:', profile);
   };
 
-  const handleProfileCancel = () => {
-    setEditedProfile(profile);
-    setIsEditing(false);
-  };
-
-  const handlePhotoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const photoUrl = e.target?.result as string;
-        setEditedProfile({ ...editedProfile, profilePicture: photoUrl });
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const addEmergencyContact = () => {
-    if (!newEmergencyContact.name || !newEmergencyContact.phone) {
-      alert('Please fill in all required fields');
-      return;
-    }
-
-    const contact: EmergencyContact = {
-      id: Date.now().toString(),
-      ...newEmergencyContact
-    };
-
-    setEmergencyContacts([...emergencyContacts, contact]);
-    setNewEmergencyContact({ name: '', phone: '', relationship: '' });
-    setShowAddContact(false);
-  };
-
-  const removeEmergencyContact = (id: string) => {
-    if (confirm('Are you sure you want to remove this emergency contact?')) {
-      setEmergencyContacts(contacts => contacts.filter(c => c.id !== id));
-    }
-  };
-
-  const updateNotificationSetting = (key: keyof NotificationSettings, value: boolean) => {
-    setNotifications({ ...notifications, [key]: value });
-  };
-
-  const renderProfileTab = () => (
-    <div style={{ padding: '20px' }}>
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: '24px'
-      }}>
-        <h2 style={{ fontSize: '24px', fontWeight: '700', color: '#1e293b' }}>
-          Profile Information
-        </h2>
-        {!isEditing ? (
-          <button
-            onClick={() => setIsEditing(true)}
-            style={{
-              background: '#3b82f6',
-              color: 'white',
-              border: 'none',
-              borderRadius: '8px',
-              padding: '8px 12px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontSize: '14px',
-              fontWeight: '600'
-            }}
-          >
-            <Edit3 size={16} />
-            Edit Profile
-          </button>
-        ) : (
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button
-              onClick={handleProfileSave}
-              style={{
-                background: '#10b981',
-                color: 'white',
-                border: 'none',
-                borderRadius: '8px',
-                padding: '8px 12px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontSize: '14px',
-                fontWeight: '600'
-              }}
-            >
-              <Save size={16} />
-              Save
-            </button>
-            <button
-              onClick={handleProfileCancel}
-              style={{
-                background: '#ef4444',
-                color: 'white',
-                border: 'none',
-                borderRadius: '8px',
-                padding: '8px 12px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                fontSize: '14px',
-                fontWeight: '600'
-              }}
-            >
-              <X size={16} />
-              Cancel
-            </button>
-          </div>
-        )}
-      </div>
-
-      <div style={{
-        background: 'white',
-        borderRadius: '12px',
-        padding: '24px',
-        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)',
-        marginBottom: '20px'
-      }}>
-        {/* Profile Picture Section */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '20px',
-          marginBottom: '32px'
-        }}>
-          <div style={{ position: 'relative' }}>
-            <div style={{
-              width: '100px',
-              height: '100px',
-              borderRadius: '50%',
-              background: editedProfile.profilePicture 
-                ? `url(${editedProfile.profilePicture}) center/cover` 
-                : 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '36px',
-              color: 'white',
-              fontWeight: '600'
-            }}>
-              {!editedProfile.profilePicture && `${profile.firstName[0]}${profile.lastName[0]}`}
-            </div>
-            {isEditing && (
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                style={{
-                  position: 'absolute',
-                  bottom: '0',
-                  right: '0',
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '50%',
-                  background: '#3b82f6',
-                  color: 'white',
-                  border: '2px solid white',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}
-              >
-                <Camera size={16} />
-              </button>
-            )}
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handlePhotoUpload}
-              style={{ display: 'none' }}
-            />
-          </div>
-
-          <div>
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '12px',
-              marginBottom: '8px'
-            }}>
-              <h3 style={{ fontSize: '24px', fontWeight: '700', color: '#1e293b', margin: 0 }}>
-                {profile.firstName} {profile.lastName}
-              </h3>
-              {profile.verified && (
-                <div style={{
-                  background: '#10b981',
-                  color: 'white',
-                  padding: '4px 8px',
-                  borderRadius: '12px',
-                  fontSize: '12px',
-                  fontWeight: '500',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px'
-                }}>
-                  <Shield size={12} />
-                  Verified
-                </div>
-              )}
-            </div>
-            
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '16px',
-              fontSize: '14px',
-              color: '#64748b'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <Calendar size={14} />
-                Member since {profile.joinDate.getFullYear()}
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <Star size={14} color="#f59e0b" fill="#f59e0b" />
-                {profile.rating} rating
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <Award size={14} />
-                {profile.totalRides} trips
-              </div>
-            </div>
-          </div>
+  return (
+    <div>
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
+        <div>
+          <h2 style={{ fontSize: '28px', fontWeight: '700', color: '#1e293b', margin: '0 0 8px 0' }}>
+            Profile Settings
+          </h2>
+          <p style={{ fontSize: '16px', color: '#64748b', margin: 0 }}>
+            Manage your account information and preferences
+          </p>
         </div>
-
-        {/* Form Fields */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          <div style={{ display: 'flex', gap: '16px' }}>
-            <div style={{ flex: 1 }}>
-              <label style={{
-                display: 'block',
-                fontSize: '14px',
-                fontWeight: '500',
-                color: '#374151',
-                marginBottom: '6px'
-              }}>
-                First Name
-              </label>
-              {isEditing ? (
-                <input
-                  type="text"
-                  value={editedProfile.firstName}
-                  onChange={(e) => setEditedProfile({...editedProfile, firstName: e.target.value})}
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    border: '1px solid #d1d5db',
-                    borderRadius: '8px',
-                    fontSize: '16px'
-                  }}
-                />
-              ) : (
-                <div style={{
-                  padding: '12px',
-                  background: '#f9fafb',
-                  borderRadius: '8px',
-                  fontSize: '16px'
-                }}>
-                  {profile.firstName}
-                </div>
-              )}
-            </div>
-            <div style={{ flex: 1 }}>
-              <label style={{
-                display: 'block',
-                fontSize: '14px',
-                fontWeight: '500',
-                color: '#374151',
-                marginBottom: '6px'
-              }}>
-                Last Name
-              </label>
-              {isEditing ? (
-                <input
-                  type="text"
-                  value={editedProfile.lastName}
-                  onChange={(e) => setEditedProfile({...editedProfile, lastName: e.target.value})}
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    border: '1px solid #d1d5db',
-                    borderRadius: '8px',
-                    fontSize: '16px'
-                  }}
-                />
-              ) : (
-                <div style={{
-                  padding: '12px',
-                  background: '#f9fafb',
-                  borderRadius: '8px',
-                  fontSize: '16px'
-                }}>
-                  {profile.lastName}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <label style={{
-              display: 'block',
-              fontSize: '14px',
-              fontWeight: '500',
-              color: '#374151',
-              marginBottom: '6px'
-            }}>
-              Email Address
-            </label>
-            {isEditing ? (
-              <input
-                type="email"
-                value={editedProfile.email}
-                onChange={(e) => setEditedProfile({...editedProfile, email: e.target.value})}
-                style={{
-                  width: '100%',
-                  padding: '12px',
-                  border: '1px solid #d1d5db',
-                  borderRadius: '8px',
-                  fontSize: '16px'
-                }}
-              />
-            ) : (
-              <div style={{
-                padding: '12px',
-                background: '#f9fafb',
-                borderRadius: '8px',
-                fontSize: '16px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px'
-              }}>
-                <Mail size={16} color="#64748b" />
-                {profile.email}
-              </div>
-            )}
-          </div>
-
-          <div>
-            <label style={{
-              display: 'block',
-              fontSize: '14px',
-              fontWeight: '500',
-              color: '#374151',
-              marginBottom: '6px'
-            }}>
-              Phone Number
-            </label>
-            {isEditing ? (
-              <input
-                type="tel"
-                value={editedProfile.phone}
-                onChange={(e) => setEditedProfile({...editedProfile, phone: e.target.value})}
-                style={{
-                  width: '100%',
-                  padding: '12px',
-                  border: '1px solid #d1d5db',
-                  borderRadius: '8px',
-                  fontSize: '16px'
-                }}
-              />
-            ) : (
-              <div style={{
-                padding: '12px',
-                background: '#f9fafb',
-                borderRadius: '8px',
-                fontSize: '16px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px'
-              }}>
-                <Phone size={16} color="#64748b" />
-                {profile.phone}
-              </div>
-            )}
-          </div>
-
-          <div>
-            <label style={{
-              display: 'block',
-              fontSize: '14px',
-              fontWeight: '500',
-              color: '#374151',
-              marginBottom: '6px'
-            }}>
-              Address
-            </label>
-            {isEditing ? (
-              <input
-                type="text"
-                value={editedProfile.address}
-                onChange={(e) => setEditedProfile({...editedProfile, address: e.target.value})}
-                style={{
-                  width: '100%',
-                  padding: '12px',
-                  border: '1px solid #d1d5db',
-                  borderRadius: '8px',
-                  fontSize: '16px'
-                }}
-              />
-            ) : (
-              <div style={{
-                padding: '12px',
-                background: '#f9fafb',
-                borderRadius: '8px',
-                fontSize: '16px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px'
-              }}>
-                <MapPin size={16} color="#64748b" />
-                {profile.address}
-              </div>
-            )}
-          </div>
-
-          <div>
-            <label style={{
-              display: 'block',
-              fontSize: '14px',
-              fontWeight: '500',
-              color: '#374151',
-              marginBottom: '6px'
-            }}>
-              Date of Birth
-            </label>
-            {isEditing ? (
-              <input
-                type="date"
-                value={editedProfile.dateOfBirth}
-                onChange={(e) => setEditedProfile({...editedProfile, dateOfBirth: e.target.value})}
-                style={{
-                  width: '100%',
-                  padding: '12px',
-                  border: '1px solid #d1d5db',
-                  borderRadius: '8px',
-                  fontSize: '16px'
-                }}
-              />
-            ) : (
-              <div style={{
-                padding: '12px',
-                background: '#f9fafb',
-                borderRadius: '8px',
-                fontSize: '16px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px'
-              }}>
-                <Calendar size={16} color="#64748b" />
-                {new Date(profile.dateOfBirth).toLocaleDateString()}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-
-  const renderEmergencyTab = () => (
-    <div style={{ padding: '20px' }}>
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: '24px'
-      }}>
-        <h2 style={{ fontSize: '24px', fontWeight: '700', color: '#1e293b' }}>
-          Emergency Contacts
-        </h2>
         <button
-          onClick={() => setShowAddContact(true)}
+          onClick={() => isEditing ? handleSave() : setIsEditing(true)}
           style={{
-            background: '#3b82f6',
-            color: 'white',
-            border: 'none',
-            borderRadius: '8px',
-            padding: '8px 12px',
-            cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
-            gap: '6px',
+            gap: '8px',
+            backgroundColor: isEditing ? '#10b981' : '#3b82f6',
+            color: 'white',
+            border: 'none',
+            padding: '12px 24px',
+            borderRadius: '8px',
             fontSize: '14px',
-            fontWeight: '600'
+            fontWeight: '600',
+            cursor: 'pointer'
           }}
         >
-          <User size={16} />
-          Add Contact
+          {isEditing ? <Save size={16} /> : <Edit size={16} />}
+          {isEditing ? 'Save Changes' : 'Edit Profile'}
         </button>
       </div>
 
-      {showAddContact && (
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '32px' }}>
+        {/* Profile Card */}
         <div style={{
-          background: 'white',
-          borderRadius: '12px',
-          padding: '20px',
-          boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)',
-          marginBottom: '20px'
+          backgroundColor: 'white',
+          borderRadius: '16px',
+          border: '1px solid #e2e8f0',
+          padding: '32px',
+          textAlign: 'center',
+          height: 'fit-content'
         }}>
-          <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#1e293b', marginBottom: '16px' }}>
-            Add Emergency Contact
+          <div style={{ position: 'relative', display: 'inline-block', marginBottom: '24px' }}>
+            <div style={{
+              width: '120px',
+              height: '120px',
+              backgroundColor: '#3b82f6',
+              borderRadius: '50%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '48px',
+              fontWeight: '700',
+              color: 'white',
+              margin: '0 auto'
+            }}>
+              {profile.name.split(' ').map(n => n[0]).join('')}
+            </div>
+            <button style={{
+              position: 'absolute',
+              bottom: '8px',
+              right: '8px',
+              width: '32px',
+              height: '32px',
+              backgroundColor: 'white',
+              border: '2px solid #e2e8f0',
+              borderRadius: '50%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
+            }}>
+              <Camera size={14} color="#64748b" />
+            </button>
+          </div>
+
+          <h3 style={{ fontSize: '24px', fontWeight: '700', color: '#1e293b', marginBottom: '8px' }}>
+            {profile.name}
           </h3>
-          
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <input
-              type="text"
-              placeholder="Full Name"
-              value={newEmergencyContact.name}
-              onChange={(e) => setNewEmergencyContact({...newEmergencyContact, name: e.target.value})}
-              style={{
-                width: '100%',
-                padding: '12px',
-                border: '1px solid #d1d5db',
-                borderRadius: '8px',
-                fontSize: '16px'
-              }}
-            />
-            
-            <input
-              type="tel"
-              placeholder="Phone Number"
-              value={newEmergencyContact.phone}
-              onChange={(e) => setNewEmergencyContact({...newEmergencyContact, phone: e.target.value})}
-              style={{
-                width: '100%',
-                padding: '12px',
-                border: '1px solid #d1d5db',
-                borderRadius: '8px',
-                fontSize: '16px'
-              }}
-            />
-            
-            <select
-              value={newEmergencyContact.relationship}
-              onChange={(e) => setNewEmergencyContact({...newEmergencyContact, relationship: e.target.value})}
-              style={{
-                width: '100%',
-                padding: '12px',
-                border: '1px solid #d1d5db',
-                borderRadius: '8px',
-                fontSize: '16px'
-              }}
-            >
-              <option value="">Select Relationship</option>
-              <option value="Spouse">Spouse</option>
-              <option value="Parent">Parent</option>
-              <option value="Sibling">Sibling</option>
-              <option value="Child">Child</option>
-              <option value="Friend">Friend</option>
-              <option value="Other">Other</option>
-            </select>
-            
-            <div style={{ display: 'flex', gap: '12px' }}>
-              <button
-                onClick={addEmergencyContact}
-                style={{
-                  flex: 1,
-                  background: '#10b981',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '8px',
-                  padding: '12px',
-                  fontSize: '16px',
-                  fontWeight: '600',
-                  cursor: 'pointer'
-                }}
-              >
-                Add Contact
-              </button>
-              <button
-                onClick={() => {
-                  setShowAddContact(false);
-                  setNewEmergencyContact({ name: '', phone: '', relationship: '' });
-                }}
-                style={{
-                  flex: 1,
-                  background: '#ef4444',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '8px',
-                  padding: '12px',
-                  fontSize: '16px',
-                  fontWeight: '600',
-                  cursor: 'pointer'
-                }}
-              >
-                Cancel
-              </button>
+          <div style={{ fontSize: '14px', color: '#64748b', marginBottom: '4px' }}>
+            {profile.role}
+          </div>
+          <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '24px' }}>
+            Member since {profile.joinDate}
+          </div>
+
+          <div style={{
+            padding: '16px',
+            backgroundColor: '#f8fafc',
+            borderRadius: '12px',
+            border: '1px solid #e2e8f0'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginBottom: '8px' }}>
+              <Shield size={16} color="#10b981" />
+              <span style={{ fontSize: '14px', fontWeight: '600', color: '#10b981' }}>
+                Account Verified
+              </span>
+            </div>
+            <div style={{ fontSize: '12px', color: '#64748b' }}>
+              Last login: {profile.lastLogin}
             </div>
           </div>
         </div>
-      )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        {emergencyContacts.map((contact) => (
-          <div
-            key={contact.id}
-            style={{
-              background: 'white',
-              borderRadius: '12px',
-              padding: '20px',
-              boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)'
-            }}
-          >
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between'
-            }}>
+        {/* Profile Details */}
+        <div style={{
+          backgroundColor: 'white',
+          borderRadius: '16px',
+          border: '1px solid #e2e8f0',
+          padding: '32px'
+        }}>
+          <div style={{ marginBottom: '32px' }}>
+            <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#1e293b', marginBottom: '20px' }}>
+              Personal Information
+            </h3>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
               <div>
-                <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#1e293b', margin: 0 }}>
-                  {contact.name}
-                </h3>
-                <p style={{ fontSize: '14px', color: '#64748b', margin: '4px 0' }}>
-                  {contact.relationship}
-                </p>
-                <p style={{ fontSize: '16px', color: '#374151', margin: 0 }}>
-                  {contact.phone}
-                </p>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                  <User size={16} style={{ display: 'inline', marginRight: '8px', verticalAlign: 'middle' }} />
+                  Full Name
+                </label>
+                {isEditing ? (
+                  <input
+                    type="text"
+                    value={profile.name}
+                    onChange={(e) => handleInputChange('name', e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '14px'
+                    }}
+                  />
+                ) : (
+                  <div style={{ 
+                    padding: '12px', 
+                    backgroundColor: '#f8fafc', 
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    color: '#1e293b'
+                  }}>
+                    {profile.name}
+                  </div>
+                )}
               </div>
-              
-              <button
-                onClick={() => removeEmergencyContact(contact.id)}
-                style={{
-                  background: '#fef2f2',
-                  color: '#ef4444',
-                  border: '1px solid #ef4444',
-                  borderRadius: '8px',
-                  padding: '8px 12px',
-                  cursor: 'pointer',
-                  fontSize: '14px',
-                  fontWeight: '500'
-                }}
-              >
-                Remove
-              </button>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                  <Mail size={16} style={{ display: 'inline', marginRight: '8px', verticalAlign: 'middle' }} />
+                  Email Address
+                </label>
+                {isEditing ? (
+                  <input
+                    type="email"
+                    value={profile.email}
+                    onChange={(e) => handleInputChange('email', e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '14px'
+                    }}
+                  />
+                ) : (
+                  <div style={{ 
+                    padding: '12px', 
+                    backgroundColor: '#f8fafc', 
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    color: '#1e293b'
+                  }}>
+                    {profile.email}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                  <Phone size={16} style={{ display: 'inline', marginRight: '8px', verticalAlign: 'middle' }} />
+                  Phone Number
+                </label>
+                {isEditing ? (
+                  <input
+                    type="tel"
+                    value={profile.phone}
+                    onChange={(e) => handleInputChange('phone', e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '14px'
+                    }}
+                  />
+                ) : (
+                  <div style={{ 
+                    padding: '12px', 
+                    backgroundColor: '#f8fafc', 
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    color: '#1e293b'
+                  }}>
+                    {profile.phone}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                  <MapPin size={16} style={{ display: 'inline', marginRight: '8px', verticalAlign: 'middle' }} />
+                  Location
+                </label>
+                {isEditing ? (
+                  <input
+                    type="text"
+                    value={profile.location}
+                    onChange={(e) => handleInputChange('location', e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '14px'
+                    }}
+                  />
+                ) : (
+                  <div style={{ 
+                    padding: '12px', 
+                    backgroundColor: '#f8fafc', 
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    color: '#1e293b'
+                  }}>
+                    {profile.location}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        ))}
-      </div>
-    </div>
-  );
 
-  const renderNotificationsTab = () => (
-    <div style={{ padding: '20px' }}>
-      <h2 style={{ fontSize: '24px', fontWeight: '700', color: '#1e293b', marginBottom: '24px' }}>
-        Notification Settings
-      </h2>
+          {/* Account Settings */}
+          <div style={{ paddingTop: '24px', borderTop: '1px solid #e2e8f0' }}>
+            <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#1e293b', marginBottom: '20px' }}>
+              Account Settings
+            </h3>
 
-      <div style={{
-        background: 'white',
-        borderRadius: '12px',
-        padding: '24px',
-        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)'
-      }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          {[
-            {
-              key: 'pushNotifications',
-              title: 'Push Notifications',
-              description: 'Receive notifications on your device',
-              icon: Bell
-            },
-            {
-              key: 'emailNotifications',
-              title: 'Email Notifications',
-              description: 'Receive notifications via email',
-              icon: Mail
-            },
-            {
-              key: 'smsNotifications',
-              title: 'SMS Notifications',
-              description: 'Receive notifications via text message',
-              icon: Phone
-            },
-            {
-              key: 'tripUpdates',
-              title: 'Trip Updates',
-              description: 'Get updates about your rides',
-              icon: MapPin
-            },
-            {
-              key: 'promotions',
-              title: 'Promotions & Offers',
-              description: 'Receive special offers and discounts',
-              icon: Star
-            },
-            {
-              key: 'newFeatures',
-              title: 'New Features',
-              description: 'Learn about new app features',
-              icon: Settings
-            }
-          ].map(({ key, title, description, icon: Icon }) => (
-            <div
-              key={key}
-              style={{
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div style={{
                 display: 'flex',
-                alignItems: 'center',
                 justifyContent: 'space-between',
-                paddingBottom: '24px',
-                borderBottom: '1px solid #e2e8f0'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                <Icon size={24} color="#64748b" />
-                <div>
-                  <h3 style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b', margin: 0 }}>
-                    {title}
-                  </h3>
-                  <p style={{ fontSize: '14px', color: '#64748b', margin: '4px 0 0 0' }}>
-                    {description}
-                  </p>
+                alignItems: 'center',
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
+                border: '1px solid #e2e8f0'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <Bell size={20} color="#64748b" />
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: '600', color: '#1e293b' }}>
+                      Email Notifications
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>
+                      Receive updates about platform activity
+                    </div>
+                  </div>
+                </div>
+                <button style={{
+                  padding: '6px 12px',
+                  backgroundColor: '#3b82f6',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '6px',
+                  fontSize: '12px',
+                  fontWeight: '600',
+                  cursor: 'pointer'
+                }}>
+                  Enabled
+                </button>
+              </div>
+
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
+                border: '1px solid #e2e8f0'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <Settings size={20} color="#64748b" />
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: '600', color: '#1e293b' }}>
+                      Two-Factor Authentication
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>
+                      Add an extra layer of security
+                    </div>
+                  </div>
+                </div>
+                <button style={{
+                  padding: '6px 12px',
+                  backgroundColor: '#10b981',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '6px',
+                  fontSize: '12px',
+                  fontWeight: '600',
+                  cursor: 'pointer'
+                }}>
+                  Active
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Activity Summary */}
+          <div style={{ paddingTop: '24px', borderTop: '1px solid #e2e8f0', marginTop: '24px' }}>
+            <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#1e293b', marginBottom: '20px' }}>
+              Activity Summary
+            </h3>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
+              <div style={{ textAlign: 'center', padding: '16px' }}>
+                <div style={{ fontSize: '24px', fontWeight: '700', color: '#3b82f6', marginBottom: '4px' }}>
+                  47
+                </div>
+                <div style={{ fontSize: '12px', color: '#64748b' }}>
+                  Days Active
                 </div>
               </div>
-              
-              <button
-                onClick={() => updateNotificationSetting(key as keyof NotificationSettings, !notifications[key as keyof NotificationSettings])}
-                style={{
-                  width: '52px',
-                  height: '32px',
-                  borderRadius: '16px',
-                  border: 'none',
-                  cursor: 'pointer',
-                  background: notifications[key as keyof NotificationSettings] ? '#3b82f6' : '#d1d5db',
-                  position: 'relative',
-                  transition: 'background-color 0.2s ease'
-                }}
-              >
-                <div style={{
-                  width: '28px',
-                  height: '28px',
-                  borderRadius: '50%',
-                  background: 'white',
-                  position: 'absolute',
-                  top: '2px',
-                  left: notifications[key as keyof NotificationSettings] ? '22px' : '2px',
-                  transition: 'left 0.2s ease',
-                  boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)'
-                }} />
-              </button>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-
-  const renderPrivacyTab = () => (
-    <div style={{ padding: '20px' }}>
-      <h2 style={{ fontSize: '24px', fontWeight: '700', color: '#1e293b', marginBottom: '24px' }}>
-        Privacy & Security
-      </h2>
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-        {[
-          {
-            title: 'Change Password',
-            description: 'Update your account password',
-            icon: Shield,
-            action: 'Change'
-          },
-          {
-            title: 'Two-Factor Authentication',
-            description: 'Add an extra layer of security',
-            icon: Shield,
-            action: 'Enable'
-          },
-          {
-            title: 'Data Export',
-            description: 'Download your personal data',
-            icon: Settings,
-            action: 'Export'
-          },
-          {
-            title: 'Delete Account',
-            description: 'Permanently delete your account',
-            icon: X,
-            action: 'Delete',
-            danger: true
-          }
-        ].map(({ title, description, icon: Icon, action, danger }) => (
-          <div
-            key={title}
-            style={{
-              background: 'white',
-              borderRadius: '12px',
-              padding: '20px',
-              boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-              <Icon size={24} color={danger ? '#ef4444' : '#64748b'} />
-              <div>
-                <h3 style={{
-                  fontSize: '16px',
-                  fontWeight: '600',
-                  color: danger ? '#ef4444' : '#1e293b',
-                  margin: 0
-                }}>
-                  {title}
-                </h3>
-                <p style={{ fontSize: '14px', color: '#64748b', margin: '4px 0 0 0' }}>
-                  {description}
-                </p>
+              <div style={{ textAlign: 'center', padding: '16px' }}>
+                <div style={{ fontSize: '24px', fontWeight: '700', color: '#10b981', marginBottom: '4px' }}>
+                  1,234
+                </div>
+                <div style={{ fontSize: '12px', color: '#64748b' }}>
+                  Actions Performed
+                </div>
+              </div>
+              <div style={{ textAlign: 'center', padding: '16px' }}>
+                <div style={{ fontSize: '24px', fontWeight: '700', color: '#f59e0b', marginBottom: '4px' }}>
+                  98.5%
+                </div>
+                <div style={{ fontSize: '12px', color: '#64748b' }}>
+                  Uptime
+                </div>
               </div>
             </div>
-            
-            <button
-              onClick={() => alert(`${action} functionality would be implemented here`)}
-              style={{
-                background: danger ? '#fef2f2' : '#f1f5f9',
-                color: danger ? '#ef4444' : '#3b82f6',
-                border: `1px solid ${danger ? '#ef4444' : '#3b82f6'}`,
-                borderRadius: '8px',
-                padding: '8px 16px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500'
-              }}
-            >
-              {action}
-            </button>
           </div>
-        ))}
-      </div>
-    </div>
-  );
-
-  return (
-    <div style={{ maxWidth: '800px', margin: '0 auto', background: '#f8fafc', minHeight: '100vh' }}>
-      {/* Tab Navigation */}
-      <div style={{
-        background: 'white',
-        borderBottom: '1px solid #e2e8f0',
-        padding: '0 20px'
-      }}>
-        <div style={{ display: 'flex', gap: '32px' }}>
-          {[
-            { key: 'profile', label: 'Profile', icon: User },
-            { key: 'emergency', label: 'Emergency', icon: Phone },
-            { key: 'notifications', label: 'Notifications', icon: Bell },
-            { key: 'privacy', label: 'Privacy', icon: Shield }
-          ].map(({ key, label, icon: Icon }) => (
-            <button
-              key={key}
-              onClick={() => setActiveTab(key as any)}
-              style={{
-                background: 'none',
-                border: 'none',
-                padding: '16px 0',
-                cursor: 'pointer',
-                borderBottom: activeTab === key ? '2px solid #3b82f6' : '2px solid transparent',
-                color: activeTab === key ? '#3b82f6' : '#64748b',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                fontSize: '16px',
-                fontWeight: '500',
-                transition: 'all 0.2s ease'
-              }}
-            >
-              <Icon size={20} />
-              {label}
-            </button>
-          ))}
         </div>
       </div>
-
-      {/* Tab Content */}
-      {activeTab === 'profile' && renderProfileTab()}
-      {activeTab === 'emergency' && renderEmergencyTab()}
-      {activeTab === 'notifications' && renderNotificationsTab()}
-      {activeTab === 'privacy' && renderPrivacyTab()}
     </div>
   );
 };
-
-
 
 export default Profile;

@@ -1,6 +1,17 @@
 
 import React, { useState } from 'react';
-import { MapPin, Navigation, Clock, User, Phone } from 'lucide-react';
+import { 
+  MapPin, 
+  Clock, 
+  Car,
+  User,
+  Phone,
+  MessageCircle,
+  Navigation,
+  AlertCircle,
+  CheckCircle,
+  Play
+} from 'lucide-react';
 
 const Dispatch: React.FC = () => {
   const [selectedRide, setSelectedRide] = useState<number | null>(null);
@@ -57,152 +68,381 @@ const Dispatch: React.FC = () => {
     }
   };
 
-  const getStatusText = (status: string) => {
+  const getStatusIcon = (status: string) => {
     switch (status) {
-      case 'pending': return 'Finding Driver';
-      case 'pickup': return 'Driver En Route';
-      case 'in_progress': return 'In Progress';
-      default: return 'Unknown';
+      case 'pending': return <Clock size={16} />;
+      case 'pickup': return <Car size={16} />;
+      case 'in_progress': return <Play size={16} />;
+      default: return <AlertCircle size={16} />;
     }
   };
 
   return (
     <div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', height: 'calc(100vh - 200px)' }}>
-        {/* Live Map Placeholder */}
-        <div className="chart-card">
-          <h3 className="chart-title">Live Map View</h3>
-          <div style={{ 
-            height: '500px', 
-            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
+        <div>
+          <h2 style={{ fontSize: '28px', fontWeight: '700', color: '#1e293b', margin: '0 0 8px 0' }}>
+            Live Dispatch Center
+          </h2>
+          <p style={{ fontSize: '16px', color: '#64748b', margin: 0 }}>
+            Monitor and manage active rides in real-time
+          </p>
+        </div>
+        <div style={{ display: 'flex', gap: '12px' }}>
+          <button style={{
+            backgroundColor: '#10b981',
+            color: 'white',
+            border: 'none',
+            padding: '12px 16px',
             borderRadius: '8px',
+            fontSize: '14px',
+            fontWeight: '600',
+            cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
-            color: 'white',
-            fontSize: '18px',
-            position: 'relative',
-            overflow: 'hidden'
+            gap: '8px'
           }}>
-            <div style={{ textAlign: 'center' }}>
-              <MapPin size={48} style={{ marginBottom: '16px' }} />
-              <div>Interactive Map Integration</div>
-              <div style={{ fontSize: '14px', marginTop: '8px', opacity: 0.8 }}>
-                Real-time driver & ride tracking
-              </div>
-            </div>
-            
-            {/* Mock map pins */}
-            <div style={{ position: 'absolute', top: '20%', left: '30%', background: '#10b981', padding: '4px', borderRadius: '50%' }}>
-              <Navigation size={12} color="white" />
-            </div>
-            <div style={{ position: 'absolute', top: '60%', left: '70%', background: '#3b82f6', padding: '4px', borderRadius: '50%' }}>
-              <Navigation size={12} color="white" />
-            </div>
-            <div style={{ position: 'absolute', top: '40%', left: '50%', background: '#f59e0b', padding: '4px', borderRadius: '50%' }}>
-              <User size={12} color="white" />
-            </div>
-          </div>
+            <CheckCircle size={16} />
+            Auto-Dispatch: ON
+          </button>
         </div>
+      </div>
 
-        {/* Active Rides List */}
-        <div className="chart-card">
-          <h3 className="chart-title">Active Rides ({activeRides.length})</h3>
-          <div style={{ maxHeight: '500px', overflowY: 'auto' }}>
+      {/* Live Stats */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '32px' }}>
+        <div style={{
+          backgroundColor: 'white',
+          padding: '20px',
+          borderRadius: '12px',
+          border: '1px solid #e2e8f0',
+          textAlign: 'center'
+        }}>
+          <div style={{ color: '#f59e0b', fontSize: '24px', fontWeight: '700' }}>23</div>
+          <div style={{ color: '#64748b', fontSize: '14px' }}>Pending Requests</div>
+        </div>
+        <div style={{
+          backgroundColor: 'white',
+          padding: '20px',
+          borderRadius: '12px',
+          border: '1px solid #e2e8f0',
+          textAlign: 'center'
+        }}>
+          <div style={{ color: '#3b82f6', fontSize: '24px', fontWeight: '700' }}>67</div>
+          <div style={{ color: '#64748b', fontSize: '14px' }}>En Route to Pickup</div>
+        </div>
+        <div style={{
+          backgroundColor: 'white',
+          padding: '20px',
+          borderRadius: '12px',
+          border: '1px solid #e2e8f0',
+          textAlign: 'center'
+        }}>
+          <div style={{ color: '#10b981', fontSize: '24px', fontWeight: '700' }}>142</div>
+          <div style={{ color: '#64748b', fontSize: '14px' }}>Active Rides</div>
+        </div>
+        <div style={{
+          backgroundColor: 'white',
+          padding: '20px',
+          borderRadius: '12px',
+          border: '1px solid #e2e8f0',
+          textAlign: 'center'
+        }}>
+          <div style={{ color: '#8b5cf6', fontSize: '24px', fontWeight: '700' }}>89</div>
+          <div style={{ color: '#64748b', fontSize: '14px' }}>Available Drivers</div>
+        </div>
+      </div>
+
+      {/* Active Rides Grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+        {/* Rides List */}
+        <div style={{
+          backgroundColor: 'white',
+          borderRadius: '12px',
+          border: '1px solid #e2e8f0',
+          overflow: 'hidden'
+        }}>
+          <div style={{
+            padding: '20px',
+            borderBottom: '1px solid #e2e8f0',
+            backgroundColor: '#f8fafc'
+          }}>
+            <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#1e293b', margin: 0 }}>
+              Active Rides
+            </h3>
+          </div>
+          <div style={{ maxHeight: '600px', overflowY: 'auto' }}>
             {activeRides.map((ride) => (
-              <div 
-                key={ride.id} 
-                style={{
-                  padding: '16px',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '8px',
-                  marginBottom: '12px',
-                  cursor: 'pointer',
-                  backgroundColor: selectedRide === ride.id ? '#f0f9ff' : 'white',
-                  borderColor: selectedRide === ride.id ? '#3b82f6' : '#e2e8f0'
-                }}
+              <div
+                key={ride.id}
                 onClick={() => setSelectedRide(ride.id)}
+                style={{
+                  padding: '20px',
+                  borderBottom: '1px solid #f1f5f9',
+                  cursor: 'pointer',
+                  backgroundColor: selectedRide === ride.id ? '#eff6ff' : 'white',
+                  transition: 'all 0.2s ease'
+                }}
+                onMouseEnter={(e) => {
+                  if (selectedRide !== ride.id) {
+                    e.currentTarget.style.backgroundColor = '#f8fafc';
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  if (selectedRide !== ride.id) {
+                    e.currentTarget.style.backgroundColor = 'white';
+                  }
+                }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                  <div style={{ fontWeight: 600, fontSize: '16px' }}>
-                    Ride #{ride.id.toString().padStart(4, '0')}
-                  </div>
-                  <div style={{ 
-                    padding: '4px 12px',
-                    borderRadius: '20px',
-                    fontSize: '12px',
-                    fontWeight: 500,
-                    color: 'white',
-                    backgroundColor: getStatusColor(ride.status)
-                  }}>
-                    {getStatusText(ride.status)}
-                  </div>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
-                  <div>
-                    <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>RIDER</div>
-                    <div style={{ fontWeight: 500 }}>{ride.riderName}</div>
-                    <div style={{ fontSize: '12px', color: '#6b7280' }}>ID: {ride.riderId}</div>
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>DRIVER</div>
-                    <div style={{ fontWeight: 500 }}>{ride.driverName || 'Assigning...'}</div>
-                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
-                      {ride.driverId ? `ID: ${ride.driverId}` : 'Searching...'}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontWeight: '700', color: '#3b82f6' }}>#{ride.id.toString().padStart(4, '0')}</span>
+                    <div style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      padding: '2px 6px',
+                      borderRadius: '4px',
+                      fontSize: '11px',
+                      fontWeight: '600',
+                      backgroundColor: `${getStatusColor(ride.status)}20`,
+                      color: getStatusColor(ride.status)
+                    }}>
+                      {getStatusIcon(ride.status)}
+                      {ride.status.replace('_', ' ').charAt(0).toUpperCase() + ride.status.replace('_', ' ').slice(1)}
                     </div>
                   </div>
-                </div>
-
-                <div style={{ marginBottom: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                    <MapPin size={14} color="#10b981" />
-                    <span style={{ fontSize: '14px' }}>{ride.pickup}</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <MapPin size={14} color="#ef4444" />
-                    <span style={{ fontSize: '14px' }}>{ride.dropoff}</span>
+                  <div style={{ fontSize: '14px', fontWeight: '600', color: '#10b981' }}>
+                    {ride.fare}
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#6b7280' }}>
+                <div style={{ marginBottom: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                    <User size={14} color="#64748b" />
+                    <span style={{ fontSize: '14px', fontWeight: '500', color: '#1e293b' }}>
+                      {ride.riderName}
+                    </span>
+                  </div>
+                  {ride.driverName && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Car size={14} color="#64748b" />
+                      <span style={{ fontSize: '14px', color: '#64748b' }}>
+                        {ride.driverName}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ fontSize: '12px', color: '#64748b', lineHeight: '1.4' }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', marginBottom: '4px' }}>
+                    <MapPin size={12} color="#10b981" style={{ marginTop: '2px', flexShrink: 0 }} />
+                    <span>{ride.pickup}</span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px' }}>
+                    <Navigation size={12} color="#ef4444" style={{ marginTop: '2px', flexShrink: 0 }} />
+                    <span>{ride.dropoff}</span>
+                  </div>
+                </div>
+
+                <div style={{ 
+                  display: 'flex', 
+                  justifyContent: 'space-between', 
+                  alignItems: 'center',
+                  marginTop: '12px',
+                  paddingTop: '12px',
+                  borderTop: '1px solid #f1f5f9'
+                }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Clock size={12} />
-                    {ride.estimatedTime}
+                    <Clock size={12} color="#64748b" />
+                    <span style={{ fontSize: '12px', color: '#64748b' }}>{ride.estimatedTime}</span>
                   </div>
-                  <div>{ride.distance}</div>
-                  <div style={{ fontWeight: 600, color: '#1e293b' }}>{ride.fare}</div>
+                  <div style={{ fontSize: '12px', color: '#64748b' }}>
+                    {ride.distance}
+                  </div>
                 </div>
-
-                {selectedRide === ride.id && (
-                  <div style={{ 
-                    marginTop: '16px',
-                    paddingTop: '16px',
-                    borderTop: '1px solid #e2e8f0',
-                    display: 'flex',
-                    gap: '8px'
-                  }}>
-                    <button className="btn btn-primary" style={{ flex: 1, fontSize: '12px', padding: '8px' }}>
-                      <Phone size={14} />
-                      Call Rider
-                    </button>
-                    {ride.driverId && (
-                      <button className="btn btn-secondary" style={{ flex: 1, fontSize: '12px', padding: '8px' }}>
-                        <Phone size={14} />
-                        Call Driver
-                      </button>
-                    )}
-                  </div>
-                )}
               </div>
             ))}
           </div>
+        </div>
+
+        {/* Ride Details */}
+        <div style={{
+          backgroundColor: 'white',
+          borderRadius: '12px',
+          border: '1px solid #e2e8f0'
+        }}>
+          {selectedRide ? (
+            <div>
+              <div style={{
+                padding: '20px',
+                borderBottom: '1px solid #e2e8f0',
+                backgroundColor: '#f8fafc'
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#1e293b', margin: 0 }}>
+                    Ride Details #{selectedRide.toString().padStart(4, '0')}
+                  </h3>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <button style={{
+                      padding: '8px 12px',
+                      backgroundColor: '#3b82f6',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                      fontWeight: '600',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px'
+                    }}>
+                      <Phone size={12} />
+                      Call
+                    </button>
+                    <button style={{
+                      padding: '8px 12px',
+                      backgroundColor: '#10b981',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                      fontWeight: '600',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px'
+                    }}>
+                      <MessageCircle size={12} />
+                      Message
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div style={{ padding: '20px' }}>
+                {(() => {
+                  const ride = activeRides.find(r => r.id === selectedRide);
+                  if (!ride) return null;
+                  
+                  return (
+                    <div>
+                      <div style={{ marginBottom: '24px' }}>
+                        <div style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          padding: '8px 12px',
+                          borderRadius: '8px',
+                          fontSize: '14px',
+                          fontWeight: '600',
+                          backgroundColor: `${getStatusColor(ride.status)}20`,
+                          color: getStatusColor(ride.status),
+                          marginBottom: '16px'
+                        }}>
+                          {getStatusIcon(ride.status)}
+                          {ride.status.replace('_', ' ').charAt(0).toUpperCase() + ride.status.replace('_', ' ').slice(1)}
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '20px' }}>
+                          <div>
+                            <div style={{ fontSize: '12px', color: '#64748b', fontWeight: '600', marginBottom: '4px' }}>
+                              RIDER
+                            </div>
+                            <div style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b' }}>
+                              {ride.riderName}
+                            </div>
+                            <div style={{ fontSize: '14px', color: '#64748b' }}>
+                              ID: {ride.riderId}
+                            </div>
+                          </div>
+                          <div>
+                            <div style={{ fontSize: '12px', color: '#64748b', fontWeight: '600', marginBottom: '4px' }}>
+                              DRIVER
+                            </div>
+                            <div style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b' }}>
+                              {ride.driverName || 'Searching...'}
+                            </div>
+                            <div style={{ fontSize: '14px', color: '#64748b' }}>
+                              {ride.driverId ? `ID: ${ride.driverId}` : 'No driver assigned'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div style={{ marginBottom: '20px' }}>
+                          <div style={{ fontSize: '12px', color: '#64748b', fontWeight: '600', marginBottom: '8px' }}>
+                            ROUTE
+                          </div>
+                          <div style={{ marginBottom: '12px' }}>
+                            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', marginBottom: '8px' }}>
+                              <MapPin size={16} color="#10b981" style={{ marginTop: '2px', flexShrink: 0 }} />
+                              <div>
+                                <div style={{ fontSize: '14px', fontWeight: '500', color: '#1e293b', marginBottom: '2px' }}>
+                                  Pickup Location
+                                </div>
+                                <div style={{ fontSize: '13px', color: '#64748b' }}>
+                                  {ride.pickup}
+                                </div>
+                              </div>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+                              <Navigation size={16} color="#ef4444" style={{ marginTop: '2px', flexShrink: 0 }} />
+                              <div>
+                                <div style={{ fontSize: '14px', fontWeight: '500', color: '#1e293b', marginBottom: '2px' }}>
+                                  Dropoff Location
+                                </div>
+                                <div style={{ fontSize: '13px', color: '#64748b' }}>
+                                  {ride.dropoff}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px', paddingTop: '16px', borderTop: '1px solid #f1f5f9' }}>
+                          <div style={{ textAlign: 'center' }}>
+                            <div style={{ fontSize: '18px', fontWeight: '700', color: '#10b981' }}>
+                              {ride.fare}
+                            </div>
+                            <div style={{ fontSize: '12px', color: '#64748b' }}>Fare</div>
+                          </div>
+                          <div style={{ textAlign: 'center' }}>
+                            <div style={{ fontSize: '18px', fontWeight: '700', color: '#3b82f6' }}>
+                              {ride.distance}
+                            </div>
+                            <div style={{ fontSize: '12px', color: '#64748b' }}>Distance</div>
+                          </div>
+                          <div style={{ textAlign: 'center' }}>
+                            <div style={{ fontSize: '18px', fontWeight: '700', color: '#f59e0b' }}>
+                              {ride.estimatedTime}
+                            </div>
+                            <div style={{ fontSize: '12px', color: '#64748b' }}>ETA</div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+          ) : (
+            <div style={{
+              padding: '60px 20px',
+              textAlign: 'center',
+              color: '#64748b'
+            }}>
+              <Car size={48} color="#e2e8f0" style={{ marginBottom: '16px' }} />
+              <div style={{ fontSize: '16px', fontWeight: '500', marginBottom: '4px' }}>
+                Select a ride to view details
+              </div>
+              <div style={{ fontSize: '14px' }}>
+                Click on any active ride to see detailed information
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
   );
 };
-
-
 
 export default Dispatch;

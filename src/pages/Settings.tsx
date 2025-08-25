@@ -4,351 +4,576 @@ import {
   Settings as SettingsIcon, 
   Bell, 
   Shield, 
-  User, 
-  MapPin, 
-  CreditCard, 
-  Smartphone, 
-  Globe, 
-  Moon, 
-  Sun, 
-  Volume2, 
-  VolumeX,
+  MapPin,
+  DollarSign,
+  Users,
+  Car,
+  Smartphone,
+  Globe,
+  Mail,
   Save,
-  Download,
-  Trash2,
-  RefreshCw
+  Eye,
+  EyeOff
 } from 'lucide-react';
 
 const Settings: React.FC = () => {
-  const [notifications, setNotifications] = useState({
-    pushNotifications: true,
-    emailNotifications: true,
-    smsNotifications: false,
-    rideUpdates: true,
-    promotions: false,
-    driverMessages: true
-  });
-
-  const [preferences, setPreferences] = useState({
-    theme: 'light',
-    language: 'en',
+  const [activeTab, setActiveTab] = useState('general');
+  const [showPassword, setShowPassword] = useState(false);
+  const [settings, setSettings] = useState({
+    companyName: 'RideFlow',
+    email: 'admin@rideflow.com',
+    phone: '+1 (555) 123-4567',
+    address: '123 Business Ave, Suite 100',
+    city: 'San Francisco',
+    country: 'United States',
+    timezone: 'PST',
     currency: 'USD',
-    distanceUnit: 'miles',
-    soundEnabled: true,
-    autoLocation: true
+    baseFare: '2.50',
+    perMileFare: '1.25',
+    perMinuteFare: '0.35',
+    surgePricing: true,
+    maxSurgeMultiplier: '3.0',
+    driverCommission: '20',
+    emailNotifications: true,
+    pushNotifications: true,
+    smsNotifications: false,
+    maintenanceMode: false,
+    allowCashPayments: true,
+    requireDriverLicense: true,
+    backgroundCheckRequired: true,
+    vehicleInspection: true
   });
 
-  const [privacy, setPrivacy] = useState({
-    shareLocation: true,
-    shareRideHistory: false,
-    allowDataCollection: true,
-    shareWithThirdParty: false
-  });
-
-  const handleSave = () => {
-    // Save settings logic here
-    console.log('Settings saved:', { notifications, preferences, privacy });
+  const handleInputChange = (key: string, value: string | boolean) => {
+    setSettings(prev => ({ ...prev, [key]: value }));
   };
 
-  const handleReset = () => {
-    // Reset to defaults
-    setNotifications({
-      pushNotifications: true,
-      emailNotifications: true,
-      smsNotifications: false,
-      rideUpdates: true,
-      promotions: false,
-      driverMessages: true
-    });
-    setPreferences({
-      theme: 'light',
-      language: 'en',
-      currency: 'USD',
-      distanceUnit: 'miles',
-      soundEnabled: true,
-      autoLocation: true
-    });
-    setPrivacy({
-      shareLocation: true,
-      shareRideHistory: false,
-      allowDataCollection: true,
-      shareWithThirdParty: false
-    });
-  };
+  const tabs = [
+    { id: 'general', name: 'General', icon: SettingsIcon },
+    { id: 'pricing', name: 'Pricing', icon: DollarSign },
+    { id: 'notifications', name: 'Notifications', icon: Bell },
+    { id: 'drivers', name: 'Driver Settings', icon: Car },
+    { id: 'security', name: 'Security', icon: Shield }
+  ];
 
   return (
-    <div style={{ padding: '20px' }}>
-      <h2 style={{ fontSize: '24px', fontWeight: '700', color: '#1e293b', marginBottom: '32px' }}>
-        Settings
-      </h2>
+    <div>
+      {/* Header */}
+      <div style={{ marginBottom: '32px' }}>
+        <h2 style={{ fontSize: '28px', fontWeight: '700', color: '#1e293b', margin: '0 0 8px 0' }}>
+          Settings
+        </h2>
+        <p style={{ fontSize: '16px', color: '#64748b', margin: 0 }}>
+          Configure your platform settings and preferences
+        </p>
+      </div>
 
-      {/* Notifications Section */}
-      <div style={{
-        backgroundColor: 'white',
-        borderRadius: '16px',
-        padding: '24px',
-        marginBottom: '24px',
-        border: '1px solid #e2e8f0'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
-          <div style={{
-            width: '40px',
-            height: '40px',
-            backgroundColor: '#eff6ff',
-            borderRadius: '10px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}>
-            <Bell size={20} color="#3b82f6" />
-          </div>
-          <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#1e293b' }}>
-            Notifications
-          </h3>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          {Object.entries(notifications).map(([key, value]) => (
-            <div key={key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '14px', color: '#64748b', textTransform: 'capitalize' }}>
-                {key.replace(/([A-Z])/g, ' $1').trim()}
-              </span>
-              <label style={{ position: 'relative', display: 'inline-block', width: '44px', height: '24px' }}>
-                <input
-                  type="checkbox"
-                  checked={value}
-                  onChange={(e) => setNotifications({ ...notifications, [key]: e.target.checked })}
-                  style={{ opacity: 0, width: 0, height: 0 }}
-                />
-                <span style={{
-                  position: 'absolute',
+      <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: '32px' }}>
+        {/* Sidebar */}
+        <div style={{
+          backgroundColor: 'white',
+          borderRadius: '12px',
+          border: '1px solid #e2e8f0',
+          padding: '8px',
+          height: 'fit-content'
+        }}>
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '12px 16px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  backgroundColor: activeTab === tab.id ? '#eff6ff' : 'transparent',
+                  color: activeTab === tab.id ? '#3b82f6' : '#64748b',
+                  fontSize: '14px',
+                  fontWeight: activeTab === tab.id ? '600' : '500',
                   cursor: 'pointer',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  backgroundColor: value ? '#3b82f6' : '#cbd5e1',
-                  borderRadius: '24px',
-                  transition: '0.3s'
-                }}>
-                  <span style={{
-                    position: 'absolute',
-                    content: '',
-                    height: '18px',
-                    width: '18px',
-                    left: value ? '23px' : '3px',
-                    bottom: '3px',
-                    backgroundColor: 'white',
-                    borderRadius: '50%',
-                    transition: '0.3s'
-                  }} />
-                </span>
-              </label>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Preferences Section */}
-      <div style={{
-        backgroundColor: 'white',
-        borderRadius: '16px',
-        padding: '24px',
-        marginBottom: '24px',
-        border: '1px solid #e2e8f0'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
-          <div style={{
-            width: '40px',
-            height: '40px',
-            backgroundColor: '#f0fdf4',
-            borderRadius: '10px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}>
-            <SettingsIcon size={20} color="#10b981" />
-          </div>
-          <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#1e293b' }}>
-            Preferences
-          </h3>
+                  textAlign: 'left',
+                  transition: 'all 0.2s ease',
+                  marginBottom: '4px'
+                }}
+                onMouseEnter={(e) => {
+                  if (activeTab !== tab.id) {
+                    e.currentTarget.style.backgroundColor = '#f8fafc';
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  if (activeTab !== tab.id) {
+                    e.currentTarget.style.backgroundColor = 'transparent';
+                  }
+                }}
+              >
+                <Icon size={18} />
+                {tab.name}
+              </button>
+            );
+          })}
         </div>
 
-        <div style={{ display: 'grid', gap: '20px' }}>
-          <div>
-            <label style={{ display: 'block', fontSize: '14px', fontWeight: '500', color: '#374151', marginBottom: '8px' }}>
-              Theme
-            </label>
-            <select
-              value={preferences.theme}
-              onChange={(e) => setPreferences({ ...preferences, theme: e.target.value })}
-              style={{
-                width: '100%',
-                padding: '10px',
-                border: '1px solid #d1d5db',
-                borderRadius: '8px',
-                fontSize: '14px'
-              }}
-            >
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-              <option value="auto">Auto</option>
-            </select>
-          </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: '14px', fontWeight: '500', color: '#374151', marginBottom: '8px' }}>
-              Language
-            </label>
-            <select
-              value={preferences.language}
-              onChange={(e) => setPreferences({ ...preferences, language: e.target.value })}
-              style={{
-                width: '100%',
-                padding: '10px',
-                border: '1px solid #d1d5db',
-                borderRadius: '8px',
-                fontSize: '14px'
-              }}
-            >
-              <option value="en">English</option>
-              <option value="es">Spanish</option>
-              <option value="fr">French</option>
-              <option value="de">German</option>
-            </select>
-          </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: '14px', fontWeight: '500', color: '#374151', marginBottom: '8px' }}>
-              Currency
-            </label>
-            <select
-              value={preferences.currency}
-              onChange={(e) => setPreferences({ ...preferences, currency: e.target.value })}
-              style={{
-                width: '100%',
-                padding: '10px',
-                border: '1px solid #d1d5db',
-                borderRadius: '8px',
-                fontSize: '14px'
-              }}
-            >
-              <option value="USD">USD ($)</option>
-              <option value="EUR">EUR (€)</option>
-              <option value="GBP">GBP (£)</option>
-              <option value="CAD">CAD ($)</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Privacy Section */}
-      <div style={{
-        backgroundColor: 'white',
-        borderRadius: '16px',
-        padding: '24px',
-        marginBottom: '32px',
-        border: '1px solid #e2e8f0'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
-          <div style={{
-            width: '40px',
-            height: '40px',
-            backgroundColor: '#fef3c7',
-            borderRadius: '10px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}>
-            <Shield size={20} color="#f59e0b" />
-          </div>
-          <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#1e293b' }}>
-            Privacy & Security
-          </h3>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          {Object.entries(privacy).map(([key, value]) => (
-            <div key={key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '14px', color: '#64748b', textTransform: 'capitalize' }}>
-                {key.replace(/([A-Z])/g, ' $1').trim()}
-              </span>
-              <label style={{ position: 'relative', display: 'inline-block', width: '44px', height: '24px' }}>
-                <input
-                  type="checkbox"
-                  checked={value}
-                  onChange={(e) => setPrivacy({ ...privacy, [key]: e.target.checked })}
-                  style={{ opacity: 0, width: 0, height: 0 }}
+        {/* Content */}
+        <div style={{
+          backgroundColor: 'white',
+          borderRadius: '12px',
+          border: '1px solid #e2e8f0',
+          padding: '32px'
+        }}>
+          {activeTab === 'general' && (
+            <div>
+              <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#1e293b', marginBottom: '24px' }}>
+                General Settings
+              </h3>
+              
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', marginBottom: '32px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                    Company Name
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.companyName}
+                    onChange={(e) => handleInputChange('companyName', e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '14px'
+                    }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                    Contact Email
+                  </label>
+                  <input
+                    type="email"
+                    value={settings.email}
+                    onChange={(e) => handleInputChange('email', e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '14px'
+                    }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                    Phone Number
+                  </label>
+                  <input
+                    type="tel"
+                    value={settings.phone}
+                    onChange={(e) => handleInputChange('phone', e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '14px'
+                    }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                    City
+                  </label>
+                  <input
+                    type="text"
+                    value={settings.city}
+                    onChange={(e) => handleInputChange('city', e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '14px'
+                    }}
+                  />
+                </div>
+              </div>
+              
+              <div style={{ marginBottom: '32px' }}>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                  Business Address
+                </label>
+                <textarea
+                  value={settings.address}
+                  onChange={(e) => handleInputChange('address', e.target.value)}
+                  rows={3}
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    resize: 'vertical'
+                  }}
                 />
-                <span style={{
-                  position: 'absolute',
-                  cursor: 'pointer',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  backgroundColor: value ? '#3b82f6' : '#cbd5e1',
-                  borderRadius: '24px',
-                  transition: '0.3s'
-                }}>
-                  <span style={{
-                    position: 'absolute',
-                    content: '',
-                    height: '18px',
-                    width: '18px',
-                    left: value ? '23px' : '3px',
-                    bottom: '3px',
-                    backgroundColor: 'white',
-                    borderRadius: '50%',
-                    transition: '0.3s'
-                  }} />
-                </span>
-              </label>
+              </div>
             </div>
-          ))}
-        </div>
-      </div>
+          )}
 
-      {/* Action Buttons */}
-      <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
-        <button
-          onClick={handleReset}
-          style={{
+          {activeTab === 'pricing' && (
+            <div>
+              <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#1e293b', marginBottom: '24px' }}>
+                Pricing Configuration
+              </h3>
+              
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', marginBottom: '32px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                    Base Fare ($)
+                  </label>
+                  <input
+                    type="number"
+                    value={settings.baseFare}
+                    onChange={(e) => handleInputChange('baseFare', e.target.value)}
+                    step="0.25"
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '14px'
+                    }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                    Per Mile Rate ($)
+                  </label>
+                  <input
+                    type="number"
+                    value={settings.perMileFare}
+                    onChange={(e) => handleInputChange('perMileFare', e.target.value)}
+                    step="0.05"
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '14px'
+                    }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                    Per Minute Rate ($)
+                  </label>
+                  <input
+                    type="number"
+                    value={settings.perMinuteFare}
+                    onChange={(e) => handleInputChange('perMinuteFare', e.target.value)}
+                    step="0.05"
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '14px'
+                    }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                    Driver Commission (%)
+                  </label>
+                  <input
+                    type="number"
+                    value={settings.driverCommission}
+                    onChange={(e) => handleInputChange('driverCommission', e.target.value)}
+                    min="0"
+                    max="100"
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '14px'
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ marginBottom: '24px' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={settings.surgePricing}
+                    onChange={(e) => handleInputChange('surgePricing', e.target.checked)}
+                    style={{ width: '16px', height: '16px' }}
+                  />
+                  <span style={{ fontSize: '14px', fontWeight: '600', color: '#374151' }}>
+                    Enable Surge Pricing
+                  </span>
+                </label>
+              </div>
+
+              {settings.surgePricing && (
+                <div style={{ marginBottom: '24px' }}>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                    Maximum Surge Multiplier
+                  </label>
+                  <input
+                    type="number"
+                    value={settings.maxSurgeMultiplier}
+                    onChange={(e) => handleInputChange('maxSurgeMultiplier', e.target.value)}
+                    step="0.1"
+                    min="1"
+                    max="10"
+                    style={{
+                      width: '200px',
+                      padding: '12px',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '14px'
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'notifications' && (
+            <div>
+              <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#1e293b', marginBottom: '24px' }}>
+                Notification Preferences
+              </h3>
+              
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={settings.emailNotifications}
+                    onChange={(e) => handleInputChange('emailNotifications', e.target.checked)}
+                    style={{ width: '16px', height: '16px' }}
+                  />
+                  <Mail size={20} color="#64748b" />
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: '600', color: '#374151' }}>
+                      Email Notifications
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>
+                      Receive updates via email about rides, drivers, and system alerts
+                    </div>
+                  </div>
+                </label>
+
+                <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={settings.pushNotifications}
+                    onChange={(e) => handleInputChange('pushNotifications', e.target.checked)}
+                    style={{ width: '16px', height: '16px' }}
+                  />
+                  <Smartphone size={20} color="#64748b" />
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: '600', color: '#374151' }}>
+                      Push Notifications
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>
+                      Get instant browser notifications for urgent matters
+                    </div>
+                  </div>
+                </label>
+
+                <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={settings.smsNotifications}
+                    onChange={(e) => handleInputChange('smsNotifications', e.target.checked)}
+                    style={{ width: '16px', height: '16px' }}
+                  />
+                  <Bell size={20} color="#64748b" />
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: '600', color: '#374151' }}>
+                      SMS Notifications
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>
+                      Send text messages for critical system alerts
+                    </div>
+                  </div>
+                </label>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'drivers' && (
+            <div>
+              <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#1e293b', marginBottom: '24px' }}>
+                Driver Requirements
+              </h3>
+              
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={settings.requireDriverLicense}
+                    onChange={(e) => handleInputChange('requireDriverLicense', e.target.checked)}
+                    style={{ width: '16px', height: '16px' }}
+                  />
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: '600', color: '#374151' }}>
+                      Valid Driver's License Required
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>
+                      All drivers must provide a valid driver's license
+                    </div>
+                  </div>
+                </label>
+
+                <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={settings.backgroundCheckRequired}
+                    onChange={(e) => handleInputChange('backgroundCheckRequired', e.target.checked)}
+                    style={{ width: '16px', height: '16px' }}
+                  />
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: '600', color: '#374151' }}>
+                      Background Check Required
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>
+                      Conduct background checks for all new drivers
+                    </div>
+                  </div>
+                </label>
+
+                <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={settings.vehicleInspection}
+                    onChange={(e) => handleInputChange('vehicleInspection', e.target.checked)}
+                    style={{ width: '16px', height: '16px' }}
+                  />
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: '600', color: '#374151' }}>
+                      Vehicle Inspection Required
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>
+                      Require annual vehicle safety inspections
+                    </div>
+                  </div>
+                </label>
+
+                <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={settings.allowCashPayments}
+                    onChange={(e) => handleInputChange('allowCashPayments', e.target.checked)}
+                    style={{ width: '16px', height: '16px' }}
+                  />
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: '600', color: '#374151' }}>
+                      Allow Cash Payments
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>
+                      Enable drivers to accept cash payments from riders
+                    </div>
+                  </div>
+                </label>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'security' && (
+            <div>
+              <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#1e293b', marginBottom: '24px' }}>
+                Security Settings
+              </h3>
+              
+              <div style={{ marginBottom: '32px' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', marginBottom: '16px' }}>
+                  <input
+                    type="checkbox"
+                    checked={settings.maintenanceMode}
+                    onChange={(e) => handleInputChange('maintenanceMode', e.target.checked)}
+                    style={{ width: '16px', height: '16px' }}
+                  />
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: '600', color: '#374151' }}>
+                      Maintenance Mode
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>
+                      Temporarily disable the platform for maintenance
+                    </div>
+                  </div>
+                </label>
+              </div>
+
+              <div style={{ marginBottom: '24px' }}>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                  Admin Password
+                </label>
+                <div style={{ position: 'relative', width: '300px' }}>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Enter new password"
+                    style={{
+                      width: '100%',
+                      padding: '12px 40px 12px 12px',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '14px'
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    style={{
+                      position: 'absolute',
+                      right: '12px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      background: 'none',
+                      border: 'none',
+                      cursor: 'pointer',
+                      padding: '4px'
+                    }}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Save Button */}
+          <div style={{ 
+            borderTop: '1px solid #e2e8f0', 
+            paddingTop: '24px', 
+            marginTop: '32px',
             display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '12px 20px',
-            backgroundColor: '#f8fafc',
-            color: '#64748b',
-            border: '1px solid #e2e8f0',
-            borderRadius: '8px',
-            cursor: 'pointer',
-            fontSize: '14px',
-            fontWeight: '500'
-          }}
-        >
-          <RefreshCw size={16} />
-          Reset to Defaults
-        </button>
-        <button
-          onClick={handleSave}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '12px 20px',
-            backgroundColor: '#3b82f6',
-            color: 'white',
-            border: 'none',
-            borderRadius: '8px',
-            cursor: 'pointer',
-            fontSize: '14px',
-            fontWeight: '500'
-          }}
-        >
-          <Save size={16} />
-          Save Changes
-        </button>
+            justifyContent: 'flex-end'
+          }}>
+            <button style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              backgroundColor: '#3b82f6',
+              color: 'white',
+              border: 'none',
+              padding: '12px 24px',
+              borderRadius: '8px',
+              fontSize: '14px',
+              fontWeight: '600',
+              cursor: 'pointer'
+            }}>
+              <Save size={16} />
+              Save Changes
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -1,350 +1,330 @@
 
 import React, { useState } from 'react';
-import { Search, Filter, Download, Eye } from 'lucide-react';
+import { 
+  MapPin, 
+  Clock, 
+  DollarSign,
+  Car,
+  User,
+  Search,
+  Filter,
+  MoreVertical,
+  Navigation,
+  Phone,
+  MessageCircle
+} from 'lucide-react';
 
 const RideManagement: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [selectedRide, setSelectedRide] = useState<any>(null);
-  const [showDetails, setShowDetails] = useState(false);
 
   const rides = [
     {
-      id: '001',
-      rider: 'John Doe',
+      id: 'R12345',
       riderId: 'R001',
-      driver: 'Sarah Wilson',
-      driverId: 'D001',
-      pickup: '123 Main St',
-      dropoff: '456 Oak Ave',
+      riderName: 'Alice Williams',
+      driverId: 'D045',
+      driverName: 'John Smith',
       status: 'completed',
-      fare: 24.50,
-      date: '2024-01-15',
-      time: '14:30',
-      duration: '18 min',
+      pickupLocation: '123 Main St, Downtown',
+      dropoffLocation: '456 Oak Ave, Uptown',
+      requestTime: '2024-01-20 14:30',
+      startTime: '2024-01-20 14:35',
+      endTime: '2024-01-20 15:05',
+      duration: '30 min',
       distance: '4.2 miles',
-      rating: 4.8,
-      tip: 4.50,
-      paymentMethod: 'Credit Card',
-      aiInsights: {
-        routeOptimization: 'Efficient route taken',
-        demandLevel: 'High',
-        surgeMultiplier: 1.2,
-        predictedDuration: '16 min',
-        actualDuration: '18 min'
-      },
-      coordinates: {
-        pickupLat: 40.7128,
-        pickupLng: -74.0060,
-        dropoffLat: 40.7589,
-        dropoffLng: -73.9851
-      }
+      fare: '$18.50',
+      paymentMethod: 'Credit Card'
     },
     {
-      id: '002',
-      rider: 'Jane Smith',
+      id: 'R12346',
       riderId: 'R002',
-      driver: 'Mike Rodriguez',
-      driverId: 'D002',
-      pickup: '789 Pine St',
-      dropoff: '321 Elm St',
-      status: 'completed',
-      fare: 18.75,
-      date: '2024-01-15',
-      time: '13:45',
-      duration: '22 min',
-      distance: '3.8 miles',
-      rating: 4.6,
-      tip: 3.75,
-      paymentMethod: 'PayPal',
-      aiInsights: {
-        routeOptimization: 'Optimal route',
-        demandLevel: 'Medium',
-        surgeMultiplier: 1.0,
-        predictedDuration: '20 min',
-        actualDuration: '22 min'
-      },
-      coordinates: {
-        pickupLat: 40.7505,
-        pickupLng: -73.9934,
-        dropoffLat: 40.7282,
-        dropoffLng: -73.7949
-      }
-    },
-    {
-      id: '003',
-      rider: 'Bob Brown',
-      riderId: 'R003',
-      driver: 'Lisa Chen',
-      driverId: 'D003',
-      pickup: '555 Broadway',
-      dropoff: '888 First Ave',
-      status: 'cancelled',
-      fare: 0,
-      date: '2024-01-15',
-      time: '12:15',
-      duration: '--',
-      distance: '5.2 miles',
-      rating: null,
-      tip: 0,
-      paymentMethod: 'Credit Card',
-      aiInsights: {
-        routeOptimization: 'N/A',
-        demandLevel: 'Low',
-        surgeMultiplier: 1.0,
-        predictedDuration: '25 min',
-        actualDuration: null,
-        cancellationReason: 'Driver unavailable'
-      },
-      coordinates: {
-        pickupLat: 40.7505,
-        pickupLng: -73.9934,
-        dropoffLat: 40.7282,
-        dropoffLng: -73.7949
-      }
-    },
-    {
-      id: '004',
-      rider: 'Emily Davis',
-      riderId: 'R004',
-      driver: null,
-      driverId: null,
-      pickup: '200 Central Park West',
-      dropoff: 'JFK Airport Terminal 4',
-      status: 'pending',
-      fare: 45.00,
-      date: '2024-01-15',
-      time: '15:20',
-      duration: 'Finding driver...',
-      distance: '18.5 miles',
-      rating: null,
-      tip: 0,
-      paymentMethod: 'Apple Pay',
-      aiInsights: {
-        routeOptimization: 'Calculating...',
-        demandLevel: 'High',
-        surgeMultiplier: 1.5,
-        predictedDuration: '45 min',
-        actualDuration: null
-      },
-      coordinates: {
-        pickupLat: 40.7829,
-        pickupLng: -73.9654,
-        dropoffLat: 40.6413,
-        dropoffLng: -73.7781
-      }
-    },
-    {
-      id: '005',
-      rider: 'Alex Johnson',
-      riderId: 'R005',
-      driver: 'Carlos Martinez',
-      driverId: 'D004',
-      pickup: '1 World Trade Center',
-      dropoff: '350 Fifth Avenue',
+      riderName: 'Bob Chen',
+      driverId: 'D029',
+      driverName: 'Sarah Johnson',
       status: 'in_progress',
-      fare: 16.25,
-      date: '2024-01-15',
-      time: '15:35',
-      duration: '8 min elapsed',
-      distance: '2.8 miles',
-      rating: null,
-      tip: 0,
-      paymentMethod: 'Credit Card',
-      aiInsights: {
-        routeOptimization: 'Traffic detected, rerouting',
-        demandLevel: 'Medium',
-        surgeMultiplier: 1.1,
-        predictedDuration: '15 min',
-        actualDuration: null
-      },
-      coordinates: {
-        pickupLat: 40.7127,
-        pickupLng: -74.0134,
-        dropoffLat: 40.7484,
-        dropoffLng: -73.9857
-      }
+      pickupLocation: '789 Pine St, Mall District',
+      dropoffLocation: '321 Cedar Rd, Business Park',
+      requestTime: '2024-01-20 15:15',
+      startTime: '2024-01-20 15:20',
+      endTime: null,
+      duration: '15 min (ongoing)',
+      distance: '5.8 miles',
+      fare: '$22.75',
+      paymentMethod: 'Debit Card'
+    },
+    {
+      id: 'R12347',
+      riderId: 'R003',
+      riderName: 'Carol Davis',
+      driverId: null,
+      driverName: 'Finding driver...',
+      status: 'pending',
+      pickupLocation: '555 Broadway, Theater District',
+      dropoffLocation: '888 First Ave, Financial District',
+      requestTime: '2024-01-20 15:45',
+      startTime: null,
+      endTime: null,
+      duration: 'Pending',
+      distance: '3.1 miles',
+      fare: '$15.25',
+      paymentMethod: 'Cash'
     }
   ];
 
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'completed': return '#10b981';
-      case 'cancelled': return '#ef4444';
       case 'in_progress': return '#3b82f6';
+      case 'pending': return '#f59e0b';
+      case 'cancelled': return '#ef4444';
       default: return '#6b7280';
     }
   };
 
+  const filteredRides = rides.filter(ride => {
+    const matchesSearch = ride.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         ride.riderName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         ride.driverName?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesStatus = statusFilter === 'all' || ride.status === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
+
   return (
     <div>
-      {/* Filters and Search */}
-      <div style={{ 
-        background: 'white', 
-        padding: '24px', 
-        borderRadius: '12px', 
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
+        <div>
+          <h2 style={{ fontSize: '28px', fontWeight: '700', color: '#1e293b', margin: '0 0 8px 0' }}>
+            Ride Management
+          </h2>
+          <p style={{ fontSize: '16px', color: '#64748b', margin: 0 }}>
+            Track and manage all ride requests and trips
+          </p>
+        </div>
+        <button style={{
+          backgroundColor: '#3b82f6',
+          color: 'white',
+          border: 'none',
+          padding: '12px 24px',
+          borderRadius: '8px',
+          fontSize: '14px',
+          fontWeight: '600',
+          cursor: 'pointer'
+        }}>
+          Export Data
+        </button>
+      </div>
+
+      {/* Filters */}
+      <div style={{
+        backgroundColor: 'white',
+        borderRadius: '12px',
+        padding: '24px',
         marginBottom: '24px',
-        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)',
-        border: '1px solid #e2e8f0'
+        border: '1px solid #e2e8f0',
+        display: 'flex',
+        gap: '16px',
+        alignItems: 'center'
       }}>
-        <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <div style={{ position: 'relative', flex: 1, minWidth: '200px' }}>
-            <Search size={20} style={{ 
-              position: 'absolute', 
-              left: '12px', 
-              top: '50%', 
-              transform: 'translateY(-50%)',
-              color: '#6b7280'
-            }} />
-            <input
-              type="text"
-              placeholder="Search rides, riders, or drivers..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '12px 16px 12px 44px',
-                border: '1px solid #d1d5db',
-                borderRadius: '8px',
-                fontSize: '14px'
-              }}
-            />
-          </div>
-          
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+        <div style={{ position: 'relative', flex: 1 }}>
+          <Search size={20} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#64748b' }} />
+          <input
+            type="text"
+            placeholder="Search rides..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
             style={{
-              padding: '12px 16px',
-              border: '1px solid #d1d5db',
+              width: '100%',
+              padding: '12px 12px 12px 44px',
+              border: '1px solid #e2e8f0',
               borderRadius: '8px',
-              fontSize: '14px',
-              backgroundColor: 'white'
+              fontSize: '14px'
             }}
-          >
-            <option value="all">All Status</option>
-            <option value="completed">Completed</option>
-            <option value="in_progress">In Progress</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          style={{
+            padding: '12px',
+            border: '1px solid #e2e8f0',
+            borderRadius: '8px',
+            fontSize: '14px',
+            minWidth: '140px'
+          }}
+        >
+          <option value="all">All Status</option>
+          <option value="pending">Pending</option>
+          <option value="in_progress">In Progress</option>
+          <option value="completed">Completed</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </div>
 
-          <button className="btn btn-secondary">
-            <Filter size={16} />
-            More Filters
-          </button>
-
-          <button className="btn btn-primary">
-            <Download size={16} />
-            Export
-          </button>
+      {/* Stats Cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '32px' }}>
+        <div style={{
+          backgroundColor: 'white',
+          padding: '20px',
+          borderRadius: '12px',
+          border: '1px solid #e2e8f0',
+          textAlign: 'center'
+        }}>
+          <div style={{ color: '#f59e0b', fontSize: '24px', fontWeight: '700' }}>23</div>
+          <div style={{ color: '#64748b', fontSize: '14px' }}>Pending Rides</div>
+        </div>
+        <div style={{
+          backgroundColor: 'white',
+          padding: '20px',
+          borderRadius: '12px',
+          border: '1px solid #e2e8f0',
+          textAlign: 'center'
+        }}>
+          <div style={{ color: '#3b82f6', fontSize: '24px', fontWeight: '700' }}>89</div>
+          <div style={{ color: '#64748b', fontSize: '14px' }}>In Progress</div>
+        </div>
+        <div style={{
+          backgroundColor: 'white',
+          padding: '20px',
+          borderRadius: '12px',
+          border: '1px solid #e2e8f0',
+          textAlign: 'center'
+        }}>
+          <div style={{ color: '#10b981', fontSize: '24px', fontWeight: '700' }}>567</div>
+          <div style={{ color: '#64748b', fontSize: '14px' }}>Completed Today</div>
+        </div>
+        <div style={{
+          backgroundColor: 'white',
+          padding: '20px',
+          borderRadius: '12px',
+          border: '1px solid #e2e8f0',
+          textAlign: 'center'
+        }}>
+          <div style={{ color: '#8b5cf6', fontSize: '24px', fontWeight: '700' }}>3.2</div>
+          <div style={{ color: '#64748b', fontSize: '14px' }}>Avg Wait (min)</div>
         </div>
       </div>
 
       {/* Rides Table */}
       <div style={{
-        background: 'white',
+        backgroundColor: 'white',
         borderRadius: '12px',
-        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)',
         border: '1px solid #e2e8f0',
         overflow: 'hidden'
       }}>
-        <div style={{
-          padding: '20px 24px',
-          borderBottom: '1px solid #e2e8f0',
-          background: '#f8fafc'
-        }}>
-          <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 600 }}>
-            Recent Rides ({rides.length})
-          </h3>
-        </div>
-        
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
-              <tr style={{ background: '#f8fafc' }}>
-                <th style={{ padding: '16px', textAlign: 'left', fontWeight: 600, color: '#374151', fontSize: '14px' }}>
+              <tr style={{ backgroundColor: '#f8fafc' }}>
+                <th style={{ padding: '16px', textAlign: 'left', fontSize: '12px', fontWeight: '600', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   Ride ID
                 </th>
-                <th style={{ padding: '16px', textAlign: 'left', fontWeight: 600, color: '#374151', fontSize: '14px' }}>
+                <th style={{ padding: '16px', textAlign: 'left', fontSize: '12px', fontWeight: '600', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   Rider
                 </th>
-                <th style={{ padding: '16px', textAlign: 'left', fontWeight: 600, color: '#374151', fontSize: '14px' }}>
+                <th style={{ padding: '16px', textAlign: 'left', fontSize: '12px', fontWeight: '600', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   Driver
                 </th>
-                <th style={{ padding: '16px', textAlign: 'left', fontWeight: 600, color: '#374151', fontSize: '14px' }}>
-                  Route
-                </th>
-                <th style={{ padding: '16px', textAlign: 'left', fontWeight: 600, color: '#374151', fontSize: '14px' }}>
+                <th style={{ padding: '16px', textAlign: 'left', fontSize: '12px', fontWeight: '600', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   Status
                 </th>
-                <th style={{ padding: '16px', textAlign: 'left', fontWeight: 600, color: '#374151', fontSize: '14px' }}>
+                <th style={{ padding: '16px', textAlign: 'left', fontSize: '12px', fontWeight: '600', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Route
+                </th>
+                <th style={{ padding: '16px', textAlign: 'left', fontSize: '12px', fontWeight: '600', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   Fare
                 </th>
-                <th style={{ padding: '16px', textAlign: 'left', fontWeight: 600, color: '#374151', fontSize: '14px' }}>
-                  Date & Time
-                </th>
-                <th style={{ padding: '16px', textAlign: 'left', fontWeight: 600, color: '#374151', fontSize: '14px' }}>
+                <th style={{ padding: '16px', textAlign: 'left', fontSize: '12px', fontWeight: '600', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   Actions
                 </th>
               </tr>
             </thead>
             <tbody>
-              {rides.map((ride) => (
-                <tr key={ride.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '16px', fontWeight: 500, color: '#1e293b' }}>
-                    #{ride.id}
+              {filteredRides.map((ride) => (
+                <tr key={ride.id} style={{ borderTop: '1px solid #f1f5f9' }}>
+                  <td style={{ padding: '16px', fontWeight: '600', color: '#3b82f6' }}>
+                    {ride.id}
                   </td>
                   <td style={{ padding: '16px' }}>
-                    <div style={{ fontWeight: 500, color: '#1e293b' }}>{ride.rider}</div>
-                  </td>
-                  <td style={{ padding: '16px' }}>
-                    <div style={{ fontWeight: 500, color: '#1e293b' }}>{ride.driver}</div>
-                  </td>
-                  <td style={{ padding: '16px' }}>
-                    <div style={{ fontSize: '14px' }}>
-                      <div style={{ marginBottom: '2px' }}>{ride.pickup}</div>
-                      <div style={{ color: '#6b7280' }}>→ {ride.dropoff}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <User size={16} color="#64748b" />
+                      <span style={{ fontWeight: '500', color: '#1e293b' }}>{ride.riderName}</span>
                     </div>
                   </td>
                   <td style={{ padding: '16px' }}>
-                    <span style={{
-                      padding: '4px 12px',
-                      borderRadius: '20px',
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Car size={16} color="#64748b" />
+                      <span style={{ fontWeight: '500', color: '#1e293b' }}>{ride.driverName}</span>
+                    </div>
+                  </td>
+                  <td style={{ padding: '16px' }}>
+                    <div style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '4px 8px',
+                      borderRadius: '6px',
                       fontSize: '12px',
-                      fontWeight: 500,
-                      color: 'white',
-                      backgroundColor: getStatusColor(ride.status),
-                      textTransform: 'capitalize'
+                      fontWeight: '600',
+                      backgroundColor: `${getStatusColor(ride.status)}20`,
+                      color: getStatusColor(ride.status)
                     }}>
-                      {ride.status.replace('_', ' ')}
-                    </span>
-                  </td>
-                  <td style={{ padding: '16px', fontWeight: 600, color: '#1e293b' }}>
-                    ${ride.fare.toFixed(2)}
-                  </td>
-                  <td style={{ padding: '16px' }}>
-                    <div style={{ fontSize: '14px' }}>
-                      <div>{ride.date}</div>
-                      <div style={{ color: '#6b7280' }}>{ride.time}</div>
+                      {ride.status.replace('_', ' ').charAt(0).toUpperCase() + ride.status.replace('_', ' ').slice(1)}
                     </div>
                   </td>
                   <td style={{ padding: '16px' }}>
-                    <button 
-                      style={{
-                        padding: '6px 12px',
-                        background: '#f3f4f6',
-                        border: '1px solid #d1d5db',
-                        borderRadius: '6px',
-                        fontSize: '12px',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px'
-                      }}
-                    >
-                      <Eye size={14} />
-                      View
-                    </button>
+                    <div style={{ fontSize: '12px', color: '#64748b', maxWidth: '200px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '2px' }}>
+                        <MapPin size={12} color="#10b981" />
+                        <span style={{ fontSize: '11px', fontWeight: '500' }}>From:</span>
+                      </div>
+                      <div style={{ marginBottom: '4px', fontSize: '11px' }}>{ride.pickupLocation}</div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '2px' }}>
+                        <Navigation size={12} color="#ef4444" />
+                        <span style={{ fontSize: '11px', fontWeight: '500' }}>To:</span>
+                      </div>
+                      <div style={{ fontSize: '11px' }}>{ride.dropoffLocation}</div>
+                    </div>
+                  </td>
+                  <td style={{ padding: '16px' }}>
+                    <div style={{ fontWeight: '600', color: '#10b981', fontSize: '16px' }}>
+                      {ride.fare}
+                    </div>
+                    <div style={{ fontSize: '11px', color: '#64748b' }}>
+                      {ride.distance}
+                    </div>
+                  </td>
+                  <td style={{ padding: '16px' }}>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <button style={{
+                        padding: '6px',
+                        backgroundColor: '#3b82f6',
+                        border: 'none',
+                        borderRadius: '4px',
+                        cursor: 'pointer'
+                      }}>
+                        <Phone size={12} color="white" />
+                      </button>
+                      <button style={{
+                        padding: '6px',
+                        backgroundColor: '#10b981',
+                        border: 'none',
+                        borderRadius: '4px',
+                        cursor: 'pointer'
+                      }}>
+                        <MessageCircle size={12} color="white" />
+                      </button>
+                      <button style={{
+                        padding: '6px',
+                        backgroundColor: 'transparent',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '4px',
+                        cursor: 'pointer'
+                      }}>
+                        <MoreVertical size={12} color="#64748b" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -355,7 +335,5 @@ const RideManagement: React.FC = () => {
     </div>
   );
 };
-
-
 
 export default RideManagement;

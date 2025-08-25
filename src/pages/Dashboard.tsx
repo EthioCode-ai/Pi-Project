@@ -58,35 +58,11 @@ const Dashboard: React.FC = () => {
     { time: '23:59', rides: 34 }
   ];
 
-  const recentActivity = [
-    {
-      id: 1,
-      type: 'ride_completed',
-      message: 'John D. completed ride to Downtown',
-      time: '2 minutes ago',
-      avatar: 'JD'
-    },
-    {
-      id: 2,
-      type: 'driver_online',
-      message: 'Sarah M. came online in North District',
-      time: '5 minutes ago',
-      avatar: 'SM'
-    },
-    {
-      id: 3,
-      type: 'ride_requested',
-      message: 'New ride request from Airport Terminal',
-      time: '7 minutes ago',
-      avatar: 'RR'
-    },
-    {
-      id: 4,
-      type: 'payment_processed',
-      message: 'Payment of $24.50 processed successfully',
-      time: '12 minutes ago',
-      avatar: 'PP'
-    }
+  const activities = [
+    { id: 1, user: 'Driver D042', action: 'completed ride #1234', time: '2 min ago', avatar: 'D' },
+    { id: 2, user: 'Rider R089', action: 'requested ride to Airport', time: '5 min ago', avatar: 'R' },
+    { id: 3, user: 'Driver D021', action: 'went online', time: '8 min ago', avatar: 'D' },
+    { id: 4, user: 'System', action: 'surge pricing activated in Downtown', time: '12 min ago', avatar: 'S' },
   ];
 
   return (
@@ -98,17 +74,14 @@ const Dashboard: React.FC = () => {
           return (
             <div key={index} className="stat-card">
               <div className="stat-header">
-                <div className="stat-title">{stat.title}</div>
-                <div 
-                  className="stat-icon"
-                  style={{ backgroundColor: `${stat.color}15`, color: stat.color }}
-                >
-                  <Icon size={20} />
+                <span className="stat-title">{stat.title}</span>
+                <div className="stat-icon" style={{ backgroundColor: `${stat.color}20`, color: stat.color }}>
+                  <Icon size={24} />
                 </div>
               </div>
               <div className="stat-value">{stat.value}</div>
               <div className={`stat-change ${stat.positive ? 'positive' : 'negative'}`}>
-                <TrendingUp size={16} />
+                <TrendingUp size={12} />
                 {stat.change}
               </div>
             </div>
@@ -116,16 +89,15 @@ const Dashboard: React.FC = () => {
         })}
       </div>
 
-      {/* Dashboard Grid */}
+      {/* Charts and Activity Feed */}
       <div className="dashboard-grid">
-        {/* Rides Chart */}
         <div className="chart-card">
-          <h3 className="chart-title">Rides Over Time (Today)</h3>
+          <h3 className="chart-title">Rides Today</h3>
           <ResponsiveContainer width="100%" height={300}>
             <LineChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="time" />
-              <YAxis />
+              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+              <XAxis dataKey="time" stroke="#64748b" fontSize={12} />
+              <YAxis stroke="#64748b" fontSize={12} />
               <Tooltip />
               <Line 
                 type="monotone" 
@@ -138,19 +110,20 @@ const Dashboard: React.FC = () => {
           </ResponsiveContainer>
         </div>
 
-        {/* Recent Activity */}
         <div className="activity-feed">
           <div className="activity-header">
             <h3 className="chart-title">Recent Activity</h3>
           </div>
           <div className="activity-list">
-            {recentActivity.map((activity) => (
+            {activities.map((activity) => (
               <div key={activity.id} className="activity-item">
                 <div className="activity-avatar">
                   {activity.avatar}
                 </div>
                 <div className="activity-content">
-                  <div className="activity-text">{activity.message}</div>
+                  <div className="activity-text">
+                    <strong>{activity.user}</strong> {activity.action}
+                  </div>
                   <div className="activity-time">{activity.time}</div>
                 </div>
               </div>
@@ -161,7 +134,5 @@ const Dashboard: React.FC = () => {
     </div>
   );
 };
-
-
 
 export default Dashboard;
