@@ -153,12 +153,42 @@ const DriverApp: React.FC = () => {
             {
               featureType: 'road',
               elementType: 'geometry',
-              stylers: [{ color: '#f0f0f0' }]
+              stylers: [{ color: '#2d3748' }] // Very dark gray streets
+            },
+            {
+              featureType: 'road.highway',
+              elementType: 'geometry',
+              stylers: [{ color: '#1a202c' }] // Even darker for highways
+            },
+            {
+              featureType: 'road.arterial',
+              elementType: 'geometry',
+              stylers: [{ color: '#2d3748' }] // Dark gray for main roads
+            },
+            {
+              featureType: 'road.local',
+              elementType: 'geometry',
+              stylers: [{ color: '#4a5568' }] // Slightly lighter for local roads
             },
             {
               featureType: 'road',
               elementType: 'labels.text.fill',
-              stylers: [{ color: '#333333' }]
+              stylers: [{ color: '#ffffff' }] // White text on dark roads
+            },
+            {
+              featureType: 'road',
+              elementType: 'labels.text.stroke',
+              stylers: [{ color: '#2d3748', weight: 2 }] // Dark stroke for readability
+            },
+            {
+              featureType: 'water',
+              elementType: 'geometry',
+              stylers: [{ color: '#2563eb' }]
+            },
+            {
+              featureType: 'landscape',
+              elementType: 'geometry',
+              stylers: [{ color: '#f7fafc' }]
             }
           ],
           mapTypeControl: false,
@@ -172,11 +202,12 @@ const DriverApp: React.FC = () => {
         const dirRenderer = new window.google.maps.DirectionsRenderer({
           suppressMarkers: true,
           polylineOptions: {
-            strokeColor: '#2563eb',
-            strokeWeight: 8,
-            strokeOpacity: 0.9,
+            strokeColor: '#1d4ed8', // Bright blue route
+            strokeWeight: 12,
+            strokeOpacity: 1.0,
             strokeLineJoin: 'round',
-            strokeLineCap: 'round'
+            strokeLineCap: 'round',
+            zIndex: 1000 // Ensure route appears above streets
           }
         });
         
@@ -241,9 +272,14 @@ const DriverApp: React.FC = () => {
             setDriverMarker(marker);
           }
           
-          // Center map on driver location if not navigating
+          // Center map on driver location with appropriate zoom
           if (!isNavigating) {
             map.setCenter(location);
+            map.setZoom(16);
+          } else if (currentTrip) {
+            // During active trip, keep closer zoom and center on driver
+            map.setCenter(location);
+            map.setZoom(18); // Closer zoom during trip
           }
         }
       };
@@ -305,11 +341,19 @@ const DriverApp: React.FC = () => {
         // Add custom markers
         addCustomMarkers(currentLocation, destination, map);
         
-        // Fit bounds to show entire route
+        // Fit bounds to show entire route with closer zoom for active trips
         const bounds = new window.google.maps.LatLngBounds();
         bounds.extend(currentLocation);
         bounds.extend(destination);
-        map.fitBounds(bounds, { padding: 80 });
+        map.fitBounds(bounds, { padding: 60 });
+        
+        // Zoom in closer when trip is active
+        setTimeout(() => {
+          if (currentTrip) {
+            map.setZoom(18); // Closer zoom for active trip
+            map.setCenter(currentLocation);
+          }
+        }, 1000);
       } else {
         console.error('Directions request failed:', status);
       }
@@ -884,7 +928,8 @@ const DriverApp: React.FC = () => {
             onClick={() => {
               if (currentLocation && map) {
                 map.setCenter(currentLocation);
-                map.setZoom(16);
+                // Use closer zoom if trip is active, normal zoom otherwise
+                map.setZoom(currentTrip ? 18 : 16);
               }
             }}
             style={{
