@@ -5,6 +5,7 @@ import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
 import RiderApp from './pages/RiderApp';
 import RiderAuth from './pages/RiderAuth';
+import DriverApp from './pages/DriverApp';
 import DriverManagement from './pages/DriverManagement';
 import RiderManagement from './pages/RiderManagement';
 import RideManagement from './pages/RideManagement';
@@ -23,6 +24,7 @@ export default function App() {
         {/* Public routes */}
         <Route path="/rider" element={<RiderApp />} />
         <Route path="/rider/auth" element={<RiderAuth />} />
+        <Route path="/driver" element={<DriverApp />} />
         
         {/* Admin Dashboard routes with Layout */}
         <Route path="/" element={<Layout />}>
