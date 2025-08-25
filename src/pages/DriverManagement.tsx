@@ -657,9 +657,6 @@ const DriverManagement: React.FC = () => {
   );
 };
 
-export default DriverManagement;
-import React from 'react';
-
 const DriverManagement: React.FC = () => {
   return (
     <div style={{ padding: '20px' }}>

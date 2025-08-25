@@ -162,10 +162,6 @@ const Dashboard: React.FC = () => {
   );
 };
 
-export default Dashboard;
-import React from 'react';
-import { Car, Users, DollarSign, Clock, TrendingUp, MapPin } from 'lucide-react';
-
 const Dashboard: React.FC = () => {
   const stats = [
     {

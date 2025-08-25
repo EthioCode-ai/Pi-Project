@@ -203,9 +203,6 @@ const Dispatch: React.FC = () => {
   );
 };
 
-export default Dispatch;
-import React from 'react';
-
 const Dispatch: React.FC = () => {
   return (
     <div style={{ padding: '20px' }}>

@@ -994,9 +994,6 @@ const Profile: React.FC = () => {
   );
 };
 
-export default Profile;
-import React from 'react';
-
 const Profile: React.FC = () => {
   return (
     <div style={{ padding: '20px' }}>

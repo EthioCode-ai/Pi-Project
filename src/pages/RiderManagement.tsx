@@ -733,9 +733,6 @@ const RiderManagement: React.FC = () => {
   );
 };
 
-export default RiderManagement;
-import React from 'react';
-
 const RiderManagement: React.FC = () => {
   return (
     <div style={{ padding: '20px' }}>
