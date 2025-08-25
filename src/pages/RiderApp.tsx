@@ -1623,7 +1623,7 @@ export default function RiderApp() {
                       <div style={{ fontSize: '14px', color: '#6b7280' }}>{currentRide?.driver?.vehicle?.model || rideData?.driver?.vehicle} • {currentRide?.driver?.vehicle?.color || rideData?.driver?.vehicle?.color}</div>
                     </div>
                   </div>
-                  <div style={{ background: '#f59e0b', color: 'white', padding: '12px 16px', borderRadius: '8px', textAlign: 'center', marginBottom: '16px' }}>
+                  <div style={{ background: '#f59b0b', color: 'white', padding: '12px 16px', borderRadius: '8px', textAlign: 'center', marginBottom: '16px' }}>
                     <div style={{ fontSize: '14px', opacity: 0.9 }}>Look for your driver</div>
                     <div style={{ fontSize: '20px', fontWeight: '700' }}>At pickup location now</div>
                   </div>
