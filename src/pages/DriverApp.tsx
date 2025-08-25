@@ -146,49 +146,94 @@ const DriverApp: React.FC = () => {
           center: { lat: 40.7128, lng: -74.0060 },
           styles: [
             {
-              featureType: 'poi.business',
-              elementType: 'labels',
-              stylers: [{ visibility: 'off' }]
+              featureType: 'all',
+              elementType: 'geometry',
+              stylers: [{ color: '#f8fafc' }]
+            },
+            {
+              featureType: 'all',
+              elementType: 'labels.text.fill',
+              stylers: [{ color: '#374151' }]
+            },
+            {
+              featureType: 'all',
+              elementType: 'labels.text.stroke',
+              stylers: [{ color: '#ffffff' }, { weight: 2 }]
             },
             {
               featureType: 'road',
               elementType: 'geometry',
-              stylers: [{ color: '#2d3748' }] // Very dark gray streets
+              stylers: [{ color: '#ffffff' }]
+            },
+            {
+              featureType: 'road',
+              elementType: 'geometry.stroke',
+              stylers: [{ color: '#e5e7eb' }, { weight: 1 }]
             },
             {
               featureType: 'road.highway',
               elementType: 'geometry',
-              stylers: [{ color: '#1a202c' }] // Even darker for highways
+              stylers: [{ color: '#fef3c7' }]
+            },
+            {
+              featureType: 'road.highway',
+              elementType: 'geometry.stroke',
+              stylers: [{ color: '#f59e0b' }, { weight: 2 }]
             },
             {
               featureType: 'road.arterial',
               elementType: 'geometry',
-              stylers: [{ color: '#2d3748' }] // Dark gray for main roads
+              stylers: [{ color: '#ffffff' }]
             },
             {
               featureType: 'road.local',
               elementType: 'geometry',
-              stylers: [{ color: '#4a5568' }] // Slightly lighter for local roads
-            },
-            {
-              featureType: 'road',
-              elementType: 'labels.text.fill',
-              stylers: [{ color: '#ffffff' }] // White text on dark roads
-            },
-            {
-              featureType: 'road',
-              elementType: 'labels.text.stroke',
-              stylers: [{ color: '#2d3748', weight: 2 }] // Dark stroke for readability
+              stylers: [{ color: '#ffffff' }]
             },
             {
               featureType: 'water',
               elementType: 'geometry',
-              stylers: [{ color: '#2563eb' }]
+              stylers: [{ color: '#bfdbfe' }]
             },
             {
-              featureType: 'landscape',
+              featureType: 'water',
+              elementType: 'labels.text.fill',
+              stylers: [{ color: '#1e40af' }]
+            },
+            {
+              featureType: 'landscape.natural',
               elementType: 'geometry',
-              stylers: [{ color: '#f7fafc' }]
+              stylers: [{ color: '#f0fdf4' }]
+            },
+            {
+              featureType: 'poi',
+              elementType: 'geometry',
+              stylers: [{ color: '#f3f4f6' }]
+            },
+            {
+              featureType: 'poi.park',
+              elementType: 'geometry',
+              stylers: [{ color: '#dcfce7' }]
+            },
+            {
+              featureType: 'poi',
+              elementType: 'labels.text.fill',
+              stylers: [{ color: '#6b7280' }]
+            },
+            {
+              featureType: 'administrative.neighborhood',
+              elementType: 'labels.text.fill',
+              stylers: [{ color: '#9ca3af' }]
+            },
+            {
+              featureType: 'transit',
+              elementType: 'geometry',
+              stylers: [{ visibility: 'off' }]
+            },
+            {
+              featureType: 'poi.business',
+              elementType: 'labels',
+              stylers: [{ visibility: 'off' }]
             }
           ],
           mapTypeControl: false,
@@ -202,12 +247,12 @@ const DriverApp: React.FC = () => {
         const dirRenderer = new window.google.maps.DirectionsRenderer({
           suppressMarkers: true,
           polylineOptions: {
-            strokeColor: '#1d4ed8', // Bright blue route
-            strokeWeight: 12,
+            strokeColor: '#1f2937', // Dark route line like in the image
+            strokeWeight: 6,
             strokeOpacity: 1.0,
             strokeLineJoin: 'round',
             strokeLineCap: 'round',
-            zIndex: 1000 // Ensure route appears above streets
+            zIndex: 1000
           }
         });
         
@@ -362,38 +407,34 @@ const DriverApp: React.FC = () => {
 
   // Add custom markers for pickup and destination
   const addCustomMarkers = (origin: any, destination: any, mapInstance: any) => {
-    // Origin marker (current location)
+    // Origin marker (pickup - green circle)
     new window.google.maps.Marker({
       position: origin,
       map: mapInstance,
       icon: {
         url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-          <svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="18" cy="18" r="16" fill="#10b981" stroke="white" stroke-width="3"/>
-            <circle cx="18" cy="18" r="6" fill="white"/>
-            <text x="18" y="23" text-anchor="middle" fill="#10b981" font-size="8" font-weight="bold">START</text>
+          <svg width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="10" cy="10" r="8" fill="#10b981" stroke="white" stroke-width="2"/>
           </svg>
         `),
-        scaledSize: new window.google.maps.Size(36, 36),
-        anchor: new window.google.maps.Point(18, 18)
+        scaledSize: new window.google.maps.Size(20, 20),
+        anchor: new window.google.maps.Point(10, 10)
       },
-      title: 'Your Location'
+      title: 'Pickup Location'
     });
 
-    // Destination marker
+    // Destination marker (black square like in image)
     new window.google.maps.Marker({
       position: destination,
       map: mapInstance,
       icon: {
         url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-          <svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="18" cy="18" r="16" fill="#ef4444" stroke="white" stroke-width="3"/>
-            <circle cx="18" cy="18" r="6" fill="white"/>
-            <text x="18" y="23" text-anchor="middle" fill="#ef4444" font-size="8" font-weight="bold">END</text>
+          <svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="12" height="12" fill="#1f2937" stroke="white" stroke-width="2"/>
           </svg>
         `),
-        scaledSize: new window.google.maps.Size(36, 36),
-        anchor: new window.google.maps.Point(18, 18)
+        scaledSize: new window.google.maps.Size(16, 16),
+        anchor: new window.google.maps.Point(8, 8)
       },
       title: 'Destination'
     });

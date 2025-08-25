@@ -68,6 +68,7 @@ interface Driver {
   vehicle: {
     model: string;
     color: string;
+    plate?: string; // Added plate for completeness
   };
   rating: number;
   photo?: string;
@@ -155,9 +156,9 @@ export default function RiderApp() {
 
   // Mock driver data for initial setup
   const [drivers, setDrivers] = useState<Driver[]>([
-    { id: 'driver_1', name: 'Alex R.', vehicle: { model: 'Toyota Camry', color: 'Blue' }, rating: 4.8, phone: '555-1234' },
-    { id: 'driver_2', name: 'Sarah M.', vehicle: { model: 'Honda Civic', color: 'Red' }, rating: 4.7, phone: '555-5678' },
-    { id: 'driver_3', name: 'Mike T.', vehicle: { model: 'Nissan Altima', color: 'White' }, rating: 4.9, phone: '555-9012' },
+    { id: 'driver_1', name: 'Alex R.', vehicle: { model: 'Toyota Camry', color: 'Blue', plate: 'XYZ 123' }, rating: 4.8, phone: '555-1234' },
+    { id: 'driver_2', name: 'Sarah M.', vehicle: { model: 'Honda Civic', color: 'Red', plate: 'ABC 456' }, rating: 4.7, phone: '555-5678' },
+    { id: 'driver_3', name: 'Mike T.', vehicle: { model: 'Nissan Altima', color: 'White', plate: 'DEF 789' }, rating: 4.9, phone: '555-9012' },
   ]);
 
   // WebSocket connection setup
@@ -547,19 +548,19 @@ export default function RiderApp() {
   const addDestinationMarker = (mapInstance: any, location: {lat: number, lng: number}, title: string) => {
     if (!window.google || !window.google.maps) return;
 
-    const marker = new window.google.maps.Marker({
+    // Updated destination marker styling
+    const destinationMarker = new window.google.maps.Marker({
       position: location,
       map: mapInstance,
       title: title,
       icon: {
         url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-          <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="20" cy="20" r="18" fill="#ef4444" stroke="white" stroke-width="3"/>
-            <circle cx="20" cy="20" r="8" fill="white"/>
+          <svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="12" height="12" fill="#1f2937" stroke="white" stroke-width="2"/>
           </svg>
         `),
-        scaledSize: new window.google.maps.Size(40, 40),
-        anchor: new window.google.maps.Point(20, 40)
+        scaledSize: new window.google.maps.Size(16, 16),
+        anchor: new window.google.maps.Point(8, 8)
       }
     });
     // Optionally store destination marker to remove later
@@ -1348,7 +1349,7 @@ export default function RiderApp() {
               {rideStatus === 'searching' && '🔍 Searching for drivers...'}
               {rideStatus === 'confirmed' && '✅ Ride Confirmed!'}
               {rideStatus === 'in-progress' && '🚗 Your ride is on the way'}
-              {rideStatus === 'completed' && '✨ Ride completed! Thank you!'}
+              {rideStatus === 'completed' && '✨ Trip completed! Thank you!'}
             </div>
             {currentRide && (
               <div style={{ fontSize: '14px', opacity: 0.9 }}>
@@ -1471,7 +1472,7 @@ export default function RiderApp() {
                         <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '14px' }}>{method.name} {method.details}</div>
                         <div style={{ fontSize: '12px', color: '#6b7280' }}>{method.type === 'credit' ? 'Credit Card' : method.type === 'apple_pay' ? 'Apple Pay' : method.type === 'google_pay' ? 'Google Pay' : 'PayPal'}</div>
                       </div>
-                      {method.isDefault && <div style={{ fontSize: '10px', backgroundColor: '#10b981', color: 'white', padding: '2px 6px', borderRadius: '4px', fontWeight: '600' }}>DEFAULT</div>}
+                      {method.isDefault && <div style={{ fontSize: '10px', backgroundColor: '#10b981', color: 'white', borderRadius: '4px', padding: '2px 6px', fontWeight: '600' }}>DEFAULT</div>}
                     </div>
                   ))}
                   <div style={{ padding: '14px', textAlign: 'center', backgroundColor: '#f8fafc', cursor: 'pointer' }}><span style={{ color: '#3b82f6', fontWeight: '600', fontSize: '14px' }}>➕ Add New Payment Method</span></div>
@@ -1724,7 +1725,7 @@ export default function RiderApp() {
                       </>
                     )}
                   </div>
-                  <div style={{ backgroundColor: 'rgba(16, 185, 129, 0.1)', padding: '12px', borderRadius: '8px', fontSize: '12px', color: '#059669' }}>
+                  <div style={{ backgroundColor: ''rgba(16, 185, 129, 0.1)', padding: '12px', borderRadius: '8px', fontSize: '12px', color: '#059669' }}>
                     💳 Charged to {paymentMethods.find(p => p.id === selectedPaymentMethod?.id)?.name} {paymentMethods.find(p => p.id === selectedPaymentMethod?.id)?.details}
                   </div>
                 </div>
