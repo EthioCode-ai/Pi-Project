@@ -1041,64 +1041,123 @@ const DriverApp: React.FC = () => {
         </div>
       </div>
 
-      {/* Bottom Status Panel - Compact */}
+      {/* Bottom Status Panel - Prominent Online Button */}
       <div style={{ 
         background: 'white',
-        padding: '12px 16px',
-        borderTop: '1px solid #e5e7eb'
+        padding: '16px',
+        borderTop: '1px solid #e5e7eb',
+        boxShadow: '0 -4px 6px -1px rgba(0, 0, 0, 0.1)'
       }}>
+        {/* Main Online/Offline Button - Full Width */}
+        <button
+          onClick={toggleDriverStatus}
+          disabled={driverStatus === 'busy'}
+          style={{
+            width: '100%',
+            height: '60px',
+            borderRadius: '12px',
+            border: 'none',
+            background: driverStatus === 'offline' 
+              ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
+              : driverStatus === 'online'
+              ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)'
+              : 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+            color: 'white',
+            fontSize: '18px',
+            fontWeight: '700',
+            cursor: driverStatus === 'busy' ? 'not-allowed' : 'pointer',
+            opacity: driverStatus === 'busy' ? 0.7 : 1,
+            transition: 'all 0.3s ease',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '12px',
+            marginBottom: '12px',
+            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)'
+          }}
+        >
+          <Power size={24} />
+          <span>
+            {driverStatus === 'offline' ? '🟢 GO ONLINE' : 
+             driverStatus === 'online' ? '🔴 GO OFFLINE' : 
+             '🟡 ON TRIP'}
+          </span>
+        </button>
+
+        {/* Status Info and Vehicle Indicators Row */}
         <div style={{
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <button
-              onClick={toggleDriverStatus}
-              disabled={driverStatus === 'busy'}
-              style={{
-                width: '50px',
-                height: '50px',
-                borderRadius: '50%',
-                border: 'none',
-                background: driverStatus === 'offline' 
-                  ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
-                  : 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
-                color: 'white',
-                fontSize: '20px',
-                cursor: driverStatus === 'busy' ? 'not-allowed' : 'pointer',
-                opacity: driverStatus === 'busy' ? 0.6 : 1,
-                transition: 'all 0.3s ease',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <Power size={20} />
-            </button>
-            <div>
-              <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
-                {driverStatus === 'offline' ? 'Go Online' : driverStatus === 'online' ? 'Go Offline' : 'On Trip'}
-              </div>
-              <div style={{ fontSize: '11px', color: '#6b7280' }}>
-                Tap to {driverStatus === 'offline' ? 'start' : driverStatus === 'online' ? 'stop' : 'working'}
-              </div>
-            </div>
+          <div style={{ 
+            display: 'flex', 
+            alignItems: 'center', 
+            gap: '8px',
+            padding: '8px 12px',
+            backgroundColor: '#f8fafc',
+            borderRadius: '8px'
+          }}>
+            <div style={{
+              width: '8px',
+              height: '8px',
+              borderRadius: '50%',
+              backgroundColor: getStatusColor()
+            }} />
+            <span style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
+              {getStatusText()}
+            </span>
+            {driverStatus === 'online' && (
+              <span style={{ fontSize: '12px', color: '#6b7280' }}>
+                • Ready for rides
+              </span>
+            )}
+            {driverStatus === 'busy' && (
+              <span style={{ fontSize: '12px', color: '#6b7280' }}>
+                • In progress
+              </span>
+            )}
           </div>
 
-          {/* Vehicle Status Indicators */}
+          {/* Vehicle Status Indicators - Compact */}
           <div style={{
             display: 'flex',
-            gap: '16px',
+            gap: '12px',
             alignItems: 'center'
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Battery size={14} color={batteryLevel > 20 ? '#10b981' : '#ef4444'} />
-              <span style={{ fontSize: '12px', color: '#6b7280' }}>{batteryLevel}%</span>
+            <div style={{ 
+              display: 'flex', 
+              alignItems: 'center', 
+              gap: '4px',
+              padding: '4px 8px',
+              backgroundColor: batteryLevel > 20 ? '#f0fdf4' : '#fef2f2',
+              borderRadius: '6px'
+            }}>
+              <Battery size={16} color={batteryLevel > 20 ? '#10b981' : '#ef4444'} />
+              <span style={{ 
+                fontSize: '12px', 
+                fontWeight: '600',
+                color: batteryLevel > 20 ? '#10b981' : '#ef4444'
+              }}>
+                {batteryLevel}%
+              </span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Fuel size={14} color={fuelLevel > 25 ? '#10b981' : '#f59e0b'} />
-              <span style={{ fontSize: '12px', color: '#6b7280' }}>{fuelLevel}%</span>
+            <div style={{ 
+              display: 'flex', 
+              alignItems: 'center', 
+              gap: '4px',
+              padding: '4px 8px',
+              backgroundColor: fuelLevel > 25 ? '#f0fdf4' : '#fefbf2',
+              borderRadius: '6px'
+            }}>
+              <Fuel size={16} color={fuelLevel > 25 ? '#10b981' : '#f59e0b'} />
+              <span style={{ 
+                fontSize: '12px', 
+                fontWeight: '600',
+                color: fuelLevel > 25 ? '#10b981' : '#f59e0b'
+              }}>
+                {fuelLevel}%
+              </span>
             </div>
           </div>
         </div>
