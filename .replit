@@ -94,3 +94,12 @@ args = "npm run dev"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "cd server && npm install && node index.js"
+
+[[workflows.workflow]]
+name = "Start Development"
+author = 46760603
+mode = "sequential"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "npm run dev"
