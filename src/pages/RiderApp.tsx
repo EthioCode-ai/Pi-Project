@@ -1519,17 +1519,135 @@ export default function RiderApp() {
               )}
             </div>
 
-            {/* Fare Estimate */}
+            {/* Enhanced Fare Estimate with Surge Details */}
             {fareEstimate && currentStep === 'booking' && (
               <div style={{ background: 'white', borderRadius: '12px', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.1)', marginTop: '20px' }}>
                 <h3 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '16px' }}>💰 Fare Estimate</h3>
+                
+                {/* Surge Pricing Alert */}
+                {fareEstimate.surge?.isActive && (
+                  <div style={{ 
+                    background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)', 
+                    color: 'white', 
+                    padding: '12px 16px', 
+                    borderRadius: '10px', 
+                    marginBottom: '16px',
+                    border: '2px solid #fbbf24'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                      <span style={{ fontSize: '20px' }}>⚡</span>
+                      <span style={{ fontWeight: '700', fontSize: '16px' }}>
+                        {fareEstimate.surge.multiplier.toFixed(1)}x Surge Pricing Active
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '13px', opacity: 0.9, marginBottom: '8px' }}>
+                      {fareEstimate.surge.demandLevel} demand • {fareEstimate.surge.availableDrivers} drivers nearby
+                    </div>
+                    <div style={{ fontSize: '12px', opacity: 0.8 }}>
+                      Factors: {fareEstimate.surge.factors.join(', ')}
+                    </div>
+                  </div>
+                )}
+
+                {/* Fare Breakdown */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '14px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Base fare</span><span>${fareEstimate.baseFare.toFixed(2)}</span></div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Distance ({fareEstimate.distanceMiles.toFixed(1)} mi)</span><span>${fareEstimate.distanceFare.toFixed(2)}</span></div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Time ({fareEstimate.estimatedMinutes} min)</span><span>${fareEstimate.timeFare.toFixed(2)}</span></div>
-                  {fareEstimate.surgeAmount > 0 && <div style={{ display: 'flex', justifyContent: 'space-between', color: '#f59e0b' }}><span>Surge pricing</span><span>+${fareEstimate.surgeAmount.toFixed(2)}</span></div>}
-                  <div style={{ borderTop: '1px solid #e5e7eb', paddingTop: '8px', display: 'flex', justifyContent: 'space-between', fontSize: '18px', fontWeight: '600' }}><span>Total</span><span>${fareEstimate.total.toFixed(2)}</span></div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Base fare</span>
+                    <span>${fareEstimate.baseFare.toFixed(2)}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Distance ({fareEstimate.estimatedDistance.toFixed(1)} mi)</span>
+                    <span>${fareEstimate.distanceFare.toFixed(2)}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Time ({fareEstimate.estimatedTravelTime} min)</span>
+                    <span>${fareEstimate.timeFare.toFixed(2)}</span>
+                  </div>
+                  
+                  {fareEstimate.surge?.isActive && (
+                    <div style={{ 
+                      display: 'flex', 
+                      justifyContent: 'space-between', 
+                      color: '#f59e0b', 
+                      backgroundColor: 'rgba(251, 191, 36, 0.1)',
+                      padding: '8px',
+                      borderRadius: '6px',
+                      fontWeight: '600'
+                    }}>
+                      <span>Surge pricing ({fareEstimate.surge.multiplier.toFixed(1)}x)</span>
+                      <span>+${fareEstimate.surge.amount.toFixed(2)}</span>
+                    </div>
+                  )}
+                  
+                  <div style={{ 
+                    borderTop: '1px solid #e5e7eb', 
+                    paddingTop: '8px', 
+                    display: 'flex', 
+                    justifyContent: 'space-between', 
+                    fontSize: '18px', 
+                    fontWeight: '700',
+                    color: fareEstimate.surge?.isActive ? '#f59e0b' : '#1f2937'
+                  }}>
+                    <span>Total</span>
+                    <span>${fareEstimate.total.toFixed(2)}</span>
+                  </div>
                 </div>
+
+                {/* Driver Availability Info */}
+                {fareEstimate.surge && (
+                  <div style={{ 
+                    marginTop: '12px', 
+                    padding: '10px', 
+                    backgroundColor: '#f8fafc', 
+                    borderRadius: '8px', 
+                    fontSize: '12px', 
+                    color: '#6b7280',
+                    border: '1px solid #e5e7eb'
+                  }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                      <span>Available drivers:</span>
+                      <span style={{ fontWeight: '600', color: '#1f2937' }}>
+                        {fareEstimate.surge.availableDrivers}
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                      <span>Demand level:</span>
+                      <span style={{ 
+                        fontWeight: '600', 
+                        color: fareEstimate.surge.demandLevel === 'Critical' ? '#dc2626' :
+                               fareEstimate.surge.demandLevel === 'Very High' ? '#ea580c' :
+                               fareEstimate.surge.demandLevel === 'High' ? '#f59e0b' :
+                               fareEstimate.surge.demandLevel === 'Moderate' ? '#3b82f6' : '#10b981'
+                      }}>
+                        {fareEstimate.surge.demandLevel}
+                      </span>
+                    </div>
+                    {fareEstimate.surge.pendingRequests > 0 && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Pending requests:</span>
+                        <span style={{ fontWeight: '600', color: '#1f2937' }}>
+                          {fareEstimate.surge.pendingRequests}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Price will likely decrease message */}
+                {fareEstimate.surge?.isActive && (
+                  <div style={{ 
+                    marginTop: '12px', 
+                    padding: '10px', 
+                    backgroundColor: 'rgba(59, 130, 246, 0.1)', 
+                    borderRadius: '8px', 
+                    fontSize: '11px', 
+                    color: '#3b82f6',
+                    border: '1px solid #93c5fd',
+                    textAlign: 'center'
+                  }}>
+                    💡 Prices typically return to normal within 10-15 minutes during peak times
+                  </div>
+                )}
               </div>
             )}
 

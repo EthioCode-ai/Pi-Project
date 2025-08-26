@@ -223,12 +223,28 @@ app.post('/api/rides/request', authenticateToken, async (req, res) => {
     res.status(201).json({
       message: 'Ride requested successfully',
       ride: { ...ride, estimatedFare },
-      surgeInfo: estimatedFare.isSurgeActive ? {
+      surgeInfo: estimatedFare.surge.isActive ? {
         isActive: true,
-        multiplier: estimatedFare.surgeMultiplier,
-        reason: 'High demand in your area'
-      } : null,
-      estimatedDrivers: matchedDrivers.length
+        multiplier: estimatedFare.surge.multiplier,
+        amount: estimatedFare.surge.amount,
+        factors: estimatedFare.surge.factors,
+        demandLevel: estimatedFare.surge.demandLevel,
+        availableDrivers: estimatedFare.surge.availableDrivers,
+        pendingRequests: estimatedFare.surge.pendingRequests,
+        reason: estimatedFare.surge.factors.join(', ') || 'High demand in your area'
+      } : {
+        isActive: false,
+        multiplier: 1.0,
+        demandLevel: estimatedFare.surge.demandLevel,
+        availableDrivers: estimatedFare.surge.availableDrivers
+      },
+      driverMatches: matchedDrivers.map(driver => ({
+        estimatedArrival: driver.estimatedArrival,
+        matchQuality: driver.matchQuality,
+        distance: driver.distance
+      })),
+      estimatedDrivers: matchedDrivers.length,
+      fareBreakdown: estimatedFare.breakdown
     });
   } catch (error) {
     console.error('Ride request error:', error);
@@ -509,6 +525,241 @@ app.post('/api/payments/refund', authenticateToken, async (req, res) => {
   }
 });
 
+// Payment flow testing endpoints
+app.post('/api/payments/test/simulate-payment', authenticateToken, async (req, res) => {
+  try {
+    const { rideId, amount, paymentMethodId, scenario = 'success' } = req.body;
+    
+    // Simulate different payment scenarios for testing
+    const testResults = {
+      success: {
+        status: 'succeeded',
+        paymentIntentId: `pi_test_${Date.now()}`,
+        message: 'Payment processed successfully',
+        processingTime: Math.random() * 2000 + 500 // 0.5-2.5 seconds
+      },
+      failure: {
+        status: 'failed',
+        error: 'card_declined',
+        message: 'Your card was declined',
+        errorCode: 'card_declined'
+      },
+      insufficient_funds: {
+        status: 'failed',
+        error: 'insufficient_funds',
+        message: 'Insufficient funds on payment method',
+        errorCode: 'insufficient_funds'
+      },
+      network_error: {
+        status: 'failed',
+        error: 'processing_error',
+        message: 'Network error occurred during payment processing',
+        errorCode: 'processing_error'
+      },
+      slow_processing: {
+        status: 'processing',
+        message: 'Payment is being processed...',
+        estimatedCompletion: Date.now() + 10000 // 10 seconds
+      }
+    };
+
+    // Simulate processing delay
+    await new Promise(resolve => setTimeout(resolve, testResults[scenario]?.processingTime || 1000));
+
+    if (scenario === 'success') {
+      // Record successful payment in database
+      await db.query(
+        `INSERT INTO payment_transactions (ride_id, stripe_payment_intent_id, amount, currency, status, transaction_type, net_amount)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [rideId, testResults.success.paymentIntentId, amount, 'usd', 'succeeded', 'fare', amount * 0.971] // Stripe fee simulation
+      );
+    }
+
+    res.json({
+      testMode: true,
+      scenario,
+      result: testResults[scenario] || testResults.success
+    });
+  } catch (error) {
+    console.error('Payment test error:', error);
+    res.status(500).json({ error: 'Payment test failed' });
+  }
+});
+
+app.get('/api/payments/test/payment-methods', authenticateToken, async (req, res) => {
+  try {
+    // Mock payment methods for testing
+    const testPaymentMethods = [
+      {
+        id: 'pm_test_visa_4242',
+        type: 'card',
+        card: {
+          brand: 'visa',
+          last4: '4242',
+          exp_month: 12,
+          exp_year: 2025
+        },
+        metadata: { test_scenario: 'success' }
+      },
+      {
+        id: 'pm_test_visa_declined',
+        type: 'card',
+        card: {
+          brand: 'visa',
+          last4: '0002',
+          exp_month: 12,
+          exp_year: 2025
+        },
+        metadata: { test_scenario: 'card_declined' }
+      },
+      {
+        id: 'pm_test_visa_insufficient',
+        type: 'card',
+        card: {
+          brand: 'visa',
+          last4: '9995',
+          exp_month: 12,
+          exp_year: 2025
+        },
+        metadata: { test_scenario: 'insufficient_funds' }
+      }
+    ];
+
+    res.json({
+      testMode: true,
+      paymentMethods: testPaymentMethods,
+      note: 'These are test payment methods for development'
+    });
+  } catch (error) {
+    console.error('Test payment methods error:', error);
+    res.status(500).json({ error: 'Failed to get test payment methods' });
+  }
+});
+
+app.post('/api/payments/test/validate-flow', authenticateToken, async (req, res) => {
+  try {
+    const { rideId, paymentMethodId } = req.body;
+    
+    // Comprehensive payment flow validation
+    const validationResults = {
+      rideExists: false,
+      rideStatus: null,
+      paymentMethodValid: false,
+      userHasPaymentMethod: false,
+      estimatedProcessingTime: 0,
+      potentialIssues: [],
+      recommendations: []
+    };
+
+    // Check if ride exists
+    const ride = await db.query('SELECT * FROM rides WHERE id = $1', [rideId]);
+    if (ride.rows[0]) {
+      validationResults.rideExists = true;
+      validationResults.rideStatus = ride.rows[0].status;
+      
+      if (ride.rows[0].status !== 'completed') {
+        validationResults.potentialIssues.push('Ride is not yet completed');
+      }
+    } else {
+      validationResults.potentialIssues.push('Ride not found');
+    }
+
+    // Mock payment method validation
+    if (paymentMethodId && paymentMethodId.startsWith('pm_test_')) {
+      validationResults.paymentMethodValid = true;
+      validationResults.userHasPaymentMethod = true;
+      
+      if (paymentMethodId.includes('declined')) {
+        validationResults.potentialIssues.push('Payment method may be declined');
+        validationResults.recommendations.push('Try a different payment method');
+      }
+      if (paymentMethodId.includes('insufficient')) {
+        validationResults.potentialIssues.push('Insufficient funds possible');
+        validationResults.recommendations.push('Check account balance');
+      }
+    } else {
+      validationResults.potentialIssues.push('Invalid or missing payment method');
+      validationResults.recommendations.push('Add a valid payment method');
+    }
+
+    // Estimate processing time based on various factors
+    const baseTime = 1000; // 1 second base
+    const networkLatency = Math.random() * 500; // Up to 500ms network
+    const processingDelay = validationResults.potentialIssues.length > 0 ? 2000 : 0;
+    
+    validationResults.estimatedProcessingTime = Math.round(baseTime + networkLatency + processingDelay);
+
+    // Overall validation status
+    validationResults.isValid = validationResults.rideExists && 
+                               validationResults.paymentMethodValid && 
+                               validationResults.potentialIssues.length === 0;
+
+    res.json({
+      testMode: true,
+      validation: validationResults,
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    console.error('Payment flow validation error:', error);
+    res.status(500).json({ error: 'Payment flow validation failed' });
+  }
+});
+
+// Enhanced error handling for payment failures
+app.post('/api/payments/handle-failure', authenticateToken, async (req, res) => {
+  try {
+    const { rideId, paymentIntentId, errorCode, retryAttempt = 1 } = req.body;
+    
+    // Log payment failure
+    await db.query(
+      `INSERT INTO payment_transactions (ride_id, stripe_payment_intent_id, amount, currency, status, transaction_type, net_amount)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [rideId, paymentIntentId, 0, 'usd', 'failed', 'fare', 0]
+    );
+
+    // Determine retry strategy
+    const retryStrategies = {
+      'card_declined': {
+        canRetry: false,
+        message: 'Please use a different payment method',
+        suggestedAction: 'add_payment_method'
+      },
+      'insufficient_funds': {
+        canRetry: retryAttempt < 2,
+        message: 'Insufficient funds. Please add funds or use different payment method',
+        suggestedAction: 'check_balance'
+      },
+      'processing_error': {
+        canRetry: retryAttempt < 3,
+        message: 'Network error. Please try again',
+        suggestedAction: 'retry_payment',
+        retryDelay: Math.min(retryAttempt * 2000, 10000) // Exponential backoff
+      },
+      'expired_card': {
+        canRetry: false,
+        message: 'Your card has expired. Please update your payment method',
+        suggestedAction: 'update_payment_method'
+      }
+    };
+
+    const strategy = retryStrategies[errorCode] || retryStrategies.processing_error;
+    
+    res.json({
+      paymentFailed: true,
+      errorCode,
+      retryAttempt,
+      canRetry: strategy.canRetry,
+      message: strategy.message,
+      suggestedAction: strategy.suggestedAction,
+      retryDelay: strategy.retryDelay || 0,
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    console.error('Payment failure handling error:', error);
+    res.status(500).json({ error: 'Failed to handle payment failure' });
+  }
+});
+
 // Stripe webhook endpoint
 app.post('/api/payments/webhook', express.raw({type: 'application/json'}), async (req, res) => {
   const sig = req.headers['stripe-signature'];
@@ -548,56 +799,139 @@ function calculateDistance(lat1, lng1, lat2, lng2) {
   return R * c; // Distance in kilometers
 }
 
-// Calculate surge pricing based on demand and supply
+// Enhanced surge pricing calculation with real-time demand-supply analysis
 function calculateSurgeMultiplier(pickupLat, pickupLng) {
   const hour = new Date().getHours();
   const dayOfWeek = new Date().getDay();
-
+  const minute = new Date().getMinutes();
+  
   let baseMultiplier = 1.0;
+  let surgeFactors = [];
 
-  // Peak hours surge (7-9 AM, 5-8 PM)
+  // Time-based surge pricing
   if ((hour >= 7 && hour <= 9) || (hour >= 17 && hour <= 20)) {
+    baseMultiplier += 0.4; // Increased peak hours surge
+    surgeFactors.push('Peak Hours');
+  }
+
+  // Weekend surge (more granular)
+  if ((dayOfWeek === 5 && hour >= 18) || (dayOfWeek === 6) || (dayOfWeek === 0 && hour <= 14)) {
     baseMultiplier += 0.3;
+    surgeFactors.push('Weekend Demand');
   }
 
-  // Weekend nights (Friday/Saturday 10 PM - 3 AM)
-  if ((dayOfWeek === 5 || dayOfWeek === 6) && (hour >= 22 || hour <= 3)) {
-    baseMultiplier += 0.5;
+  // Late night surge
+  if (hour >= 22 || hour <= 3) {
+    baseMultiplier += 0.6;
+    surgeFactors.push('Late Night');
   }
 
-  // Bad weather surge (mock - in production, integrate with weather API)
-  const weatherMultiplier = Math.random() > 0.8 ? 0.2 : 0;
-  baseMultiplier += weatherMultiplier;
+  // Weather simulation (more sophisticated)
+  const weatherConditions = ['clear', 'rain', 'snow', 'storm'];
+  const currentWeather = weatherConditions[Math.floor(Math.random() * weatherConditions.length)];
+  
+  switch (currentWeather) {
+    case 'rain':
+      baseMultiplier += 0.3;
+      surgeFactors.push('Rainy Weather');
+      break;
+    case 'snow':
+      baseMultiplier += 0.5;
+      surgeFactors.push('Snow Weather');
+      break;
+    case 'storm':
+      baseMultiplier += 0.8;
+      surgeFactors.push('Storm Weather');
+      break;
+  }
 
-  // Area-based surge (mock high-demand areas)
+  // Enhanced area-based surge with more locations
   const highDemandAreas = [
-    { lat: 36.3729, lng: -94.2088, radius: 2 }, // Downtown Bentonville
-    { lat: 36.3818, lng: -94.2087, radius: 1.5 } // Crystal Bridges area
+    { lat: 36.3729, lng: -94.2088, radius: 2, name: 'Downtown', multiplier: 0.3 },
+    { lat: 36.3818, lng: -94.2087, radius: 1.5, name: 'Crystal Bridges', multiplier: 0.25 },
+    { lat: 36.3650, lng: -94.2100, radius: 1, name: 'Walmart HQ', multiplier: 0.4 },
+    { lat: 36.3900, lng: -94.1900, radius: 0.8, name: 'Airport', multiplier: 0.5 }
   ];
 
+  let locationSurge = 0;
+  let locationName = '';
   for (const area of highDemandAreas) {
     const distance = calculateDistance(pickupLat, pickupLng, area.lat, area.lng);
     if (distance <= area.radius) {
-      baseMultiplier += 0.25;
-      break;
+      locationSurge = Math.max(locationSurge, area.multiplier);
+      locationName = area.name;
+    }
+  }
+  
+  if (locationSurge > 0) {
+    baseMultiplier += locationSurge;
+    surgeFactors.push(`${locationName} Area`);
+  }
+
+  // Real-time supply-demand analysis
+  const searchRadius = 5; // km
+  const nearbyRequests = Array.from(activeRideRequests.values())
+    .filter(req => calculateDistance(pickupLat, pickupLng, req.pickup.lat, req.pickup.lng) <= searchRadius);
+  
+  const nearbyDrivers = Array.from(driverAvailability.values())
+    .filter(driver => driver.isAvailable && driver.lat && driver.lng &&
+      calculateDistance(pickupLat, pickupLng, driver.lat, driver.lng) <= searchRadius);
+
+  const requestCount = nearbyRequests.length;
+  const driverCount = nearbyDrivers.length;
+  
+  // Dynamic demand-supply surge
+  if (driverCount === 0 && requestCount > 0) {
+    baseMultiplier += 1.0; // High surge when no drivers available
+    surgeFactors.push('No Available Drivers');
+  } else if (driverCount > 0) {
+    const demandRatio = requestCount / driverCount;
+    if (demandRatio > 2) {
+      baseMultiplier += 0.5 + (demandRatio * 0.1);
+      surgeFactors.push('High Demand');
+    } else if (demandRatio > 1.5) {
+      baseMultiplier += 0.3;
+      surgeFactors.push('Moderate Demand');
     }
   }
 
-  // Supply-demand ratio (mock calculation)
-  const nearbyRequests = Array.from(activeRideRequests.values())
-    .filter(req => calculateDistance(pickupLat, pickupLng, req.pickup.lat, req.pickup.lng) <= 5).length;
-  const availableDrivers = Array.from(driverAvailability.values())
-    .filter(driver => driver.isAvailable &&
-      calculateDistance(pickupLat, pickupLng, driver.lat, driver.lng) <= 5).length;
-
-  if (nearbyRequests > availableDrivers && availableDrivers > 0) {
-    baseMultiplier += (nearbyRequests / availableDrivers) * 0.1;
+  // Event-based surge (mock special events)
+  const isSpecialEvent = Math.random() < 0.1; // 10% chance of special event
+  if (isSpecialEvent) {
+    baseMultiplier += 0.7;
+    surgeFactors.push('Special Event');
   }
 
-  return Math.min(baseMultiplier, 3.0); // Cap at 3x surge
+  // Consecutive booking surge (if multiple requests from same area recently)
+  const recentRequests = Array.from(activeRideRequests.values())
+    .filter(req => {
+      const distance = calculateDistance(pickupLat, pickupLng, req.pickup.lat, req.pickup.lng);
+      const timeDiff = Date.now() - req.requestedAt.getTime();
+      return distance <= 1 && timeDiff <= 300000; // Within 1km and 5 minutes
+    });
+
+  if (recentRequests.length >= 3) {
+    baseMultiplier += 0.4;
+    surgeFactors.push('Hot Spot Area');
+  }
+
+  // Cap surge pricing
+  const finalMultiplier = Math.min(baseMultiplier, 4.0); // Increased cap to 4x
+  
+  return {
+    multiplier: finalMultiplier,
+    isActive: finalMultiplier > 1.0,
+    factors: surgeFactors,
+    demandLevel: driverCount === 0 ? 'Critical' : 
+                 (requestCount / Math.max(driverCount, 1)) > 2 ? 'Very High' :
+                 (requestCount / Math.max(driverCount, 1)) > 1.5 ? 'High' :
+                 (requestCount / Math.max(driverCount, 1)) > 1 ? 'Moderate' : 'Low',
+    availableDrivers: driverCount,
+    pendingRequests: requestCount
+  };
 }
 
-// Enhanced fare calculation with surge pricing
+// Enhanced fare calculation with detailed surge pricing
 function calculateFare(pickup, destination, rideType) {
   const baseFare = {
     economy: 3.00,
@@ -613,99 +947,236 @@ function calculateFare(pickup, destination, rideType) {
     premium: 2.50
   };
 
+  const perMinute = {
+    economy: 0.18,
+    standard: 0.22,
+    xl: 0.28,
+    premium: 0.35
+  };
+
   // Calculate actual distance between pickup and destination
   const estimatedDistance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
   const distanceInMiles = estimatedDistance * 0.621371; // Convert km to miles
 
-  // Calculate surge multiplier
-  const surgeMultiplier = calculateSurgeMultiplier(pickup.lat, pickup.lng);
+  // Get detailed surge information
+  const surgeInfo = calculateSurgeMultiplier(pickup.lat, pickup.lng);
 
   // Base calculations
   const baseFareAmount = baseFare[rideType];
   const distanceFare = distanceInMiles * perMile[rideType];
-  const subtotal = baseFareAmount + distanceFare;
-  const surgeAmount = subtotal * (surgeMultiplier - 1);
-  const total = subtotal * surgeMultiplier;
+  
+  // Time-based fare calculation (more sophisticated)
+  const estimatedTravelTime = Math.max(5, Math.round(distanceInMiles / 0.4 + 2)); // More realistic city speed
+  const timeFare = estimatedTravelTime * perMinute[rideType];
+  
+  const subtotal = baseFareAmount + distanceFare + timeFare;
+  const surgeAmount = subtotal * (surgeInfo.multiplier - 1);
+  const total = subtotal * surgeInfo.multiplier;
 
-  // Estimated time (assuming 25 mph average speed + pickup time)
-  const estimatedTravelTime = Math.max(5, Math.round(distanceInMiles / 25 * 60)); // minutes
-  const estimatedPickupTime = Math.random() * 10 + 2; // 2-12 minutes
-  const totalEstimatedTime = Math.round(estimatedTravelTime + estimatedPickupTime);
+  // Estimated pickup time based on driver availability
+  const basePickupTime = surgeInfo.availableDrivers > 5 ? 3 : 
+                        surgeInfo.availableDrivers > 2 ? 6 :
+                        surgeInfo.availableDrivers > 0 ? 10 : 15;
+  const estimatedPickupTime = basePickupTime + Math.random() * 3;
 
   return {
     baseFare: baseFareAmount,
     distanceFare,
+    timeFare,
     estimatedDistance: distanceInMiles,
     estimatedTravelTime,
-    estimatedPickupTime,
-    totalEstimatedTime,
-    surgeMultiplier,
-    surgeAmount,
+    estimatedPickupTime: Math.round(estimatedPickupTime),
+    totalEstimatedTime: Math.round(estimatedTravelTime + estimatedPickupTime),
+    surge: {
+      multiplier: surgeInfo.multiplier,
+      amount: surgeAmount,
+      isActive: surgeInfo.isActive,
+      factors: surgeInfo.factors,
+      demandLevel: surgeInfo.demandLevel,
+      availableDrivers: surgeInfo.availableDrivers,
+      pendingRequests: surgeInfo.pendingRequests
+    },
     subtotal,
     total: Number(total.toFixed(2)),
-    isSurgeActive: surgeMultiplier > 1.0
+    breakdown: {
+      baseFare: baseFareAmount,
+      distance: `${distanceInMiles.toFixed(1)} mi × $${perMile[rideType]} = $${distanceFare.toFixed(2)}`,
+      time: `${estimatedTravelTime} min × $${perMinute[rideType]} = $${timeFare.toFixed(2)}`,
+      surge: surgeInfo.isActive ? `${surgeInfo.multiplier.toFixed(1)}x surge = +$${surgeAmount.toFixed(2)}` : null
+    }
   };
 }
 
-// Smart driver matching algorithm
+// Enhanced smart driver matching algorithm with real-time scoring
 async function findBestDriver(rideRequest) {
-  const { pickup } = rideRequest;
-  const maxSearchRadius = 15; // km
+  const { pickup, rideType } = rideRequest;
+  const maxSearchRadius = rideType === 'premium' ? 20 : 15; // Larger radius for premium rides
 
   try {
     // Get nearby available drivers from database
     const nearbyDrivers = await db.getNearbyDrivers(pickup.lat, pickup.lng, maxSearchRadius);
 
     if (nearbyDrivers.length === 0) {
-      return null;
+      // Expand search radius for critical situations
+      const expandedDrivers = await db.getNearbyDrivers(pickup.lat, pickup.lng, maxSearchRadius * 1.5);
+      if (expandedDrivers.length === 0) {
+        return null;
+      }
+      nearbyDrivers.push(...expandedDrivers);
     }
 
-    // Score each driver based on multiple factors
+    // Score each driver based on multiple factors with enhanced logic
     const scoredDrivers = nearbyDrivers.map(driver => {
       const distance = calculateDistance(pickup.lat, pickup.lng, driver.latitude, driver.longitude);
       const driverData = driverAvailability.get(driver.id) || {
         isAvailable: true,
         acceptanceRate: 0.85,
         avgRating: driver.rating || 4.5,
-        completedTrips: 100
+        completedTrips: 100,
+        lastLocationUpdate: new Date(),
+        currentStreak: 0,
+        vehicleType: 'standard'
       };
 
       let score = 0;
+      let bonusFactors = [];
 
-      // Distance factor (closer is better) - 40% weight
-      score += (maxSearchRadius - distance) / maxSearchRadius * 40;
+      // 1. Distance factor (closer is better) - 35% weight
+      const distanceScore = Math.max(0, (maxSearchRadius - distance) / maxSearchRadius);
+      score += distanceScore * 35;
 
-      // Driver rating - 25% weight
-      score += (driverData.avgRating / 5.0) * 25;
+      // 2. Driver rating with exponential scaling - 25% weight  
+      const ratingScore = Math.pow(driverData.avgRating / 5.0, 2); // Exponential to favor high ratings
+      score += ratingScore * 25;
 
-      // Acceptance rate - 20% weight
-      score += driverData.acceptanceRate * 20;
+      // 3. Acceptance rate with penalty for low rates - 20% weight
+      const acceptanceScore = Math.pow(driverData.acceptanceRate, 1.5);
+      score += acceptanceScore * 20;
 
-      // Experience (completed trips) - 10% weight
-      score += Math.min(driverData.completedTrips / 1000, 1) * 10;
+      // 4. Experience with diminishing returns - 10% weight
+      const experienceScore = Math.min(Math.sqrt(driverData.completedTrips / 100), 2) / 2;
+      score += experienceScore * 10;
 
-      // Recent activity bonus - 5% weight
-      const lastSeen = driverData.lastLocationUpdate || new Date();
-      const timeSinceUpdate = (Date.now() - new Date(lastSeen).getTime()) / 1000 / 60; // minutes
-      score += timeSinceUpdate < 5 ? 5 : 0;
+      // 5. Real-time activity bonus - 5% weight
+      const lastSeen = new Date(driverData.lastLocationUpdate);
+      const timeSinceUpdate = (Date.now() - lastSeen.getTime()) / 1000 / 60; // minutes
+      let activityScore = 0;
+      if (timeSinceUpdate < 1) {
+        activityScore = 1;
+        bonusFactors.push('Very Active');
+      } else if (timeSinceUpdate < 5) {
+        activityScore = 0.7;
+        bonusFactors.push('Recently Active');
+      }
+      score += activityScore * 5;
+
+      // 6. Vehicle type matching bonus - 5% weight
+      let vehicleMatchScore = 0;
+      if ((rideType === 'premium' && driverData.vehicleType === 'luxury') ||
+          (rideType === 'xl' && driverData.vehicleType === 'suv') ||
+          (rideType === 'economy' && driverData.vehicleType === 'compact')) {
+        vehicleMatchScore = 1;
+        bonusFactors.push('Perfect Vehicle Match');
+      } else if (driverData.vehicleType === 'standard') {
+        vehicleMatchScore = 0.8; // Standard vehicles work for most rides
+      }
+      score += vehicleMatchScore * 5;
+
+      // Bonus factors
+      // Current streak bonus (drivers on consecutive trips)
+      if (driverData.currentStreak >= 3) {
+        score += 3;
+        bonusFactors.push(`${driverData.currentStreak} Trip Streak`);
+      }
+
+      // Direction bonus (if driver is moving towards pickup)
+      if (driverData.heading !== undefined) {
+        const bearingToPickup = calculateBearing(
+          driver.latitude, driver.longitude,
+          pickup.lat, pickup.lng
+        );
+        const headingDiff = Math.abs(driverData.heading - bearingToPickup);
+        const normalizedDiff = Math.min(headingDiff, 360 - headingDiff);
+        
+        if (normalizedDiff < 45) { // Within 45 degrees
+          score += 2;
+          bonusFactors.push('Heading Towards Pickup');
+        }
+      }
+
+      // Speed bonus (reasonable speed indicates active driving)
+      if (driverData.speed && driverData.speed >= 15 && driverData.speed <= 45) {
+        score += 1;
+        bonusFactors.push('Optimal Speed');
+      }
+
+      // Calculate realistic ETA
+      const trafficMultiplier = getTrafficMultiplier();
+      const baseSpeed = 30; // km/h base speed
+      const adjustedSpeed = baseSpeed / trafficMultiplier;
+      const estimatedArrival = Math.round((distance / adjustedSpeed) * 60 + 1); // Convert to minutes + buffer
 
       return {
         ...driver,
-        distance,
-        score,
-        estimatedArrival: Math.round(distance / 0.5 + 2) // assuming 30 km/h avg speed + buffer
+        driverData,
+        distance: Number(distance.toFixed(2)),
+        score: Number(score.toFixed(2)),
+        estimatedArrival,
+        bonusFactors,
+        matchQuality: score > 80 ? 'Excellent' : score > 60 ? 'Very Good' : score > 40 ? 'Good' : 'Fair'
       };
     });
 
     // Sort by score (highest first)
     scoredDrivers.sort((a, b) => b.score - a.score);
 
-    // Return top 3 candidates
-    return scoredDrivers.slice(0, 3);
+    // Advanced filtering: ensure minimum quality standards
+    const qualifiedDrivers = scoredDrivers.filter(driver => 
+      driver.score >= 30 && // Minimum score threshold
+      driver.distance <= maxSearchRadius &&
+      driver.driverData.acceptanceRate >= 0.6 // Minimum acceptance rate
+    );
+
+    // Return top candidates (more for premium rides)
+    const maxCandidates = rideType === 'premium' ? 5 : 3;
+    return qualifiedDrivers.slice(0, maxCandidates);
   } catch (error) {
     console.error('Error finding drivers:', error);
     return null;
   }
+}
+
+// Helper function to calculate bearing between two points
+function calculateBearing(lat1, lng1, lat2, lng2) {
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const lat1Rad = lat1 * Math.PI / 180;
+  const lat2Rad = lat2 * Math.PI / 180;
+  
+  const y = Math.sin(dLng) * Math.cos(lat2Rad);
+  const x = Math.cos(lat1Rad) * Math.sin(lat2Rad) - Math.sin(lat1Rad) * Math.cos(lat2Rad) * Math.cos(dLng);
+  
+  const bearing = Math.atan2(y, x) * 180 / Math.PI;
+  return (bearing + 360) % 360;
+}
+
+// Helper function to get traffic multiplier based on time
+function getTrafficMultiplier() {
+  const hour = new Date().getHours();
+  const dayOfWeek = new Date().getDay();
+  
+  // Weekend traffic
+  if (dayOfWeek === 0 || dayOfWeek === 6) {
+    return hour >= 10 && hour <= 16 ? 1.2 : 1.0;
+  }
+  
+  // Weekday traffic
+  if ((hour >= 7 && hour <= 9) || (hour >= 16 && hour <= 19)) {
+    return 1.6; // Heavy traffic
+  } else if ((hour >= 6 && hour <= 10) || (hour >= 15 && hour <= 20)) {
+    return 1.3; // Moderate traffic
+  }
+  
+  return 1.0; // Light traffic
 }
 
 // Update driver availability
