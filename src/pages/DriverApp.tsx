@@ -149,6 +149,11 @@ const DriverApp: React.FC = () => {
   const [routeSteps, setRouteSteps] = useState<any[]>([]);
   const [distanceToNextTurn, setDistanceToNextTurn] = useState<string>('');
   const [turnIcon, setTurnIcon] = useState<string>('');
+  const [routeProgressInterval, setRouteProgressInterval] = useState<NodeJS.Timeout | null>(null);
+  const [currentInstruction, setCurrentInstruction] = useState<string>('');
+  const [upcomingTurn, setUpcomingTurn] = useState<string>('');
+  const [upcomingDistance, setUpcomingDistance] = useState<string>('');
+  const [totalSteps, setTotalSteps] = useState<number>(0);
 
   // Initialize Google Maps
   useEffect(() => {
@@ -404,7 +409,7 @@ const DriverApp: React.FC = () => {
     }
   }, [map, driverMarker, driverStatus, isNavigating]);
 
-  // Navigate to destination
+  // Navigate to destination with enhanced turn-by-turn guidance
   const navigateToDestination = (destination: { lat: number; lng: number }, address: string) => {
     if (!directionsService || !directionsRenderer || !currentLocation) return;
 
@@ -413,7 +418,8 @@ const DriverApp: React.FC = () => {
       destination: destination,
       travelMode: window.google.maps.TravelMode.DRIVING,
       avoidHighways: false,
-      avoidTolls: false
+      avoidTolls: false,
+      provideRouteAlternatives: false
     };
 
     directionsService.route(request, (result: any, status: any) => {
@@ -436,6 +442,9 @@ const DriverApp: React.FC = () => {
           setNextTurn(cleanInstruction);
           setDistanceToNextTurn(firstStep.distance.text);
           setTurnIcon(getTurnIcon(cleanInstruction));
+
+          // Start tracking progress through route steps
+          startRouteProgressTracking(leg.steps);
         }
 
         // Add custom markers
@@ -445,15 +454,15 @@ const DriverApp: React.FC = () => {
         const bounds = new window.google.maps.LatLngBounds();
         bounds.extend(currentLocation);
         bounds.extend(destination);
-        map.fitBounds(bounds, { padding: 60 });
+        map.fitBounds(bounds, { padding: 80 });
 
         // Zoom in closer when trip is active
         setTimeout(() => {
           if (currentTrip) {
-            map.setZoom(18); // Closer zoom for active trip
+            map.setZoom(17); // Optimal zoom for turn-by-turn
             map.setCenter(currentLocation);
           }
-        }, 1000);
+        }, 1500);
       } else {
         console.error('Directions request failed:', status);
       }
@@ -498,13 +507,91 @@ const DriverApp: React.FC = () => {
   // Get appropriate turn icon based on instruction
   const getTurnIcon = (instruction: string): string => {
     const lowerInstruction = instruction.toLowerCase();
-    if (lowerInstruction.includes('left')) return '↰';
-    if (lowerInstruction.includes('right')) return '↱';
+    if (lowerInstruction.includes('turn left')) return '↰';
+    if (lowerInstruction.includes('turn right')) return '↱';
+    if (lowerInstruction.includes('slight left')) return '↖';
+    if (lowerInstruction.includes('slight right')) return '↗';
+    if (lowerInstruction.includes('sharp left')) return '⤺';
+    if (lowerInstruction.includes('sharp right')) return '⤻';
     if (lowerInstruction.includes('straight') || lowerInstruction.includes('continue')) return '↑';
     if (lowerInstruction.includes('u-turn')) return '↺';
     if (lowerInstruction.includes('merge')) return '⤴';
     if (lowerInstruction.includes('exit') || lowerInstruction.includes('ramp')) return '↗';
+    if (lowerInstruction.includes('keep left')) return '↖';
+    if (lowerInstruction.includes('keep right')) return '↗';
     return '→';
+  };
+
+  // Start tracking progress through route steps
+  const startRouteProgressTracking = (steps: any[]) => {
+    setTotalSteps(steps.length);
+    
+    // Clear any existing interval
+    if (routeProgressInterval) {
+      clearInterval(routeProgressInterval);
+    }
+
+    // Update current instruction
+    if (steps.length > 0) {
+      const currentStep = steps[0];
+      const cleanInstruction = currentStep.instructions.replace(/<[^>]*>/g, '');
+      setCurrentInstruction(cleanInstruction);
+    }
+
+    // Track progress every 2 seconds during navigation
+    const interval = setInterval(() => {
+      if (currentLocation && routeSteps.length > 0) {
+        updateRouteProgress();
+      }
+    }, 2000);
+
+    setRouteProgressInterval(interval);
+  };
+
+  // Update route progress based on current location
+  const updateRouteProgress = () => {
+    if (!currentLocation || !window.google || routeSteps.length === 0) return;
+
+    let closestStepIndex = currentStepIndex;
+    let minDistance = Infinity;
+
+    // Find closest step to current location
+    for (let i = currentStepIndex; i < Math.min(routeSteps.length, currentStepIndex + 3); i++) {
+      const step = routeSteps[i];
+      if (step.start_location) {
+        const stepLat = step.start_location.lat();
+        const stepLng = step.start_location.lng();
+        const distance = calculateDistance(currentLocation.lat, currentLocation.lng, stepLat, stepLng);
+        
+        if (distance < minDistance) {
+          minDistance = distance;
+          closestStepIndex = i;
+        }
+      }
+    }
+
+    // Update if we've progressed to a new step
+    if (closestStepIndex !== currentStepIndex && closestStepIndex < routeSteps.length) {
+      setCurrentStepIndex(closestStepIndex);
+      
+      const currentStep = routeSteps[closestStepIndex];
+      const cleanInstruction = currentStep.instructions.replace(/<[^>]*>/g, '');
+      setCurrentInstruction(cleanInstruction);
+      setNextTurn(cleanInstruction);
+      setDistanceToNextTurn(currentStep.distance ? currentStep.distance.text : '');
+      setTurnIcon(getTurnIcon(cleanInstruction));
+
+      // Set upcoming turn if available
+      if (closestStepIndex + 1 < routeSteps.length) {
+        const nextStep = routeSteps[closestStepIndex + 1];
+        const nextInstruction = nextStep.instructions.replace(/<[^>]*>/g, '');
+        setUpcomingTurn(nextInstruction);
+        setUpcomingDistance(nextStep.distance ? nextStep.distance.text : '');
+      } else {
+        setUpcomingTurn('Destination ahead');
+        setUpcomingDistance('');
+      }
+    }
   };
 
   // Clear navigation
@@ -512,6 +599,13 @@ const DriverApp: React.FC = () => {
     if (directionsRenderer) {
       directionsRenderer.setDirections({ routes: [] });
     }
+    
+    // Clear route progress tracking
+    if (routeProgressInterval) {
+      clearInterval(routeProgressInterval);
+      setRouteProgressInterval(null);
+    }
+    
     setIsNavigating(false);
     setRouteDistance('');
     setRouteDuration('');
@@ -520,6 +614,10 @@ const DriverApp: React.FC = () => {
     setRouteSteps([]);
     setDistanceToNextTurn('');
     setTurnIcon('');
+    setCurrentInstruction('');
+    setUpcomingTurn('');
+    setUpcomingDistance('');
+    setTotalSteps(0);
 
     // Recenter on driver location
     if (currentLocation && map) {
@@ -584,6 +682,13 @@ const DriverApp: React.FC = () => {
       setRequestTimeout(0);
       setDriverStatus('busy');
       setShowStatsOverlay(false); // Hide stats when trip is active
+      
+      // Automatically start navigation to pickup location
+      setTimeout(() => {
+        if (rideRequest) {
+          navigateToDestination(rideRequest.pickup.coordinates, rideRequest.pickup.address);
+        }
+      }, 1000);
     }
   };
 
@@ -599,12 +704,18 @@ const DriverApp: React.FC = () => {
       if (status === 'pickup') {
         // Navigate to pickup location
         if (rideRequest) {
-          navigateToDestination(rideRequest.pickup.coordinates, rideRequest.pickup.address);
+          clearNavigation(); // Clear any existing navigation
+          setTimeout(() => {
+            navigateToDestination(rideRequest.pickup.coordinates, rideRequest.pickup.address);
+          }, 500);
         }
       } else if (status === 'enroute') {
         // Navigate to destination
         if (rideRequest) {
-          navigateToDestination(rideRequest.destination.coordinates, rideRequest.destination.address);
+          clearNavigation(); // Clear pickup navigation
+          setTimeout(() => {
+            navigateToDestination(rideRequest.destination.coordinates, rideRequest.destination.address);
+          }, 500);
         }
       } else if (status === 'completed') {
         clearNavigation();
@@ -717,79 +828,102 @@ const DriverApp: React.FC = () => {
         </div>
       </div>
 
-      {/* Interactive Turn-by-Turn Guidance Banner */}
+      {/* Enhanced Turn-by-Turn Navigation Banner */}
       {currentTrip && isNavigating && (
         <div style={{
           background: 'linear-gradient(135deg, #1e40af 0%, #1d4ed8 100%)',
           color: 'white',
-          padding: '16px',
+          padding: '18px 16px',
           zIndex: 1000,
-          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)'
+          boxShadow: '0 6px 20px rgba(0, 0, 0, 0.2)',
+          borderBottom: '3px solid #1d4ed8'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
+          {/* Main Navigation Instruction */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '12px' }}>
             <div style={{
-              fontSize: '28px',
-              width: '40px',
-              height: '40px',
-              background: 'rgba(255, 255, 255, 0.2)',
+              fontSize: '32px',
+              width: '50px',
+              height: '50px',
+              background: 'rgba(255, 255, 255, 0.25)',
               borderRadius: '50%',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontWeight: 'bold'
+              fontWeight: 'bold',
+              border: '2px solid rgba(255, 255, 255, 0.3)'
             }}>
               {turnIcon}
             </div>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: '12px', opacity: 0.9, marginBottom: '2px' }}>
-                {distanceToNextTurn} ahead
+              <div style={{ fontSize: '13px', opacity: 0.9, marginBottom: '4px', fontWeight: '500' }}>
+                {distanceToNextTurn ? `In ${distanceToNextTurn}` : 'Now'}
               </div>
-              <div style={{ fontSize: '16px', fontWeight: '700', lineHeight: '1.2' }}>
-                {nextTurn}
+              <div style={{ fontSize: '18px', fontWeight: '700', lineHeight: '1.3', marginBottom: '2px' }}>
+                {currentInstruction || nextTurn || 'Continue straight'}
               </div>
+              {upcomingTurn && upcomingDistance && (
+                <div style={{ fontSize: '12px', opacity: 0.8, fontStyle: 'italic' }}>
+                  Then in {upcomingDistance}: {upcomingTurn.substring(0, 40)}...
+                </div>
+              )}
             </div>
             <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '20px', fontWeight: '800' }}>
+              <div style={{ fontSize: '22px', fontWeight: '800', marginBottom: '2px' }}>
                 {routeDuration}
               </div>
-              <div style={{ fontSize: '11px', opacity: 0.8 }}>
+              <div style={{ fontSize: '12px', opacity: 0.9 }}>
                 {routeDistance}
               </div>
             </div>
           </div>
 
-          {/* Progress bar */}
+          {/* Enhanced Progress Bar */}
           <div style={{
             width: '100%',
-            height: '4px',
+            height: '6px',
             backgroundColor: 'rgba(255, 255, 255, 0.3)',
-            borderRadius: '2px',
-            overflow: 'hidden'
+            borderRadius: '3px',
+            overflow: 'hidden',
+            marginBottom: '10px'
           }}>
             <div style={{
-              width: `${Math.min(100, (currentStepIndex / Math.max(1, routeSteps.length)) * 100)}%`,
+              width: `${Math.min(100, ((currentStepIndex + 1) / Math.max(1, totalSteps)) * 100)}%`,
               height: '100%',
               backgroundColor: '#10b981',
-              borderRadius: '2px',
-              transition: 'width 0.5s ease'
+              borderRadius: '3px',
+              transition: 'width 0.5s ease',
+              boxShadow: '0 0 8px rgba(16, 185, 129, 0.5)'
             }} />
           </div>
 
-          {/* Current trip info */}
+          {/* Trip Status and Fare */}
           <div style={{
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            marginTop: '8px',
-            fontSize: '12px',
-            opacity: 0.9
+            fontSize: '13px'
           }}>
-            <div>
-              {currentTrip.status === 'accepted' ? '📍 Going to pickup' : 
-               currentTrip.status === 'pickup' ? '🚗 Picking up rider' : 
-               '🎯 Going to destination'}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{
+                padding: '4px 8px',
+                backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                borderRadius: '12px',
+                fontSize: '11px',
+                fontWeight: '600'
+              }}>
+                {currentTrip.status === 'accepted' ? '📍 TO PICKUP' : 
+                 currentTrip.status === 'pickup' ? '🚗 PICKUP RIDER' : 
+                 '🎯 TO DESTINATION'}
+              </div>
+              <div style={{ opacity: 0.9 }}>
+                Step {currentStepIndex + 1} of {totalSteps}
+              </div>
             </div>
-            <div style={{ fontWeight: '600' }}>
+            <div style={{ 
+              fontWeight: '700',
+              fontSize: '16px',
+              color: '#fbbf24'
+            }}>
               {formatCurrency(currentTrip.fare)}
             </div>
           </div>
