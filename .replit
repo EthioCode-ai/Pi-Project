@@ -92,4 +92,4 @@ args = "npm run dev"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "cd server && npm start"
+args = "cd server && npm install && npm start"
