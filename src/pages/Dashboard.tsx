@@ -1,8 +1,8 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { 
-  Users, 
-  Car, 
-  DollarSign, 
+import {
+  Users,
+  Car,
+  DollarSign,
   TrendingUp,
   MapPin,
   Clock,
@@ -171,8 +171,8 @@ const Dashboard: React.FC = () => {
   // Calculate realistic revenue based on settings
   const avgTripDistance = 4.2; // miles
   const avgTripTime = 12; // minutes
-  const estimatedTripFare = (pricingSettings.baseFare + 
-                           (avgTripDistance * pricingSettings.perMileFare) + 
+  const estimatedTripFare = (pricingSettings.baseFare +
+                           (avgTripDistance * pricingSettings.perMileFare) +
                            (avgTripTime * pricingSettings.perMinuteFare));
   const todayTrips = 142;
   const avgSurgeMultiplier = 1.15; // 15% average surge
@@ -339,9 +339,9 @@ const Dashboard: React.FC = () => {
     // Add driver markers
     if (showDrivers) {
       mockDrivers.forEach(driver => {
-        const color = driver.status === 'available' ? '#10b981' : 
+        const color = driver.status === 'available' ? '#10b981' :
                      driver.status === 'busy' ? '#f59e0b' : '#6b7280';
-        
+
         const icon = {
           url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
             <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
@@ -388,9 +388,9 @@ const Dashboard: React.FC = () => {
     // Add rider markers
     if (showRiders) {
       mockRiders.forEach(rider => {
-        const color = rider.status === 'waiting' ? '#ef4444' : 
+        const color = rider.status === 'waiting' ? '#ef4444' :
                      rider.status === 'matched' ? '#f59e0b' : '#3b82f6';
-        
+
         const icon = {
           url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
             <svg width="24" height="30" viewBox="0 0 24 30" xmlns="http://www.w3.org/2000/svg">
@@ -443,10 +443,10 @@ const Dashboard: React.FC = () => {
     // Update map center and zoom
     map.setCenter(selectedMarket.center);
     map.setZoom(selectedMarket.zoom);
-    
+
     // Update radius
     setMarketRadius(selectedMarket.radius);
-    
+
     // Clear and update markers for new market
     updateMarkers();
     updateRadiusCircle();
@@ -490,27 +490,27 @@ const Dashboard: React.FC = () => {
   return (
     <div>
       {/* Market Selector */}
-      <div style={{ 
-        backgroundColor: 'white', 
-        borderRadius: '16px', 
-        padding: '20px', 
+      <div style={{
+        backgroundColor: 'white',
+        borderRadius: '16px',
+        padding: '20px',
         marginBottom: '24px',
         boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
         border: '1px solid #e2e8f0'
       }}>
-        <div style={{ 
-          display: 'grid', 
-          gridTemplateColumns: '1fr 1fr auto', 
-          gap: '20px', 
-          alignItems: 'end' 
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr auto',
+          gap: '20px',
+          alignItems: 'end'
         }}>
           <div>
-            <label style={{ 
-              display: 'block', 
-              fontSize: '14px', 
-              fontWeight: '600', 
-              color: '#374151', 
-              marginBottom: '8px' 
+            <label style={{
+              display: 'block',
+              fontSize: '14px',
+              fontWeight: '600',
+              color: '#374151',
+              marginBottom: '8px'
             }}>
               Select Market
             </label>
@@ -538,12 +538,12 @@ const Dashboard: React.FC = () => {
           </div>
 
           <div>
-            <label style={{ 
-              display: 'block', 
-              fontSize: '14px', 
-              fontWeight: '600', 
-              color: '#374151', 
-              marginBottom: '8px' 
+            <label style={{
+              display: 'block',
+              fontSize: '14px',
+              fontWeight: '600',
+              color: '#374151',
+              marginBottom: '8px'
             }}>
               Service Radius: {marketRadius} miles
             </label>
@@ -563,23 +563,23 @@ const Dashboard: React.FC = () => {
                 cursor: 'pointer'
               }}
             />
-            <div style={{ 
-              display: 'flex', 
-              justifyContent: 'space-between', 
-              fontSize: '12px', 
-              color: '#6b7280', 
-              marginTop: '4px' 
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              fontSize: '12px',
+              color: '#6b7280',
+              marginTop: '4px'
             }}>
               <span>5 miles</span>
               <span>50 miles</span>
             </div>
           </div>
 
-          <div style={{ 
-            background: '#f8fafc', 
-            padding: '12px', 
-            borderRadius: '8px', 
-            border: '1px solid #e2e8f0' 
+          <div style={{
+            background: '#f8fafc',
+            padding: '12px',
+            borderRadius: '8px',
+            border: '1px solid #e2e8f0'
           }}>
             <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>Coverage Area</div>
             <div style={{ fontSize: '18px', fontWeight: '700', color: '#1e293b' }}>
@@ -593,38 +593,38 @@ const Dashboard: React.FC = () => {
       </div>
 
       {/* Interactive Map Section */}
-      <div style={{ 
-        backgroundColor: 'white', 
-        borderRadius: '16px', 
-        padding: '20px', 
+      <div style={{
+        backgroundColor: 'white',
+        borderRadius: '16px',
+        padding: '20px',
         marginBottom: '24px',
         boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
         border: '1px solid #e2e8f0'
       }}>
-        <div style={{ 
-          display: 'flex', 
-          justifyContent: 'space-between', 
-          alignItems: 'center', 
-          marginBottom: '16px' 
+        <div style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: '16px'
         }}>
           <div>
-            <h2 style={{ 
-              fontSize: '20px', 
-              fontWeight: '700', 
-              color: '#1e293b', 
-              margin: '0 0 4px 0' 
+            <h2 style={{
+              fontSize: '20px',
+              fontWeight: '700',
+              color: '#1e293b',
+              margin: '0 0 4px 0'
             }}>
               Live Activity Map
             </h2>
-            <p style={{ 
-              fontSize: '14px', 
-              color: '#64748b', 
-              margin: 0 
+            <p style={{
+              fontSize: '14px',
+              color: '#64748b',
+              margin: 0
             }}>
               Real-time overview of riders and drivers in the trade area
             </p>
           </div>
-          
+
           {/* Map Controls */}
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
             <button
@@ -647,7 +647,7 @@ const Dashboard: React.FC = () => {
               {showDrivers ? <Eye size={14} /> : <EyeOff size={14} />}
               Drivers ({mockDrivers.filter(d => d.status !== 'offline').length})
             </button>
-            
+
             <button
               onClick={() => setShowRiders(!showRiders)}
               style={{
@@ -672,30 +672,30 @@ const Dashboard: React.FC = () => {
         </div>
 
         {/* Map Container */}
-        <div style={{ 
-          height: '400px', 
-          position: 'relative', 
-          backgroundColor: '#f8fafc', 
-          borderRadius: '12px', 
+        <div style={{
+          height: '400px',
+          position: 'relative',
+          backgroundColor: '#f8fafc',
+          borderRadius: '12px',
           border: '2px solid #e2e8f0',
           overflow: 'hidden'
         }}>
           <div ref={mapRef} style={{ width: '100%', height: '100%' }} />
-          
+
           {!isMapLoaded && (
-            <div style={{ 
-              position: 'absolute', 
-              top: 0, 
-              left: 0, 
-              right: 0, 
-              bottom: 0, 
-              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: 'center', 
-              color: 'white', 
-              textAlign: 'center', 
-              padding: '20px' 
+            <div style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'white',
+              textAlign: 'center',
+              padding: '20px'
             }}>
               <div>
                 <div style={{ fontSize: '48px', marginBottom: '16px' }}>🗺️</div>
@@ -707,14 +707,14 @@ const Dashboard: React.FC = () => {
 
           {/* Map Legend */}
           {isMapLoaded && (
-            <div style={{ 
-              position: 'absolute', 
-              bottom: '16px', 
-              left: '16px', 
-              background: 'rgba(255,255,255,0.95)', 
-              backdropFilter: 'blur(10px)', 
-              padding: '12px', 
-              borderRadius: '8px', 
+            <div style={{
+              position: 'absolute',
+              bottom: '16px',
+              left: '16px',
+              background: 'rgba(255,255,255,0.95)',
+              backdropFilter: 'blur(10px)',
+              padding: '12px',
+              borderRadius: '8px',
               boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
               fontSize: '12px'
             }}>
@@ -742,14 +742,14 @@ const Dashboard: React.FC = () => {
 
           {/* Live Stats Overlay */}
           {isMapLoaded && (
-            <div style={{ 
-              position: 'absolute', 
-              top: '16px', 
-              right: '16px', 
-              background: 'rgba(255,255,255,0.95)', 
-              backdropFilter: 'blur(10px)', 
-              padding: '12px', 
-              borderRadius: '8px', 
+            <div style={{
+              position: 'absolute',
+              top: '16px',
+              right: '16px',
+              background: 'rgba(255,255,255,0.95)',
+              backdropFilter: 'blur(10px)',
+              padding: '12px',
+              borderRadius: '8px',
               boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
               fontSize: '12px'
             }}>
@@ -797,10 +797,10 @@ const Dashboard: React.FC = () => {
               <XAxis dataKey="time" stroke="#64748b" fontSize={12} />
               <YAxis stroke="#64748b" fontSize={12} />
               <Tooltip />
-              <Line 
-                type="monotone" 
-                dataKey="rides" 
-                stroke="#3b82f6" 
+              <Line
+                type="monotone"
+                dataKey="rides"
+                stroke="#3b82f6"
                 strokeWidth={3}
                 dot={{ fill: '#3b82f6', strokeWidth: 2, r: 4 }}
               />
@@ -828,50 +828,50 @@ const Dashboard: React.FC = () => {
             ))}
           </div>
         </div>
-        
+
         {/* QR Codes for Mobile Apps */}
         <div className="qr-code-card">
           <h3 className="chart-title">Mobile App QR Codes</h3>
-          <div style={{ 
-            display: 'grid', 
-            gridTemplateColumns: '1fr 1fr', 
-            gap: '20px', 
-            padding: '10px' 
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: '20px',
+            padding: '10px'
           }}>
             <div style={{ textAlign: 'center' }}>
-              <h4 style={{ 
-                fontSize: '16px', 
-                fontWeight: '600', 
-                color: '#1e293b', 
-                marginBottom: '12px' 
+              <h4 style={{
+                fontSize: '16px',
+                fontWeight: '600',
+                color: '#1e293b',
+                marginBottom: '12px'
               }}>
                 🚗 Driver App
               </h4>
               <QRCodeGenerator url={`${window.location.origin}/driver`} size={150} />
             </div>
             <div style={{ textAlign: 'center' }}>
-              <h4 style={{ 
-                fontSize: '16px', 
-                fontWeight: '600', 
-                color: '#1e293b', 
-                marginBottom: '12px' 
+              <h4 style={{
+                fontSize: '16px',
+                fontWeight: '600',
+                color: '#1e293b',
+                marginBottom: '12px'
               }}>
                 👤 Rider App
               </h4>
               <QRCodeGenerator url={`${window.location.origin}/rider`} size={150} />
             </div>
           </div>
-          <div style={{ 
-            marginTop: '16px', 
-            padding: '12px', 
-            backgroundColor: '#f0f9ff', 
-            borderRadius: '8px', 
+          <div style={{
+            marginTop: '16px',
+            padding: '12px',
+            backgroundColor: '#f0f9ff',
+            borderRadius: '8px',
             border: '1px solid #0ea5e9',
             textAlign: 'center'
           }}>
-            <p style={{ 
-              fontSize: '12px', 
-              color: '#0369a1', 
+            <p style={{
+              fontSize: '12px',
+              color: '#0369a1',
               margin: 0,
               fontWeight: '500'
             }}>
