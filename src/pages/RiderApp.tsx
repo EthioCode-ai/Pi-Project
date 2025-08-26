@@ -387,24 +387,34 @@ export default function RiderApp() {
     }
   };
 
-  const addCurrentLocationMarker = (mapInstance: any, location: {lat: number, lng: number}) => {
+  const addCurrentLocationMarker = (mapInstance: any, location: {lat: number, lng:number}) => {
     if (!window.google || !window.google.maps) return;
 
-    const marker = new window.google.maps.Marker({
-      position: location,
-      map: mapInstance,
-      draggable: true,
-      icon: {
-        url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-          <svg width="16" height="20" viewBox="0 0 16 20" xmlns="http://www.w3.org/2000/svg">
-            <path d="M8 0C3.582 0 0 3.582 0 8c0 8 8 12 8 12s8-4 8-12C16 3.582 12.418 0 8 0z" fill="#ef4444"/>
-            <circle cx="8" cy="8" r="3" fill="white"/>
-          </svg>
-        `),
-        scaledSize: new window.google.maps.Size(16, 20),
-        anchor: new window.google.maps.Point(8, 20)
-      }
-    });
+    // Use AdvancedMarkerElement if available, fallback to legacy Marker
+        let marker;
+        if (window.google.maps.marker && window.google.maps.marker.AdvancedMarkerElement) {
+          marker = new window.google.maps.marker.AdvancedMarkerElement({
+            map: mapInstance,
+            position: location,
+            title: 'Your Location'
+          });
+        } else {
+          marker = new window.google.maps.Marker({
+            position: location,
+            map: mapInstance,
+            draggable: true,
+            icon: {
+              url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+                <svg width="16" height="20" viewBox="0 0 16 20" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M8 0C3.582 0 0 3.582 0 8c0 8 8 12 8 12s8-4 8-12C16 3.582 12.418 0 8 0z" fill="#ef4444"/>
+                  <circle cx="8" cy="8" r="3" fill="white"/>
+                </svg>
+              `),
+              scaledSize: new window.google.maps.Size(16, 20),
+              anchor: new window.google.maps.Point(8, 20)
+            }
+          });
+        }
 
     marker.addListener('dragend', () => {
       const newPosition = marker.getPosition();
@@ -617,8 +627,7 @@ export default function RiderApp() {
     const marker = new window.google.maps.Marker({
       position: { lat: initialDriverLocation.lat, lng: initialDriverLocation.lng },
       map: map,
-      icon: icon,
-      title: `${driver.name} - Your Driver`
+      icon: icon
     });
     setDriverMarker(marker);
 
@@ -1681,7 +1690,7 @@ export default function RiderApp() {
                     </div>
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+                <div style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
                   <button style={{ flex: 1, background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', color: 'white', border: 'none', borderRadius: '12px', padding: '14px', fontSize: '14px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }} onClick={() => { const driver = currentRide?.driver || rideData?.driver; if (driver?.phone) window.open(`tel:${driver.phone}`); }}>
                     <Phone size={16} />Call Driver
                   </button>
