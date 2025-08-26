@@ -809,10 +809,55 @@ const Dashboard: React.FC = () => {
           </div>
         </div>
         
-        {/* QR Code for Rider App */}
+        {/* QR Codes for Mobile Apps */}
         <div className="qr-code-card">
-          <h3 className="chart-title">Rider App QR Code</h3>
-          <QRCodeGenerator url="http://localhost:3000/rider" /> 
+          <h3 className="chart-title">Mobile App QR Codes</h3>
+          <div style={{ 
+            display: 'grid', 
+            gridTemplateColumns: '1fr 1fr', 
+            gap: '20px', 
+            padding: '10px' 
+          }}>
+            <div style={{ textAlign: 'center' }}>
+              <h4 style={{ 
+                fontSize: '16px', 
+                fontWeight: '600', 
+                color: '#1e293b', 
+                marginBottom: '12px' 
+              }}>
+                🚗 Driver App
+              </h4>
+              <QRCodeGenerator url={`${window.location.origin}/driver`} size={150} />
+            </div>
+            <div style={{ textAlign: 'center' }}>
+              <h4 style={{ 
+                fontSize: '16px', 
+                fontWeight: '600', 
+                color: '#1e293b', 
+                marginBottom: '12px' 
+              }}>
+                👤 Rider App
+              </h4>
+              <QRCodeGenerator url={`${window.location.origin}/rider`} size={150} />
+            </div>
+          </div>
+          <div style={{ 
+            marginTop: '16px', 
+            padding: '12px', 
+            backgroundColor: '#f0f9ff', 
+            borderRadius: '8px', 
+            border: '1px solid #0ea5e9',
+            textAlign: 'center'
+          }}>
+            <p style={{ 
+              fontSize: '12px', 
+              color: '#0369a1', 
+              margin: 0,
+              fontWeight: '500'
+            }}>
+              📱 Scan these codes with mobile devices to access the apps directly
+            </p>
+          </div>
         </div>
       </div>
     </div>

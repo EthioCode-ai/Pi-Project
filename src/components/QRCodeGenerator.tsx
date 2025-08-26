@@ -32,16 +32,6 @@ const QRCodeGenerator: React.FC<QRCodeGeneratorProps> = ({ url, size = 200 }) =>
       maxWidth: '300px',
       margin: '0 auto'
     }}>
-      <h3 style={{
-        fontSize: '18px',
-        fontWeight: '600',
-        color: '#1e293b',
-        marginBottom: '16px',
-        textAlign: 'center'
-      }}>
-        📱 Rider App QR Code
-      </h3>
-      
       {qrCodeUrl && (
         <img
           src={qrCodeUrl}
