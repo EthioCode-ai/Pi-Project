@@ -630,12 +630,14 @@ const SurgeMap: React.FC = () => {
   };
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      // Simulate real-time updates
-      console.log('Updating surge data...');
-    }, refreshInterval * 1000);
+    // Maps refresh paused for development
+    // const timer = setInterval(() => {
+    //   // Simulate real-time updates
+    //   console.log('Updating surge data...');
+    // }, refreshInterval * 1000);
 
-    return () => clearInterval(timer);
+    // return () => clearInterval(timer);
+    console.log('Maps refresh paused for development');
   }, [refreshInterval]);
 
   return (

@@ -214,6 +214,7 @@ const Dashboard: React.FC = () => {
   // Initialize Google Maps
   useEffect(() => {
     initializeGoogleMaps();
+    // Map refresh paused for development
   }, []);
 
   // Update markers when visibility toggles change
