@@ -1242,7 +1242,7 @@ export default function RiderApp() {
         <button onClick={() => setShowMenu(!showMenu)} style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '6px', padding: '6px', color: 'white', cursor: 'pointer' }}><Menu size={18} /></button>
         <div style={{ textAlign: 'center' }}>
           <h1 style={{ fontSize: '48px', fontWeight: '700', margin: 0, lineHeight: '1' }}>π</h1>
-          <p style={{ fontSize: '11px', opacity: 0.8, margin: 0 }}>Premium Rideshare</p>
+          <p style={{ fontSize: '11px', opacity: 0.8, margin: 0, color: '#60a5fa' }}>Premium Rideshare</p>
         </div>
         <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><User size={18} /></div>
       </div>
