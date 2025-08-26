@@ -60,16 +60,54 @@ const initializeDatabase = async () => {
       );
     `);
 
+    // Add stripe_customer_id to users table
+    await client.query(`
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS stripe_customer_id VARCHAR(255);
+    `);
+
     // Payment methods table
     await client.query(`
       CREATE TABLE IF NOT EXISTS payment_methods (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         user_id UUID REFERENCES users(id),
+        stripe_pm_id VARCHAR(255) NOT NULL,
         type VARCHAR(20) NOT NULL,
+        brand VARCHAR(20),
         last4 VARCHAR(4),
-        expiry_date VARCHAR(7),
-        cardholder_name VARCHAR(100),
+        exp_month INTEGER,
+        exp_year INTEGER,
         is_default BOOLEAN DEFAULT false,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
+    // Payment transactions table
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS payment_transactions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        ride_id UUID REFERENCES rides(id),
+        stripe_payment_intent_id VARCHAR(255) NOT NULL,
+        amount DECIMAL(10,2) NOT NULL,
+        currency VARCHAR(3) DEFAULT 'usd',
+        status VARCHAR(50) NOT NULL,
+        transaction_type VARCHAR(20) NOT NULL, -- 'fare', 'tip', 'refund'
+        stripe_fee DECIMAL(10,2),
+        net_amount DECIMAL(10,2),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
+    // Refunds table
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS refunds (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        ride_id UUID REFERENCES rides(id),
+        payment_transaction_id UUID REFERENCES payment_transactions(id),
+        stripe_refund_id VARCHAR(255) NOT NULL,
+        amount DECIMAL(10,2) NOT NULL,
+        reason VARCHAR(100),
+        status VARCHAR(50) NOT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `);

@@ -1310,7 +1310,7 @@ export default function RiderApp() {
         )}
 
         {currentLocation && isMapLoaded && (
-          <button 
+          <button
             onClick={() => {
               if (currentLocation && map) {
                 map.setCenter(currentLocation);
@@ -1322,20 +1322,20 @@ export default function RiderApp() {
                 showNotification('📍 Centered on your location. Drag the pin to adjust pickup spot', 'info');
               }
             }}
-            style={{ 
-              position: 'absolute', 
-              top: '16px', 
-              left: '16px', 
-              background: 'rgba(255,255,255,0.95)', 
-              backdropFilter: 'blur(10px)', 
-              padding: '8px 12px', 
-              borderRadius: '20px', 
-              fontSize: '12px', 
-              fontWeight: '600', 
-              color: '#1e293b', 
-              display: 'flex', 
-              alignItems: 'center', 
-              gap: '6px', 
+            style={{
+              position: 'absolute',
+              top: '16px',
+              left: '16px',
+              background: 'rgba(255,255,255,0.95)',
+              backdropFilter: 'blur(10px)',
+              padding: '8px 12px',
+              borderRadius: '20px',
+              fontSize: '12px',
+              fontWeight: '600',
+              color: '#1e293b',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
               boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
               border: 'none',
               cursor: 'pointer',
@@ -1611,7 +1611,7 @@ export default function RiderApp() {
 
                 {driverLocation && (
                   <div style={{ marginTop: '16px', padding: '12px', backgroundColor: '#eff6ff', borderRadius: '8px', border: '2px solid #3b82f6' }}>
-                    <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937', marginBottom: '8px' }}>📍 Live Tracking Active</div>
+                    <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>📍 Live Tracking Active</div>
                     <div style={{ fontSize: '12px', color: '#6b7280' }}>Your driver's location is being tracked in real-time. You'll get notified when they arrive.</div>
                   </div>
                 )}
@@ -1914,9 +1914,41 @@ export default function RiderApp() {
                 </div>
               )}
             </div>
-            <button onClick={() => { setShowTipSelection(false); showNotification(`💰 ${selectedTip > 0 ? `${selectedTip}% tip added!` : 'No tip added'}`, 'success'); }} style={{ width: '100%', backgroundColor: '#10b981', color: 'white', border: 'none', borderRadius: '12px', padding: '16px', fontSize: '16px', fontWeight: '700', cursor: 'pointer' }}>
-              {selectedTip > 0 ? `Add ${selectedTip}% Tip` : 'Continue Without Tip'}
-            </button>
+            <button onClick={async () => {
+                if (selectedTip > 0 && currentRide && selectedPaymentMethod) {
+                  try {
+                    const tipAmount = (fareBreakdown?.total || 18.75) * selectedTip / 100;
+
+                    const response = await fetch('http://localhost:5000/api/payments/tip', {
+                      method: 'POST',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${authToken}`
+                      },
+                      body: JSON.stringify({
+                        rideId: currentRide.id,
+                        paymentMethodId: selectedPaymentMethod.id,
+                        tipAmount: tipAmount
+                      })
+                    });
+
+                    if (response.ok) {
+                      showNotification(`💰 $${tipAmount.toFixed(2)} tip added! Thank you for your generosity.`, 'success');
+                      setFareBreakdown(prev => ({ ...prev, tipAmount }));
+                    } else {
+                      throw new Error('Failed to process tip');
+                    }
+                  } catch (error) {
+                    console.error('Tip processing error:', error);
+                    showNotification('❌ Failed to process tip. Please try again.', 'error');
+                  }
+                } else {
+                  showNotification('💰 No tip added', 'info');
+                }
+                setShowTipSelection(false);
+              }} style={{ width: '100%', backgroundColor: '#10b981', color: 'white', border: 'none', borderRadius: '12px', padding: '16px', fontSize: '16px', fontWeight: '700', cursor: 'pointer' }}>
+                {selectedTip > 0 ? `Add ${selectedTip}% Tip ($${((fareBreakdown?.total || 18.75) * selectedTip / 100).toFixed(2)})` : 'Continue Without Tip'}
+              </button>
           </div>
         </div>
       )}
