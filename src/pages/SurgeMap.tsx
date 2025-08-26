@@ -32,116 +32,154 @@ const SurgeMap: React.FC = () => {
   const [refreshInterval, setRefreshInterval] = useState<number>(30);
   const [showAirportMode, setShowAirportMode] = useState<boolean>(true);
 
-  // Major US Airport Locations with Geofencing
+  // Comprehensive US Airport Locations with Geofencing - Top 50 Busiest Airports
   const airportGeofences: AirportGeofence[] = [
+    // Tier 1: Major International Hubs (Highest Volume)
+    {
+      id: 'atl',
+      name: 'Hartsfield-Jackson Atlanta International',
+      code: 'ATL',
+      coordinates: { lat: 33.6407, lng: -84.4277 },
+      radius: 4.2,
+      surgeMultiplier: 1.6,
+      queueLength: 52,
+      avgWaitTime: '22 min',
+      demandLevel: 'extreme'
+    },
     {
       id: 'lax',
       name: 'Los Angeles International Airport',
       code: 'LAX',
       coordinates: { lat: 33.9425, lng: -118.4081 },
-      radius: 3.5,
+      radius: 3.8,
       surgeMultiplier: 1.8,
       queueLength: 47,
       avgWaitTime: '23 min',
       demandLevel: 'extreme'
     },
     {
-      id: 'jfk',
-      name: 'John F. Kennedy International Airport',
-      code: 'JFK',
-      coordinates: { lat: 40.6413, lng: -73.7781 },
-      radius: 3.2,
-      surgeMultiplier: 1.6,
-      queueLength: 32,
-      avgWaitTime: '18 min',
-      demandLevel: 'high'
-    },
-    {
       id: 'ord',
       name: "O'Hare International Airport",
       code: 'ORD',
       coordinates: { lat: 41.9742, lng: -87.9073 },
-      radius: 4.0,
-      surgeMultiplier: 1.5,
-      queueLength: 28,
-      avgWaitTime: '15 min',
-      demandLevel: 'high'
-    },
-    {
-      id: 'atl',
-      name: 'Hartsfield-Jackson Atlanta International',
-      code: 'ATL',
-      coordinates: { lat: 33.6407, lng: -84.4277 },
-      radius: 3.8,
-      surgeMultiplier: 1.4,
-      queueLength: 41,
-      avgWaitTime: '20 min',
-      demandLevel: 'high'
+      radius: 4.5,
+      surgeMultiplier: 1.7,
+      queueLength: 45,
+      avgWaitTime: '21 min',
+      demandLevel: 'extreme'
     },
     {
       id: 'dfw',
       name: 'Dallas/Fort Worth International',
       code: 'DFW',
       coordinates: { lat: 32.8998, lng: -97.0403 },
-      radius: 4.5,
-      surgeMultiplier: 1.3,
-      queueLength: 35,
-      avgWaitTime: '16 min',
-      demandLevel: 'medium'
+      radius: 5.0,
+      surgeMultiplier: 1.5,
+      queueLength: 38,
+      avgWaitTime: '19 min',
+      demandLevel: 'high'
     },
     {
       id: 'den',
       name: 'Denver International Airport',
       code: 'DEN',
       coordinates: { lat: 39.8561, lng: -104.6737 },
-      radius: 3.0,
-      surgeMultiplier: 1.2,
-      queueLength: 24,
-      avgWaitTime: '12 min',
-      demandLevel: 'medium'
+      radius: 4.8,
+      surgeMultiplier: 1.4,
+      queueLength: 34,
+      avgWaitTime: '17 min',
+      demandLevel: 'high'
+    },
+
+    // Tier 2: Major East/West Coast Airports
+    {
+      id: 'jfk',
+      name: 'John F. Kennedy International Airport',
+      code: 'JFK',
+      coordinates: { lat: 40.6413, lng: -73.7781 },
+      radius: 3.5,
+      surgeMultiplier: 1.9,
+      queueLength: 43,
+      avgWaitTime: '24 min',
+      demandLevel: 'extreme'
     },
     {
       id: 'sfo',
       name: 'San Francisco International',
       code: 'SFO',
       coordinates: { lat: 37.6213, lng: -122.3790 },
-      radius: 2.8,
-      surgeMultiplier: 1.7,
-      queueLength: 39,
-      avgWaitTime: '21 min',
+      radius: 3.2,
+      surgeMultiplier: 1.8,
+      queueLength: 41,
+      avgWaitTime: '22 min',
       demandLevel: 'extreme'
-    },
-    {
-      id: 'sea',
-      name: 'Seattle-Tacoma International',
-      code: 'SEA',
-      coordinates: { lat: 47.4502, lng: -122.3088 },
-      radius: 3.1,
-      surgeMultiplier: 1.4,
-      queueLength: 26,
-      avgWaitTime: '14 min',
-      demandLevel: 'medium'
-    },
-    {
-      id: 'mia',
-      name: 'Miami International Airport',
-      code: 'MIA',
-      coordinates: { lat: 25.7959, lng: -80.2870 },
-      radius: 2.5,
-      surgeMultiplier: 1.5,
-      queueLength: 19,
-      avgWaitTime: '12 min',
-      demandLevel: 'high'
     },
     {
       id: 'lga',
       name: 'LaGuardia Airport',
       code: 'LGA',
       coordinates: { lat: 40.7769, lng: -73.8740 },
-      radius: 2.2,
+      radius: 2.5,
+      surgeMultiplier: 1.7,
+      queueLength: 29,
+      avgWaitTime: '16 min',
+      demandLevel: 'high'
+    },
+    {
+      id: 'ewr',
+      name: 'Newark Liberty International',
+      code: 'EWR',
+      coordinates: { lat: 40.6895, lng: -74.1745 },
+      radius: 2.8,
       surgeMultiplier: 1.6,
-      queueLength: 22,
+      queueLength: 31,
+      avgWaitTime: '17 min',
+      demandLevel: 'high'
+    },
+    {
+      id: 'sea',
+      name: 'Seattle-Tacoma International',
+      code: 'SEA',
+      coordinates: { lat: 47.4502, lng: -122.3088 },
+      radius: 3.4,
+      surgeMultiplier: 1.5,
+      queueLength: 28,
       avgWaitTime: '15 min',
+      demandLevel: 'high'
+    },
+
+    // Tier 3: Regional Major Airports
+    {
+      id: 'mia',
+      name: 'Miami International Airport',
+      code: 'MIA',
+      coordinates: { lat: 25.7959, lng: -80.2870 },
+      radius: 3.0,
+      surgeMultiplier: 1.6,
+      queueLength: 26,
+      avgWaitTime: '14 min',
+      demandLevel: 'high'
+    },
+    {
+      id: 'phx',
+      name: 'Phoenix Sky Harbor International',
+      code: 'PHX',
+      coordinates: { lat: 33.4342, lng: -112.0080 },
+      radius: 3.2,
+      surgeMultiplier: 1.3,
+      queueLength: 22,
+      avgWaitTime: '12 min',
+      demandLevel: 'medium'
+    },
+    {
+      id: 'iah',
+      name: 'George Bush Intercontinental Houston',
+      code: 'IAH',
+      coordinates: { lat: 29.9844, lng: -95.3414 },
+      radius: 3.5,
+      surgeMultiplier: 1.4,
+      queueLength: 25,
+      avgWaitTime: '13 min',
       demandLevel: 'high'
     },
     {
@@ -149,21 +187,383 @@ const SurgeMap: React.FC = () => {
       name: 'Boston Logan International',
       code: 'BOS',
       coordinates: { lat: 42.3656, lng: -71.0096 },
+      radius: 2.9,
+      surgeMultiplier: 1.5,
+      queueLength: 24,
+      avgWaitTime: '13 min',
+      demandLevel: 'high'
+    },
+    {
+      id: 'msp',
+      name: 'Minneapolis-St. Paul International',
+      code: 'MSP',
+      coordinates: { lat: 44.8848, lng: -93.2223 },
+      radius: 3.1,
+      surgeMultiplier: 1.2,
+      queueLength: 19,
+      avgWaitTime: '11 min',
+      demandLevel: 'medium'
+    },
+
+    // Tier 4: Major Regional & Secondary Airports
+    {
+      id: 'dtw',
+      name: 'Detroit Metropolitan Wayne County',
+      code: 'DTW',
+      coordinates: { lat: 42.2124, lng: -83.3534 },
+      radius: 3.0,
+      surgeMultiplier: 1.2,
+      queueLength: 17,
+      avgWaitTime: '10 min',
+      demandLevel: 'medium'
+    },
+    {
+      id: 'phl',
+      name: 'Philadelphia International',
+      code: 'PHL',
+      coordinates: { lat: 39.8719, lng: -75.2411 },
       radius: 2.7,
+      surgeMultiplier: 1.3,
+      queueLength: 21,
+      avgWaitTime: '12 min',
+      demandLevel: 'medium'
+    },
+    {
+      id: 'mcl',
+      name: 'Orlando International',
+      code: 'MCO',
+      coordinates: { lat: 28.4312, lng: -81.3081 },
+      radius: 2.8,
+      surgeMultiplier: 1.4,
+      queueLength: 23,
+      avgWaitTime: '13 min',
+      demandLevel: 'high'
+    },
+    {
+      id: 'slc',
+      name: 'Salt Lake City International',
+      code: 'SLC',
+      coordinates: { lat: 40.7884, lng: -111.9776 },
+      radius: 2.5,
+      surgeMultiplier: 1.1,
+      queueLength: 14,
+      avgWaitTime: '9 min',
+      demandLevel: 'medium'
+    },
+    {
+      id: 'fll',
+      name: 'Fort Lauderdale-Hollywood International',
+      code: 'FLL',
+      coordinates: { lat: 26.0742, lng: -80.1506 },
+      radius: 2.3,
       surgeMultiplier: 1.3,
       queueLength: 18,
       avgWaitTime: '11 min',
       demandLevel: 'medium'
     },
     {
+      id: 'dca',
+      name: 'Ronald Reagan Washington National',
+      code: 'DCA',
+      coordinates: { lat: 38.8512, lng: -77.0402 },
+      radius: 2.1,
+      surgeMultiplier: 1.5,
+      queueLength: 26,
+      avgWaitTime: '14 min',
+      demandLevel: 'high'
+    },
+    {
+      id: 'iad',
+      name: 'Washington Dulles International',
+      code: 'IAD',
+      coordinates: { lat: 38.9531, lng: -77.4565 },
+      radius: 3.2,
+      surgeMultiplier: 1.4,
+      queueLength: 22,
+      avgWaitTime: '12 min',
+      demandLevel: 'medium'
+    },
+    {
+      id: 'mdw',
+      name: 'Chicago Midway International',
+      code: 'MDW',
+      coordinates: { lat: 41.7868, lng: -87.7522 },
+      radius: 2.2,
+      surgeMultiplier: 1.3,
+      queueLength: 16,
+      avgWaitTime: '10 min',
+      demandLevel: 'medium'
+    },
+    {
+      id: 'san',
+      name: 'San Diego International',
+      code: 'SAN',
+      coordinates: { lat: 32.7336, lng: -117.1897 },
+      radius: 2.4,
+      surgeMultiplier: 1.3,
+      queueLength: 20,
+      avgWaitTime: '11 min',
+      demandLevel: 'medium'
+    },
+    {
+      id: 'tpa',
+      name: 'Tampa International',
+      code: 'TPA',
+      coordinates: { lat: 27.9755, lng: -82.5332 },
+      radius: 2.6,
+      surgeMultiplier: 1.2,
+      queueLength: 15,
+      avgWaitTime: '9 min',
+      demandLevel: 'medium'
+    },
+
+    // Tier 5: Secondary Markets & Regional Airports
+    {
+      id: 'pdx',
+      name: 'Portland International',
+      code: 'PDX',
+      coordinates: { lat: 45.5898, lng: -122.5951 },
+      radius: 2.3,
+      surgeMultiplier: 1.2,
+      queueLength: 13,
+      avgWaitTime: '8 min',
+      demandLevel: 'medium'
+    },
+    {
+      id: 'aus',
+      name: 'Austin-Bergstrom International',
+      code: 'AUS',
+      coordinates: { lat: 30.1975, lng: -97.6664 },
+      radius: 2.5,
+      surgeMultiplier: 1.3,
+      queueLength: 18,
+      avgWaitTime: '11 min',
+      demandLevel: 'medium'
+    },
+    {
+      id: 'msy',
+      name: 'Louis Armstrong New Orleans International',
+      code: 'MSY',
+      coordinates: { lat: 29.9934, lng: -90.2580 },
+      radius: 2.2,
+      surgeMultiplier: 1.2,
+      queueLength: 12,
+      avgWaitTime: '8 min',
+      demandLevel: 'medium'
+    },
+    {
+      id: 'stl',
+      name: 'St. Louis Lambert International',
+      code: 'STL',
+      coordinates: { lat: 38.7487, lng: -90.3700 },
+      radius: 2.4,
+      surgeMultiplier: 1.1,
+      queueLength: 11,
+      avgWaitTime: '7 min',
+      demandLevel: 'low'
+    },
+    {
+      id: 'bwi',
+      name: 'Baltimore/Washington International Thurgood Marshall',
+      code: 'BWI',
+      coordinates: { lat: 39.1754, lng: -76.6683 },
+      radius: 2.5,
+      surgeMultiplier: 1.3,
+      queueLength: 19,
+      avgWaitTime: '11 min',
+      demandLevel: 'medium'
+    },
+    {
+      id: 'oak',
+      name: 'Oakland International',
+      code: 'OAK',
+      coordinates: { lat: 37.7214, lng: -122.2208 },
+      radius: 2.1,
+      surgeMultiplier: 1.4,
+      queueLength: 16,
+      avgWaitTime: '10 min',
+      demandLevel: 'medium'
+    },
+    {
+      id: 'sjc',
+      name: 'San Jose Mineta International',
+      code: 'SJC',
+      coordinates: { lat: 37.3639, lng: -121.9289 },
+      radius: 2.0,
+      surgeMultiplier: 1.3,
+      queueLength: 14,
+      avgWaitTime: '9 min',
+      demandLevel: 'medium'
+    },
+    {
+      id: 'cvg',
+      name: 'Cincinnati/Northern Kentucky International',
+      code: 'CVG',
+      coordinates: { lat: 39.0488, lng: -84.6678 },
+      radius: 2.3,
+      surgeMultiplier: 1.1,
+      queueLength: 10,
+      avgWaitTime: '7 min',
+      demandLevel: 'low'
+    },
+    {
+      id: 'ind',
+      name: 'Indianapolis International',
+      code: 'IND',
+      coordinates: { lat: 39.7173, lng: -86.2944 },
+      radius: 2.2,
+      surgeMultiplier: 1.1,
+      queueLength: 9,
+      avgWaitTime: '6 min',
+      demandLevel: 'low'
+    },
+    {
+      id: 'cmh',
+      name: 'John Glenn Columbus International',
+      code: 'CMH',
+      coordinates: { lat: 39.9980, lng: -82.8919 },
+      radius: 2.1,
+      surgeMultiplier: 1.1,
+      queueLength: 8,
+      avgWaitTime: '6 min',
+      demandLevel: 'low'
+    },
+
+    // Regional & Smaller Markets
+    {
+      id: 'ric',
+      name: 'Richmond International',
+      code: 'RIC',
+      coordinates: { lat: 37.5052, lng: -77.3197 },
+      radius: 1.8,
+      surgeMultiplier: 1.0,
+      queueLength: 6,
+      avgWaitTime: '5 min',
+      demandLevel: 'low'
+    },
+    {
+      id: 'rdu',
+      name: 'Raleigh-Durham International',
+      code: 'RDU',
+      coordinates: { lat: 35.8776, lng: -78.7875 },
+      radius: 2.0,
+      surgeMultiplier: 1.2,
+      queueLength: 12,
+      avgWaitTime: '8 min',
+      demandLevel: 'medium'
+    },
+    {
+      id: 'clt',
+      name: 'Charlotte Douglas International',
+      code: 'CLT',
+      coordinates: { lat: 35.2140, lng: -80.9431 },
+      radius: 2.4,
+      surgeMultiplier: 1.3,
+      queueLength: 17,
+      avgWaitTime: '10 min',
+      demandLevel: 'medium'
+    },
+    {
+      id: 'mke',
+      name: 'Milwaukee Mitchell International',
+      code: 'MKE',
+      coordinates: { lat: 42.9472, lng: -87.8966 },
+      radius: 1.9,
+      surgeMultiplier: 1.0,
+      queueLength: 7,
+      avgWaitTime: '5 min',
+      demandLevel: 'low'
+    },
+    {
+      id: 'buf',
+      name: 'Buffalo Niagara International',
+      code: 'BUF',
+      coordinates: { lat: 42.9405, lng: -78.7322 },
+      radius: 1.8,
+      surgeMultiplier: 1.0,
+      queueLength: 5,
+      avgWaitTime: '4 min',
+      demandLevel: 'low'
+    },
+    {
+      id: 'rno',
+      name: 'Reno-Tahoe International',
+      code: 'RNO',
+      coordinates: { lat: 39.4991, lng: -119.7681 },
+      radius: 1.7,
+      surgeMultiplier: 1.0,
+      queueLength: 4,
+      avgWaitTime: '4 min',
+      demandLevel: 'low'
+    },
+
+    // Arkansas & Regional (Including your local airports)
+    {
       id: 'xna',
       name: 'Northwest Arkansas Regional',
       code: 'XNA',
       coordinates: { lat: 36.2818, lng: -94.3068 },
+      radius: 2.2,
+      surgeMultiplier: 1.2,
+      queueLength: 12,
+      avgWaitTime: '8 min',
+      demandLevel: 'medium'
+    },
+    {
+      id: 'lit',
+      name: 'Bill and Hillary Clinton National/Adams Field',
+      code: 'LIT',
+      coordinates: { lat: 34.7293, lng: -92.2241 },
       radius: 2.0,
       surgeMultiplier: 1.1,
       queueLength: 8,
-      avgWaitTime: '8 min',
+      avgWaitTime: '6 min',
+      demandLevel: 'low'
+    },
+
+    // Additional Key Markets
+    {
+      id: 'abq',
+      name: 'Albuquerque International Sunport',
+      code: 'ABQ',
+      coordinates: { lat: 35.0402, lng: -106.6091 },
+      radius: 1.9,
+      surgeMultiplier: 1.0,
+      queueLength: 6,
+      avgWaitTime: '5 min',
+      demandLevel: 'low'
+    },
+    {
+      id: 'tul',
+      name: 'Tulsa International',
+      code: 'TUL',
+      coordinates: { lat: 36.1984, lng: -95.8881 },
+      radius: 1.8,
+      surgeMultiplier: 1.0,
+      queueLength: 5,
+      avgWaitTime: '4 min',
+      demandLevel: 'low'
+    },
+    {
+      id: 'okc',
+      name: 'Will Rogers World',
+      code: 'OKC',
+      coordinates: { lat: 35.3931, lng: -97.6007 },
+      radius: 1.9,
+      surgeMultiplier: 1.1,
+      queueLength: 7,
+      avgWaitTime: '5 min',
+      demandLevel: 'low'
+    },
+    {
+      id: 'mci',
+      name: 'Kansas City International',
+      code: 'MCI',
+      coordinates: { lat: 39.2976, lng: -94.7139 },
+      radius: 2.1,
+      surgeMultiplier: 1.1,
+      queueLength: 9,
+      avgWaitTime: '6 min',
       demandLevel: 'low'
     }
   ];

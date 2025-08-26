@@ -846,20 +846,70 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
       break;
   }
 
-  // Airport Geofences - Major US airports with precise coordinates
+  // Comprehensive Airport Geofences - All major US airports with surge pricing
   const airportGeofences = [
-    { lat: 33.9425, lng: -118.4081, radius: 3.5, name: 'LAX', code: 'LAX', multiplier: 0.8, queueBonus: 0.3 },
-    { lat: 40.6413, lng: -73.7781, radius: 3.2, name: 'JFK', code: 'JFK', multiplier: 0.6, queueBonus: 0.25 },
-    { lat: 41.9742, lng: -87.9073, radius: 4.0, name: 'ORD', code: 'ORD', multiplier: 0.5, queueBonus: 0.2 },
-    { lat: 33.6407, lng: -84.4277, radius: 3.8, name: 'ATL', code: 'ATL', multiplier: 0.4, queueBonus: 0.25 },
-    { lat: 32.8998, lng: -97.0403, radius: 4.5, name: 'DFW', code: 'DFW', multiplier: 0.3, queueBonus: 0.2 },
-    { lat: 39.8561, lng: -104.6737, radius: 3.0, name: 'DEN', code: 'DEN', multiplier: 0.2, queueBonus: 0.15 },
-    { lat: 37.6213, lng: -122.3790, radius: 2.8, name: 'SFO', code: 'SFO', multiplier: 0.7, queueBonus: 0.3 },
-    { lat: 47.4502, lng: -122.3088, radius: 3.1, name: 'SEA', code: 'SEA', multiplier: 0.4, queueBonus: 0.2 },
-    { lat: 25.7959, lng: -80.2870, radius: 2.5, name: 'MIA', code: 'MIA', multiplier: 0.5, queueBonus: 0.25 },
-    { lat: 40.7769, lng: -73.8740, radius: 2.2, name: 'LGA', code: 'LGA', multiplier: 0.6, queueBonus: 0.25 },
-    { lat: 42.3656, lng: -71.0096, radius: 2.7, name: 'BOS', code: 'BOS', multiplier: 0.3, queueBonus: 0.2 },
-    { lat: 36.2818, lng: -94.3068, radius: 2.0, name: 'XNA', code: 'XNA', multiplier: 0.1, queueBonus: 0.1 }
+    // Tier 1: Major International Hubs (Highest surge potential)
+    { lat: 33.6407, lng: -84.4277, radius: 4.2, name: 'ATL', code: 'ATL', multiplier: 0.6, queueBonus: 0.35 },
+    { lat: 33.9425, lng: -118.4081, radius: 3.8, name: 'LAX', code: 'LAX', multiplier: 0.8, queueBonus: 0.4 },
+    { lat: 41.9742, lng: -87.9073, radius: 4.5, name: 'ORD', code: 'ORD', multiplier: 0.7, queueBonus: 0.35 },
+    { lat: 32.8998, lng: -97.0403, radius: 5.0, name: 'DFW', code: 'DFW', multiplier: 0.5, queueBonus: 0.3 },
+    { lat: 39.8561, lng: -104.6737, radius: 4.8, name: 'DEN', code: 'DEN', multiplier: 0.4, queueBonus: 0.25 },
+
+    // Tier 2: Major East/West Coast (High surge potential)
+    { lat: 40.6413, lng: -73.7781, radius: 3.5, name: 'JFK', code: 'JFK', multiplier: 0.9, queueBonus: 0.4 },
+    { lat: 37.6213, lng: -122.3790, radius: 3.2, name: 'SFO', code: 'SFO', multiplier: 0.8, queueBonus: 0.4 },
+    { lat: 40.7769, lng: -73.8740, radius: 2.5, name: 'LGA', code: 'LGA', multiplier: 0.7, queueBonus: 0.35 },
+    { lat: 40.6895, lng: -74.1745, radius: 2.8, name: 'EWR', code: 'EWR', multiplier: 0.6, queueBonus: 0.3 },
+    { lat: 47.4502, lng: -122.3088, radius: 3.4, name: 'SEA', code: 'SEA', multiplier: 0.5, queueBonus: 0.25 },
+
+    // Tier 3: Regional Major Airports
+    { lat: 25.7959, lng: -80.2870, radius: 3.0, name: 'MIA', code: 'MIA', multiplier: 0.6, queueBonus: 0.3 },
+    { lat: 33.4342, lng: -112.0080, radius: 3.2, name: 'PHX', code: 'PHX', multiplier: 0.3, queueBonus: 0.2 },
+    { lat: 29.9844, lng: -95.3414, radius: 3.5, name: 'IAH', code: 'IAH', multiplier: 0.4, queueBonus: 0.25 },
+    { lat: 42.3656, lng: -71.0096, radius: 2.9, name: 'BOS', code: 'BOS', multiplier: 0.5, queueBonus: 0.25 },
+    { lat: 44.8848, lng: -93.2223, radius: 3.1, name: 'MSP', code: 'MSP', multiplier: 0.2, queueBonus: 0.15 },
+
+    // Tier 4: Major Regional & Secondary Airports
+    { lat: 42.2124, lng: -83.3534, radius: 3.0, name: 'DTW', code: 'DTW', multiplier: 0.2, queueBonus: 0.15 },
+    { lat: 39.8719, lng: -75.2411, radius: 2.7, name: 'PHL', code: 'PHL', multiplier: 0.3, queueBonus: 0.2 },
+    { lat: 28.4312, lng: -81.3081, radius: 2.8, name: 'MCO', code: 'MCO', multiplier: 0.4, queueBonus: 0.25 },
+    { lat: 40.7884, lng: -111.9776, radius: 2.5, name: 'SLC', code: 'SLC', multiplier: 0.1, queueBonus: 0.1 },
+    { lat: 26.0742, lng: -80.1506, radius: 2.3, name: 'FLL', code: 'FLL', multiplier: 0.3, queueBonus: 0.2 },
+    { lat: 38.8512, lng: -77.0402, radius: 2.1, name: 'DCA', code: 'DCA', multiplier: 0.5, queueBonus: 0.25 },
+    { lat: 38.9531, lng: -77.4565, radius: 3.2, name: 'IAD', code: 'IAD', multiplier: 0.4, queueBonus: 0.2 },
+    { lat: 41.7868, lng: -87.7522, radius: 2.2, name: 'MDW', code: 'MDW', multiplier: 0.3, queueBonus: 0.2 },
+    { lat: 32.7336, lng: -117.1897, radius: 2.4, name: 'SAN', code: 'SAN', multiplier: 0.3, queueBonus: 0.2 },
+    { lat: 27.9755, lng: -82.5332, radius: 2.6, name: 'TPA', code: 'TPA', multiplier: 0.2, queueBonus: 0.15 },
+
+    // Tier 5: Secondary Markets & Regional
+    { lat: 45.5898, lng: -122.5951, radius: 2.3, name: 'PDX', code: 'PDX', multiplier: 0.2, queueBonus: 0.15 },
+    { lat: 30.1975, lng: -97.6664, radius: 2.5, name: 'AUS', code: 'AUS', multiplier: 0.3, queueBonus: 0.2 },
+    { lat: 29.9934, lng: -90.2580, radius: 2.2, name: 'MSY', code: 'MSY', multiplier: 0.2, queueBonus: 0.15 },
+    { lat: 38.7487, lng: -90.3700, radius: 2.4, name: 'STL', code: 'STL', multiplier: 0.1, queueBonus: 0.1 },
+    { lat: 39.1754, lng: -76.6683, radius: 2.5, name: 'BWI', code: 'BWI', multiplier: 0.3, queueBonus: 0.2 },
+    { lat: 37.7214, lng: -122.2208, radius: 2.1, name: 'OAK', code: 'OAK', multiplier: 0.4, queueBonus: 0.25 },
+    { lat: 37.3639, lng: -121.9289, radius: 2.0, name: 'SJC', code: 'SJC', multiplier: 0.3, queueBonus: 0.2 },
+    { lat: 39.0488, lng: -84.6678, radius: 2.3, name: 'CVG', code: 'CVG', multiplier: 0.1, queueBonus: 0.1 },
+    { lat: 39.7173, lng: -86.2944, radius: 2.2, name: 'IND', code: 'IND', multiplier: 0.1, queueBonus: 0.1 },
+    { lat: 39.9980, lng: -82.8919, radius: 2.1, name: 'CMH', code: 'CMH', multiplier: 0.1, queueBonus: 0.1 },
+
+    // Regional & Smaller Markets
+    { lat: 37.5052, lng: -77.3197, radius: 1.8, name: 'RIC', code: 'RIC', multiplier: 0.0, queueBonus: 0.05 },
+    { lat: 35.8776, lng: -78.7875, radius: 2.0, name: 'RDU', code: 'RDU', multiplier: 0.2, queueBonus: 0.15 },
+    { lat: 35.2140, lng: -80.9431, radius: 2.4, name: 'CLT', code: 'CLT', multiplier: 0.3, queueBonus: 0.2 },
+    { lat: 42.9472, lng: -87.8966, radius: 1.9, name: 'MKE', code: 'MKE', multiplier: 0.0, queueBonus: 0.05 },
+    { lat: 42.9405, lng: -78.7322, radius: 1.8, name: 'BUF', code: 'BUF', multiplier: 0.0, queueBonus: 0.05 },
+    { lat: 39.4991, lng: -119.7681, radius: 1.7, name: 'RNO', code: 'RNO', multiplier: 0.0, queueBonus: 0.05 },
+
+    // Arkansas & Regional (Your local markets)
+    { lat: 36.2818, lng: -94.3068, radius: 2.2, name: 'XNA', code: 'XNA', multiplier: 0.2, queueBonus: 0.15 },
+    { lat: 34.7293, lng: -92.2241, radius: 2.0, name: 'LIT', code: 'LIT', multiplier: 0.1, queueBonus: 0.1 },
+
+    // Additional Key Markets
+    { lat: 35.0402, lng: -106.6091, radius: 1.9, name: 'ABQ', code: 'ABQ', multiplier: 0.0, queueBonus: 0.05 },
+    { lat: 36.1984, lng: -95.8881, radius: 1.8, name: 'TUL', code: 'TUL', multiplier: 0.0, queueBonus: 0.05 },
+    { lat: 35.3931, lng: -97.6007, radius: 1.9, name: 'OKC', code: 'OKC', multiplier: 0.1, queueBonus: 0.1 },
+    { lat: 39.2976, lng: -94.7139, radius: 2.1, name: 'MCI', code: 'MCI', multiplier: 0.1, queueBonus: 0.1 }
   ];
 
   // Enhanced area-based surge with city locations
@@ -1261,20 +1311,70 @@ function getTrafficMultiplier() {
   return 1.0; // Light traffic
 }
 
-// Airport locations that require queue management
+// Comprehensive Airport Locations for Queue Management - Top 50 US Airports
 const AIRPORT_LOCATIONS = [
-  {
-    name: 'XNA - Northwest Arkansas Regional Airport',
-    lat: 36.2818,
-    lng: -94.3068,
-    radius: 2.0 // 2 km radius
-  },
-  {
-    name: 'LIT - Little Rock Airport',
-    lat: 34.7293,
-    lng: -92.2241,
-    radius: 2.5 // 2.5 km radius
-  }
+  // Tier 1: Major International Hubs
+  { name: 'ATL - Hartsfield-Jackson Atlanta International', lat: 33.6407, lng: -84.4277, radius: 4.2 },
+  { name: 'LAX - Los Angeles International Airport', lat: 33.9425, lng: -118.4081, radius: 3.8 },
+  { name: 'ORD - O\'Hare International Airport', lat: 41.9742, lng: -87.9073, radius: 4.5 },
+  { name: 'DFW - Dallas/Fort Worth International', lat: 32.8998, lng: -97.0403, radius: 5.0 },
+  { name: 'DEN - Denver International Airport', lat: 39.8561, lng: -104.6737, radius: 4.8 },
+
+  // Tier 2: Major East/West Coast Airports
+  { name: 'JFK - John F. Kennedy International Airport', lat: 40.6413, lng: -73.7781, radius: 3.5 },
+  { name: 'SFO - San Francisco International', lat: 37.6213, lng: -122.3790, radius: 3.2 },
+  { name: 'LGA - LaGuardia Airport', lat: 40.7769, lng: -73.8740, radius: 2.5 },
+  { name: 'EWR - Newark Liberty International', lat: 40.6895, lng: -74.1745, radius: 2.8 },
+  { name: 'SEA - Seattle-Tacoma International', lat: 47.4502, lng: -122.3088, radius: 3.4 },
+
+  // Tier 3: Regional Major Airports
+  { name: 'MIA - Miami International Airport', lat: 25.7959, lng: -80.2870, radius: 3.0 },
+  { name: 'PHX - Phoenix Sky Harbor International', lat: 33.4342, lng: -112.0080, radius: 3.2 },
+  { name: 'IAH - George Bush Intercontinental Houston', lat: 29.9844, lng: -95.3414, radius: 3.5 },
+  { name: 'BOS - Boston Logan International', lat: 42.3656, lng: -71.0096, radius: 2.9 },
+  { name: 'MSP - Minneapolis-St. Paul International', lat: 44.8848, lng: -93.2223, radius: 3.1 },
+
+  // Tier 4: Major Regional & Secondary Airports
+  { name: 'DTW - Detroit Metropolitan Wayne County', lat: 42.2124, lng: -83.3534, radius: 3.0 },
+  { name: 'PHL - Philadelphia International', lat: 39.8719, lng: -75.2411, radius: 2.7 },
+  { name: 'MCO - Orlando International', lat: 28.4312, lng: -81.3081, radius: 2.8 },
+  { name: 'SLC - Salt Lake City International', lat: 40.7884, lng: -111.9776, radius: 2.5 },
+  { name: 'FLL - Fort Lauderdale-Hollywood International', lat: 26.0742, lng: -80.1506, radius: 2.3 },
+  { name: 'DCA - Ronald Reagan Washington National', lat: 38.8512, lng: -77.0402, radius: 2.1 },
+  { name: 'IAD - Washington Dulles International', lat: 38.9531, lng: -77.4565, radius: 3.2 },
+  { name: 'MDW - Chicago Midway International', lat: 41.7868, lng: -87.7522, radius: 2.2 },
+  { name: 'SAN - San Diego International', lat: 32.7336, lng: -117.1897, radius: 2.4 },
+  { name: 'TPA - Tampa International', lat: 27.9755, lng: -82.5332, radius: 2.6 },
+
+  // Tier 5: Secondary Markets & Regional Airports
+  { name: 'PDX - Portland International', lat: 45.5898, lng: -122.5951, radius: 2.3 },
+  { name: 'AUS - Austin-Bergstrom International', lat: 30.1975, lng: -97.6664, radius: 2.5 },
+  { name: 'MSY - Louis Armstrong New Orleans International', lat: 29.9934, lng: -90.2580, radius: 2.2 },
+  { name: 'STL - St. Louis Lambert International', lat: 38.7487, lng: -90.3700, radius: 2.4 },
+  { name: 'BWI - Baltimore/Washington International Thurgood Marshall', lat: 39.1754, lng: -76.6683, radius: 2.5 },
+  { name: 'OAK - Oakland International', lat: 37.7214, lng: -122.2208, radius: 2.1 },
+  { name: 'SJC - San Jose Mineta International', lat: 37.3639, lng: -121.9289, radius: 2.0 },
+  { name: 'CVG - Cincinnati/Northern Kentucky International', lat: 39.0488, lng: -84.6678, radius: 2.3 },
+  { name: 'IND - Indianapolis International', lat: 39.7173, lng: -86.2944, radius: 2.2 },
+  { name: 'CMH - John Glenn Columbus International', lat: 39.9980, lng: -82.8919, radius: 2.1 },
+
+  // Regional & Smaller Markets
+  { name: 'RIC - Richmond International', lat: 37.5052, lng: -77.3197, radius: 1.8 },
+  { name: 'RDU - Raleigh-Durham International', lat: 35.8776, lng: -78.7875, radius: 2.0 },
+  { name: 'CLT - Charlotte Douglas International', lat: 35.2140, lng: -80.9431, radius: 2.4 },
+  { name: 'MKE - Milwaukee Mitchell International', lat: 42.9472, lng: -87.8966, radius: 1.9 },
+  { name: 'BUF - Buffalo Niagara International', lat: 42.9405, lng: -78.7322, radius: 1.8 },
+  { name: 'RNO - Reno-Tahoe International', lat: 39.4991, lng: -119.7681, radius: 1.7 },
+
+  // Arkansas & Regional (Including your local airports)
+  { name: 'XNA - Northwest Arkansas Regional', lat: 36.2818, lng: -94.3068, radius: 2.2 },
+  { name: 'LIT - Bill and Hillary Clinton National/Adams Field', lat: 34.7293, lng: -92.2241, radius: 2.0 },
+
+  // Additional Key Markets
+  { name: 'ABQ - Albuquerque International Sunport', lat: 35.0402, lng: -106.6091, radius: 1.9 },
+  { name: 'TUL - Tulsa International', lat: 36.1984, lng: -95.8881, radius: 1.8 },
+  { name: 'OKC - Will Rogers World', lat: 35.3931, lng: -97.6007, radius: 1.9 },
+  { name: 'MCI - Kansas City International', lat: 39.2976, lng: -94.7139, radius: 2.1 }
 ];
 
 // Check if location is near an airport
