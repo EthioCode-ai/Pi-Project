@@ -17,6 +17,8 @@ import Payment from './pages/Payment';
 import Profile from './pages/Profile';
 import Inbox from './pages/Inbox';
 import DriverEarnings from './pages/DriverEarnings';
+import AirportQueue from './pages/AirportQueue';
+import SurgeMap from './pages/SurgeMap';
 
 export default function App() {
   return (
@@ -27,6 +29,8 @@ export default function App() {
         <Route path="/rider/auth" element={<RiderAuth />} />
         <Route path="/driver" element={<DriverApp />} />
         <Route path="/driver/earnings" element={<DriverEarnings />} />
+        <Route path="/airport-queue" element={<AirportQueue />} />
+        <Route path="/surge-map" element={<SurgeMap />} />
         
         {/* Admin Dashboard routes with Layout */}
         <Route path="/" element={<Layout />}>

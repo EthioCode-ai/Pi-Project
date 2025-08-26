@@ -340,7 +340,7 @@ const DriverApp: React.FC = () => {
             ...airport,
             distance: calculateDistance(location.lat, location.lng, airport.lat, airport.lng)
           })).filter(airport => airport.distance <= 10); // Within 10km
-          
+
           setNearbyAirports(nearby.map(airport => ({
             name: airport.name,
             distance: airport.distance,
@@ -879,7 +879,7 @@ const DriverApp: React.FC = () => {
                 <ChevronUp size={16} color="#6b7280" />
               </button>
             </div>
-            
+
             {/* Performance Stats */}
             <div style={{
               display: 'grid',
