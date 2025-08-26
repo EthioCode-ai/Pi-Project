@@ -1241,7 +1241,7 @@ export default function RiderApp() {
       <div style={{ background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)', color: 'white', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'sticky', top: 0, zIndex: 1000, boxShadow: '0 2px 10px rgba(0,0,0,0.1)' }}>
         <button onClick={() => setShowMenu(!showMenu)} style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '6px', padding: '6px', color: 'white', cursor: 'pointer' }}><Menu size={18} /></button>
         <div style={{ textAlign: 'center' }}>
-          <h1 style={{ fontSize: '18px', fontWeight: '700', margin: 0 }}>RideFlow</h1>
+          <h1 style={{ fontSize: '48px', fontWeight: '700', margin: 0, lineHeight: '1' }}>π</h1>
           <p style={{ fontSize: '11px', opacity: 0.8, margin: 0 }}>Premium Rideshare</p>
         </div>
         <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><User size={18} /></div>
