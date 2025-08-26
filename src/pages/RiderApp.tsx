@@ -768,7 +768,6 @@ export default function RiderApp() {
       return;
     }
 
-    setCurrentStep('searching');
     showNotification('🔍 Searching for drivers...', 'info');
 
     try {
@@ -1919,7 +1918,7 @@ export default function RiderApp() {
                   try {
                     const tipAmount = (fareBreakdown?.total || 18.75) * selectedTip / 100;
 
-                    const response = await fetch('http://localhost:5000/api/payments/tip', {
+                    const response = await fetch('/api/payments/tip', { // Updated to use relative path
                       method: 'POST',
                       headers: {
                         'Content-Type': 'application/json',

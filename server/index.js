@@ -1,4 +1,3 @@
-
 const express = require('express');
 const http = require('http');
 const socketIo = require('socket.io');
@@ -12,7 +11,7 @@ const app = express();
 const server = http.createServer(app);
 const io = socketIo(server, {
   cors: {
-    origin: "*", 
+    origin: "*",
     methods: ["GET", "POST"]
   }
 });
@@ -47,7 +46,7 @@ const authenticateToken = (req, res, next) => {
 app.post('/api/auth/register', async (req, res) => {
   try {
     const { email, password, firstName, lastName, phone, userType } = req.body;
-    
+
     // Check if user exists
     const existingUser = await db.getUserByEmail(email);
     if (existingUser) {
@@ -56,7 +55,7 @@ app.post('/api/auth/register', async (req, res) => {
 
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
-    
+
     // Create user
     const user = await db.createUser({
       email,
@@ -94,7 +93,7 @@ app.post('/api/auth/register', async (req, res) => {
 app.post('/api/auth/login', async (req, res) => {
   try {
     const { email, password } = req.body;
-    
+
     // Find user
     const user = await db.getUserByEmail(email);
     if (!user) {
@@ -135,10 +134,10 @@ app.post('/api/auth/login', async (req, res) => {
 app.post('/api/rides/request', authenticateToken, async (req, res) => {
   try {
     const { pickup, destination, rideType, scheduledTime, paymentMethodId } = req.body;
-    
+
     // Calculate fare with surge pricing
     const estimatedFare = calculateFare(pickup.coordinates, destination.coordinates, rideType);
-    
+
     const ride = await db.createRide({
       rider_id: req.user.userId,
       pickup_address: pickup.address,
@@ -181,7 +180,7 @@ app.post('/api/rides/request', authenticateToken, async (req, res) => {
     // Send ride request to top 3 matched drivers in sequence
     let driverIndex = 0;
     let requestTimeout;
-    
+
     const sendToNextDriver = () => {
       if (driverIndex >= matchedDrivers.length) {
         // No more drivers available
@@ -192,7 +191,7 @@ app.post('/api/rides/request', authenticateToken, async (req, res) => {
         });
         return;
       }
-      
+
       const driver = matchedDrivers[driverIndex];
       const rideRequestData = {
         ...ride,
@@ -203,16 +202,16 @@ app.post('/api/rides/request', authenticateToken, async (req, res) => {
           name: req.user.firstName || 'Rider'
         }
       };
-      
+
       // Send request to driver
       io.to(`user-${driver.id}`).emit('new-ride-request', rideRequestData);
-      
+
       // Set timeout for driver response (30 seconds)
       requestTimeout = setTimeout(() => {
         driverIndex++;
         sendToNextDriver();
       }, 30000);
-      
+
       // Store timeout reference for potential cleanup
       activeRideRequests.get(ride.id).currentTimeout = requestTimeout;
       activeRideRequests.get(ride.id).currentDriverIndex = driverIndex;
@@ -239,11 +238,11 @@ app.post('/api/rides/request', authenticateToken, async (req, res) => {
 
 app.get('/api/rides/history', authenticateToken, (req, res) => {
   try {
-    const userRides = database.rides.filter(ride => 
-      ride.riderId === req.user.userId || 
+    const userRides = database.rides.filter(ride =>
+      ride.riderId === req.user.userId ||
       (ride.driver && ride.driver.id === req.user.userId)
     );
-    
+
     res.json({ rides: userRides });
   } catch (error) {
     res.status(500).json({ error: 'Server error' });
@@ -254,7 +253,7 @@ app.put('/api/rides/:rideId/accept', authenticateToken, (req, res) => {
   try {
     const { rideId } = req.params;
     const ride = database.rides.find(r => r.id === rideId);
-    
+
     if (!ride) {
       return res.status(404).json({ error: 'Ride not found' });
     }
@@ -265,7 +264,7 @@ app.put('/api/rides/:rideId/accept', authenticateToken, (req, res) => {
 
     // Find driver info
     const driver = database.users.find(u => u.id === req.user.userId);
-    
+
     ride.status = 'accepted';
     ride.driver = {
       id: driver.id,
@@ -291,7 +290,7 @@ app.put('/api/rides/:rideId/accept', authenticateToken, (req, res) => {
 app.post('/api/drivers/location', authenticateToken, (req, res) => {
   try {
     const { latitude, longitude, heading } = req.body;
-    
+
     // Update driver location in real-time
     io.emit('driver-location-update', {
       driverId: req.user.userId,
@@ -322,7 +321,7 @@ app.post('/api/payments/setup-intent', authenticateToken, async (req, res) => {
         user.phone
       );
       customerId = customer.id;
-      
+
       // Save customer ID to user record
       await db.query(
         'UPDATE users SET stripe_customer_id = $1 WHERE id = $2',
@@ -346,7 +345,7 @@ app.post('/api/payments/methods', authenticateToken, async (req, res) => {
   try {
     const { paymentMethodId } = req.body;
     const user = await db.getUserById(req.user.userId);
-    
+
     if (!user.stripe_customer_id) {
       return res.status(400).json({ error: 'Customer not found' });
     }
@@ -358,7 +357,7 @@ app.post('/api/payments/methods', authenticateToken, async (req, res) => {
 
     // Save payment method to database
     await db.query(
-      `INSERT INTO payment_methods (user_id, stripe_pm_id, type, last4, exp_month, exp_year, brand) 
+      `INSERT INTO payment_methods (user_id, stripe_pm_id, type, last4, exp_month, exp_year, brand)
        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
       [
         req.user.userId,
@@ -391,7 +390,7 @@ app.post('/api/payments/methods', authenticateToken, async (req, res) => {
 app.get('/api/payments/methods', authenticateToken, async (req, res) => {
   try {
     const user = await db.getUserById(req.user.userId);
-    
+
     if (!user.stripe_customer_id) {
       return res.json({ paymentMethods: [] });
     }
@@ -408,16 +407,16 @@ app.get('/api/payments/methods', authenticateToken, async (req, res) => {
 app.post('/api/payments/process-ride', authenticateToken, async (req, res) => {
   try {
     const { rideId, paymentMethodId, amount } = req.body;
-    
+
     const user = await db.getUserById(req.user.userId);
     const ride = await db.query('SELECT * FROM rides WHERE id = $1', [rideId]);
-    
+
     if (!ride.rows[0]) {
       return res.status(404).json({ error: 'Ride not found' });
     }
 
     const rideData = ride.rows[0];
-    
+
     const paymentResult = await paymentService.processRidePayment(
       rideId,
       paymentMethodId,
@@ -441,7 +440,7 @@ app.post('/api/payments/process-ride', authenticateToken, async (req, res) => {
 app.post('/api/payments/tip', authenticateToken, async (req, res) => {
   try {
     const { rideId, paymentMethodId, tipAmount } = req.body;
-    
+
     const user = await db.getUserById(req.user.userId);
     const ride = await db.query('SELECT * FROM rides WHERE id = $1', [rideId]);
     const rideData = ride.rows[0];
@@ -477,7 +476,7 @@ app.post('/api/payments/tip', authenticateToken, async (req, res) => {
 app.post('/api/payments/refund', authenticateToken, async (req, res) => {
   try {
     const { rideId, reason, amount } = req.body;
-    
+
     // Get ride payment info
     const ride = await db.query('SELECT * FROM rides WHERE id = $1', [rideId]);
     const rideData = ride.rows[0];
@@ -553,29 +552,29 @@ function calculateDistance(lat1, lng1, lat2, lng2) {
 function calculateSurgeMultiplier(pickupLat, pickupLng) {
   const hour = new Date().getHours();
   const dayOfWeek = new Date().getDay();
-  
+
   let baseMultiplier = 1.0;
-  
+
   // Peak hours surge (7-9 AM, 5-8 PM)
   if ((hour >= 7 && hour <= 9) || (hour >= 17 && hour <= 20)) {
     baseMultiplier += 0.3;
   }
-  
+
   // Weekend nights (Friday/Saturday 10 PM - 3 AM)
   if ((dayOfWeek === 5 || dayOfWeek === 6) && (hour >= 22 || hour <= 3)) {
     baseMultiplier += 0.5;
   }
-  
+
   // Bad weather surge (mock - in production, integrate with weather API)
   const weatherMultiplier = Math.random() > 0.8 ? 0.2 : 0;
   baseMultiplier += weatherMultiplier;
-  
+
   // Area-based surge (mock high-demand areas)
   const highDemandAreas = [
     { lat: 36.3729, lng: -94.2088, radius: 2 }, // Downtown Bentonville
     { lat: 36.3818, lng: -94.2087, radius: 1.5 } // Crystal Bridges area
   ];
-  
+
   for (const area of highDemandAreas) {
     const distance = calculateDistance(pickupLat, pickupLng, area.lat, area.lng);
     if (distance <= area.radius) {
@@ -583,18 +582,18 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
       break;
     }
   }
-  
+
   // Supply-demand ratio (mock calculation)
   const nearbyRequests = Array.from(activeRideRequests.values())
     .filter(req => calculateDistance(pickupLat, pickupLng, req.pickup.lat, req.pickup.lng) <= 5).length;
   const availableDrivers = Array.from(driverAvailability.values())
-    .filter(driver => driver.isAvailable && 
+    .filter(driver => driver.isAvailable &&
       calculateDistance(pickupLat, pickupLng, driver.lat, driver.lng) <= 5).length;
-  
+
   if (nearbyRequests > availableDrivers && availableDrivers > 0) {
     baseMultiplier += (nearbyRequests / availableDrivers) * 0.1;
   }
-  
+
   return Math.min(baseMultiplier, 3.0); // Cap at 3x surge
 }
 
@@ -617,22 +616,22 @@ function calculateFare(pickup, destination, rideType) {
   // Calculate actual distance between pickup and destination
   const estimatedDistance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
   const distanceInMiles = estimatedDistance * 0.621371; // Convert km to miles
-  
+
   // Calculate surge multiplier
   const surgeMultiplier = calculateSurgeMultiplier(pickup.lat, pickup.lng);
-  
+
   // Base calculations
   const baseFareAmount = baseFare[rideType];
   const distanceFare = distanceInMiles * perMile[rideType];
   const subtotal = baseFareAmount + distanceFare;
   const surgeAmount = subtotal * (surgeMultiplier - 1);
   const total = subtotal * surgeMultiplier;
-  
+
   // Estimated time (assuming 25 mph average speed + pickup time)
   const estimatedTravelTime = Math.max(5, Math.round(distanceInMiles / 25 * 60)); // minutes
   const estimatedPickupTime = Math.random() * 10 + 2; // 2-12 minutes
   const totalEstimatedTime = Math.round(estimatedTravelTime + estimatedPickupTime);
-  
+
   return {
     baseFare: baseFareAmount,
     distanceFare,
@@ -652,15 +651,15 @@ function calculateFare(pickup, destination, rideType) {
 async function findBestDriver(rideRequest) {
   const { pickup } = rideRequest;
   const maxSearchRadius = 15; // km
-  
+
   try {
     // Get nearby available drivers from database
     const nearbyDrivers = await db.getNearbyDrivers(pickup.lat, pickup.lng, maxSearchRadius);
-    
+
     if (nearbyDrivers.length === 0) {
       return null;
     }
-    
+
     // Score each driver based on multiple factors
     const scoredDrivers = nearbyDrivers.map(driver => {
       const distance = calculateDistance(pickup.lat, pickup.lng, driver.latitude, driver.longitude);
@@ -670,26 +669,26 @@ async function findBestDriver(rideRequest) {
         avgRating: driver.rating || 4.5,
         completedTrips: 100
       };
-      
+
       let score = 0;
-      
+
       // Distance factor (closer is better) - 40% weight
       score += (maxSearchRadius - distance) / maxSearchRadius * 40;
-      
-      // Driver rating - 25% weight  
+
+      // Driver rating - 25% weight
       score += (driverData.avgRating / 5.0) * 25;
-      
+
       // Acceptance rate - 20% weight
       score += driverData.acceptanceRate * 20;
-      
+
       // Experience (completed trips) - 10% weight
       score += Math.min(driverData.completedTrips / 1000, 1) * 10;
-      
+
       // Recent activity bonus - 5% weight
       const lastSeen = driverData.lastLocationUpdate || new Date();
       const timeSinceUpdate = (Date.now() - new Date(lastSeen).getTime()) / 1000 / 60; // minutes
       score += timeSinceUpdate < 5 ? 5 : 0;
-      
+
       return {
         ...driver,
         distance,
@@ -697,10 +696,10 @@ async function findBestDriver(rideRequest) {
         estimatedArrival: Math.round(distance / 0.5 + 2) // assuming 30 km/h avg speed + buffer
       };
     });
-    
+
     // Sort by score (highest first)
     scoredDrivers.sort((a, b) => b.score - a.score);
-    
+
     // Return top 3 candidates
     return scoredDrivers.slice(0, 3);
   } catch (error) {
@@ -729,7 +728,7 @@ io.on('connection', (socket) => {
     socket.userId = userId;
     socket.userType = userType;
     socket.join(`user-${userId}`);
-    
+
     if (userType === 'driver') {
       socket.join('drivers');
       console.log(`🚗 Driver ${userId} joined and available for rides`);
@@ -742,7 +741,7 @@ io.on('connection', (socket) => {
   socket.on('driver-location', async (data) => {
     try {
       const { latitude, longitude, heading, speed, isAvailable } = data;
-      
+
       // Update driver location in database
       await db.updateDriverLocation(socket.userId, {
         latitude,
@@ -760,7 +759,7 @@ io.on('connection', (socket) => {
         speed,
         timestamp: new Date()
       });
-      
+
     } catch (error) {
       console.error('Driver location update error:', error);
     }
@@ -770,15 +769,15 @@ io.on('connection', (socket) => {
   socket.on('message', async (data) => {
     try {
       const { rideId, recipientId, text } = data;
-      
+
       // Save message to database
       const result = await db.query(
         'INSERT INTO messages (ride_id, sender_id, recipient_id, message_text) VALUES ($1, $2, $3, $4) RETURNING *',
         [rideId, socket.userId, recipientId, text]
       );
-      
+
       const message = result.rows[0];
-      
+
       // Send to recipient
       io.to(`user-${recipientId}`).emit('new-message', {
         id: message.id,
@@ -789,7 +788,7 @@ io.on('connection', (socket) => {
         text,
         timestamp: message.sent_at
       });
-      
+
     } catch (error) {
       console.error('Message send error:', error);
     }
@@ -800,35 +799,35 @@ io.on('connection', (socket) => {
     try {
       const { rideId } = data;
       const rideRequest = activeRideRequests.get(rideId);
-      
+
       if (!rideRequest) {
         socket.emit('ride-already-taken', { rideId });
         return;
       }
-      
+
       // Clear any pending timeouts
       if (rideRequest.currentTimeout) {
         clearTimeout(rideRequest.currentTimeout);
       }
-      
+
       // Update ride status
       const updatedRide = await db.updateRideStatus(rideId, 'accepted', {
         driver_id: socket.userId,
         accepted_at: new Date()
       });
-      
+
       const driver = await db.getUserById(socket.userId);
-      
+
       // Update driver availability
       updateDriverAvailability(socket.userId, {
         isAvailable: false,
         currentRideId: rideId,
         acceptanceRate: (driverAvailability.get(socket.userId)?.acceptanceRate || 0.85) + 0.01
       });
-      
+
       // Remove ride request from active requests
       activeRideRequests.delete(rideId);
-      
+
       // Notify rider
       const riderId = updatedRide.rider_id;
       io.to(`user-${riderId}`).emit('ride-accepted', {
@@ -846,7 +845,7 @@ io.on('connection', (socket) => {
           location: driverAvailability.get(socket.userId)
         }
       });
-      
+
       // Notify driver of successful acceptance
       socket.emit('ride-acceptance-confirmed', {
         rideId,
@@ -856,39 +855,39 @@ io.on('connection', (socket) => {
           phone: '+1234567890'
         }
       });
-      
+
     } catch (error) {
       console.error('Accept ride error:', error);
       socket.emit('ride-acceptance-failed', { rideId, error: 'Failed to accept ride' });
     }
   });
-  
+
   // Driver declines ride
   socket.on('decline-ride', async (data) => {
     try {
       const { rideId } = data;
       const rideRequest = activeRideRequests.get(rideId);
-      
+
       if (!rideRequest) {
         return;
       }
-      
+
       // Update driver's acceptance rate (slight penalty)
       const currentData = driverAvailability.get(socket.userId) || {};
       updateDriverAvailability(socket.userId, {
         ...currentData,
         acceptanceRate: Math.max(0.1, (currentData.acceptanceRate || 0.85) - 0.02)
       });
-      
+
       // Move to next driver in the queue
       if (rideRequest.currentTimeout) {
         clearTimeout(rideRequest.currentTimeout);
       }
-      
+
       rideRequest.currentDriverIndex = (rideRequest.currentDriverIndex || 0) + 1;
-      
+
       // Continue with next driver (this logic would be implemented in the main matching flow)
-      
+
     } catch (error) {
       console.error('Decline ride error:', error);
     }
@@ -899,7 +898,7 @@ io.on('connection', (socket) => {
     try {
       const { rideId, status } = data;
       const updateFields = {};
-      
+
       if (status === 'arrived') {
         updateFields.status = 'driver_arrived';
       } else if (status === 'started') {
@@ -909,16 +908,16 @@ io.on('connection', (socket) => {
         updateFields.status = 'completed';
         updateFields.completed_at = new Date();
       }
-      
+
       const updatedRide = await db.updateRideStatus(rideId, updateFields.status, updateFields);
-      
+
       // Notify all parties
       io.to(`user-${updatedRide.rider_id}`).emit('trip-status-update', {
         rideId,
         status: updateFields.status,
         ride: updatedRide
       });
-      
+
       if (updatedRide.driver_id) {
         io.to(`user-${updatedRide.driver_id}`).emit('trip-status-update', {
           rideId,
@@ -926,7 +925,7 @@ io.on('connection', (socket) => {
           ride: updatedRide
         });
       }
-      
+
     } catch (error) {
       console.error('Trip status update error:', error);
     }
@@ -934,12 +933,12 @@ io.on('connection', (socket) => {
 
   socket.on('disconnect', () => {
     console.log('📴 User disconnected:', socket.id);
-    
+
     // If driver disconnects, mark as unavailable
     if (socket.userType === 'driver' && socket.userId) {
       db.updateDriverLocation(socket.userId, {
         latitude: 0,
-        longitude: 0, 
+        longitude: 0,
         heading: 0,
         speed: 0,
         is_available: false
@@ -953,10 +952,10 @@ app.get('/api/driver/earnings', authenticateToken, async (req, res) => {
   try {
     const { period = 'week' } = req.query;
     const driverId = req.user.userId;
-    
+
     const summary = await db.getDriverEarningsSummary(driverId, period);
     const payoutBalance = await db.getAvailableBalance(driverId);
-    
+
     res.json({
       summary,
       availableBalance: payoutBalance.availableBalance,
@@ -973,13 +972,13 @@ app.get('/api/driver/earnings/detailed', authenticateToken, async (req, res) => 
   try {
     const { startDate, endDate } = req.query;
     const driverId = req.user.userId;
-    
+
     const earnings = await db.getDriverEarnings(
       driverId,
       startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
       endDate || new Date()
     );
-    
+
     res.json({ earnings });
   } catch (error) {
     console.error('Get detailed earnings error:', error);
@@ -992,17 +991,17 @@ app.post('/api/driver/payouts', authenticateToken, async (req, res) => {
   try {
     const { amount, payoutMethodId } = req.body;
     const driverId = req.user.userId;
-    
+
     // Check available balance
     const balance = await db.getAvailableBalance(driverId);
     if (amount > balance.availableBalance) {
       return res.status(400).json({ error: 'Insufficient balance' });
     }
-    
+
     // Calculate fees (example: $0.50 for instant payout)
     const fee = 0.50;
     const netAmount = amount - fee;
-    
+
     const payout = await db.createPayout({
       driver_id: driverId,
       amount,
@@ -1010,7 +1009,7 @@ app.post('/api/driver/payouts', authenticateToken, async (req, res) => {
       net_amount: netAmount,
       payout_method_id: payoutMethodId
     });
-    
+
     // In real implementation, integrate with payment processor
     // For demo, mark as completed after 2 seconds
     setTimeout(async () => {
@@ -1019,7 +1018,7 @@ app.post('/api/driver/payouts', authenticateToken, async (req, res) => {
         ['completed', payout.id]
       );
     }, 2000);
-    
+
     res.status(201).json({
       message: 'Payout initiated successfully',
       payout
@@ -1034,7 +1033,7 @@ app.get('/api/driver/payouts', authenticateToken, async (req, res) => {
   try {
     const driverId = req.user.userId;
     const payouts = await db.getDriverPayouts(driverId);
-    
+
     res.json({ payouts });
   } catch (error) {
     console.error('Get payouts error:', error);
@@ -1047,11 +1046,11 @@ app.post('/api/driver/payout-methods', authenticateToken, async (req, res) => {
   try {
     const { methodType, accountName, accountNumber, routingNumber } = req.body;
     const driverId = req.user.userId;
-    
+
     // Mask sensitive information
     const accountNumberMasked = '****' + accountNumber.slice(-4);
     const routingNumberMasked = '****' + routingNumber.slice(-4);
-    
+
     const method = await db.addPayoutMethod({
       driver_id: driverId,
       method_type: methodType,
@@ -1060,7 +1059,7 @@ app.post('/api/driver/payout-methods', authenticateToken, async (req, res) => {
       routing_number_masked: routingNumberMasked,
       external_account_id: `ext_${Date.now()}`
     });
-    
+
     res.status(201).json({
       message: 'Payout method added successfully',
       method
@@ -1075,7 +1074,7 @@ app.get('/api/driver/payout-methods', authenticateToken, async (req, res) => {
   try {
     const driverId = req.user.userId;
     const methods = await db.getDriverPayoutMethods(driverId);
-    
+
     res.json({ methods });
   } catch (error) {
     console.error('Get payout methods error:', error);
@@ -1087,7 +1086,7 @@ app.get('/api/driver/payout-methods', authenticateToken, async (req, res) => {
 app.get('/api/driver/tax-documents', authenticateToken, async (req, res) => {
   try {
     const driverId = req.user.userId;
-    
+
     // Mock tax document data
     const documents = [
       {
@@ -1111,7 +1110,7 @@ app.get('/api/driver/tax-documents', authenticateToken, async (req, res) => {
         generated_at: '2024-01-31'
       }
     ];
-    
+
     res.json({ documents });
   } catch (error) {
     console.error('Get tax documents error:', error);
