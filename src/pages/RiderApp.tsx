@@ -772,7 +772,7 @@ export default function RiderApp() {
     showNotification('🔍 Searching for drivers...', 'info');
 
     try {
-      const response = await fetch('http://localhost:5000/api/rides/request', { // Replace with your API endpoint
+      const response = await fetch('/api/rides/request', { // Use relative path for API requests
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -1127,6 +1127,7 @@ app.use((error, req, res, next) => {
 
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`🚀 Server running on port ${PORT}`);
+  console.log(`🚀 Server running on http://0.0.0.0:${PORT}`);
   console.log(`📱 WebSocket server ready for real-time connections`);
+  console.log(`🔗 API endpoints available at /api/*`);
 });
