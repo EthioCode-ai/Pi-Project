@@ -37,20 +37,15 @@ export default function Layout() {
       <div className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div style={{ padding: '20px', borderBottom: '1px solid #334155' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{
-              width: '32px',
-              height: '32px',
-              background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)',
-              borderRadius: '8px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'white',
-              fontWeight: '700',
-              fontSize: '16px'
-            }}>
-              R
-            </div>
+            <img 
+              src="/pi-logo.png" 
+              alt="Pi Logo" 
+              style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: '8px'
+              }}
+            />
             <div>
               <h2 style={{ fontSize: '18px', fontWeight: '700', color: 'white', margin: 0 }}>
                 RideFlow
