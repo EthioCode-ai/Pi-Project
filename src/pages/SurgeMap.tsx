@@ -625,8 +625,23 @@ const SurgeMap: React.FC = () => {
     return '✅';
   };
 
+  // Use pricing settings for premium calculations
+  const pricingSettings = {
+    baseFare: 2.50,
+    perMileFare: 1.25,
+    perMinuteFare: 0.35,
+    maxSurgeMultiplier: 3.0
+  };
+
   const getAirportPremium = (surgeMultiplier: number, baseFare: number = 25) => {
-    return `+$${((surgeMultiplier - 1) * baseFare).toFixed(0)}`;
+    // Calculate premium based on average trip fare with settings
+    const avgTripDistance = 5; // miles
+    const avgTripTime = 15; // minutes
+    const estimatedBaseFare = (pricingSettings.baseFare + 
+                             (avgTripDistance * pricingSettings.perMileFare) + 
+                             (avgTripTime * pricingSettings.perMinuteFare));
+    
+    return `+$${((surgeMultiplier - 1) * estimatedBaseFare).toFixed(0)}`;
   };
 
   useEffect(() => {

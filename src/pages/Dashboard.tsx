@@ -158,7 +158,26 @@ const Dashboard: React.FC = () => {
 
   const { drivers: mockDrivers, riders: mockRiders } = generateMockData(selectedMarket);
 
-  // Mock data - in real app this would come from API
+  // Pricing-aware statistics - in real app this would come from API with actual pricing settings
+  const pricingSettings = {
+    baseFare: 2.50,
+    perMileFare: 1.25,
+    perMinuteFare: 0.35,
+    driverCommission: 20,
+    surgePricing: true,
+    maxSurgeMultiplier: 3.0
+  };
+
+  // Calculate realistic revenue based on settings
+  const avgTripDistance = 4.2; // miles
+  const avgTripTime = 12; // minutes
+  const estimatedTripFare = (pricingSettings.baseFare + 
+                           (avgTripDistance * pricingSettings.perMileFare) + 
+                           (avgTripTime * pricingSettings.perMinuteFare));
+  const todayTrips = 142;
+  const avgSurgeMultiplier = 1.15; // 15% average surge
+  const todayRevenue = Math.round(todayTrips * estimatedTripFare * avgSurgeMultiplier);
+
   const stats = [
     {
       title: 'Active Rides',
@@ -178,16 +197,16 @@ const Dashboard: React.FC = () => {
     },
     {
       title: "Today's Revenue",
-      value: '$12,847',
+      value: `$${todayRevenue.toLocaleString()}`,
       change: '+18% from yesterday',
       positive: true,
       icon: DollarSign,
       color: '#f59e0b'
     },
     {
-      title: 'Avg Wait Time',
-      value: '3.2 min',
-      change: '-8% from yesterday',
+      title: 'Avg Fare',
+      value: `$${(estimatedTripFare * avgSurgeMultiplier).toFixed(2)}`,
+      change: `Base: $${estimatedTripFare.toFixed(2)}`,
       positive: true,
       icon: Clock,
       color: '#8b5cf6'

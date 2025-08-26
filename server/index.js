@@ -1012,8 +1012,9 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
     surgeFactors.push('Hot Spot Area');
   }
 
-  // Cap surge pricing
-  const finalMultiplier = Math.min(baseMultiplier, 4.0); // Increased cap to 4x
+  // Cap surge pricing using settings
+  const finalMultiplier = pricingSettings.surgePricing ? 
+    Math.min(baseMultiplier, pricingSettings.maxSurgeMultiplier) : 1.0;
 
   return {
     multiplier: finalMultiplier,
@@ -1028,28 +1029,31 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
   };
 }
 
-// Enhanced fare calculation with detailed surge pricing
+// Dynamic pricing settings (in production, fetch from database/settings)
+const pricingSettings = {
+  baseFare: 2.50,
+  perMileFare: 1.25,
+  perMinuteFare: 0.35,
+  driverCommission: 20, // percentage
+  surgePricing: true,
+  maxSurgeMultiplier: 3.0
+};
+
+// Enhanced fare calculation with dynamic pricing settings
 function calculateFare(pickup, destination, rideType) {
-  const baseFare = {
-    economy: 3.00,
-    standard: 4.50,
-    xl: 6.00,
-    premium: 8.00
+  // Use settings-based pricing with ride type multipliers
+  const rideTypeMultipliers = {
+    economy: 0.85,
+    standard: 1.0,
+    xl: 1.4,
+    premium: 1.8
   };
 
-  const perMile = {
-    economy: 1.20,
-    standard: 1.50,
-    xl: 2.00,
-    premium: 2.50
-  };
+  const multiplier = rideTypeMultipliers[rideType] || 1.0;
 
-  const perMinute = {
-    economy: 0.18,
-    standard: 0.22,
-    xl: 0.28,
-    premium: 0.35
-  };
+  const baseFare = pricingSettings.baseFare * multiplier;
+  const perMile = pricingSettings.perMileFare * multiplier;
+  const perMinute = pricingSettings.perMinuteFare * multiplier;
 
   // Calculate actual distance between pickup and destination
   const estimatedDistance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
