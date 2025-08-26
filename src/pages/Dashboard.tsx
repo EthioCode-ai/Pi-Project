@@ -847,7 +847,7 @@ const Dashboard: React.FC = () => {
               }}>
                 🚗 Driver App
               </h4>
-              <QRCodeGenerator url={`${window.location.origin}/driver`} size={150} />
+              <QRCodeGenerator url={`${window.location.origin}/driver`} size={150} />iver`} size={150} />
             </div>
             <div style={{ textAlign: 'center' }}>
               <h4 style={{ 
