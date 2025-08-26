@@ -786,6 +786,7 @@ app.post('/api/payments/webhook', express.raw({type: 'application/json'}), async
 // Driver-Rider Matching Algorithm
 const activeRideRequests = new Map(); // Store active ride requests
 const driverAvailability = new Map(); // Track driver availability in real-time
+const airportDriverQueues = new Map(); // Airport-specific driver queues
 
 // Calculate distance between two points using Haversine formula
 function calculateDistance(lat1, lng1, lat2, lng2) {
@@ -1007,13 +1008,48 @@ function calculateFare(pickup, destination, rideType) {
   };
 }
 
-// Enhanced smart driver matching algorithm with real-time scoring
+// Enhanced smart driver matching algorithm with airport queue priority
 async function findBestDriver(rideRequest) {
   const { pickup, rideType } = rideRequest;
   const maxSearchRadius = rideType === 'premium' ? 20 : 15; // Larger radius for premium rides
 
   try {
-    // Get nearby available drivers from database
+    // Check if pickup is at an airport
+    const pickupAirport = getNearbyAirport(pickup.lat, pickup.lng);
+    
+    if (pickupAirport) {
+      // Airport pickup - use queue system
+      console.log(`🛫 Airport pickup detected at ${pickupAirport.name} - using queue system`);
+      
+      const queueDriver = getNextDriverFromAirportQueue(pickupAirport.name);
+      if (queueDriver) {
+        // Get driver details from availability map
+        const driverData = driverAvailability.get(queueDriver.driverId);
+        if (driverData && driverData.isAvailable) {
+          const driverDetails = await db.getUserById(queueDriver.driverId);
+          return [{
+            ...driverDetails,
+            latitude: driverData.lat,
+            longitude: driverData.lng,
+            distance: calculateDistance(pickup.lat, pickup.lng, driverData.lat, driverData.lng),
+            score: 100, // Highest priority for queued drivers
+            estimatedArrival: 3, // Airport drivers are already nearby
+            matchQuality: 'Airport Queue',
+            queuePosition: 1,
+            waitTime: Math.round((Date.now() - queueDriver.joinedAt.getTime()) / 60000),
+            bonusFactors: ['Airport Queue Priority', `Waited ${Math.round((Date.now() - queueDriver.joinedAt.getTime()) / 60000)} minutes`]
+          }];
+        } else {
+          // Driver no longer available, remove from queue and try next
+          console.log(`🛫 Driver ${queueDriver.driverId} no longer available, removing from queue`);
+          return findBestDriver(rideRequest); // Recursive call to get next driver
+        }
+      } else {
+        console.log(`🛫 No drivers in ${pickupAirport.name} queue, falling back to regular matching`);
+      }
+    }
+
+    // Regular matching for non-airport pickups or when no queue drivers available
     const nearbyDrivers = await db.getNearbyDrivers(pickup.lat, pickup.lng, maxSearchRadius);
 
     if (nearbyDrivers.length === 0) {
@@ -1179,14 +1215,154 @@ function getTrafficMultiplier() {
   return 1.0; // Light traffic
 }
 
+// Airport locations that require queue management
+const AIRPORT_LOCATIONS = [
+  {
+    name: 'XNA - Northwest Arkansas Regional Airport',
+    lat: 36.2818,
+    lng: -94.3068,
+    radius: 2.0 // 2 km radius
+  },
+  {
+    name: 'LIT - Little Rock Airport',
+    lat: 34.7293,
+    lng: -92.2241,
+    radius: 2.5 // 2.5 km radius
+  }
+];
+
+// Check if location is near an airport
+function getNearbyAirport(lat, lng) {
+  for (const airport of AIRPORT_LOCATIONS) {
+    const distance = calculateDistance(lat, lng, airport.lat, airport.lng);
+    if (distance <= airport.radius) {
+      return airport;
+    }
+  }
+  return null;
+}
+
+// Add driver to airport queue
+function addDriverToAirportQueue(driverId, airportName) {
+  if (!airportDriverQueues.has(airportName)) {
+    airportDriverQueues.set(airportName, []);
+  }
+  
+  const queue = airportDriverQueues.get(airportName);
+  
+  // Remove driver from queue if already present
+  const existingIndex = queue.findIndex(driver => driver.driverId === driverId);
+  if (existingIndex !== -1) {
+    queue.splice(existingIndex, 1);
+  }
+  
+  // Add driver to end of queue
+  queue.push({
+    driverId,
+    joinedAt: new Date(),
+    position: queue.length + 1
+  });
+  
+  console.log(`🛫 Driver ${driverId} joined ${airportName} queue at position ${queue.length}`);
+  
+  // Notify driver of queue position
+  io.to(`user-${driverId}`).emit('airport-queue-update', {
+    airport: airportName,
+    position: queue.length,
+    queueLength: queue.length,
+    estimatedWaitTime: Math.max(5, queue.length * 8) // Estimate 8 minutes per position
+  });
+  
+  return queue.length;
+}
+
+// Remove driver from airport queue
+function removeDriverFromAirportQueue(driverId, airportName) {
+  if (!airportDriverQueues.has(airportName)) return;
+  
+  const queue = airportDriverQueues.get(airportName);
+  const driverIndex = queue.findIndex(driver => driver.driverId === driverId);
+  
+  if (driverIndex !== -1) {
+    queue.splice(driverIndex, 1);
+    console.log(`🛫 Driver ${driverId} removed from ${airportName} queue`);
+    
+    // Update positions for remaining drivers
+    queue.forEach((driver, index) => {
+      driver.position = index + 1;
+      io.to(`user-${driver.driverId}`).emit('airport-queue-update', {
+        airport: airportName,
+        position: index + 1,
+        queueLength: queue.length,
+        estimatedWaitTime: Math.max(5, (index + 1) * 8)
+      });
+    });
+    
+    // Notify removed driver
+    io.to(`user-${driverId}`).emit('airport-queue-left', {
+      airport: airportName
+    });
+  }
+}
+
+// Get next driver from airport queue
+function getNextDriverFromAirportQueue(airportName) {
+  if (!airportDriverQueues.has(airportName)) return null;
+  
+  const queue = airportDriverQueues.get(airportName);
+  if (queue.length === 0) return null;
+  
+  // Get first driver in queue (FIFO)
+  const nextDriver = queue.shift();
+  
+  // Update positions for remaining drivers
+  queue.forEach((driver, index) => {
+    driver.position = index + 1;
+    io.to(`user-${driver.driverId}`).emit('airport-queue-update', {
+      airport: airportName,
+      position: index + 1,
+      queueLength: queue.length,
+      estimatedWaitTime: Math.max(5, (index + 1) * 8)
+    });
+  });
+  
+  console.log(`🛫 Driver ${nextDriver.driverId} selected from ${airportName} queue (waited ${Math.round((Date.now() - nextDriver.joinedAt.getTime()) / 60000)} minutes)`);
+  
+  return nextDriver;
+}
+
 // Update driver availability
 function updateDriverAvailability(driverId, data) {
   const existing = driverAvailability.get(driverId) || {};
-  driverAvailability.set(driverId, {
+  const updatedData = {
     ...existing,
     ...data,
     lastLocationUpdate: new Date()
-  });
+  };
+  
+  driverAvailability.set(driverId, updatedData);
+  
+  // Check if driver is near an airport and manage queue
+  if (data.lat && data.lng && data.isAvailable) {
+    const nearbyAirport = getNearbyAirport(data.lat, data.lng);
+    
+    if (nearbyAirport && !existing.currentAirport) {
+      // Driver entered airport area
+      addDriverToAirportQueue(driverId, nearbyAirport.name);
+      updatedData.currentAirport = nearbyAirport.name;
+      driverAvailability.set(driverId, updatedData);
+    } else if (!nearbyAirport && existing.currentAirport) {
+      // Driver left airport area
+      removeDriverFromAirportQueue(driverId, existing.currentAirport);
+      updatedData.currentAirport = null;
+      driverAvailability.set(driverId, updatedData);
+    }
+  } else if (!data.isAvailable && existing.currentAirport) {
+    // Driver went offline while in airport
+    removeDriverFromAirportQueue(driverId, existing.currentAirport);
+    updatedData.currentAirport = null;
+    driverAvailability.set(driverId, updatedData);
+  }
 }
 
 // Real-time WebSocket handling
@@ -1288,11 +1464,18 @@ io.on('connection', (socket) => {
       });
 
       const driver = await db.getUserById(socket.userId);
+      const driverData = driverAvailability.get(socket.userId);
+
+      // Remove driver from airport queue if they were in one
+      if (driverData && driverData.currentAirport) {
+        removeDriverFromAirportQueue(socket.userId, driverData.currentAirport);
+      }
 
       // Update driver availability
       updateDriverAvailability(socket.userId, {
         isAvailable: false,
         currentRideId: rideId,
+        currentAirport: null,
         acceptanceRate: (driverAvailability.get(socket.userId)?.acceptanceRate || 0.85) + 0.01
       });
 
@@ -1330,6 +1513,72 @@ io.on('connection', (socket) => {
     } catch (error) {
       console.error('Accept ride error:', error);
       socket.emit('ride-acceptance-failed', { rideId, error: 'Failed to accept ride' });
+    }
+  });
+
+  // Driver manually joins airport queue
+  socket.on('join-airport-queue', async (data) => {
+    try {
+      const { airportName } = data;
+      const driverData = driverAvailability.get(socket.userId);
+      
+      if (driverData && driverData.isAvailable) {
+        const position = addDriverToAirportQueue(socket.userId, airportName);
+        socket.emit('airport-queue-joined', {
+          airport: airportName,
+          position,
+          message: `You've joined the ${airportName} queue at position ${position}`
+        });
+      } else {
+        socket.emit('airport-queue-error', {
+          message: 'You must be online and available to join an airport queue'
+        });
+      }
+    } catch (error) {
+      console.error('Join airport queue error:', error);
+      socket.emit('airport-queue-error', {
+        message: 'Failed to join airport queue'
+      });
+    }
+  });
+
+  // Driver manually leaves airport queue
+  socket.on('leave-airport-queue', async (data) => {
+    try {
+      const { airportName } = data;
+      removeDriverFromAirportQueue(socket.userId, airportName);
+      
+      socket.emit('airport-queue-left', {
+        airport: airportName,
+        message: `You've left the ${airportName} queue`
+      });
+    } catch (error) {
+      console.error('Leave airport queue error:', error);
+      socket.emit('airport-queue-error', {
+        message: 'Failed to leave airport queue'
+      });
+    }
+  });
+
+  // Get airport queue status
+  socket.on('get-airport-queue-status', async (data) => {
+    try {
+      const { airportName } = data;
+      const queue = airportDriverQueues.get(airportName) || [];
+      const driverPosition = queue.findIndex(driver => driver.driverId === socket.userId);
+      
+      socket.emit('airport-queue-status', {
+        airport: airportName,
+        queueLength: queue.length,
+        position: driverPosition !== -1 ? driverPosition + 1 : null,
+        isInQueue: driverPosition !== -1,
+        estimatedWaitTime: driverPosition !== -1 ? Math.max(5, (driverPosition + 1) * 8) : null
+      });
+    } catch (error) {
+      console.error('Get airport queue status error:', error);
+      socket.emit('airport-queue-error', {
+        message: 'Failed to get queue status'
+      });
     }
   });
 
@@ -1405,8 +1654,21 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     console.log('📴 User disconnected:', socket.id);
 
-    // If driver disconnects, mark as unavailable
+    // If driver disconnects, mark as unavailable and remove from queues
     if (socket.userType === 'driver' && socket.userId) {
+      const driverData = driverAvailability.get(socket.userId);
+      
+      // Remove from airport queue if in one
+      if (driverData && driverData.currentAirport) {
+        removeDriverFromAirportQueue(socket.userId, driverData.currentAirport);
+      }
+      
+      // Update availability
+      updateDriverAvailability(socket.userId, {
+        isAvailable: false,
+        currentAirport: null
+      });
+      
       db.updateDriverLocation(socket.userId, {
         latitude: 0,
         longitude: 0,
@@ -1585,6 +1847,59 @@ app.get('/api/driver/tax-documents', authenticateToken, async (req, res) => {
     res.json({ documents });
   } catch (error) {
     console.error('Get tax documents error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Airport Queue API Routes
+app.get('/api/airports/queues', (req, res) => {
+  try {
+    const queueStatus = {};
+    
+    AIRPORT_LOCATIONS.forEach(airport => {
+      const queue = airportDriverQueues.get(airport.name) || [];
+      queueStatus[airport.name] = {
+        name: airport.name,
+        location: { lat: airport.lat, lng: airport.lng },
+        queueLength: queue.length,
+        estimatedWaitTime: Math.max(5, queue.length * 8),
+        drivers: queue.map((driver, index) => ({
+          position: index + 1,
+          joinedAt: driver.joinedAt,
+          waitTime: Math.round((Date.now() - driver.joinedAt.getTime()) / 60000)
+        }))
+      };
+    });
+    
+    res.json({ queues: queueStatus });
+  } catch (error) {
+    console.error('Get airport queues error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.get('/api/airports/driver-status/:driverId', authenticateToken, (req, res) => {
+  try {
+    const { driverId } = req.params;
+    const driverData = driverAvailability.get(driverId);
+    
+    if (!driverData || !driverData.currentAirport) {
+      return res.json({ inQueue: false });
+    }
+    
+    const queue = airportDriverQueues.get(driverData.currentAirport) || [];
+    const position = queue.findIndex(driver => driver.driverId === driverId);
+    
+    res.json({
+      inQueue: position !== -1,
+      airport: driverData.currentAirport,
+      position: position !== -1 ? position + 1 : null,
+      queueLength: queue.length,
+      estimatedWaitTime: position !== -1 ? Math.max(5, (position + 1) * 8) : null,
+      joinedAt: position !== -1 ? queue[position].joinedAt : null
+    });
+  } catch (error) {
+    console.error('Get driver queue status error:', error);
     res.status(500).json({ error: 'Server error' });
   }
 });

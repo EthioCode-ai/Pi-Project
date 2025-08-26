@@ -92,6 +92,18 @@ const DriverApp: React.FC = () => {
   const [batteryLevel, setBatteryLevel] = useState(85);
   const [fuelLevel, setFuelLevel] = useState(75);
   const [showStatsOverlay, setShowStatsOverlay] = useState(true);
+  const [airportQueueStatus, setAirportQueueStatus] = useState<{
+    inQueue: boolean;
+    airport?: string;
+    position?: number;
+    queueLength?: number;
+    estimatedWaitTime?: number;
+  }>({ inQueue: false });
+  const [nearbyAirports, setNearbyAirports] = useState<Array<{
+    name: string;
+    distance: number;
+    queueLength: number;
+  }>>([]);
 
   const earnings: EarningsData = {
     today: 247.50,
@@ -277,6 +289,34 @@ const DriverApp: React.FC = () => {
     }
   }, [map]);
 
+  // Airport locations for queue management
+  const AIRPORT_LOCATIONS = [
+    {
+      name: 'XNA - Northwest Arkansas Regional Airport',
+      lat: 36.2818,
+      lng: -94.3068,
+      radius: 2.0
+    },
+    {
+      name: 'LIT - Little Rock Airport', 
+      lat: 34.7293,
+      lng: -92.2241,
+      radius: 2.5
+    }
+  ];
+
+  // Calculate distance between two points
+  const calculateDistance = (lat1: number, lng1: number, lat2: number, lng2: number) => {
+    const R = 6371; // Earth's radius in kilometers
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLng = (lng2 - lng1) * Math.PI / 180;
+    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+      Math.sin(dLng/2) * Math.sin(dLng/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return R * c;
+  };
+
   // Get and track current location
   useEffect(() => {
     if (navigator.geolocation) {
@@ -293,6 +333,20 @@ const DriverApp: React.FC = () => {
         };
 
         setCurrentLocation(location);
+
+        // Check for nearby airports
+        if (driverStatus === 'online') {
+          const nearby = AIRPORT_LOCATIONS.map(airport => ({
+            ...airport,
+            distance: calculateDistance(location.lat, location.lng, airport.lat, airport.lng)
+          })).filter(airport => airport.distance <= 10); // Within 10km
+          
+          setNearbyAirports(nearby.map(airport => ({
+            name: airport.name,
+            distance: airport.distance,
+            queueLength: 0 // Will be updated via WebSocket
+          })));
+        }
 
         if (map) {
           // Create or update driver marker
@@ -825,6 +879,8 @@ const DriverApp: React.FC = () => {
                 <ChevronUp size={16} color="#6b7280" />
               </button>
             </div>
+            
+            {/* Performance Stats */}
             <div style={{
               display: 'grid',
               gridTemplateColumns: '1fr 1fr 1fr 1fr 1fr',
@@ -863,6 +919,41 @@ const DriverApp: React.FC = () => {
                 <div style={{ fontSize: '9px', color: '#6b7280' }}>Last Ride</div>
               </div>
             </div>
+
+            {/* Airport Queue Status */}
+            {(airportQueueStatus.inQueue || nearbyAirports.length > 0) && (
+              <div style={{
+                borderTop: '1px solid #e5e7eb',
+                padding: '12px 16px'
+              }}>
+                {airportQueueStatus.inQueue ? (
+                  <div style={{
+                    background: 'linear-gradient(135deg, #1e40af 0%, #1d4ed8 100%)',
+                    color: 'white',
+                    padding: '12px',
+                    borderRadius: '8px',
+                    textAlign: 'center'
+                  }}>
+                    <div style={{ fontSize: '12px', opacity: 0.9, marginBottom: '4px' }}>
+                      🛫 IN AIRPORT QUEUE
+                    </div>
+                    <div style={{ fontSize: '16px', fontWeight: '700', marginBottom: '4px' }}>
+                      #{airportQueueStatus.position} of {airportQueueStatus.queueLength}
+                    </div>
+                    <div style={{ fontSize: '11px', opacity: 0.8 }}>
+                      Est. wait: {airportQueueStatus.estimatedWaitTime} min • {airportQueueStatus.airport?.split(' - ')[0]}
+                    </div>
+                  </div>
+                ) : nearbyAirports.length > 0 && (
+                  <div style={{ fontSize: '12px', color: '#6b7280', textAlign: 'center' }}>
+                    🛫 Near {nearbyAirports[0].name.split(' - ')[0]} ({nearbyAirports[0].distance.toFixed(1)}km)
+                    <div style={{ fontSize: '10px', marginTop: '2px' }}>
+                      Queue: {nearbyAirports[0].queueLength} drivers
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
