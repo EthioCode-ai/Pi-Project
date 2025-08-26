@@ -36,24 +36,13 @@ export default function Layout() {
       {/* Sidebar */}
       <div className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div style={{ padding: '20px', borderBottom: '1px solid #334155' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <img 
-              src="/pi-logo.png" 
-              alt="Pi Logo" 
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px'
-              }}
-            />
-            <div>
-              <h2 style={{ fontSize: '48px', fontWeight: '700', color: 'white', margin: 0, lineHeight: '1' }}>
-                π
-              </h2>
-              <p style={{ fontSize: '12px', color: '#94a3b8', margin: 0 }}>
-                Admin Dashboard
-              </p>
-            </div>
+          <div>
+            <h2 style={{ fontSize: '48px', fontWeight: '700', color: 'white', margin: 0, lineHeight: '1' }}>
+              π
+            </h2>
+            <p style={{ fontSize: '12px', color: '#94a3b8', margin: 0 }}>
+              Admin Dashboard
+            </p>
           </div>
         </div>
 
