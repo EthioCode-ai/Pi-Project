@@ -846,27 +846,73 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
       break;
   }
 
-  // Enhanced area-based surge with more locations
+  // Airport Geofences - Major US airports with precise coordinates
+  const airportGeofences = [
+    { lat: 33.9425, lng: -118.4081, radius: 3.5, name: 'LAX', code: 'LAX', multiplier: 0.8, queueBonus: 0.3 },
+    { lat: 40.6413, lng: -73.7781, radius: 3.2, name: 'JFK', code: 'JFK', multiplier: 0.6, queueBonus: 0.25 },
+    { lat: 41.9742, lng: -87.9073, radius: 4.0, name: 'ORD', code: 'ORD', multiplier: 0.5, queueBonus: 0.2 },
+    { lat: 33.6407, lng: -84.4277, radius: 3.8, name: 'ATL', code: 'ATL', multiplier: 0.4, queueBonus: 0.25 },
+    { lat: 32.8998, lng: -97.0403, radius: 4.5, name: 'DFW', code: 'DFW', multiplier: 0.3, queueBonus: 0.2 },
+    { lat: 39.8561, lng: -104.6737, radius: 3.0, name: 'DEN', code: 'DEN', multiplier: 0.2, queueBonus: 0.15 },
+    { lat: 37.6213, lng: -122.3790, radius: 2.8, name: 'SFO', code: 'SFO', multiplier: 0.7, queueBonus: 0.3 },
+    { lat: 47.4502, lng: -122.3088, radius: 3.1, name: 'SEA', code: 'SEA', multiplier: 0.4, queueBonus: 0.2 },
+    { lat: 25.7959, lng: -80.2870, radius: 2.5, name: 'MIA', code: 'MIA', multiplier: 0.5, queueBonus: 0.25 },
+    { lat: 40.7769, lng: -73.8740, radius: 2.2, name: 'LGA', code: 'LGA', multiplier: 0.6, queueBonus: 0.25 },
+    { lat: 42.3656, lng: -71.0096, radius: 2.7, name: 'BOS', code: 'BOS', multiplier: 0.3, queueBonus: 0.2 },
+    { lat: 36.2818, lng: -94.3068, radius: 2.0, name: 'XNA', code: 'XNA', multiplier: 0.1, queueBonus: 0.1 }
+  ];
+
+  // Enhanced area-based surge with city locations
   const highDemandAreas = [
     { lat: 36.3729, lng: -94.2088, radius: 2, name: 'Downtown', multiplier: 0.3 },
     { lat: 36.3818, lng: -94.2087, radius: 1.5, name: 'Crystal Bridges', multiplier: 0.25 },
     { lat: 36.3650, lng: -94.2100, radius: 1, name: 'Walmart HQ', multiplier: 0.4 },
-    { lat: 36.3900, lng: -94.1900, radius: 0.8, name: 'Airport', multiplier: 0.5 }
+    { lat: 34.1022, lng: -118.3390, radius: 1.8, name: 'Hollywood', multiplier: 0.4 },
+    { lat: 40.7580, lng: -73.9855, radius: 2.0, name: 'Times Square', multiplier: 0.9 },
+    { lat: 25.7907, lng: -80.1300, radius: 1.5, name: 'South Beach', multiplier: 0.6 }
   ];
 
   let locationSurge = 0;
   let locationName = '';
-  for (const area of highDemandAreas) {
-    const distance = calculateDistance(pickupLat, pickupLng, area.lat, area.lng);
-    if (distance <= area.radius) {
-      locationSurge = Math.max(locationSurge, area.multiplier);
-      locationName = area.name;
+  let isAirportZone = false;
+  let airportCode = '';
+
+  // Check airport geofences first (higher priority)
+  for (const airport of airportGeofences) {
+    const distance = calculateDistance(pickupLat, pickupLng, airport.lat, airport.lng);
+    if (distance <= airport.radius) {
+      locationSurge = Math.max(locationSurge, airport.multiplier);
+      locationName = airport.name;
+      airportCode = airport.code;
+      isAirportZone = true;
+      
+      // Airport queue bonus (simulated queue length effect)
+      const queueLength = Math.floor(Math.random() * 50) + 10; // 10-60 drivers
+      if (queueLength > 30) {
+        baseMultiplier += airport.queueBonus;
+        surgeFactors.push(`${airport.code} Long Queue`);
+      }
+    }
+  }
+
+  // Check regular city areas if not in airport zone
+  if (!isAirportZone) {
+    for (const area of highDemandAreas) {
+      const distance = calculateDistance(pickupLat, pickupLng, area.lat, area.lng);
+      if (distance <= area.radius) {
+        locationSurge = Math.max(locationSurge, area.multiplier);
+        locationName = area.name;
+      }
     }
   }
   
   if (locationSurge > 0) {
     baseMultiplier += locationSurge;
-    surgeFactors.push(`${locationName} Area`);
+    if (isAirportZone) {
+      surgeFactors.push(`${airportCode} Airport Zone`);
+    } else {
+      surgeFactors.push(`${locationName} Area`);
+    }
   }
 
   // Real-time supply-demand analysis

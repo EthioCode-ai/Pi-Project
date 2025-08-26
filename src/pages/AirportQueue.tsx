@@ -27,9 +27,14 @@ const AirportQueue: React.FC = () => {
 
   const airports: Airport[] = [
     { id: 'LAX', name: 'Los Angeles International', code: 'LAX', queueLength: 47, avgWaitTime: '23 min', surgeMultiplier: 1.8 },
-    { id: 'JFK', name: 'John F. Kennedy International', code: 'JFK', queueLength: 32, avgWaitTime: '18 min', surgeMultiplier: 1.5 },
-    { id: 'ORD', name: "O'Hare International", code: 'ORD', queueLength: 28, avgWaitTime: '15 min', surgeMultiplier: 1.3 },
-    { id: 'MIA', name: 'Miami International', code: 'MIA', queueLength: 19, avgWaitTime: '12 min', surgeMultiplier: 1.2 }
+    { id: 'JFK', name: 'John F. Kennedy International', code: 'JFK', queueLength: 32, avgWaitTime: '18 min', surgeMultiplier: 1.6 },
+    { id: 'ORD', name: "O'Hare International", code: 'ORD', queueLength: 28, avgWaitTime: '15 min', surgeMultiplier: 1.5 },
+    { id: 'ATL', name: 'Hartsfield-Jackson Atlanta International', code: 'ATL', queueLength: 41, avgWaitTime: '20 min', surgeMultiplier: 1.4 },
+    { id: 'DFW', name: 'Dallas/Fort Worth International', code: 'DFW', queueLength: 35, avgWaitTime: '16 min', surgeMultiplier: 1.3 },
+    { id: 'SFO', name: 'San Francisco International', code: 'SFO', queueLength: 39, avgWaitTime: '21 min', surgeMultiplier: 1.7 },
+    { id: 'SEA', name: 'Seattle-Tacoma International', code: 'SEA', queueLength: 26, avgWaitTime: '14 min', surgeMultiplier: 1.4 },
+    { id: 'MIA', name: 'Miami International', code: 'MIA', queueLength: 19, avgWaitTime: '12 min', surgeMultiplier: 1.5 },
+    { id: 'XNA', name: 'Northwest Arkansas Regional', code: 'XNA', queueLength: 8, avgWaitTime: '8 min', surgeMultiplier: 1.1 }
   ];
 
   const queuedDrivers: QueuedDriver[] = [
@@ -115,9 +120,24 @@ const AirportQueue: React.FC = () => {
         marginBottom: '20px',
         boxShadow: '0 4px 20px rgba(0,0,0,0.1)'
       }}>
-        <h2 style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937', marginBottom: '16px' }}>
-          {currentAirport.name} ({currentAirport.code})
-        </h2>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+          <h2 style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937', margin: 0 }}>
+            {currentAirport.name} ({currentAirport.code})
+          </h2>
+          <div style={{
+            background: 'linear-gradient(135deg, #8b5cf6, #7c3aed)',
+            color: 'white',
+            padding: '4px 8px',
+            borderRadius: '6px',
+            fontSize: '11px',
+            fontWeight: '600',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '4px'
+          }}>
+            📍 GEOFENCED ZONE
+          </div>
+        </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '16px', marginBottom: '20px' }}>
           <div style={{ textAlign: 'center', padding: '16px', background: '#f3f4f6', borderRadius: '12px' }}>
