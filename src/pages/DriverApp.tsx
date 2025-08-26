@@ -225,9 +225,9 @@ const DriverApp: React.FC = () => {
   const [mockRideRequest, setMockRideRequest] = useState(generateDynamicRideRequest());
   
 
-  const driverMarker = null; // Placeholder, actual marker handled in useEffect
-  const directionsService = null; // Placeholder, actual service handled in useEffect
-  const directionsRenderer = null; // Placeholder, actual renderer handled in useEffect
+  const [driverMarker, setDriverMarker] = useState<any>(null);
+  const [directionsService, setDirectionsService] = useState<any>(null);
+  const [directionsRenderer, setDirectionsRenderer] = useState<any>(null);
   const [isNavigating, setIsNavigating] = useState(false);
   const [routeDistance, setRouteDistance] = useState<string>('');
   const [routeDuration, setRouteDuration] = useState<string>('');
@@ -364,8 +364,8 @@ const DriverApp: React.FC = () => {
         dirRenderer.setMap(mapInstance);
 
         setMap(mapInstance);
-        // setDirectionsService(dirService); // Set state for directionsService
-        // setDirectionsRenderer(dirRenderer); // Set state for directionsRenderer
+        setDirectionsService(dirService);
+        setDirectionsRenderer(dirRenderer);
       }
     };
 
@@ -461,7 +461,7 @@ const DriverApp: React.FC = () => {
               },
               title: 'Your Location'
             });
-            // setDriverMarker(marker); // This line seems to be missing in the original, assuming it should be here.
+            setDriverMarker(marker);
           }
 
           // Center map on driver location with appropriate zoom
@@ -498,13 +498,49 @@ const DriverApp: React.FC = () => {
 
   // Navigate to destination with enhanced turn-by-turn guidance
   const navigateToDestination = (destination: { lat: number; lng: number }, address: string) => {
-    // This function needs directionsService and directionsRenderer to be available.
-    // We should ensure they are set in the useEffect hook before calling this.
-    // For now, assuming they are available when this is called.
-    // Placeholder for actual navigation logic using Google Maps Directions API.
-    console.log('Navigating to:', address, 'at', destination);
-    setIsNavigating(true); // Simulate starting navigation
-    // In a real scenario, you would use directionsService.route and setDirectionsRenderer
+    if (!directionsService || !directionsRenderer || !currentLocation) {
+      console.error('Navigation services not ready or location not available');
+      return;
+    }
+
+    setIsNavigating(true);
+
+    const request = {
+      origin: currentLocation,
+      destination: destination,
+      travelMode: window.google.maps.TravelMode.DRIVING,
+      optimizeWaypoints: true
+    };
+
+    directionsService.route(request, (result: any, status: any) => {
+      if (status === 'OK' && result) {
+        directionsRenderer.setDirections(result);
+        
+        // Extract route information
+        const route = result.routes[0];
+        const leg = route.legs[0];
+        
+        setRouteDistance(leg.distance.text);
+        setRouteDuration(leg.duration.text);
+        
+        // Get all steps for turn-by-turn navigation
+        const steps = leg.steps;
+        setRouteSteps(steps);
+        setCurrentStepIndex(0);
+        
+        // Add custom markers
+        addCustomMarkers(currentLocation, destination, map);
+        
+        // Start route progress tracking
+        startRouteProgressTracking(steps);
+        
+        // Fit the map to show the entire route
+        map.fitBounds(result.routes[0].bounds);
+      } else {
+        console.error('Directions request failed:', status);
+        setIsNavigating(false);
+      }
+    });
   };
 
   // Add custom markers for pickup and destination
@@ -634,10 +670,9 @@ const DriverApp: React.FC = () => {
 
   // Clear navigation
   const clearNavigation = () => {
-    // Assuming directionsRenderer is available when this is called
-    // if (directionsRenderer) {
-    //   directionsRenderer.setDirections({ routes: [] });
-    // }
+    if (directionsRenderer) {
+      directionsRenderer.setDirections({ routes: [] });
+    }
 
     // Clear route progress tracking
     if (routeProgressInterval) {
