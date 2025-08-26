@@ -47,8 +47,8 @@ export default function Layout() {
               }}
             />
             <div>
-              <h2 style={{ fontSize: '18px', fontWeight: '700', color: 'white', margin: 0 }}>
-                RideFlow
+              <h2 style={{ fontSize: '48px', fontWeight: '700', color: 'white', margin: 0, lineHeight: '1' }}>
+                π
               </h2>
               <p style={{ fontSize: '12px', color: '#94a3b8', margin: 0 }}>
                 Admin Dashboard
