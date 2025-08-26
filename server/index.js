@@ -529,7 +529,7 @@ app.post('/api/payments/refund', authenticateToken, async (req, res) => {
 app.post('/api/payments/test/simulate-payment', authenticateToken, async (req, res) => {
   try {
     const { rideId, amount, paymentMethodId, scenario = 'success' } = req.body;
-    
+
     // Simulate different payment scenarios for testing
     const testResults = {
       success: {
@@ -639,7 +639,7 @@ app.get('/api/payments/test/payment-methods', authenticateToken, async (req, res
 app.post('/api/payments/test/validate-flow', authenticateToken, async (req, res) => {
   try {
     const { rideId, paymentMethodId } = req.body;
-    
+
     // Comprehensive payment flow validation
     const validationResults = {
       rideExists: false,
@@ -656,7 +656,7 @@ app.post('/api/payments/test/validate-flow', authenticateToken, async (req, res)
     if (ride.rows[0]) {
       validationResults.rideExists = true;
       validationResults.rideStatus = ride.rows[0].status;
-      
+
       if (ride.rows[0].status !== 'completed') {
         validationResults.potentialIssues.push('Ride is not yet completed');
       }
@@ -668,7 +668,7 @@ app.post('/api/payments/test/validate-flow', authenticateToken, async (req, res)
     if (paymentMethodId && paymentMethodId.startsWith('pm_test_')) {
       validationResults.paymentMethodValid = true;
       validationResults.userHasPaymentMethod = true;
-      
+
       if (paymentMethodId.includes('declined')) {
         validationResults.potentialIssues.push('Payment method may be declined');
         validationResults.recommendations.push('Try a different payment method');
@@ -686,7 +686,7 @@ app.post('/api/payments/test/validate-flow', authenticateToken, async (req, res)
     const baseTime = 1000; // 1 second base
     const networkLatency = Math.random() * 500; // Up to 500ms network
     const processingDelay = validationResults.potentialIssues.length > 0 ? 2000 : 0;
-    
+
     validationResults.estimatedProcessingTime = Math.round(baseTime + networkLatency + processingDelay);
 
     // Overall validation status
@@ -709,7 +709,7 @@ app.post('/api/payments/test/validate-flow', authenticateToken, async (req, res)
 app.post('/api/payments/handle-failure', authenticateToken, async (req, res) => {
   try {
     const { rideId, paymentIntentId, errorCode, retryAttempt = 1 } = req.body;
-    
+
     // Log payment failure
     await db.query(
       `INSERT INTO payment_transactions (ride_id, stripe_payment_intent_id, amount, currency, status, transaction_type, net_amount)
@@ -743,7 +743,7 @@ app.post('/api/payments/handle-failure', authenticateToken, async (req, res) => 
     };
 
     const strategy = retryStrategies[errorCode] || retryStrategies.processing_error;
-    
+
     res.json({
       paymentFailed: true,
       errorCode,
@@ -805,7 +805,7 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
   const hour = new Date().getHours();
   const dayOfWeek = new Date().getDay();
   const minute = new Date().getMinutes();
-  
+
   let baseMultiplier = 1.0;
   let surgeFactors = [];
 
@@ -830,7 +830,7 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
   // Weather simulation (more sophisticated)
   const weatherConditions = ['clear', 'rain', 'snow', 'storm'];
   const currentWeather = weatherConditions[Math.floor(Math.random() * weatherConditions.length)];
-  
+
   switch (currentWeather) {
     case 'rain':
       baseMultiplier += 0.3;
@@ -903,7 +903,7 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
 
     // Arkansas & Regional (Your local markets)
     { lat: 36.2818, lng: -94.3068, radius: 2.2, name: 'XNA', code: 'XNA', multiplier: 0.2, queueBonus: 0.15 },
-    { lat: 34.7293, lng: -92.2241, radius: 2.0, name: 'LIT', code: 'LIT', multiplier: 0.1, queueBonus: 0.1 },
+    { lat: 34.7293,lng: -92.2241, radius: 2.0, name: 'LIT', code: 'LIT', multiplier: 0.1, queueBonus: 0.1 },
 
     // Additional Key Markets
     { lat: 35.0402, lng: -106.6091, radius: 1.9, name: 'ABQ', code: 'ABQ', multiplier: 0.0, queueBonus: 0.05 },
@@ -935,7 +935,7 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
       locationName = airport.name;
       airportCode = airport.code;
       isAirportZone = true;
-      
+
       // Airport queue bonus (simulated queue length effect)
       const queueLength = Math.floor(Math.random() * 50) + 10; // 10-60 drivers
       if (queueLength > 30) {
@@ -955,7 +955,7 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
       }
     }
   }
-  
+
   if (locationSurge > 0) {
     baseMultiplier += locationSurge;
     if (isAirportZone) {
@@ -969,14 +969,14 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
   const searchRadius = 5; // km
   const nearbyRequests = Array.from(activeRideRequests.values())
     .filter(req => calculateDistance(pickupLat, pickupLng, req.pickup.lat, req.pickup.lng) <= searchRadius);
-  
+
   const nearbyDrivers = Array.from(driverAvailability.values())
     .filter(driver => driver.isAvailable && driver.lat && driver.lng &&
       calculateDistance(pickupLat, pickupLng, driver.lat, driver.lng) <= searchRadius);
 
   const requestCount = nearbyRequests.length;
   const driverCount = nearbyDrivers.length;
-  
+
   // Dynamic demand-supply surge
   if (driverCount === 0 && requestCount > 0) {
     baseMultiplier += 1.0; // High surge when no drivers available
@@ -1014,7 +1014,7 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
 
   // Cap surge pricing
   const finalMultiplier = Math.min(baseMultiplier, 4.0); // Increased cap to 4x
-  
+
   return {
     multiplier: finalMultiplier,
     isActive: finalMultiplier > 1.0,
@@ -1058,17 +1058,46 @@ function calculateFare(pickup, destination, rideType) {
   // Get detailed surge information
   const surgeInfo = calculateSurgeMultiplier(pickup.lat, pickup.lng);
 
-  // Base calculations
-  const baseFareAmount = baseFare[rideType];
-  const distanceFare = distanceInMiles * perMile[rideType];
+  // Calculate fare based on pickup location to determine if it's an airport
+  const pickupAirport = getNearbyAirport(pickup.lat, pickup.lng);
+  let pickupZoneMultiplier = 1.0;
+  let pickupZoneName = '';
+
+  if (pickupAirport) {
+    const nearestPickupZone = findNearestAirportZone(pickup.lat, pickup.lng, pickupAirport.code, 'pickup');
+    if (nearestPickupZone) {
+      pickupZoneMultiplier = nearestPickupZone.fareMultiplier || 1.0;
+      pickupZoneName = nearestPickupZone.name;
+    }
+  }
+
+  // Calculate fare based on destination location to determine if it's an airport
+  const destinationAirport = getNearbyAirport(destination.lat, destination.lng);
+  let destinationZoneMultiplier = 1.0;
+  let destinationZoneName = '';
+
+  if (destinationAirport) {
+    const nearestDropoffZone = findNearestAirportZone(destination.lat, destination.lng, destinationAirport.code, 'dropoff');
+    if (nearestDropoffZone) {
+      destinationZoneMultiplier = nearestDropoffZone.fareMultiplier || 1.0;
+      destinationZoneName = nearestDropoffZone.name;
+    }
+  }
+
+  // Apply zone multipliers to base fare components
+  const appliedBaseFare = baseFare[rideType] * pickupZoneMultiplier;
+  const appliedDistanceFare = distanceInMiles * perMile[rideType] * pickupZoneMultiplier;
   
-  // Time-based fare calculation (more sophisticated)
+  // Time-based fare calculation (more realistic city speed)
   const estimatedTravelTime = Math.max(5, Math.round(distanceInMiles / 0.4 + 2)); // More realistic city speed
-  const timeFare = estimatedTravelTime * perMinute[rideType];
-  
-  const subtotal = baseFareAmount + distanceFare + timeFare;
+  const appliedTimeFare = estimatedTravelTime * perMinute[rideType] * pickupZoneMultiplier;
+
+  const subtotal = appliedBaseFare + appliedDistanceFare + appliedTimeFare;
   const surgeAmount = subtotal * (surgeInfo.multiplier - 1);
   const total = subtotal * surgeInfo.multiplier;
+
+  // Adjust total fare by destination zone multiplier
+  const finalTotal = total * destinationZoneMultiplier;
 
   // Estimated pickup time based on driver availability
   const basePickupTime = surgeInfo.availableDrivers > 5 ? 3 : 
@@ -1077,9 +1106,9 @@ function calculateFare(pickup, destination, rideType) {
   const estimatedPickupTime = basePickupTime + Math.random() * 3;
 
   return {
-    baseFare: baseFareAmount,
-    distanceFare,
-    timeFare,
+    baseFare: appliedBaseFare,
+    distanceFare: appliedDistanceFare,
+    timeFare: appliedTimeFare,
     estimatedDistance: distanceInMiles,
     estimatedTravelTime,
     estimatedPickupTime: Math.round(estimatedPickupTime),
@@ -1094,12 +1123,14 @@ function calculateFare(pickup, destination, rideType) {
       pendingRequests: surgeInfo.pendingRequests
     },
     subtotal,
-    total: Number(total.toFixed(2)),
+    total: Number(finalTotal.toFixed(2)),
     breakdown: {
-      baseFare: baseFareAmount,
-      distance: `${distanceInMiles.toFixed(1)} mi × $${perMile[rideType]} = $${distanceFare.toFixed(2)}`,
-      time: `${estimatedTravelTime} min × $${perMinute[rideType]} = $${timeFare.toFixed(2)}`,
-      surge: surgeInfo.isActive ? `${surgeInfo.multiplier.toFixed(1)}x surge = +$${surgeAmount.toFixed(2)}` : null
+      baseFare: appliedBaseFare,
+      distance: `${distanceInMiles.toFixed(1)} mi × $${perMile[rideType]} = $${appliedDistanceFare.toFixed(2)}`,
+      time: `${estimatedTravelTime} min × $${perMinute[rideType]} = $${appliedTimeFare.toFixed(2)}`,
+      surge: surgeInfo.isActive ? `${surgeInfo.multiplier.toFixed(1)}x surge = +$${surgeAmount.toFixed(2)}` : null,
+      pickupZone: pickupZoneName ? `${pickupZoneName} Multiplier: ${pickupZoneMultiplier.toFixed(2)}x` : null,
+      dropoffZone: destinationZoneName ? `${destinationZoneName} Multiplier: ${destinationZoneMultiplier.toFixed(2)}x` : null
     }
   };
 }
@@ -1112,11 +1143,11 @@ async function findBestDriver(rideRequest) {
   try {
     // Check if pickup is at an airport
     const pickupAirport = getNearbyAirport(pickup.lat, pickup.lng);
-    
+
     if (pickupAirport) {
       // Airport pickup - use queue system
       console.log(`🛫 Airport pickup detected at ${pickupAirport.name} - using queue system`);
-      
+
       const queueDriver = getNextDriverFromAirportQueue(pickupAirport.name);
       if (queueDriver) {
         // Get driver details from availability map
@@ -1229,7 +1260,7 @@ async function findBestDriver(rideRequest) {
         );
         const headingDiff = Math.abs(driverData.heading - bearingToPickup);
         const normalizedDiff = Math.min(headingDiff, 360 - headingDiff);
-        
+
         if (normalizedDiff < 45) { // Within 45 degrees
           score += 2;
           bonusFactors.push('Heading Towards Pickup');
@@ -1283,10 +1314,10 @@ function calculateBearing(lat1, lng1, lat2, lng2) {
   const dLng = (lng2 - lng1) * Math.PI / 180;
   const lat1Rad = lat1 * Math.PI / 180;
   const lat2Rad = lat2 * Math.PI / 180;
-  
+
   const y = Math.sin(dLng) * Math.cos(lat2Rad);
   const x = Math.cos(lat1Rad) * Math.sin(lat2Rad) - Math.sin(lat1Rad) * Math.cos(lat2Rad) * Math.cos(dLng);
-  
+
   const bearing = Math.atan2(y, x) * 180 / Math.PI;
   return (bearing + 360) % 360;
 }
@@ -1295,19 +1326,19 @@ function calculateBearing(lat1, lng1, lat2, lng2) {
 function getTrafficMultiplier() {
   const hour = new Date().getHours();
   const dayOfWeek = new Date().getDay();
-  
+
   // Weekend traffic
   if (dayOfWeek === 0 || dayOfWeek === 6) {
     return hour >= 10 && hour <= 16 ? 1.2 : 1.0;
   }
-  
+
   // Weekday traffic
   if ((hour >= 7 && hour <= 9) || (hour >= 16 && hour <= 19)) {
     return 1.6; // Heavy traffic
   } else if ((hour >= 6 && hour <= 10) || (hour >= 15 && hour <= 20)) {
     return 1.3; // Moderate traffic
   }
-  
+
   return 1.0; // Light traffic
 }
 
@@ -1368,7 +1399,7 @@ const AIRPORT_LOCATIONS = [
 
   // Arkansas & Regional (Including your local airports)
   { name: 'XNA - Northwest Arkansas Regional', lat: 36.2818, lng: -94.3068, radius: 2.2 },
-  { name: 'LIT - Bill and Hillary Clinton National/Adams Field', lat: 34.7293, lng: -92.2241, radius: 2.0 },
+  { name: 'LIT - Bill and Hillary Clinton National/Adams Field', lat: 34.7293,lng: -92.2241, radius: 2.0 },
 
   // Additional Key Markets
   { name: 'ABQ - Albuquerque International Sunport', lat: 35.0402, lng: -106.6091, radius: 1.9 },
@@ -1377,15 +1408,159 @@ const AIRPORT_LOCATIONS = [
   { name: 'MCI - Kansas City International', lat: 39.2976, lng: -94.7139, radius: 2.1 }
 ];
 
-// Check if location is near an airport
-function getNearbyAirport(lat, lng) {
-  for (const airport of AIRPORT_LOCATIONS) {
-    const distance = calculateDistance(lat, lng, airport.lat, airport.lng);
-    if (distance <= airport.radius) {
-      return airport;
+// Sample Airport Pickup/Dropoff Zones Data (extend this with actual data)
+const airportPickupDropoffZones = {
+  'LAX': {
+    code: 'LAX',
+    name: 'Los Angeles International Airport',
+    pickupZones: [
+      { name: 'Terminal 1 Pickup', lat: 33.9771, lng: -118.3913, radius: 50, fareMultiplier: 1.1 },
+      { name: 'Terminal 3 Rideshare Zone', lat: 33.9721, lng: -118.3981, radius: 75, fareMultiplier: 1.05 },
+      { name: 'Tom Bradley Int\'l Pickup', lat: 33.9425, lng: -118.4081, radius: 100, fareMultiplier: 1.2 },
+      { name: 'Southwest Airlines Pickup', lat: 33.9788, lng: -118.4271, radius: 60, fareMultiplier: 1.0 }
+    ],
+    dropoffZones: [
+      { name: 'Terminal 1 Dropoff', lat: 33.9765, lng: -118.3905, radius: 40, fareMultiplier: 1.0 },
+      { name: 'Tom Bradley Int\'l Dropoff', lat: 33.9418, lng: -118.4075, radius: 80, fareMultiplier: 1.15 }
+    ]
+  },
+  'JFK': {
+    code: 'JFK',
+    name: 'John F. Kennedy International Airport',
+    pickupZones: [
+      { name: 'Terminal 4 Pickup', lat: 40.6554, lng: -73.7821, radius: 120, fareMultiplier: 1.2 },
+      { name: 'Terminal 7 Rideshare', lat: 40.6450, lng: -73.7889, radius: 90, fareMultiplier: 1.1 },
+      { name: 'JetBlue Pickup', lat: 40.6595, lng: -73.7839, radius: 100, fareMultiplier: 1.15 }
+    ],
+    dropoffZones: [
+      { name: 'Terminal 4 Departure', lat: 40.6540, lng: -73.7815, radius: 100, fareMultiplier: 1.0 },
+      { name: 'Terminal 7 Departure', lat: 40.6445, lng: -73.7885, radius: 80, fareMultiplier: 1.05 }
+    ]
+  },
+  'ATL': {
+    code: 'ATL',
+    name: 'Hartsfield-Jackson Atlanta International',
+    pickupZones: [
+      { name: 'Domestic Terminal Pickup', lat: 33.6367, lng: -84.4290, radius: 150, fareMultiplier: 1.1 },
+      { name: 'International Terminal Rideshare', lat: 33.6540, lng: -84.4305, radius: 120, fareMultiplier: 1.2 },
+      { name: 'North Terminal Pickup', lat: 33.6310, lng: -84.4300, radius: 100, fareMultiplier: 1.05 }
+    ],
+    dropoffZones: [
+      { name: 'Domestic Terminal Dropoff', lat: 33.6375, lng: -84.4285, radius: 130, fareMultiplier: 1.0 },
+      { name: 'International Terminal Departure', lat: 33.6535, lng: -84.4300, radius: 110, fareMultiplier: 1.1 }
+    ]
+  },
+  'ORD': {
+    code: 'ORD',
+    name: 'O\'Hare International Airport',
+    pickupZones: [
+      { name: 'Terminal 1 Pickup', lat: 41.9780, lng: -87.9050, radius: 110, fareMultiplier: 1.1 },
+      { name: 'Terminal 2 Rideshare', lat: 41.9750, lng: -87.8990, radius: 90, fareMultiplier: 1.05 },
+      { name: 'Terminal 5 Pickup', lat: 41.9765, lng: -87.8860, radius: 130, fareMultiplier: 1.2 }
+    ],
+    dropoffZones: [
+      { name: 'Terminal 1 Departures', lat: 41.9775, lng: -87.9045, radius: 100, fareMultiplier: 1.0 },
+      { name: 'Terminal 5 Departures', lat: 41.9755, lng: -87.8855, radius: 120, fareMultiplier: 1.1 }
+    ]
+  },
+  'DEN': {
+    code: 'DEN',
+    name: 'Denver International Airport',
+    pickupZones: [
+      { name: 'Jeppesen Terminal Pickup', lat: 39.8475, lng: -104.6710, radius: 150, fareMultiplier: 1.1 },
+      { name: 'West Side Rideshare', lat: 39.8520, lng: -104.6770, radius: 100, fareMultiplier: 1.05 },
+      { name: 'East Side Pickup', lat: 39.8550, lng: -104.6650, radius: 120, fareMultiplier: 1.0 }
+    ],
+    dropoffZones: [
+      { name: 'Jeppesen Terminal Dropoff', lat: 39.8480, lng: -104.6715, radius: 130, fareMultiplier: 1.0 },
+      { name: 'West Side Departures', lat: 39.8515, lng: -104.6765, radius: 90, fareMultiplier: 1.05 }
+    ]
+  },
+  'SFO': {
+    code: 'SFO',
+    name: 'San Francisco International',
+    pickupZones: [
+      { name: 'Terminal 1 Pickup', lat: 37.6190, lng: -122.3660, radius: 100, fareMultiplier: 1.1 },
+      { name: 'Terminal 2 Rideshare', lat: 37.6150, lng: -122.3750, radius: 80, fareMultiplier: 1.05 },
+      { name: 'International Terminal Pickup', lat: 37.6195, lng: -122.3880, radius: 130, fareMultiplier: 1.2 }
+    ],
+    dropoffZones: [
+      { name: 'Terminal 1 Departures', lat: 37.6185, lng: -122.3655, radius: 90, fareMultiplier: 1.0 },
+      { name: 'International Terminal Departures', lat: 37.6190, lng: -122.3875, radius: 120, fareMultiplier: 1.1 }
+    ]
+  },
+  'SEA': {
+    code: 'SEA',
+    name: 'Seattle-Tacoma International',
+    pickupZones: [
+      { name: 'Terminal Main Pickup', lat: 47.4480, lng: -122.3100, radius: 120, fareMultiplier: 1.1 },
+      { name: 'South Satellite Rideshare', lat: 47.4370, lng: -122.3050, radius: 90, fareMultiplier: 1.05 },
+      { name: 'North Satellite Pickup', lat: 47.4450, lng: -122.3150, radius: 100, fareMultiplier: 1.0 }
+    ],
+    dropoffZones: [
+      { name: 'Terminal Main Departures', lat: 47.4475, lng: -122.3095, radius: 110, fareMultiplier: 1.0 },
+      { name: 'South Satellite Departures', lat: 47.4365, lng: -122.3045, radius: 80, fareMultiplier: 1.05 }
+    ]
+  },
+  'XNA': {
+    code: 'XNA',
+    name: 'Northwest Arkansas Regional',
+    pickupZones: [
+      { name: 'Main Terminal Pickup', lat: 36.2820, lng: -94.3065, radius: 80, fareMultiplier: 1.05 }
+    ],
+    dropoffZones: [
+      { name: 'Main Terminal Dropoff', lat: 36.2815, lng: -94.3070, radius: 70, fareMultiplier: 1.0 }
+    ]
+  },
+  'LIT': {
+    code: 'LIT',
+    name: 'Bill and Hillary Clinton National/Adams Field',
+    pickupZones: [
+      { name: 'Terminal Pickup', lat: 34.7290, lng: -92.2235, radius: 70, fareMultiplier: 1.05 }
+    ],
+    dropoffZones: [
+      { name: 'Terminal Dropoff', lat: 34.7285, lng: -92.2240, radius: 60, fareMultiplier: 1.0 }
+    ]
+  }
+};
+
+// Find nearest airport pickup/dropoff zone
+function findNearestAirportZone(lat, lng, airportCode, zoneType = 'pickup') {
+  const airport = airportPickupDropoffZones[airportCode];
+  if (!airport) return null;
+
+  const zones = zoneType === 'pickup' ? airport.pickupZones : airport.dropoffZones;
+  let nearestZone = null;
+  let minDistance = Infinity;
+
+  for (const zone of zones) {
+    const distance = calculateDistance(lat, lng, zone.lat, zone.lng);
+    if (distance < minDistance) {
+      minDistance = distance;
+      nearestZone = { ...zone, distance: Math.round(distance * 1000) }; // distance in meters
     }
   }
-  return null;
+
+  return nearestZone;
+}
+
+// Get all zones for a specific airport
+function getAirportZones(airportCode) {
+  return airportPickupDropoffZones[airportCode] || null;
+}
+
+// Check if coordinates are within a specific pickup/dropoff zone
+function isInAirportZone(lat, lng, airportCode, zoneName, radiusMeters = 100) {
+  const airport = airportPickupDropoffZones[airportCode];
+  if (!airport) return false;
+
+  const allZones = [...airport.pickupZones, ...airport.dropoffZones];
+  const zone = allZones.find(z => z.name === zoneName);
+
+  if (!zone) return false;
+
+  const distance = calculateDistance(lat, lng, zone.lat, zone.lng) * 1000; // convert to meters
+  return distance <= radiusMeters;
 }
 
 // Add driver to airport queue
@@ -1393,24 +1568,24 @@ function addDriverToAirportQueue(driverId, airportName) {
   if (!airportDriverQueues.has(airportName)) {
     airportDriverQueues.set(airportName, []);
   }
-  
+
   const queue = airportDriverQueues.get(airportName);
-  
+
   // Remove driver from queue if already present
   const existingIndex = queue.findIndex(driver => driver.driverId === driverId);
   if (existingIndex !== -1) {
     queue.splice(existingIndex, 1);
   }
-  
+
   // Add driver to end of queue
   queue.push({
     driverId,
     joinedAt: new Date(),
     position: queue.length + 1
   });
-  
+
   console.log(`🛫 Driver ${driverId} joined ${airportName} queue at position ${queue.length}`);
-  
+
   // Notify driver of queue position
   io.to(`user-${driverId}`).emit('airport-queue-update', {
     airport: airportName,
@@ -1418,21 +1593,21 @@ function addDriverToAirportQueue(driverId, airportName) {
     queueLength: queue.length,
     estimatedWaitTime: Math.max(5, queue.length * 8) // Estimate 8 minutes per position
   });
-  
+
   return queue.length;
 }
 
 // Remove driver from airport queue
 function removeDriverFromAirportQueue(driverId, airportName) {
   if (!airportDriverQueues.has(airportName)) return;
-  
+
   const queue = airportDriverQueues.get(airportName);
   const driverIndex = queue.findIndex(driver => driver.driverId === driverId);
-  
+
   if (driverIndex !== -1) {
     queue.splice(driverIndex, 1);
     console.log(`🛫 Driver ${driverId} removed from ${airportName} queue`);
-    
+
     // Update positions for remaining drivers
     queue.forEach((driver, index) => {
       driver.position = index + 1;
@@ -1443,7 +1618,7 @@ function removeDriverFromAirportQueue(driverId, airportName) {
         estimatedWaitTime: Math.max(5, (index + 1) * 8)
       });
     });
-    
+
     // Notify removed driver
     io.to(`user-${driverId}`).emit('airport-queue-left', {
       airport: airportName
@@ -1454,13 +1629,13 @@ function removeDriverFromAirportQueue(driverId, airportName) {
 // Get next driver from airport queue
 function getNextDriverFromAirportQueue(airportName) {
   if (!airportDriverQueues.has(airportName)) return null;
-  
+
   const queue = airportDriverQueues.get(airportName);
   if (queue.length === 0) return null;
-  
+
   // Get first driver in queue (FIFO)
   const nextDriver = queue.shift();
-  
+
   // Update positions for remaining drivers
   queue.forEach((driver, index) => {
     driver.position = index + 1;
@@ -1471,9 +1646,9 @@ function getNextDriverFromAirportQueue(airportName) {
       estimatedWaitTime: Math.max(5, (index + 1) * 8)
     });
   });
-  
+
   console.log(`🛫 Driver ${nextDriver.driverId} selected from ${airportName} queue (waited ${Math.round((Date.now() - nextDriver.joinedAt.getTime()) / 60000)} minutes)`);
-  
+
   return nextDriver;
 }
 
@@ -1485,13 +1660,13 @@ function updateDriverAvailability(driverId, data) {
     ...data,
     lastLocationUpdate: new Date()
   };
-  
+
   driverAvailability.set(driverId, updatedData);
-  
+
   // Check if driver is near an airport and manage queue
   if (data.lat && data.lng && data.isAvailable) {
     const nearbyAirport = getNearbyAirport(data.lat, data.lng);
-    
+
     if (nearbyAirport && !existing.currentAirport) {
       // Driver entered airport area
       addDriverToAirportQueue(driverId, nearbyAirport.name);
@@ -1667,7 +1842,7 @@ io.on('connection', (socket) => {
     try {
       const { airportName } = data;
       const driverData = driverAvailability.get(socket.userId);
-      
+
       if (driverData && driverData.isAvailable) {
         const position = addDriverToAirportQueue(socket.userId, airportName);
         socket.emit('airport-queue-joined', {
@@ -1693,7 +1868,7 @@ io.on('connection', (socket) => {
     try {
       const { airportName } = data;
       removeDriverFromAirportQueue(socket.userId, airportName);
-      
+
       socket.emit('airport-queue-left', {
         airport: airportName,
         message: `You've left the ${airportName} queue`
@@ -1712,7 +1887,7 @@ io.on('connection', (socket) => {
       const { airportName } = data;
       const queue = airportDriverQueues.get(airportName) || [];
       const driverPosition = queue.findIndex(driver => driver.driverId === socket.userId);
-      
+
       socket.emit('airport-queue-status', {
         airport: airportName,
         queueLength: queue.length,
@@ -1803,18 +1978,18 @@ io.on('connection', (socket) => {
     // If driver disconnects, mark as unavailable and remove from queues
     if (socket.userType === 'driver' && socket.userId) {
       const driverData = driverAvailability.get(socket.userId);
-      
+
       // Remove from airport queue if in one
       if (driverData && driverData.currentAirport) {
         removeDriverFromAirportQueue(socket.userId, driverData.currentAirport);
       }
-      
+
       // Update availability
       updateDriverAvailability(socket.userId, {
         isAvailable: false,
         currentAirport: null
       });
-      
+
       db.updateDriverLocation(socket.userId, {
         latitude: 0,
         longitude: 0,
@@ -2001,7 +2176,7 @@ app.get('/api/driver/tax-documents', authenticateToken, async (req, res) => {
 app.get('/api/airports/queues', (req, res) => {
   try {
     const queueStatus = {};
-    
+
     AIRPORT_LOCATIONS.forEach(airport => {
       const queue = airportDriverQueues.get(airport.name) || [];
       queueStatus[airport.name] = {
@@ -2016,7 +2191,7 @@ app.get('/api/airports/queues', (req, res) => {
         }))
       };
     });
-    
+
     res.json({ queues: queueStatus });
   } catch (error) {
     console.error('Get airport queues error:', error);
@@ -2028,14 +2203,14 @@ app.get('/api/airports/driver-status/:driverId', authenticateToken, (req, res) =
   try {
     const { driverId } = req.params;
     const driverData = driverAvailability.get(driverId);
-    
+
     if (!driverData || !driverData.currentAirport) {
       return res.json({ inQueue: false });
     }
-    
+
     const queue = airportDriverQueues.get(driverData.currentAirport) || [];
     const position = queue.findIndex(driver => driver.driverId === driverId);
-    
+
     res.json({
       inQueue: position !== -1,
       airport: driverData.currentAirport,

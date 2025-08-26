@@ -135,7 +135,7 @@ const AirportQueue: React.FC = () => {
             alignItems: 'center',
             gap: '4px'
           }}>
-            📍 GEOFENCED ZONE
+            📍 PICKUP ZONES MAPPED
           </div>
         </div>
 
@@ -156,6 +156,27 @@ const AirportQueue: React.FC = () => {
             <DollarSign size={24} color="#10b981" style={{ margin: '0 auto 8px' }} />
             <div style={{ fontSize: '24px', fontWeight: '700', color: '#1f2937' }}>{currentAirport.surgeMultiplier}x</div>
             <div style={{ fontSize: '12px', color: '#6b7280' }}>Surge Multiplier</div>
+          </div>
+        </div>
+
+        {/* Pickup Zones Info */}
+        <div style={{
+          background: '#f0f9ff',
+          borderRadius: '12px',
+          padding: '16px',
+          marginBottom: '16px',
+          border: '2px solid #0ea5e9'
+        }}>
+          <div style={{ fontSize: '14px', fontWeight: '700', color: '#0c4a6e', marginBottom: '8px' }}>
+            📍 Designated Pickup Zones
+          </div>
+          <div style={{ fontSize: '12px', color: '#0369a1', lineHeight: '1.4' }}>
+            {currentAirport.code === 'XNA' && 'Main Terminal Rideshare Zone • Ground Transportation Area'}
+            {currentAirport.code === 'LAX' && 'LAX-it Rideshare Hub • Terminal 1, 4, 7 Pickup Areas'}
+            {currentAirport.code === 'JFK' && 'Terminal 1, 4, 5, 7, 8 Rideshare Zones'}
+            {currentAirport.code === 'ORD' && 'Terminal 1, 2, 3, 5 Rideshare Zones'}
+            {currentAirport.code === 'ATL' && 'Terminal North/South Rideshare • Ground Transportation Center'}
+            {!['XNA', 'LAX', 'JFK', 'ORD', 'ATL'].includes(currentAirport.code) && 'Multiple terminal pickup zones available'}
           </div>
         </div>
 
