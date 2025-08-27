@@ -1042,6 +1042,116 @@ let pricingSettings = {
   maxSurgeMultiplier: 3.0
 };
 
+// Vehicle Types Storage
+let vehicleTypes = [
+  { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', baseFare: 2.10, capacity: 4, enabled: true },
+  { id: 'standard', name: 'Standard', description: 'Mid-size sedans • Comfortable', icon: '🚙', baseFare: 2.50, capacity: 4, enabled: true },
+  { id: 'xl', name: 'XL', description: 'SUVs & minivans • Up to 6 passengers', icon: '🚐', baseFare: 3.50, capacity: 6, enabled: true },
+  { id: 'premium', name: 'Premium', description: 'Luxury vehicles • Premium experience', icon: '🏎️', baseFare: 4.50, capacity: 4, enabled: true }
+];
+
+// Vehicle Types API Routes
+app.get('/api/settings/vehicle-types', (req, res) => {
+  try {
+    res.json({
+      success: true,
+      vehicleTypes: vehicleTypes.filter(v => v.enabled)
+    });
+  } catch (error) {
+    console.error('Get vehicle types error:', error);
+    res.status(500).json({ error: 'Failed to get vehicle types' });
+  }
+});
+
+app.post('/api/settings/vehicle-types', (req, res) => {
+  try {
+    const { name, description, icon, baseFare, capacity, enabled } = req.body;
+    
+    if (!name || !description) {
+      return res.status(400).json({ error: 'Name and description are required' });
+    }
+
+    const id = name.toLowerCase().replace(/\s+/g, '');
+    
+    // Check if vehicle type already exists
+    if (vehicleTypes.some(v => v.id === id)) {
+      return res.status(400).json({ error: 'Vehicle type with this name already exists' });
+    }
+
+    const newVehicleType = {
+      id,
+      name,
+      description,
+      icon: icon || '🚗',
+      baseFare: parseFloat(baseFare) || 2.50,
+      capacity: parseInt(capacity) || 4,
+      enabled: enabled !== false
+    };
+
+    vehicleTypes.push(newVehicleType);
+    
+    console.log('✅ Added new vehicle type:', newVehicleType);
+
+    res.status(201).json({
+      success: true,
+      message: 'Vehicle type added successfully',
+      vehicleType: newVehicleType
+    });
+  } catch (error) {
+    console.error('Add vehicle type error:', error);
+    res.status(500).json({ error: 'Failed to add vehicle type' });
+  }
+});
+
+app.put('/api/settings/vehicle-types/:id', (req, res) => {
+  try {
+    const { id } = req.params;
+    const updates = req.body;
+    
+    const vehicleIndex = vehicleTypes.findIndex(v => v.id === id);
+    if (vehicleIndex === -1) {
+      return res.status(404).json({ error: 'Vehicle type not found' });
+    }
+
+    // Update vehicle type
+    vehicleTypes[vehicleIndex] = { ...vehicleTypes[vehicleIndex], ...updates };
+    
+    console.log('✅ Updated vehicle type:', vehicleTypes[vehicleIndex]);
+
+    res.json({
+      success: true,
+      message: 'Vehicle type updated successfully',
+      vehicleType: vehicleTypes[vehicleIndex]
+    });
+  } catch (error) {
+    console.error('Update vehicle type error:', error);
+    res.status(500).json({ error: 'Failed to update vehicle type' });
+  }
+});
+
+app.delete('/api/settings/vehicle-types/:id', (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    const initialLength = vehicleTypes.length;
+    vehicleTypes = vehicleTypes.filter(v => v.id !== id);
+    
+    if (vehicleTypes.length === initialLength) {
+      return res.status(404).json({ error: 'Vehicle type not found' });
+    }
+
+    console.log('✅ Deleted vehicle type:', id);
+
+    res.json({
+      success: true,
+      message: 'Vehicle type deleted successfully'
+    });
+  } catch (error) {
+    console.error('Delete vehicle type error:', error);
+    res.status(500).json({ error: 'Failed to delete vehicle type' });
+  }
+});
+
 // Pricing Settings API Routes
 app.get('/api/settings/pricing', (req, res) => {
   try {

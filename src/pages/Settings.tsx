@@ -50,6 +50,24 @@ const SettingsPage: React.FC = () => {
     vehicleInspection: true
   });
 
+  const [vehicleTypes, setVehicleTypes] = useState([
+    { id: 'economy', name: 'Economy', description: 'Compact cars', icon: '🚗', baseFare: '2.10', capacity: 4, enabled: true },
+    { id: 'standard', name: 'Standard', description: 'Mid-size sedans', icon: '🚙', baseFare: '2.50', capacity: 4, enabled: true },
+    { id: 'xl', name: 'XL', description: 'SUVs & minivans', icon: '🚐', baseFare: '3.50', capacity: 6, enabled: true },
+    { id: 'premium', name: 'Premium', description: 'Luxury vehicles', icon: '🏎️', baseFare: '4.50', capacity: 4, enabled: true }
+  ]);
+
+  const [newVehicleType, setNewVehicleType] = useState({
+    name: '',
+    description: '',
+    icon: '🚗',
+    baseFare: '2.50',
+    capacity: 4,
+    enabled: true
+  });
+
+  const [showAddVehicleForm, setShowAddVehicleForm] = useState(false);
+
   // Load current pricing settings on component mount
   useEffect(() => {
     loadPricingSettings();
@@ -74,6 +92,17 @@ const SettingsPage: React.FC = () => {
           maxSurgeMultiplier: data.settings.maxSurgeMultiplier.toString(),
           driverCommission: data.settings.driverCommission.toString()
         }));
+
+        // Update vehicle types with current pricing
+        setVehicleTypes(prev => prev.map(vehicle => ({
+          ...vehicle,
+          baseFare: vehicle.id === 'economy' ? data.settings.baseFareEconomy?.toString() || vehicle.baseFare :
+                   vehicle.id === 'standard' ? data.settings.baseFareStandard?.toString() || vehicle.baseFare :
+                   vehicle.id === 'xl' ? data.settings.baseFareXL?.toString() || vehicle.baseFare :
+                   vehicle.id === 'premium' ? data.settings.baseFarePremium?.toString() || vehicle.baseFare :
+                   vehicle.baseFare
+        })));
+
         console.log('📊 Loaded pricing settings:', data.settings);
       }
     } catch (error) {
@@ -81,6 +110,50 @@ const SettingsPage: React.FC = () => {
       showNotification('❌ Failed to load current pricing settings', 'error');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const addVehicleType = () => {
+    if (!newVehicleType.name.trim() || !newVehicleType.description.trim()) {
+      showNotification('❌ Please fill in all required fields', 'error');
+      return;
+    }
+
+    const id = newVehicleType.name.toLowerCase().replace(/\s+/g, '');
+    const newVehicle = {
+      ...newVehicleType,
+      id
+    };
+
+    setVehicleTypes(prev => [...prev, newVehicle]);
+    setNewVehicleType({
+      name: '',
+      description: '',
+      icon: '🚗',
+      baseFare: '2.50',
+      capacity: 4,
+      enabled: true
+    });
+    setShowAddVehicleForm(false);
+    showNotification(`✅ Added ${newVehicleType.name} vehicle type`, 'success');
+  };
+
+  const updateVehicleType = (id: string, updates: any) => {
+    setVehicleTypes(prev => prev.map(vehicle => 
+      vehicle.id === id ? { ...vehicle, ...updates } : vehicle
+    ));
+  };
+
+  const deleteVehicleType = (id: string) => {
+    if (vehicleTypes.length <= 1) {
+      showNotification('❌ Cannot delete the last vehicle type', 'error');
+      return;
+    }
+
+    const vehicleName = vehicleTypes.find(v => v.id === id)?.name;
+    if (window.confirm(`Are you sure you want to delete ${vehicleName}?`)) {
+      setVehicleTypes(prev => prev.filter(vehicle => vehicle.id !== id));
+      showNotification(`✅ Deleted ${vehicleName} vehicle type`, 'success');
     }
   };
 
@@ -163,8 +236,9 @@ const SettingsPage: React.FC = () => {
   const tabs = [
     { id: 'general', name: 'General', icon: SettingsIcon },
     { id: 'pricing', name: 'Pricing', icon: DollarSign },
+    { id: 'vehicles', name: 'Vehicle Types', icon: Car },
     { id: 'notifications', name: 'Notifications', icon: Bell },
-    { id: 'drivers', name: 'Driver Settings', icon: Car },
+    { id: 'drivers', name: 'Driver Settings', icon: Users },
     { id: 'security', name: 'Security', icon: Shield }
   ];
 
@@ -349,6 +423,282 @@ const SettingsPage: React.FC = () => {
                     resize: 'vertical'
                   }}
                 />
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'vehicles' && (
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+                <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#1e293b', margin: 0 }}>
+                  Vehicle Types
+                </h3>
+                <button
+                  onClick={() => setShowAddVehicleForm(!showAddVehicleForm)}
+                  style={{
+                    backgroundColor: '#3b82f6',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '8px',
+                    padding: '8px 16px',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  {showAddVehicleForm ? '✕ Cancel' : '+ Add Vehicle Type'}
+                </button>
+              </div>
+
+              {showAddVehicleForm && (
+                <div style={{ backgroundColor: '#f8fafc', borderRadius: '12px', padding: '20px', marginBottom: '24px', border: '2px solid #e2e8f0' }}>
+                  <h4 style={{ fontSize: '16px', fontWeight: '700', color: '#1e293b', marginBottom: '16px' }}>Add New Vehicle Type</h4>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                        Vehicle Name *
+                      </label>
+                      <input
+                        type="text"
+                        value={newVehicleType.name}
+                        onChange={(e) => setNewVehicleType(prev => ({ ...prev, name: e.target.value }))}
+                        placeholder="e.g., Premium Plus"
+                        style={{
+                          width: '100%',
+                          padding: '12px',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '8px',
+                          fontSize: '14px'
+                        }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                        Description *
+                      </label>
+                      <input
+                        type="text"
+                        value={newVehicleType.description}
+                        onChange={(e) => setNewVehicleType(prev => ({ ...prev, description: e.target.value }))}
+                        placeholder="e.g., High-end luxury vehicles"
+                        style={{
+                          width: '100%',
+                          padding: '12px',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '8px',
+                          fontSize: '14px'
+                        }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                        Icon
+                      </label>
+                      <select
+                        value={newVehicleType.icon}
+                        onChange={(e) => setNewVehicleType(prev => ({ ...prev, icon: e.target.value }))}
+                        style={{
+                          width: '100%',
+                          padding: '12px',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '8px',
+                          fontSize: '14px'
+                        }}
+                      >
+                        <option value="🚗">🚗 Car</option>
+                        <option value="🚙">🚙 SUV</option>
+                        <option value="🚐">🚐 Van</option>
+                        <option value="🏎️">🏎️ Sports Car</option>
+                        <option value="🚕">🚕 Taxi</option>
+                        <option value="🚌">🚌 Bus</option>
+                        <option value="🛻">🛻 Truck</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                        Base Fare ($)
+                      </label>
+                      <input
+                        type="number"
+                        value={newVehicleType.baseFare}
+                        onChange={(e) => setNewVehicleType(prev => ({ ...prev, baseFare: e.target.value }))}
+                        step="0.25"
+                        min="0"
+                        style={{
+                          width: '100%',
+                          padding: '12px',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '8px',
+                          fontSize: '14px'
+                        }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                        Passenger Capacity
+                      </label>
+                      <input
+                        type="number"
+                        value={newVehicleType.capacity}
+                        onChange={(e) => setNewVehicleType(prev => ({ ...prev, capacity: parseInt(e.target.value) }))}
+                        min="1"
+                        max="20"
+                        style={{
+                          width: '100%',
+                          padding: '12px',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '8px',
+                          fontSize: '14px'
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <button
+                    onClick={addVehicleType}
+                    style={{
+                      backgroundColor: '#10b981',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '8px',
+                      padding: '12px 20px',
+                      fontSize: '14px',
+                      fontWeight: '600',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    ✅ Add Vehicle Type
+                  </button>
+                </div>
+              )}
+
+              <div style={{ display: 'grid', gap: '16px' }}>
+                {vehicleTypes.map((vehicle) => (
+                  <div
+                    key={vehicle.id}
+                    style={{
+                      backgroundColor: 'white',
+                      borderRadius: '12px',
+                      padding: '20px',
+                      border: `2px solid ${vehicle.enabled ? '#e2e8f0' : '#fbbf24'}`,
+                      opacity: vehicle.enabled ? 1 : 0.7
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                        <div style={{ fontSize: '32px' }}>{vehicle.icon}</div>
+                        <div>
+                          <div style={{ fontSize: '18px', fontWeight: '700', color: '#1e293b' }}>
+                            {vehicle.name}
+                          </div>
+                          <div style={{ fontSize: '14px', color: '#6b7280' }}>
+                            {vehicle.description} • {vehicle.capacity} passengers
+                          </div>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            checked={vehicle.enabled}
+                            onChange={(e) => updateVehicleType(vehicle.id, { enabled: e.target.checked })}
+                            style={{ width: '16px', height: '16px' }}
+                          />
+                          <span style={{ fontSize: '14px', color: '#6b7280' }}>Enabled</span>
+                        </label>
+                        {vehicleTypes.length > 1 && (
+                          <button
+                            onClick={() => deleteVehicleType(vehicle.id)}
+                            style={{
+                              backgroundColor: '#ef4444',
+                              color: 'white',
+                              border: 'none',
+                              borderRadius: '6px',
+                              padding: '6px 10px',
+                              fontSize: '12px',
+                              fontWeight: '600',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            🗑️ Delete
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
+                      <div>
+                        <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                          Base Fare ($)
+                        </label>
+                        <input
+                          type="number"
+                          value={vehicle.baseFare}
+                          onChange={(e) => updateVehicleType(vehicle.id, { baseFare: e.target.value })}
+                          step="0.25"
+                          style={{
+                            width: '100%',
+                            padding: '10px',
+                            border: '1px solid #e2e8f0',
+                            borderRadius: '8px',
+                            fontSize: '14px'
+                          }}
+                        />
+                      </div>
+                      <div>
+                        <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                          Capacity
+                        </label>
+                        <input
+                          type="number"
+                          value={vehicle.capacity}
+                          onChange={(e) => updateVehicleType(vehicle.id, { capacity: parseInt(e.target.value) })}
+                          min="1"
+                          max="20"
+                          style={{
+                            width: '100%',
+                            padding: '10px',
+                            border: '1px solid #e2e8f0',
+                            borderRadius: '8px',
+                            fontSize: '14px'
+                          }}
+                        />
+                      </div>
+                      <div>
+                        <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                          Icon
+                        </label>
+                        <select
+                          value={vehicle.icon}
+                          onChange={(e) => updateVehicleType(vehicle.id, { icon: e.target.value })}
+                          style={{
+                            width: '100%',
+                            padding: '10px',
+                            border: '1px solid #e2e8f0',
+                            borderRadius: '8px',
+                            fontSize: '14px'
+                          }}
+                        >
+                          <option value="🚗">🚗 Car</option>
+                          <option value="🚙">🚙 SUV</option>
+                          <option value="🚐">🚐 Van</option>
+                          <option value="🏎️">🏎️ Sports Car</option>
+                          <option value="🚕">🚕 Taxi</option>
+                          <option value="🚌">🚌 Bus</option>
+                          <option value="🛻">🛻 Truck</option>
+                        </select>
+                      </div>
+                    </div>
+                    {!vehicle.enabled && (
+                      <div style={{ marginTop: '16px', padding: '12px', backgroundColor: '#fef3c7', borderRadius: '8px', border: '2px solid #fbbf24' }}>
+                        <div style={{ fontSize: '14px', color: '#92400e', fontWeight: '600' }}>
+                          ⚠️ This vehicle type is disabled and won't be available for booking
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
               </div>
             </div>
           )}

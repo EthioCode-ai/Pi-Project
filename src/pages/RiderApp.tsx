@@ -153,12 +153,12 @@ export default function RiderApp() {
   const [socket, setSocket] = useState<any>(null); // WebSocket instance
   const [rideData, setRideData] = useState<any>(null); // To store ride details when not using currentRide state directly
 
-  const rideOptions: RideOption[] = [
+  const [rideOptions, setRideOptions] = useState<RideOption[]>([
     { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0 },
     { id: 'standard', name: 'Standard', description: 'Mid-size sedans • Comfortable', icon: '🚙', price: 18.75, eta: 5, multiplier: 1.2 },
     { id: 'xl', name: 'XL', description: 'SUVs & minivans • Up to 6 passengers', icon: '🚐', price: 24.60, eta: 10, multiplier: 1.5 },
     { id: 'premium', name: 'Premium', description: 'Luxury vehicles • Premium experience', icon: '🏎️', price: 28.90, eta: 7, multiplier: 1.8 }
-  ];
+  ]);
 
   // Mock driver data for initial setup
   const [drivers, setDrivers] = useState<Driver[]>([
@@ -288,6 +288,7 @@ export default function RiderApp() {
     loadPaymentMethods();
     loadRideHistory();
     loadFavoriteDestinations();
+    loadVehicleTypes();
     requestNotificationPermission();
     // fetch('/api/drivers').then(res => res.json()).then(data => setDrivers(data)); // In a real app
   }, []);
@@ -1115,6 +1116,69 @@ export default function RiderApp() {
       { id: 'work', name: 'Work', address: '789 Business Ave', type: 'work', icon: '💼' },
     ];
     setFavoriteDestinations(favs);
+  };
+
+  const loadVehicleTypes = async () => {
+    try {
+      console.log('🚗 Loading vehicle types from backend...');
+      
+      // First get pricing settings to calculate estimated prices
+      const pricingResponse = await fetch('/api/settings/pricing');
+      const pricingData = await pricingResponse.json();
+      
+      if (pricingData.success && pricingData.settings) {
+        const settings = pricingData.settings;
+        console.log('💰 Loaded pricing settings for vehicle types:', settings);
+        
+        // Create updated ride options with current pricing
+        const updatedRideOptions: RideOption[] = [
+          {
+            id: 'economy',
+            name: 'Economy',
+            description: 'Compact cars • Budget-friendly',
+            icon: '🚗',
+            price: parseFloat(settings.baseFareEconomy) || 2.10,
+            eta: 8,
+            multiplier: 1.0
+          },
+          {
+            id: 'standard',
+            name: 'Standard',
+            description: 'Mid-size sedans • Comfortable',
+            icon: '🚙',
+            price: parseFloat(settings.baseFareStandard) || 2.50,
+            eta: 5,
+            multiplier: 1.2
+          },
+          {
+            id: 'xl',
+            name: 'XL',
+            description: 'SUVs & minivans • Up to 6 passengers',
+            icon: '🚐',
+            price: parseFloat(settings.baseFareXL) || 3.50,
+            eta: 10,
+            multiplier: 1.5
+          },
+          {
+            id: 'premium',
+            name: 'Premium',
+            description: 'Luxury vehicles • Premium experience',
+            icon: '🏎️',
+            price: parseFloat(settings.baseFarePremium) || 4.50,
+            eta: 7,
+            multiplier: 1.8
+          }
+        ];
+        
+        setRideOptions(updatedRideOptions);
+        console.log('🚗 Updated ride options with live pricing:', updatedRideOptions);
+      } else {
+        console.warn('⚠️ Failed to load pricing settings, using default ride options');
+      }
+    } catch (error) {
+      console.error('❌ Error loading vehicle types:', error);
+      showNotification('⚠️ Using default vehicle options', 'warning');
+    }
   };
 
   // Utility to format prices
