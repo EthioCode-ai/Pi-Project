@@ -121,7 +121,8 @@ const DriverApp: React.FC = () => {
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(true);
   const [lastAnnouncedStep, setLastAnnouncedStep] = useState<number>(-1);
 
-  const earnings: EarningsData = {
+  // Persistent earnings tracking
+  const [earnings, setEarnings] = useState<EarningsData>({
     today: 247.50,
     week: 1580.25,
     month: 6420.80,
@@ -130,7 +131,7 @@ const DriverApp: React.FC = () => {
     rating: 4.8,
     lastRide: 18.75,
     miles: 142.5
-  };
+  });
 
   // Sample ride request data
   const sampleRideRequest: RideRequest = {
@@ -677,6 +678,20 @@ const DriverApp: React.FC = () => {
         }
       } else if (status === 'completed') {
         clearNavigation();
+        
+        // Update earnings when trip is completed
+        if (currentTrip) {
+          setEarnings(prevEarnings => ({
+            ...prevEarnings,
+            today: prevEarnings.today + currentTrip.fare,
+            week: prevEarnings.week + currentTrip.fare,
+            month: prevEarnings.month + currentTrip.fare,
+            trips: prevEarnings.trips + 1,
+            lastRide: currentTrip.fare,
+            miles: prevEarnings.miles + parseFloat(rideRequest?.distance?.replace(' miles', '') || '0')
+          }));
+        }
+        
         setTimeout(() => {
           setCurrentTrip(null);
           setDriverStatus('online');
