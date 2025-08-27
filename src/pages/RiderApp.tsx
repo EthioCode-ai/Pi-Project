@@ -328,7 +328,7 @@ export default function RiderApp() {
           });
 
           const data = await response.json();
-          
+
           if (data.success) {
             return {
               ...option,
@@ -341,7 +341,7 @@ export default function RiderApp() {
         } catch (error) {
           console.error('Price update error for', option.id, ':', error);
         }
-        
+
         // Fallback calculation if API fails
         const distance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
         const distanceMiles = distance * 0.621371;
@@ -354,7 +354,7 @@ export default function RiderApp() {
         };
         const baseFare = baseFaresByType[option.id] || 2.50;
         const total = baseFare + (distanceMiles * 1.25) + (estimatedMinutes * 0.35);
-        
+
         return {
           ...option,
           price: total,
@@ -820,7 +820,7 @@ export default function RiderApp() {
               </div>
             </div>
           ))}
-        </div></option>
+        </div>
 
         {/* Fare Estimate */}
         {fareEstimate && (

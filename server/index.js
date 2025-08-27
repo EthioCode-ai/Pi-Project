@@ -1328,10 +1328,9 @@ function calculateFare(pickup, destination, rideType) {
   const total = subtotal * surgeInfo.multiplier;
 
   // Estimated pickup time based on driver availability
-  const basePickupTime = surgeInfo.availableDrivers > 5 ? 3 :
-                        surgeInfo.availableDrivers > 2 ? 6 :
-                        surgeInfo.availableDrivers > 0 ? 10 : 15;
-  const estimatedPickupTime = basePickupTime + Math.random() * 3;
+  const estimatedPickupTime = (surgeInfo.availableDrivers > 5 ? 3 :
+                              surgeInfo.availableDrivers > 2 ? 6 :
+                              surgeInfo.availableDrivers > 0 ? 10 : 15) + Math.random() * 3;
 
   return {
     baseFare: baseFareAmount,
