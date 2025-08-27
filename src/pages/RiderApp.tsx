@@ -105,8 +105,8 @@ export default function RiderApp() {
 
     try {
       const mapInstance = new window.google.maps.Map(mapRef.current, {
-        center: { lat: 36.3729, lng: -94.2088 }, // Bentonville, AR
-        zoom: 13,
+        center: { lat: 0, lng: 0 }, // Will be updated when GPS location is obtained
+        zoom: 2, // Start zoomed out, will zoom in when location is found
         mapTypeId: 'roadmap',
         disableDefaultUI: true,
         zoomControl: true,
@@ -133,9 +133,9 @@ export default function RiderApp() {
       console.log('📍 Requesting high-accuracy location...');
       
       const options = {
-        enableHighAccuracy: true,  // Use GPS instead of network location
-        timeout: 15000,           // Wait up to 15 seconds
-        maximumAge: 60000         // Accept cached location up to 1 minute old
+        enableHighAccuracy: true,  // Force GPS instead of network location
+        timeout: 20000,           // Wait up to 20 seconds for GPS
+        maximumAge: 0             // Don't accept cached location - force fresh GPS reading
       };
 
       navigator.geolocation.getCurrentPosition(
@@ -145,18 +145,20 @@ export default function RiderApp() {
             lng: position.coords.longitude
           };
           
-          console.log('✅ GPS Location obtained:', location);
-          console.log('📐 Accuracy:', position.coords.accuracy, 'meters');
-          console.log('🕐 Timestamp:', new Date(position.timestamp).toLocaleString());
+          console.log('✅ REAL GPS Location obtained:', location);
+          console.log('📐 GPS Accuracy:', position.coords.accuracy, 'meters');
+          console.log('🕐 GPS Timestamp:', new Date(position.timestamp).toLocaleString());
+          console.log('🌍 Lat/Lng:', `${location.lat}, ${location.lng}`);
           
           setCurrentLocation(location);
 
           if (mapInstance) {
             mapInstance.setCenter(location);
+            mapInstance.setZoom(16); // Zoom in to show precise location
             addCurrentLocationMarker(mapInstance, location);
           }
 
-          // Show success message to user
+          // Show detailed success message to user
           const locationDiv = document.createElement('div');
           locationDiv.innerHTML = `
             <div style="
@@ -173,11 +175,15 @@ export default function RiderApp() {
               z-index: 1000;
               box-shadow: 0 4px 12px rgba(0,0,0,0.2);
             ">
-              📍 Location updated: ${position.coords.accuracy < 100 ? 'High accuracy' : 'Approximate'} GPS
+              📍 LIVE GPS: ${position.coords.accuracy < 50 ? 'High precision' : position.coords.accuracy < 100 ? 'Good accuracy' : 'Approximate'} (±${Math.round(position.coords.accuracy)}m)
             </div>
           `;
           document.body.appendChild(locationDiv);
-          setTimeout(() => document.body.removeChild(locationDiv), 3000);
+          setTimeout(() => {
+            if (document.body.contains(locationDiv)) {
+              document.body.removeChild(locationDiv);
+            }
+          }, 4000);
         },
         (error) => {
           console.error('❌ Geolocation error:', error);
@@ -185,19 +191,44 @@ export default function RiderApp() {
           
           switch(error.code) {
             case error.PERMISSION_DENIED:
-              errorMessage = 'Location access denied. Please enable location services in your browser settings.';
-              console.log('🚫 User denied location permission');
+              errorMessage = 'GPS access denied. Please enable location services and reload.';
+              console.log('🚫 User denied GPS permission');
               break;
             case error.POSITION_UNAVAILABLE:
-              errorMessage = 'Location information unavailable. Please check your GPS/network connection.';
-              console.log('📡 Location services unavailable');
+              errorMessage = 'GPS unavailable. Check device settings and try again.';
+              console.log('📡 GPS/Location services unavailable');
               break;
             case error.TIMEOUT:
-              errorMessage = 'Location request timed out. Using approximate location.';
-              console.log('⏰ Location request timeout');
+              errorMessage = 'GPS timeout. Trying again with network location...';
+              console.log('⏰ GPS request timeout - will retry');
+              // Retry with less strict settings
+              setTimeout(() => {
+                navigator.geolocation.getCurrentPosition(
+                  (position) => {
+                    const location = { lat: position.coords.latitude, lng: position.coords.longitude };
+                    console.log('📍 Network location fallback:', location);
+                    setCurrentLocation(location);
+                    if (mapInstance) {
+                      mapInstance.setCenter(location);
+                      addCurrentLocationMarker(mapInstance, location);
+                    }
+                  },
+                  () => {
+                    console.log('📍 All location attempts failed - using default');
+                    // Only use fallback if all GPS attempts fail
+                    const fallbackLocation = { lat: 36.3729, lng: -94.2088 };
+                    setCurrentLocation(fallbackLocation);
+                    if (mapInstance) {
+                      mapInstance.setCenter(fallbackLocation);
+                      addCurrentLocationMarker(mapInstance, fallbackLocation);
+                    }
+                  },
+                  { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+                );
+              }, 1000);
               break;
             default:
-              errorMessage = 'Unknown location error occurred.';
+              errorMessage = 'GPS error. Using approximate location.';
               console.log('❓ Unknown geolocation error');
               break;
           }
@@ -223,16 +254,22 @@ export default function RiderApp() {
             </div>
           `;
           document.body.appendChild(errorDiv);
-          setTimeout(() => document.body.removeChild(errorDiv), 5000);
+          setTimeout(() => {
+            if (document.body.contains(errorDiv)) {
+              document.body.removeChild(errorDiv);
+            }
+          }, 5000);
 
-          // Use Bentonville, AR as fallback
-          const fallbackLocation = { lat: 36.3729, lng: -94.2088 };
-          console.log('📍 Using fallback location: Bentonville, AR');
-          setCurrentLocation(fallbackLocation);
-          
-          if (mapInstance) {
-            mapInstance.setCenter(fallbackLocation);
-            addCurrentLocationMarker(mapInstance, fallbackLocation);
+          // Only use fallback for non-timeout errors
+          if (error.code !== error.TIMEOUT) {
+            const fallbackLocation = { lat: 36.3729, lng: -94.2088 };
+            console.log('📍 Using fallback location: Bentonville, AR');
+            setCurrentLocation(fallbackLocation);
+            
+            if (mapInstance) {
+              mapInstance.setCenter(fallbackLocation);
+              addCurrentLocationMarker(mapInstance, fallbackLocation);
+            }
           }
         },
         options
