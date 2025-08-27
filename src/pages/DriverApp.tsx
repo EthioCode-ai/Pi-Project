@@ -425,7 +425,7 @@ const DriverApp: React.FC = () => {
       } else {
         setUpcomingTurn('Destination ahead');
         setUpcomingDistance('');
-        
+
         // Announce destination approach
         if (closestStepIndex === routeSteps.length - 1 && lastAnnouncedStep !== -999) {
           announceInstruction('Destination ahead', '');
@@ -488,7 +488,7 @@ const DriverApp: React.FC = () => {
     window.speechSynthesis.cancel();
 
     let announcement = '';
-    
+
     if (distance && distance !== '') {
       announcement = `In ${distance}, ${instruction}`;
     } else {
@@ -506,7 +506,7 @@ const DriverApp: React.FC = () => {
     utterance.rate = 0.9;
     utterance.pitch = 1.0;
     utterance.volume = 0.8;
-    
+
     // Use a clear, neutral voice if available
     const voices = window.speechSynthesis.getVoices();
     const preferredVoice = voices.find(voice => 
@@ -522,48 +522,102 @@ const DriverApp: React.FC = () => {
   };
 
   const announceSafetyReminder = () => {
-    if (!window.speechSynthesis) return;
+    console.log('🔊 Attempting to play safety reminder...');
+
+    if (!window.speechSynthesis) {
+      console.warn('🔇 Speech synthesis not supported - safety reminder cannot be announced');
+      return;
+    }
 
     // Cancel any ongoing speech
     window.speechSynthesis.cancel();
 
     const safetyMessage = "Reminder for our valued passengers, please fasten your seat belts";
-    
+
     const utterance = new SpeechSynthesisUtterance(safetyMessage);
     utterance.rate = 0.8;
     utterance.pitch = 1.0;
-    utterance.volume = 0.9;
-    
-    // Use a clear, neutral voice if available
-    const voices = window.speechSynthesis.getVoices();
-    const preferredVoice = voices.find(voice => 
-      voice.lang.startsWith('en') && 
-      (voice.name.includes('Google') || voice.name.includes('Microsoft'))
-    );
-    if (preferredVoice) {
-      utterance.voice = preferredVoice;
-    }
+    utterance.volume = 1.0; // Maximum volume for safety message
 
-    console.log('🔊 Safety reminder announcement:', safetyMessage);
-    window.speechSynthesis.speak(utterance);
+    // Add event listeners for debugging
+    utterance.onstart = () => {
+      console.log('🔊 Safety reminder started playing');
+    };
+
+    utterance.onend = () => {
+      console.log('🔊 Safety reminder finished playing');
+    };
+
+    utterance.onerror = (event) => {
+      console.error('🔊 Safety reminder error:', event);
+    };
+
+    // Wait for voices to be loaded
+    const speakMessage = () => {
+      const voices = window.speechSynthesis.getVoices();
+      console.log('🔊 Available voices:', voices.length);
+
+      const preferredVoice = voices.find(voice => 
+        voice.lang.startsWith('en') && 
+        (voice.name.includes('Google') || voice.name.includes('Microsoft') || voice.name.includes('English'))
+      );
+
+      if (preferredVoice) {
+        utterance.voice = preferredVoice;
+        console.log('🔊 Using preferred voice:', preferredVoice.name);
+      } else {
+        console.log('🔊 Using default voice');
+      }
+
+      console.log('🔊 Playing safety reminder:', safetyMessage);
+
+      // Force immediate playback
+      setTimeout(() => {
+        window.speechSynthesis.speak(utterance);
+      }, 100);
+    };
+
+    // Check if voices are already loaded
+    if (window.speechSynthesis.getVoices().length > 0) {
+      speakMessage();
+    } else {
+      console.log('🔊 Waiting for voices to load...');
+      // Wait for voices to load with timeout
+      let voicesLoaded = false;
+      const loadTimeout = setTimeout(() => {
+        if (!voicesLoaded) {
+          console.log('🔊 Voice loading timeout - using default voice');
+          window.speechSynthesis.speak(utterance);
+        }
+      }, 2000);
+
+      window.speechSynthesis.onvoiceschanged = () => {
+        if (!voicesLoaded) {
+          voicesLoaded = true;
+          clearTimeout(loadTimeout);
+          speakMessage();
+          window.speechSynthesis.onvoiceschanged = null;
+        }
+      };
+    }
   };
 
   // Update online hours in real-time
   useEffect(() => {
     let interval: NodeJS.Timeout;
-    
+
     if (driverStatus === 'online' && onlineStartTime) {
       interval = setInterval(() => {
         const sessionTime = (new Date().getTime() - onlineStartTime.getTime()) / (1000 * 60 * 60);
         const currentTotalHours = totalOnlineTime + sessionTime;
-        
+
         setEarnings(prevEarnings => ({
           ...prevEarnings,
           hours: parseFloat(currentTotalHours.toFixed(2))
         }));
       }, 30000); // Update every 30 seconds
     }
-    
+
     return () => {
       if (interval) clearInterval(interval);
     };
@@ -672,7 +726,7 @@ const DriverApp: React.FC = () => {
   const toggleDriverStatus = () => {
     const newStatus = driverStatus === 'offline' ? 'online' : 'offline';
     setDriverStatus(newStatus);
-    
+
     if (newStatus === 'online') {
       // Start tracking online time
       setOnlineStartTime(new Date());
@@ -688,7 +742,7 @@ const DriverApp: React.FC = () => {
         }));
         setOnlineStartTime(null);
       }
-      
+
       setRideRequest(null);
       setCurrentTrip(null);
       setRequestTimeout(0);
@@ -740,30 +794,30 @@ const DriverApp: React.FC = () => {
       } else if (status === 'enroute') {
         if (rideRequest) {
           clearNavigation();
-          
+
           // Play safety reminder announcement when trip begins
           setTimeout(() => {
             announceSafetyReminder();
           }, 1000);
-          
+
           setTimeout(() => {
             navigateToDestination(rideRequest.destination.coordinates, rideRequest.destination.address);
           }, 3000); // Increased delay to allow safety message to complete
         }
       } else if (status === 'completed') {
         clearNavigation();
-        
+
         // Update earnings when trip is completed
         if (currentTrip) {
           const tripMiles = parseFloat(rideRequest?.distance?.replace(' miles', '') || '0');
-          
+
           // Calculate current online time
           let currentOnlineHours = totalOnlineTime;
           if (onlineStartTime) {
             const sessionTime = (new Date().getTime() - onlineStartTime.getTime()) / (1000 * 60 * 60);
             currentOnlineHours = totalOnlineTime + sessionTime;
           }
-          
+
           setEarnings(prevEarnings => ({
             ...prevEarnings,
             today: prevEarnings.today + currentTrip.fare,
@@ -775,7 +829,7 @@ const DriverApp: React.FC = () => {
             hours: parseFloat(currentOnlineHours.toFixed(2))
           }));
         }
-        
+
         setTimeout(() => {
           setCurrentTrip(null);
           setDriverStatus('online');
