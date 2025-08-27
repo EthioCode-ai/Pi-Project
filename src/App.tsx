@@ -27,7 +27,12 @@ export default function App() {
         {/* Public routes */}
         <Route path="/rider" element={<RiderApp />} />
         <Route path="/rider/auth" element={<RiderAuth />} />
-        <Route path="/driver" element={<DriverApp />} />
+        <Route path="/driver" element={
+          <div>
+            {console.log('🔄 Driver route matched!')}
+            <DriverApp />
+          </div>
+        } />
         <Route path="/driver/earnings" element={<DriverEarnings />} />
         <Route path="/airport-queue" element={<AirportQueue />} />
         <Route path="/surge-map" element={<SurgeMap />} />

@@ -84,6 +84,8 @@ interface EarningsData {
 }
 
 const DriverApp: React.FC = () => {
+  console.log('🚗 DriverApp component is loading...');
+  console.log('📍 Current URL:', window.location.href);
   const mapRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<any>(null);
   const [driverStatus, setDriverStatus] = useState<'offline' | 'online' | 'busy'>('offline');
