@@ -2596,7 +2596,7 @@ export default function RiderApp() {
                   <button key={tip} onClick={() => setSelectedTip(tip)} style={{ padding: '12px 8px', border: `2px solid ${selectedTip === tip ? '#10b981' : '#e5e7eb'}`, borderRadius: '8px', backgroundColor: selectedTip === tip ? '#10b981' : 'white', color: selectedTip === tip ? 'white' : '#1f2937', fontSize: '14px', fontWeight: '600', cursor: 'pointer', textAlign: 'center' }}>{tip}%</button>
                 ))}
               </div>
-              <button onClick={() => setSelectedTip(0)} style={{ width: '100%', padding: '12px', border: `2px solid ${selectedTip === 0 ? '#6b7280' : '#e5e7eb'}`, borderRadius: '8px', backgroundColor: selectedTip === 0 ? '#6b7280' : 'white', color: selectedTip === 0 ? 'white' : '#6b7280', fontSize: '14px', fontWeight: '600', cursor: 'pointer', marginBottom: '16px' }}>
+              <button onClick={() => setSelectedTip(0)} style={{ width: '100%', padding: '12px', border: `2px solid ${selectedTip === 0 ? '#6b7280' : '#e5e7eb'}`, borderRadius: '8px', backgroundColor: selectedTip === 0 ? '#6b7280' : 'white', color: selectedTip === 0 ? 'white' : '#6b7280'80', fontSize: '14px', fontWeight: '600', cursor: 'pointer', marginBottom: '16px' }}>
                 No Tip
               </button>
               {selectedTip > 0 && (
