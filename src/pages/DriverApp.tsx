@@ -521,6 +521,33 @@ const DriverApp: React.FC = () => {
     window.speechSynthesis.speak(utterance);
   };
 
+  const announceSafetyReminder = () => {
+    if (!window.speechSynthesis) return;
+
+    // Cancel any ongoing speech
+    window.speechSynthesis.cancel();
+
+    const safetyMessage = "Reminder for our valued passengers, please fasten your seat belts";
+    
+    const utterance = new SpeechSynthesisUtterance(safetyMessage);
+    utterance.rate = 0.8;
+    utterance.pitch = 1.0;
+    utterance.volume = 0.9;
+    
+    // Use a clear, neutral voice if available
+    const voices = window.speechSynthesis.getVoices();
+    const preferredVoice = voices.find(voice => 
+      voice.lang.startsWith('en') && 
+      (voice.name.includes('Google') || voice.name.includes('Microsoft'))
+    );
+    if (preferredVoice) {
+      utterance.voice = preferredVoice;
+    }
+
+    console.log('🔊 Safety reminder announcement:', safetyMessage);
+    window.speechSynthesis.speak(utterance);
+  };
+
   // Update online hours in real-time
   useEffect(() => {
     let interval: NodeJS.Timeout;
@@ -713,9 +740,15 @@ const DriverApp: React.FC = () => {
       } else if (status === 'enroute') {
         if (rideRequest) {
           clearNavigation();
+          
+          // Play safety reminder announcement when trip begins
+          setTimeout(() => {
+            announceSafetyReminder();
+          }, 1000);
+          
           setTimeout(() => {
             navigateToDestination(rideRequest.destination.coordinates, rideRequest.destination.address);
-          }, 500);
+          }, 3000); // Increased delay to allow safety message to complete
         }
       } else if (status === 'completed') {
         clearNavigation();
