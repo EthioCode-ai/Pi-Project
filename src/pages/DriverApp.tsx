@@ -68,7 +68,7 @@ interface Trip {
   pickup: string;
   destination: string;
   fare: number;
-  duration?: string; // Added duration
+  duration?: string;
   status: 'accepted' | 'pickup' | 'enroute' | 'completed';
   startTime: string;
 }
@@ -86,7 +86,8 @@ interface EarningsData {
 
 const DriverApp: React.FC = () => {
   console.log('🚗 DriverApp component is loading...');
-  console.log('📍 Current URL:', window.location.href);
+  console.log('🔄 Driver route matched!');
+
   const mapRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<any>(null);
   const [driverStatus, setDriverStatus] = useState<'offline' | 'online' | 'busy'>('offline');
@@ -99,135 +100,8 @@ const DriverApp: React.FC = () => {
   const [batteryLevel, setBatteryLevel] = useState(85);
   const [fuelLevel, setFuelLevel] = useState(75);
   const [showStatsOverlay, setShowStatsOverlay] = useState(true);
-  const [airportQueueStatus, setAirportQueueStatus] = useState<{
-    inQueue: boolean;
-    airport?: string;
-    position?: number;
-    queueLength?: number;
-    estimatedWaitTime?: number;
-  }>({ inQueue: false });
-  const [nearbyAirports, setNearbyAirports] = useState<Array<{
-    name: string;
-    distance: number;
-    queueLength: number;
-  }>>([]);
 
-  const earnings: EarningsData = {
-    today: 247.50,
-    week: 1580.25,
-    month: 6420.80,
-    trips: 23,
-    hours: 8.5,
-    rating: 4.8,
-    lastRide: 18.75,
-    miles: 142.5
-  };
-
-  // Dynamic pickup/dropoff locations for realistic simulation
-  const simulationLocations = [
-    // Downtown/Business Areas
-    { name: 'Downtown Bentonville Square', lat: 36.3729, lng: -94.2088 },
-    { name: 'Walmart Headquarters', lat: 36.3650, lng: -94.2100 },
-    { name: 'Crystal Bridges Museum', lat: 36.3818, lng: -94.2087 },
-    { name: 'The Momentary', lat: 36.3851, lng: -94.2078 },
-
-    // Residential Areas
-    { name: 'Bella Vista Country Club', lat: 36.4730, lng: -94.2688 },
-    { name: 'Centerton Town Center', lat: 36.3592, lng: -94.2866 },
-    { name: 'Rogers Shopping District', lat: 36.3320, lng: -94.1185 },
-
-    // Transportation Hubs
-    { name: 'Northwest Arkansas Regional Airport', lat: 36.2818, lng: -94.3068 },
-    { name: 'Bentonville Train Station', lat: 36.3445, lng: -94.2019 },
-
-    // Entertainment/Dining
-    { name: 'Razorback Greenway Trail', lat: 36.3287, lng: -94.2043 },
-    { name: 'Coler Mountain Bike Preserve', lat: 36.3520, lng: -94.2436 },
-    { name: 'Memorial Park', lat: 36.3642, lng: -94.2037 }
-  ];
-
-  const generateDynamicRideRequest = () => {
-    const pickupLocation = simulationLocations[Math.floor(Math.random() * simulationLocations.length)];
-    let destinationLocation;
-    do {
-      destinationLocation = simulationLocations[Math.floor(Math.random() * simulationLocations.length)];
-    } while (destinationLocation.name === pickupLocation.name);
-
-    const riderNames = ['Sarah Johnson', 'Michael Chen', 'Emily Rodriguez', 'David Kim', 'Lisa Thompson'];
-    const rideTypes = ['economy', 'standard', 'xl', 'premium'];
-
-    const rider = riderNames[Math.floor(Math.random() * riderNames.length)];
-    const rideType = rideTypes[Math.floor(Math.random() * rideTypes.length)];
-
-    // Calculate realistic distance and fare
-    const distance = calculateDistance(
-      pickupLocation.lat, pickupLocation.lng,
-      destinationLocation.lat, destinationLocation.lng
-    );
-    const distanceInMiles = distance * 0.621371;
-
-    // Use dynamic pricing settings
-    const rideTypeMultipliers = { economy: 0.85, standard: 1.0, xl: 1.4, premium: 1.8 };
-    const multiplier = rideTypeMultipliers[rideType];
-
-    const baseFare = 2.50 * multiplier; // From settings
-    const distanceFare = distanceInMiles * 1.25 * multiplier;
-    const timeFare = Math.max(5, distanceInMiles / 0.4) * 0.35 * multiplier; // Estimated time
-
-    let subtotal = baseFare + distanceFare + timeFare;
-
-    // Apply surge pricing based on location and time
-    let surgeMultiplier = 1.0;
-    const hour = new Date().getHours();
-
-    // Peak hours surge
-    if ((hour >= 7 && hour <= 9) || (hour >= 17 && hour <= 19)) {
-      surgeMultiplier = 1.2 + Math.random() * 0.5; // 1.2x to 1.7x
-    }
-
-    // Airport surge
-    if (pickupLocation.name.includes('Airport') || destinationLocation.name.includes('Airport')) {
-      surgeMultiplier = Math.max(surgeMultiplier, 1.3 + Math.random() * 0.4); // 1.3x to 1.7x
-    }
-
-    // Popular destination surge
-    if (destinationLocation.name.includes('Crystal Bridges') || destinationLocation.name.includes('Walmart')) {
-      surgeMultiplier = Math.max(surgeMultiplier, 1.1 + Math.random() * 0.3); // 1.1x to 1.4x
-    }
-
-    // Cap at max surge from settings
-    surgeMultiplier = Math.min(surgeMultiplier, 3.0);
-
-    const finalFare = subtotal * surgeMultiplier;
-
-    return {
-      id: `RIDE_${Date.now()}`,
-      rider: {
-        name: rider,
-        rating: 4.2 + Math.random() * 0.8,
-        phone: '+1 (555) ' + Math.floor(Math.random() * 900 + 100) + '-' + Math.floor(Math.random() * 9000 + 1000)
-      },
-      pickup: {
-        address: pickupLocation.name,
-        coordinates: { lat: pickupLocation.lat, lng: pickupLocation.lng }
-      },
-      destination: {
-        address: destinationLocation.name,
-        coordinates: { lat: destinationLocation.lat, lng: destinationLocation.lng }
-      },
-      distance: `${distanceInMiles.toFixed(1)} miles`,
-      estimatedFare: `$${finalFare.toFixed(2)}`,
-      surgeFare: surgeMultiplier > 1.0 ? `$${(finalFare - subtotal).toFixed(2)} surge` : null,
-      surgeMultiplier: surgeMultiplier,
-      estimatedTime: `${Math.round(distanceInMiles / 0.4 + 5)} min`,
-      rideType: rideType
-    };
-  };
-
-  // Update mock ride request to use dynamic generation
-  const [mockRideRequest, setMockRideRequest] = useState(generateDynamicRideRequest());
-
-
+  // Enhanced Navigation State
   const [driverMarker, setDriverMarker] = useState<any>(null);
   const [directionsService, setDirectionsService] = useState<any>(null);
   const [directionsRenderer, setDirectionsRenderer] = useState<any>(null);
@@ -245,10 +119,47 @@ const DriverApp: React.FC = () => {
   const [upcomingDistance, setUpcomingDistance] = useState<string>('');
   const [totalSteps, setTotalSteps] = useState<number>(0);
 
-  // Initialize Google Maps
+  const earnings: EarningsData = {
+    today: 247.50,
+    week: 1580.25,
+    month: 6420.80,
+    trips: 23,
+    hours: 8.5,
+    rating: 4.8,
+    lastRide: 18.75,
+    miles: 142.5
+  };
+
+  // Sample ride request data
+  const sampleRideRequest: RideRequest = {
+    id: 'RIDE_123',
+    rider: {
+      name: 'Sarah Johnson',
+      rating: 4.8,
+      phone: '+1 (555) 123-4567'
+    },
+    pickup: {
+      address: 'Downtown Bentonville Square',
+      coordinates: { lat: 36.3729, lng: -94.2088 }
+    },
+    destination: {
+      address: 'Crystal Bridges Museum',
+      coordinates: { lat: 36.3818, lng: -94.2087 }
+    },
+    fare: 12.50,
+    distance: '2.3 miles',
+    duration: '8 minutes',
+    estimatedFare: '$12.50',
+    estimatedTime: '8 min',
+    rideType: 'standard'
+  };
+
+  // Initialize Google Maps with enhanced styling
   useEffect(() => {
     const initializeMap = () => {
       if (mapRef.current && window.google && !map) {
+        console.log('🗺️ Initializing Google Maps...');
+
         const mapInstance = new window.google.maps.Map(mapRef.current, {
           zoom: 16,
           center: { lat: 36.3729, lng: -94.2088 }, // Bentonville, AR
@@ -257,16 +168,6 @@ const DriverApp: React.FC = () => {
               featureType: 'all',
               elementType: 'geometry',
               stylers: [{ color: '#f8fafc' }]
-            },
-            {
-              featureType: 'all',
-              elementType: 'labels.text.fill',
-              stylers: [{ color: '#374151' }]
-            },
-            {
-              featureType: 'all',
-              elementType: 'labels.text.stroke',
-              stylers: [{ color: '#ffffff' }, { weight: 2 }]
             },
             {
               featureType: 'road',
@@ -289,24 +190,9 @@ const DriverApp: React.FC = () => {
               stylers: [{ color: '#f59e0b' }, { weight: 2 }]
             },
             {
-              featureType: 'road.arterial',
-              elementType: 'geometry',
-              stylers: [{ color: '#ffffff' }]
-            },
-            {
-              featureType: 'road.local',
-              elementType: 'geometry',
-              stylers: [{ color: '#ffffff' }]
-            },
-            {
               featureType: 'water',
               elementType: 'geometry',
               stylers: [{ color: '#bfdbfe' }]
-            },
-            {
-              featureType: 'water',
-              elementType: 'labels.text.fill',
-              stylers: [{ color: '#1e40af' }]
             },
             {
               featureType: 'landscape.natural',
@@ -314,34 +200,9 @@ const DriverApp: React.FC = () => {
               stylers: [{ color: '#f0fdf4' }]
             },
             {
-              featureType: 'poi',
-              elementType: 'geometry',
-              stylers: [{ color: '#f3f4f6' }]
-            },
-            {
               featureType: 'poi.park',
               elementType: 'geometry',
               stylers: [{ color: '#dcfce7' }]
-            },
-            {
-              featureType: 'poi',
-              elementType: 'labels.text.fill',
-              stylers: [{ color: '#6b7280' }]
-            },
-            {
-              featureType: 'administrative.neighborhood',
-              elementType: 'labels.text.fill',
-              stylers: [{ color: '#9ca3af' }]
-            },
-            {
-              featureType: 'transit',
-              elementType: 'geometry',
-              stylers: [{ visibility: 'off' }]
-            },
-            {
-              featureType: 'poi.business',
-              elementType: 'labels',
-              stylers: [{ visibility: 'off' }]
             }
           ],
           mapTypeControl: false,
@@ -355,7 +216,7 @@ const DriverApp: React.FC = () => {
         const dirRenderer = new window.google.maps.DirectionsRenderer({
           suppressMarkers: true,
           polylineOptions: {
-            strokeColor: '#1f2937', // Dark route line like in the image
+            strokeColor: '#1f2937',
             strokeWeight: 6,
             strokeOpacity: 1.0,
             strokeLineJoin: 'round',
@@ -369,13 +230,14 @@ const DriverApp: React.FC = () => {
         setMap(mapInstance);
         setDirectionsService(dirService);
         setDirectionsRenderer(dirRenderer);
+
+        console.log('✅ Google Maps initialized successfully');
       }
     };
 
     if (window.google) {
       initializeMap();
     } else {
-      // Load Google Maps API if not already loaded
       const script = document.createElement('script');
       script.src = `https://maps.googleapis.com/maps/api/js?key=AIzaSyCYJnVS_4EdeLrxACl4W5eTOCQiwgYTk28&libraries=places,geometry&callback=initDriverMap`;
       script.async = true;
@@ -384,25 +246,197 @@ const DriverApp: React.FC = () => {
     }
   }, [map]);
 
-  // Airport locations for queue management
-  const AIRPORT_LOCATIONS = [
-    {
-      name: 'XNA - Northwest Arkansas Regional Airport',
-      lat: 36.2818,
-      lng: -94.3068,
-      radius: 2.0
-    },
-    {
-      name: 'LIT - Little Rock Airport',
-      lat: 34.7293,
-      lng: -92.2241,
-      radius: 2.5
+  // Enhanced Navigation Functions
+  const navigateToDestination = (destination: { lat: number; lng: number }, address: string) => {
+    if (!directionsService || !directionsRenderer || !currentLocation) {
+      console.error('Navigation services not ready or location not available');
+      return;
     }
-  ];
 
-  // Calculate distance between two points
+    console.log('🧭 Starting navigation to:', address);
+    setIsNavigating(true);
+
+    const request = {
+      origin: currentLocation,
+      destination: destination,
+      travelMode: window.google.maps.TravelMode.DRIVING,
+      optimizeWaypoints: true
+    };
+
+    directionsService.route(request, (result: any, status: any) => {
+      if (status === 'OK' && result) {
+        directionsRenderer.setDirections(result);
+
+        const route = result.routes[0];
+        const leg = route.legs[0];
+
+        setRouteDistance(leg.distance.text);
+        setRouteDuration(leg.duration.text);
+
+        const steps = leg.steps;
+        setRouteSteps(steps);
+        setCurrentStepIndex(0);
+        setTotalSteps(steps.length);
+
+        addCustomMarkers(currentLocation, destination, map);
+        startRouteProgressTracking(steps);
+        map.fitBounds(result.routes[0].bounds);
+
+        console.log('✅ Navigation route calculated successfully');
+      } else {
+        console.error('Directions request failed:', status);
+        setIsNavigating(false);
+      }
+    });
+  };
+
+  const addCustomMarkers = (origin: any, destination: any, mapInstance: any) => {
+    // Pickup marker (green circle)
+    new window.google.maps.Marker({
+      position: origin,
+      map: mapInstance,
+      icon: {
+        url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+          <svg width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="10" cy="10" r="8" fill="#10b981" stroke="white" stroke-width="2"/>
+          </svg>
+        `),
+        scaledSize: new window.google.maps.Size(20, 20),
+        anchor: new window.google.maps.Point(10, 10)
+      },
+      title: 'Pickup Location'
+    });
+
+    // Destination marker (black square)
+    new window.google.maps.Marker({
+      position: destination,
+      map: mapInstance,
+      icon: {
+        url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+          <svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+            <rect x="2" y="2" width="12" height="12" fill="#1f2937" stroke="white" stroke-width="2"/>
+          </svg>
+        `),
+        scaledSize: new window.google.maps.Size(16, 16),
+        anchor: new window.google.maps.Point(8, 8)
+      },
+      title: 'Destination'
+    });
+  };
+
+  const getTurnIcon = (instruction: string): string => {
+    const lowerInstruction = instruction.toLowerCase();
+    if (lowerInstruction.includes('turn left')) return '↰';
+    if (lowerInstruction.includes('turn right')) return '↱';
+    if (lowerInstruction.includes('slight left')) return '↖';
+    if (lowerInstruction.includes('slight right')) return '↗';
+    if (lowerInstruction.includes('sharp left')) return '⤺';
+    if (lowerInstruction.includes('sharp right')) return '⤻';
+    if (lowerInstruction.includes('straight') || lowerInstruction.includes('continue')) return '↑';
+    if (lowerInstruction.includes('u-turn')) return '↺';
+    if (lowerInstruction.includes('merge')) return '⤴';
+    if (lowerInstruction.includes('exit') || lowerInstruction.includes('ramp')) return '↗';
+    if (lowerInstruction.includes('keep left')) return '↖';
+    if (lowerInstruction.includes('keep right')) return '↗';
+    return '→';
+  };
+
+  const startRouteProgressTracking = (steps: any[]) => {
+    setTotalSteps(steps.length);
+
+    if (routeProgressInterval) {
+      clearInterval(routeProgressInterval);
+    }
+
+    if (steps.length > 0) {
+      const currentStep = steps[0];
+      const cleanInstruction = currentStep.instructions.replace(/<[^>]*>/g, '');
+      setCurrentInstruction(cleanInstruction);
+      setTurnIcon(getTurnIcon(cleanInstruction));
+    }
+
+    const interval = setInterval(() => {
+      if (currentLocation && routeSteps.length > 0) {
+        updateRouteProgress();
+      }
+    }, 2000);
+
+    setRouteProgressInterval(interval);
+  };
+
+  const updateRouteProgress = () => {
+    if (!currentLocation || !window.google || routeSteps.length === 0) return;
+
+    let closestStepIndex = currentStepIndex;
+    let minDistance = Infinity;
+
+    for (let i = currentStepIndex; i < Math.min(routeSteps.length, currentStepIndex + 3); i++) {
+      const step = routeSteps[i];
+      if (step.start_location) {
+        const stepLat = step.start_location.lat();
+        const stepLng = step.start_location.lng();
+        const distance = calculateDistance(currentLocation.lat, currentLocation.lng, stepLat, stepLng);
+
+        if (distance < minDistance) {
+          minDistance = distance;
+          closestStepIndex = i;
+        }
+      }
+    }
+
+    if (closestStepIndex !== currentStepIndex && closestStepIndex < routeSteps.length) {
+      setCurrentStepIndex(closestStepIndex);
+
+      const currentStep = routeSteps[closestStepIndex];
+      const cleanInstruction = currentStep.instructions.replace(/<[^>]*>/g, '');
+      setCurrentInstruction(cleanInstruction);
+      setNextTurn(cleanInstruction);
+      setDistanceToNextTurn(currentStep.distance ? currentStep.distance.text : '');
+      setTurnIcon(getTurnIcon(cleanInstruction));
+
+      if (closestStepIndex + 1 < routeSteps.length) {
+        const nextStep = routeSteps[closestStepIndex + 1];
+        const nextInstruction = nextStep.instructions.replace(/<[^>]*>/g, '');
+        setUpcomingTurn(nextInstruction);
+        setUpcomingDistance(nextStep.distance ? nextStep.distance.text : '');
+      } else {
+        setUpcomingTurn('Destination ahead');
+        setUpcomingDistance('');
+      }
+    }
+  };
+
+  const clearNavigation = () => {
+    if (directionsRenderer) {
+      directionsRenderer.setDirections({ routes: [] });
+    }
+
+    if (routeProgressInterval) {
+      clearInterval(routeProgressInterval);
+      setRouteProgressInterval(null);
+    }
+
+    setIsNavigating(false);
+    setRouteDistance('');
+    setRouteDuration('');
+    setNextTurn('');
+    setCurrentStepIndex(0);
+    setRouteSteps([]);
+    setDistanceToNextTurn('');
+    setTurnIcon('');
+    setCurrentInstruction('');
+    setUpcomingTurn('');
+    setUpcomingDistance('');
+    setTotalSteps(0);
+
+    if (currentLocation && map) {
+      map.setCenter(currentLocation);
+      map.setZoom(16);
+    }
+  };
+
   const calculateDistance = (lat1: number, lng1: number, lat2: number, lng2: number) => {
-    const R = 6371; // Earth's radius in kilometers
+    const R = 6371;
     const dLat = (lat2 - lat1) * Math.PI / 180;
     const dLng = (lng2 - lng1) * Math.PI / 180;
     const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
@@ -429,22 +463,7 @@ const DriverApp: React.FC = () => {
 
         setCurrentLocation(location);
 
-        // Check for nearby airports
-        if (driverStatus === 'online') {
-          const nearby = AIRPORT_LOCATIONS.map(airport => ({
-            ...airport,
-            distance: calculateDistance(location.lat, location.lng, airport.lat, airport.lng)
-          })).filter(airport => airport.distance <= 10); // Within 10km
-
-          setNearbyAirports(nearby.map(airport => ({
-            name: airport.name,
-            distance: airport.distance,
-            queueLength: 0 // Will be updated via WebSocket
-          })));
-        }
-
         if (map) {
-          // Create or update driver marker
           if (driverMarker) {
             driverMarker.setPosition(location);
           } else {
@@ -467,14 +486,12 @@ const DriverApp: React.FC = () => {
             setDriverMarker(marker);
           }
 
-          // Center map on driver location with appropriate zoom
           if (!isNavigating) {
             map.setCenter(location);
             map.setZoom(16);
           } else if (currentTrip) {
-            // During active trip, keep closer zoom and center on driver
             map.setCenter(location);
-            map.setZoom(18); // Closer zoom during trip
+            map.setZoom(18);
           }
         }
       };
@@ -484,7 +501,6 @@ const DriverApp: React.FC = () => {
         options
       );
 
-      // Watch position if driver is online
       let watchId: number;
       if (driverStatus === 'online' || driverStatus === 'busy') {
         watchId = navigator.geolocation.watchPosition(updateLocation,
@@ -499,218 +515,14 @@ const DriverApp: React.FC = () => {
     }
   }, [map, driverMarker, driverStatus, isNavigating]);
 
-  // Navigate to destination with enhanced turn-by-turn guidance
-  const navigateToDestination = (destination: { lat: number; lng: number }, address: string) => {
-    if (!directionsService || !directionsRenderer || !currentLocation) {
-      console.error('Navigation services not ready or location not available');
-      return;
-    }
-
-    setIsNavigating(true);
-
-    const request = {
-      origin: currentLocation,
-      destination: destination,
-      travelMode: window.google.maps.TravelMode.DRIVING,
-      optimizeWaypoints: true
-    };
-
-    directionsService.route(request, (result: any, status: any) => {
-      if (status === 'OK' && result) {
-        directionsRenderer.setDirections(result);
-
-        // Extract route information
-        const route = result.routes[0];
-        const leg = route.legs[0];
-
-        setRouteDistance(leg.distance.text);
-        setRouteDuration(leg.duration.text);
-
-        // Get all steps for turn-by-turn navigation
-        const steps = leg.steps;
-        setRouteSteps(steps);
-        setCurrentStepIndex(0);
-
-        // Add custom markers
-        addCustomMarkers(currentLocation, destination, map);
-
-        // Start route progress tracking
-        startRouteProgressTracking(steps);
-
-        // Fit the map to show the entire route
-        map.fitBounds(result.routes[0].bounds);
-      } else {
-        console.error('Directions request failed:', status);
-        setIsNavigating(false);
-      }
-    });
-  };
-
-  // Add custom markers for pickup and destination
-  const addCustomMarkers = (origin: any, destination: any, mapInstance: any) => {
-    // Origin marker (pickup - green circle)
-    new window.google.maps.Marker({
-      position: origin,
-      map: mapInstance,
-      icon: {
-        url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-          <svg width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="10" cy="10" r="8" fill="#10b981" stroke="white" stroke-width="2"/>
-          </svg>
-        `),
-        scaledSize: new window.google.maps.Size(20, 20),
-        anchor: new window.google.maps.Point(10, 10)
-      },
-      title: 'Pickup Location'
-    });
-
-    // Destination marker (black square like in image)
-    new window.google.maps.Marker({
-      position: destination,
-      map: mapInstance,
-      icon: {
-        url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-          <svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
-            <rect x="2" y="2" width="12" height="12" fill="#1f2937" stroke="white" stroke-width="2"/>
-          </svg>
-        `),
-        scaledSize: new window.google.maps.Size(16, 16),
-        anchor: new window.google.maps.Point(8, 8)
-      },
-      title: 'Destination'
-    });
-  };
-
-  // Get appropriate turn icon based on instruction
-  const getTurnIcon = (instruction: string): string => {
-    const lowerInstruction = instruction.toLowerCase();
-    if (lowerInstruction.includes('turn left')) return '↰';
-    if (lowerInstruction.includes('turn right')) return '↱';
-    if (lowerInstruction.includes('slight left')) return '↖';
-    if (lowerInstruction.includes('slight right')) return '↗';
-    if (lowerInstruction.includes('sharp left')) return '⤺';
-    if (lowerInstruction.includes('sharp right')) return '⤻';
-    if (lowerInstruction.includes('straight') || lowerInstruction.includes('continue')) return '↑';
-    if (lowerInstruction.includes('u-turn')) return '↺';
-    if (lowerInstruction.includes('merge')) return '⤴';
-    if (lowerInstruction.includes('exit') || lowerInstruction.includes('ramp')) return '↗';
-    if (lowerInstruction.includes('keep left')) return '↖';
-    if (lowerInstruction.includes('keep right')) return '↗';
-    return '→';
-  };
-
-  // Start tracking progress through route steps
-  const startRouteProgressTracking = (steps: any[]) => {
-    setTotalSteps(steps.length);
-
-    // Clear any existing interval
-    if (routeProgressInterval) {
-      clearInterval(routeProgressInterval);
-    }
-
-    // Update current instruction
-    if (steps.length > 0) {
-      const currentStep = steps[0];
-      const cleanInstruction = currentStep.instructions.replace(/<[^>]*>/g, '');
-      setCurrentInstruction(cleanInstruction);
-    }
-
-    // Track progress every 2 seconds during navigation
-    const interval = setInterval(() => {
-      if (currentLocation && routeSteps.length > 0) {
-        updateRouteProgress();
-      }
-    }, 2000);
-
-    setRouteProgressInterval(interval);
-  };
-
-  // Update route progress based on current location
-  const updateRouteProgress = () => {
-    if (!currentLocation || !window.google || routeSteps.length === 0) return;
-
-    let closestStepIndex = currentStepIndex;
-    let minDistance = Infinity;
-
-    // Find closest step to current location
-    for (let i = currentStepIndex; i < Math.min(routeSteps.length, currentStepIndex + 3); i++) {
-      const step = routeSteps[i];
-      if (step.start_location) {
-        const stepLat = step.start_location.lat();
-        const stepLng = step.start_location.lng();
-        const distance = calculateDistance(currentLocation.lat, currentLocation.lng, stepLat, stepLng);
-
-        if (distance < minDistance) {
-          minDistance = distance;
-          closestStepIndex = i;
-        }
-      }
-    }
-
-    // Update if we've progressed to a new step
-    if (closestStepIndex !== currentStepIndex && closestStepIndex < routeSteps.length) {
-      setCurrentStepIndex(closestStepIndex);
-
-      const currentStep = routeSteps[closestStepIndex];
-      const cleanInstruction = currentStep.instructions.replace(/<[^>]*>/g, '');
-      setCurrentInstruction(cleanInstruction);
-      setNextTurn(cleanInstruction);
-      setDistanceToNextTurn(currentStep.distance ? currentStep.distance.text : '');
-      setTurnIcon(getTurnIcon(cleanInstruction));
-
-      // Set upcoming turn if available
-      if (closestStepIndex + 1 < routeSteps.length) {
-        const nextStep = routeSteps[closestStepIndex + 1];
-        const nextInstruction = nextStep.instructions.replace(/<[^>]*>/g, '');
-        setUpcomingTurn(nextInstruction);
-        setUpcomingDistance(nextStep.distance ? nextStep.distance.text : '');
-      } else {
-        setUpcomingTurn('Destination ahead');
-        setUpcomingDistance('');
-      }
-    }
-  };
-
-  // Clear navigation
-  const clearNavigation = () => {
-    if (directionsRenderer) {
-      directionsRenderer.setDirections({ routes: [] });
-    }
-
-    // Clear route progress tracking
-    if (routeProgressInterval) {
-      clearInterval(routeProgressInterval);
-      setRouteProgressInterval(null);
-    }
-
-    setIsNavigating(false);
-    setRouteDistance('');
-    setRouteDuration('');
-    setNextTurn('');
-    setCurrentStepIndex(0);
-    setRouteSteps([]);
-    setDistanceToNextTurn('');
-    setTurnIcon('');
-    setCurrentInstruction('');
-    setUpcomingTurn('');
-    setUpcomingDistance('');
-    setTotalSteps(0);
-
-    // Recenter on driver location
-    if (currentLocation && map) {
-      map.setCenter(currentLocation);
-      map.setZoom(16);
-    }
-  };
-
-  // Simulate ride request
+  // Simulate ride requests
   useEffect(() => {
     let interval: NodeJS.Timeout;
     if (driverStatus === 'online' && !rideRequest && !currentTrip) {
       interval = setInterval(() => {
-        if (Math.random() > 0.7) { // 30% chance every 10 seconds
-          setRideRequest(generateDynamicRideRequest()); // Use the dynamic request generator
-          setRequestTimeout(30); // 30 second timeout
+        if (Math.random() > 0.7) {
+          setRideRequest(sampleRideRequest);
+          setRequestTimeout(30);
         }
       }, 10000);
     }
@@ -741,6 +553,7 @@ const DriverApp: React.FC = () => {
       setRideRequest(null);
       setCurrentTrip(null);
       setRequestTimeout(0);
+      clearNavigation();
     }
   };
 
@@ -751,17 +564,16 @@ const DriverApp: React.FC = () => {
         rider: rideRequest.rider,
         pickup: rideRequest.pickup.address,
         destination: rideRequest.destination.address,
-        fare: parseFloat(rideRequest.estimatedFare?.replace(/[^0-9.-]+/g,"") || "0"),
-        duration: rideRequest.estimatedTime || '0 min',
+        fare: rideRequest.fare,
+        duration: rideRequest.duration,
         status: 'accepted',
         startTime: new Date().toISOString()
       });
       setRideRequest(null);
       setRequestTimeout(0);
       setDriverStatus('busy');
-      setShowStatsOverlay(false); // Hide stats when trip is active
+      setShowStatsOverlay(false);
 
-      // Automatically start navigation to pickup location
       setTimeout(() => {
         if (rideRequest) {
           navigateToDestination(rideRequest.pickup.coordinates, rideRequest.pickup.address);
@@ -773,7 +585,6 @@ const DriverApp: React.FC = () => {
   const declineRide = () => {
     setRideRequest(null);
     setRequestTimeout(0);
-    // showNotification('❌ Ride request declined', 'error'); // Assuming showNotification is defined elsewhere or should be implemented
   };
 
   const updateTripStatus = (status: Trip['status']) => {
@@ -781,17 +592,15 @@ const DriverApp: React.FC = () => {
       setCurrentTrip({ ...currentTrip, status });
 
       if (status === 'pickup') {
-        // Navigate to pickup location
         if (rideRequest) {
-          clearNavigation(); // Clear any existing navigation
+          clearNavigation();
           setTimeout(() => {
             navigateToDestination(rideRequest.pickup.coordinates, rideRequest.pickup.address);
           }, 500);
         }
       } else if (status === 'enroute') {
-        // Navigate to destination
         if (rideRequest) {
-          clearNavigation(); // Clear pickup navigation
+          clearNavigation();
           setTimeout(() => {
             navigateToDestination(rideRequest.destination.coordinates, rideRequest.destination.address);
           }, 500);
@@ -801,7 +610,7 @@ const DriverApp: React.FC = () => {
         setTimeout(() => {
           setCurrentTrip(null);
           setDriverStatus('online');
-          setShowStatsOverlay(true); // Show stats again when trip is complete
+          setShowStatsOverlay(true);
         }, 3000);
       }
     }
@@ -832,11 +641,6 @@ const DriverApp: React.FC = () => {
     }).format(amount);
   };
 
-  // Placeholder for showNotification function if it's used elsewhere
-  // const showNotification = (message: string, type: 'success' | 'error' | 'info') => {
-  //   console.log(`Notification (${type}): ${message}`);
-  // };
-
   return (
     <div style={{
       maxWidth: '450px',
@@ -849,7 +653,7 @@ const DriverApp: React.FC = () => {
       display: 'flex',
       flexDirection: 'column'
     }}>
-      {/* Compact Header */}
+      {/* Header */}
       <div style={{
         background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)',
         color: 'white',
@@ -922,7 +726,6 @@ const DriverApp: React.FC = () => {
           boxShadow: '0 6px 20px rgba(0, 0, 0, 0.2)',
           borderBottom: '3px solid #1d4ed8'
         }}>
-          {/* Main Navigation Instruction */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '12px' }}>
             <div style={{
               fontSize: '32px',
@@ -961,7 +764,6 @@ const DriverApp: React.FC = () => {
             </div>
           </div>
 
-          {/* Enhanced Progress Bar */}
           <div style={{
             width: '100%',
             height: '6px',
@@ -980,7 +782,6 @@ const DriverApp: React.FC = () => {
             }} />
           </div>
 
-          {/* Trip Status and Fare */}
           <div style={{
             display: 'flex',
             justifyContent: 'space-between',
@@ -1014,45 +815,11 @@ const DriverApp: React.FC = () => {
         </div>
       )}
 
-      {/* Simple Trip Banner when not navigating */}
-      {currentTrip && !isNavigating && (
-        <div style={{
-          background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
-          color: 'white',
-          padding: '12px 16px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          zIndex: 1000
-        }}>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: '12px', opacity: 0.9 }}>
-              {currentTrip.status === 'accepted' ? 'Going to pickup' :
-               currentTrip.status === 'pickup' ? 'Picking up rider' :
-               'Going to destination'}
-            </div>
-            <div style={{ fontSize: '14px', fontWeight: '600' }}>
-              {currentTrip.status === 'accepted' || currentTrip.status === 'pickup'
-                ? currentTrip.pickup
-                : currentTrip.destination}
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '16px', fontWeight: '700' }}>
-                {formatCurrency(currentTrip.fare)}
-              </div>
-              <div style={{ fontSize: '10px', opacity: 0.8 }}>Fare</div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Map Container - takes remaining space */}
+      {/* Map Container */}
       <div style={{
         flex: 1,
         position: 'relative',
-        minHeight: 0 // Important for flex child
+        minHeight: 0
       }}>
         <div
           ref={mapRef}
@@ -1062,7 +829,7 @@ const DriverApp: React.FC = () => {
           }}
         />
 
-        {/* Stats Overlay - Collapsible, positioned over map */}
+        {/* Stats Overlay */}
         {showStatsOverlay && !currentTrip && (
           <div style={{
             position: 'absolute',
@@ -1098,7 +865,6 @@ const DriverApp: React.FC = () => {
               </button>
             </div>
 
-            {/* Performance Stats */}
             <div style={{
               display: 'grid',
               gridTemplateColumns: '1fr 1fr 1fr 1fr 1fr',
@@ -1137,41 +903,6 @@ const DriverApp: React.FC = () => {
                 <div style={{ fontSize: '9px', color: '#6b7280' }}>Last Ride</div>
               </div>
             </div>
-
-            {/* Airport Queue Status */}
-            {(airportQueueStatus.inQueue || nearbyAirports.length > 0) && (
-              <div style={{
-                borderTop: '1px solid #e5e7eb',
-                padding: '12px 16px'
-              }}>
-                {airportQueueStatus.inQueue ? (
-                  <div style={{
-                    background: 'linear-gradient(135deg, #1e40af 0%, #1d4ed8 100%)',
-                    color: 'white',
-                    padding: '12px',
-                    borderRadius: '8px',
-                    textAlign: 'center'
-                  }}>
-                    <div style={{ fontSize: '12px', opacity: 0.9, marginBottom: '4px' }}>
-                      🛫 IN AIRPORT QUEUE
-                    </div>
-                    <div style={{ fontSize: '16px', fontWeight: '700', marginBottom: '4px' }}>
-                      #{airportQueueStatus.position} of {airportQueueStatus.queueLength}
-                    </div>
-                    <div style={{ fontSize: '11px', opacity: 0.8 }}>
-                      Est. wait: {airportQueueStatus.estimatedWaitTime} min • {airportQueueStatus.airport?.split(' - ')[0]}
-                    </div>
-                  </div>
-                ) : nearbyAirports.length > 0 && (
-                  <div style={{ fontSize: '12px', color: '#6b7280', textAlign: 'center' }}>
-                    🛫 Near {nearbyAirports[0].name.split(' - ')[0]} ({nearbyAirports[0].distance.toFixed(1)}km)
-                    <div style={{ fontSize: '10px', marginTop: '2px' }}>
-                      Queue: {nearbyAirports[0].queueLength} drivers
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
         )}
 
@@ -1208,85 +939,6 @@ const DriverApp: React.FC = () => {
           </div>
         )}
 
-        {/* Compact Navigation Status (when not in current trip) */}
-        {isNavigating && !currentTrip && (
-          <div style={{
-            position: 'absolute',
-            top: '16px',
-            left: '16px',
-            right: '16px',
-            background: 'rgba(255, 255, 255, 0.95)',
-            backdropFilter: 'blur(10px)',
-            borderRadius: '12px',
-            padding: '12px 16px',
-            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
-            zIndex: 1000,
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Navigation size={16} color="#3b82f6" />
-              <span style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
-                {routeDuration} • {routeDistance}
-              </span>
-            </div>
-            <button
-              onClick={clearNavigation}
-              style={{
-                width: '40px',
-                height: '40px',
-                background: '#ef4444',
-                color: 'white',
-                border: 'none',
-                borderRadius: '6px',
-                padding: '4px 8px',
-                fontSize: '11px',
-                fontWeight: '600',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              End
-            </button>
-          </div>
-        )}
-
-        {/* Next Turn Preview (floating card when navigating) */}
-        {isNavigating && currentTrip && routeSteps.length > currentStepIndex + 1 && (
-          <div style={{
-            position: 'absolute',
-            bottom: '100px',
-            right: '16px',
-            background: 'rgba(0, 0, 0, 0.8)',
-            color: 'white',
-            borderRadius: '12px',
-            padding: '12px',
-            minWidth: '150px',
-            zIndex: 1000,
-            backdropFilter: 'blur(10px)'
-          }}>
-            <div style={{ fontSize: '11px', opacity: 0.8, marginBottom: '4px' }}>
-              NEXT
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '20px' }}>
-                {getTurnIcon(routeSteps[currentStepIndex + 1]?.instructions || '')}
-              </span>
-              <div>
-                <div style={{ fontSize: '12px', fontWeight: '600' }}>
-                  {routeSteps[currentStepIndex + 1]?.distance?.text}
-                </div>
-                <div style={{ fontSize: '10px', opacity: 0.9 }}>
-                  {routeSteps[currentStepIndex + 1]?.instructions?.replace(/<[^>]*>/g, '').substring(0, 30)}...
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Location Controls */}
         <div style={{
           position: 'absolute',
@@ -1301,7 +953,6 @@ const DriverApp: React.FC = () => {
             onClick={() => {
               if (currentLocation && map) {
                 map.setCenter(currentLocation);
-                // Use closer zoom if trip is active, normal zoom otherwise
                 map.setZoom(currentTrip ? 18 : 16);
               }
             }}
@@ -1350,14 +1001,13 @@ const DriverApp: React.FC = () => {
         </div>
       </div>
 
-      {/* Bottom Status Panel - Prominent Online Button */}
+      {/* Bottom Status Panel */}
       <div style={{
         background: 'white',
         padding: '16px',
         borderTop: '1px solid #e5e7eb',
         boxShadow: '0 -4px 6px -1px rgba(0, 0, 0, 0.1)'
       }}>
-        {/* Main Online/Offline Button - Full Width */}
         <button
           onClick={toggleDriverStatus}
           disabled={driverStatus === 'busy'}
@@ -1393,7 +1043,6 @@ const DriverApp: React.FC = () => {
           </span>
         </button>
 
-        {/* Status Info and Vehicle Indicators Row */}
         <div style={{
           display: 'flex',
           justifyContent: 'space-between',
@@ -1428,7 +1077,6 @@ const DriverApp: React.FC = () => {
             )}
           </div>
 
-          {/* Vehicle Status Indicators - Compact */}
           <div style={{
             display: 'flex',
             gap: '12px',
@@ -1492,10 +1140,8 @@ const DriverApp: React.FC = () => {
             borderRadius: '20px',
             padding: '24px',
             width: '100%',
-            maxWidth: '400px',
-            animation: 'slideUp 0.3s ease-out'
+            maxWidth: '400px'
           }}>
-            {/* Timeout indicator */}
             <div style={{
               width: '100%',
               height: '4px',
@@ -1521,7 +1167,6 @@ const DriverApp: React.FC = () => {
               </div>
             </div>
 
-            {/* Rider Info */}
             <div style={{
               display: 'flex',
               alignItems: 'center',
@@ -1566,7 +1211,6 @@ const DriverApp: React.FC = () => {
               </button>
             </div>
 
-            {/* Trip Details */}
             <div style={{ marginBottom: '20px' }}>
               <div style={{
                 display: 'flex',
@@ -1620,7 +1264,6 @@ const DriverApp: React.FC = () => {
               </div>
             </div>
 
-            {/* Trip Stats */}
             <div style={{
               display: 'grid',
               gridTemplateColumns: '1fr 1fr 1fr',
@@ -1632,7 +1275,7 @@ const DriverApp: React.FC = () => {
             }}>
               <div style={{ textAlign: 'center' }}>
                 <div style={{ fontSize: '18px', fontWeight: '700', color: '#10b981' }}>
-                  {formatCurrency(parseFloat(rideRequest.estimatedFare?.replace(/[^0-9.-]+/g,"") || "0"))}
+                  {formatCurrency(rideRequest.fare)}
                 </div>
                 <div style={{ fontSize: '12px', color: '#6b7280' }}>Fare</div>
               </div>
@@ -1644,13 +1287,12 @@ const DriverApp: React.FC = () => {
               </div>
               <div style={{ textAlign: 'center' }}>
                 <div style={{ fontSize: '18px', fontWeight: '700', color: '#f59e0b' }}>
-                  {rideRequest.estimatedTime}
+                  {rideRequest.duration}
                 </div>
                 <div style={{ fontSize: '12px', color: '#6b7280' }}>Duration</div>
               </div>
             </div>
 
-            {/* Action Buttons */}
             <div style={{ display: 'flex', gap: '12px' }}>
               <button
                 onClick={declineRide}
@@ -1712,7 +1354,6 @@ const DriverApp: React.FC = () => {
             margin: '0 auto 16px'
           }} />
 
-          {/* Trip Progress */}
           <div style={{
             display: 'flex',
             justifyContent: 'space-between',
@@ -1756,7 +1397,6 @@ const DriverApp: React.FC = () => {
             </div>
           </div>
 
-          {/* Rider Info */}
           <div style={{
             display: 'flex',
             alignItems: 'center',
@@ -1812,7 +1452,6 @@ const DriverApp: React.FC = () => {
             </div>
           </div>
 
-          {/* Trip Actions */}
           {currentTrip.status === 'accepted' && (
             <div style={{ display: 'flex', gap: '12px' }}>
               <button
@@ -1965,8 +1604,7 @@ const DriverApp: React.FC = () => {
             width: '100%',
             maxWidth: '400px',
             maxHeight: '80vh',
-            overflow: 'auto',
-            boxShadow: '0 10px 25px rgba(0, 0, 0, 0.3)'
+            overflow: 'auto'
           }}>
             <div style={{
               display: 'flex',
@@ -1990,16 +1628,7 @@ const DriverApp: React.FC = () => {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#6b7280',
-                  transition: 'all 0.2s ease'
-                }}
-                onMouseOver={(e) => {
-                  e.target.style.background = '#e5e7eb';
-                  e.target.style.color = '#374151';
-                }}
-                onMouseOut={(e) => {
-                  e.target.style.background = '#f3f4f6';
-                  e.target.style.color = '#6b7280';
+                  color: '#6b7280'
                 }}
               >
                 ×
@@ -2172,32 +1801,6 @@ const DriverApp: React.FC = () => {
           </div>
         </div>
       )}
-
-      <style>
-        {`
-          @keyframes slideUp {
-            from {
-              transform: translateY(50px);
-              opacity: 0;
-            }
-            to {
-              transform: translateY(0);
-              opacity: 1;
-            }
-          }
-          /* Assuming slideIn is used in ride request modal */
-          @keyframes slideIn {
-            from {
-              transform: translateY(20px);
-              opacity: 0.8;
-            }
-            to {
-              transform: translateY(0);
-              opacity: 1;
-            }
-          }
-        `}
-      </style>
     </div>
   );
 };
