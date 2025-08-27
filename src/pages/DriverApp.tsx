@@ -532,7 +532,7 @@ const DriverApp: React.FC = () => {
         
         setEarnings(prevEarnings => ({
           ...prevEarnings,
-          hours: parseFloat(currentTotalHours.toFixed(1))
+          hours: parseFloat(currentTotalHours.toFixed(2))
         }));
       }, 30000); // Update every 30 seconds
     }
@@ -653,10 +653,11 @@ const DriverApp: React.FC = () => {
       // Calculate and add online time when going offline
       if (onlineStartTime) {
         const sessionTime = (new Date().getTime() - onlineStartTime.getTime()) / (1000 * 60 * 60); // Convert to hours
-        setTotalOnlineTime(prev => prev + sessionTime);
+        const newTotalTime = totalOnlineTime + sessionTime;
+        setTotalOnlineTime(newTotalTime);
         setEarnings(prevEarnings => ({
           ...prevEarnings,
-          hours: totalOnlineTime + sessionTime
+          hours: parseFloat(newTotalTime.toFixed(2))
         }));
         setOnlineStartTime(null);
       }
@@ -738,7 +739,7 @@ const DriverApp: React.FC = () => {
             trips: prevEarnings.trips + 1,
             lastRide: currentTrip.fare,
             miles: prevEarnings.miles + tripMiles,
-            hours: parseFloat(currentOnlineHours.toFixed(1))
+            hours: parseFloat(currentOnlineHours.toFixed(2))
           }));
         }
         
