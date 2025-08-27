@@ -627,7 +627,7 @@ export default function RiderApp() {
               type="text"
               value={destination}
               onChange={(e) => handleDestinationInput(e.target.value)}
-              placeholder="Enter destination"
+              placeholder="Tell me where you'd like to go..."
               style={{
                 width: '100%',
                 padding: '12px 50px 12px 44px',
