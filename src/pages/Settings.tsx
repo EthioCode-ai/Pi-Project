@@ -114,6 +114,13 @@ const SettingsPage: React.FC = () => {
     }
   };
 
+  const handleInputChange = (field: string, value: string | boolean) => {
+    setSettings(prev => ({
+      ...prev,
+      [field]: value
+    }));
+  };
+
   const showNotification = (message: string, type: 'success' | 'error' | 'info') => {
     // Create notification element
     const notification = document.createElement('div');
