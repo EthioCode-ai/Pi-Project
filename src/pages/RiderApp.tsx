@@ -952,7 +952,7 @@ export default function RiderApp() {
             ...item,
             fare: currentRide.fare?.total || item.fare, // Use actual fare if available
             driver: currentRide?.driver?.name || item.driver,
-            rating: currentRide?.driver?.rating || item.rating,
+            rating: currentRide?.driver?.rating || item.driver.rating,
             status: 'completed'
           };
         }
@@ -1133,16 +1133,16 @@ export default function RiderApp() {
   };
 
   // Handle fare calculation with dynamic pricing
-  const calculateFare = async (distanceMiles: number) => {
+  const calculateFareWithSettings = async (pickup: Location, destination: Location, rideType: string) => {
     try {
       // Fetch current pricing settings from backend
       const response = await fetch('/api/settings/pricing');
       const data = await response.json();
-      
+
       let baseFare = 2.50;
       let perMile = 1.25;
       let perMinute = 0.35;
-      
+
       if (data.success && data.settings) {
         // Apply ride type multipliers
         const rideTypeMultipliers = {
@@ -1151,14 +1151,16 @@ export default function RiderApp() {
           xl: 1.4,
           premium: 1.8
         };
-        
-        const multiplier = rideTypeMultipliers[selectedRide as keyof typeof rideTypeMultipliers] || 1.0;
-        
+
+        const multiplier = rideTypeMultipliers[rideType as keyof typeof rideTypeMultipliers] || 1.0;
+
         baseFare = data.settings.baseFare * multiplier;
         perMile = data.settings.perMileFare * multiplier;
         perMinute = data.settings.perMinuteFare * multiplier;
       }
-      
+
+      const distance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
+      const distanceMiles = distance * 0.621371;
       const estimatedMinutes = Math.ceil(distanceMiles * 2); // Rough estimate: 2 min per mile
 
       const distanceFare = distanceMiles * perMile;
@@ -1179,14 +1181,18 @@ export default function RiderApp() {
         surgeAmount,
         total,
         estimatedMinutes,
-        distanceMiles
+        distanceMiles,
+        surge: { isActive: surgeMultiplier > 1, multiplier: surgeMultiplier },
+        breakdown: { baseFare, distanceFare, timeFare, surgeAmount },
       };
     } catch (error) {
       console.error('Failed to fetch pricing settings:', error);
-      // Fallback to default pricing
+      // Fallback to default pricing if API fails
       const baseFare = 2.50;
       const perMile = 1.25;
       const perMinute = 0.35;
+      const distance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
+      const distanceMiles = distance * 0.621371;
       const estimatedMinutes = Math.ceil(distanceMiles * 2);
       const distanceFare = distanceMiles * perMile;
       const timeFare = estimatedMinutes * perMinute;
@@ -1200,7 +1206,9 @@ export default function RiderApp() {
         surgeAmount: 0,
         total,
         estimatedMinutes,
-        distanceMiles
+        distanceMiles,
+        surge: { isActive: false, multiplier: 1.0 },
+        breakdown: { baseFare, distanceFare, timeFare, surgeAmount: 0 }
       };
     }
   };
@@ -1532,7 +1540,20 @@ export default function RiderApp() {
             <div style={{ marginBottom: '16px' }}>
               <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#1f2937', marginBottom: '12px' }}>Choose your ride</h3>
               {rideOptions.map((option) => (
-                <div key={option.id} onClick={() => setSelectedRide(option.id)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', border: `2px solid ${selectedRide === option.id ? '#3b82f6' : '#e5e7eb'}`, borderRadius: '10px', marginBottom: '8px', cursor: 'pointer', backgroundColor: selectedRide === option.id ? '#eff6ff' : 'white', transition: 'all 0.2s' }}>
+                <div key={option.id} onClick={() => {
+                  setSelectedRide(option.id);
+                  // 🔄 Recalculate fare with new ride type and admin settings
+                  if (currentLocation && destinationCoords) {
+                    calculateFareWithSettings(currentLocation, destinationCoords, option.id)
+                      .then(fare => {
+                        console.log('💰 Updated fare for ride type change:', fare);
+                        setFareEstimate(fare);
+                      })
+                      .catch(error => {
+                        console.error('Failed to recalculate fare:', error);
+                      });
+                  }
+                }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', border: `2px solid ${selectedRide === option.id ? '#3b82f6' : '#e5e7eb'}`, borderRadius: '10px', marginBottom: '8px', cursor: 'pointer', backgroundColor: selectedRide === option.id ? '#eff6ff' : 'white', transition: 'all 0.2s' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <div style={{ fontSize: '26px', filter: selectedRide === option.id ? 'brightness(1.1)' : 'brightness(0.9)' }}>{option.icon}</div>
                     <div>
@@ -1541,7 +1562,7 @@ export default function RiderApp() {
                     </div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontWeight: '700', color: '#1f2937', fontSize: '16px' }}>{formatPrice(option.price)}</div>
+                    <div style={{ fontWeight: '700', color: '#1f2937', fontSize: '16px' }}>{formatPrice(fareEstimate?.total || option.price)}</div>
                   </div>
                 </div>
               ))}
@@ -1648,11 +1669,11 @@ export default function RiderApp() {
 
                 {/* Surge Pricing Alert */}
                 {fareEstimate.surge?.isActive && (
-                  <div style={{ 
-                    background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)', 
-                    color: 'white', 
-                    padding: '12px 16px', 
-                    borderRadius: '10px', 
+                  <div style={{
+                    background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+                    color: 'white',
+                    padding: '12px 16px',
+                    borderRadius: '10px',
                     marginBottom: '16px',
                     border: '2px solid #fbbf24'
                   }}>
@@ -1687,10 +1708,10 @@ export default function RiderApp() {
                   </div>
 
                   {fareEstimate.surge?.isActive && (
-                    <div style={{ 
-                      display: 'flex', 
-                      justifyContent: 'space-between', 
-                      color: '#f59e0b', 
+                    <div style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      color: '#f59b0b',
                       backgroundColor: 'rgba(251, 191, 36, 0.1)',
                       padding: '8px',
                       borderRadius: '6px',
@@ -1701,14 +1722,14 @@ export default function RiderApp() {
                     </div>
                   )}
 
-                  <div style={{ 
-                    borderTop: '1px solid #e5e7eb', 
-                    paddingTop: '8px', 
-                    display: 'flex', 
-                    justifyContent: 'space-between', 
-                    fontSize: '18px', 
+                  <div style={{
+                    borderTop: '1px solid #e5e7eb',
+                    paddingTop: '8px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontSize: '18px',
                     fontWeight: '700',
-                    color: fareEstimate.surge?.isActive ? '#f59e0b' : '#1f2937'
+                    color: fareEstimate.surge?.isActive ? '#f59b0b' : '#1f2937'
                   }}>
                     <span>Total</span>
                     <span>${fareEstimate.total.toFixed(2)}</span>
@@ -1717,12 +1738,12 @@ export default function RiderApp() {
 
                 {/* Driver Availability Info */}
                 {fareEstimate.surge && (
-                  <div style={{ 
-                    marginTop: '12px', 
-                    padding: '10px', 
-                    backgroundColor: '#f8fafc', 
-                    borderRadius: '8px', 
-                    fontSize: '12px', 
+                  <div style={{
+                    marginTop: '12px',
+                    padding: '10px',
+                    backgroundColor: '#f8fafc',
+                    borderRadius: '8px',
+                    fontSize: '12px',
                     color: '#6b7280',
                     border: '1px solid #e5e7eb'
                   }}>
@@ -1734,8 +1755,8 @@ export default function RiderApp() {
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                       <span>Demand level:</span>
-                      <span style={{ 
-                        fontWeight: '600', 
+                      <span style={{
+                        fontWeight: '600',
                         color: fareEstimate.surge.demandLevel === 'Critical' ? '#dc2626' :
                                fareEstimate.surge.demandLevel === 'Very High' ? '#ea580c' :
                                fareEstimate.surge.demandLevel === 'High' ? '#f59e0b' :
@@ -1757,12 +1778,12 @@ export default function RiderApp() {
 
                 {/* Price will likely decrease message */}
                 {fareEstimate.surge?.isActive && (
-                  <div style={{ 
-                    marginTop: '12px', 
-                    padding: '10px', 
-                    backgroundColor: 'rgba(59, 130, 246, 0.1)', 
-                    borderRadius: '8px', 
-                    fontSize: '11px', 
+                  <div style={{
+                    marginTop: '12px',
+                    padding: '10px',
+                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                    borderRadius: '8px',
+                    fontSize: '11px',
                     color: '#3b82f6',
                     border: '1px solid #93c5fd',
                     textAlign: 'center'
