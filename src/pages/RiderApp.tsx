@@ -1759,10 +1759,12 @@ export default function RiderApp() {
               </div>
             )}
           </div>
+        </div>
+      </div>
 
-          {/* Bottom Panel - Compact */}
-          <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '12px', margin: '4px 8px 8px 8px', border: '2px solid #e11d48', boxShadow: '0 2px 8px rgba(225, 29, 72, 0.1)', minHeight: '200px' }}>
-        {/* Premium Vehicle Selection - Compact */}
+      {/* Bottom Panel - Compact */}
+      <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '12px', margin: '4px 8px 8px 8px', border: '2px solid #e11d48', boxShadow: '0 2px 8px rgba(225, 29, 72, 0.1)', minHeight: '200px' }}>
+    {/* Premium Vehicle Selection - Compact */}
             {currentStep === 'booking' && (
               <div style={{ marginBottom: '12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
@@ -2552,7 +2554,7 @@ export default function RiderApp() {
               ) : (
                 rideMessages.map((msg, index) => (
                   <div key={index} style={{ marginBottom: '12px', display: 'flex', justifyContent: msg.senderName === 'You' ? 'flex-end' : 'flex-start' }}>
-                    <div style={{ maxWidth: '70%', padding: '12px', borderRadius: '12px', backgroundColor: msg.senderName === 'You' ? '#3b82f6' : '#f1f5f9', color: msg.senderName === 'You' ? 'white' : '#1f2937' }}>
+                    <div style={{ maxWidth: '70%', padding: '12px', borderRadius: '12px', backgroundColor: msg.senderName === 'You' ? '#3b82f6' : '#f1f9f5', color: msg.senderName === 'You' ? 'white' : '#1f2937' }}>
                       {msg.text}
                     </div>
                   </div>
