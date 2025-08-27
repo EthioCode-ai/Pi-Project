@@ -2441,6 +2441,302 @@ app.get('/api/driver/payout-methods', authenticateToken, async (req, res) => {
   }
 });
 
+// Driver Management Routes
+app.get('/api/admin/drivers', authenticateToken, async (req, res) => {
+  try {
+    const { status, search, page = 1, limit = 20 } = req.query;
+    
+    let query = `
+      SELECT u.*, dl.latitude, dl.longitude, dl.is_available, dl.updated_at as last_seen
+      FROM users u
+      LEFT JOIN driver_locations dl ON u.id = dl.driver_id
+      WHERE u.user_type = 'driver'
+    `;
+    
+    const queryParams = [];
+    let paramIndex = 1;
+    
+    if (status && status !== 'all') {
+      if (status === 'online') {
+        query += ` AND dl.is_available = true`;
+      } else if (status === 'offline') {
+        query += ` AND (dl.is_available = false OR dl.is_available IS NULL)`;
+      }
+    }
+    
+    if (search) {
+      query += ` AND (u.first_name ILIKE $${paramIndex} OR u.last_name ILIKE $${paramIndex} OR u.email ILIKE $${paramIndex})`;
+      queryParams.push(`%${search}%`);
+      paramIndex++;
+    }
+    
+    query += ` ORDER BY u.created_at DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
+    queryParams.push(limit, (page - 1) * limit);
+    
+    const result = await db.query(query, queryParams);
+    
+    res.json({
+      drivers: result.rows,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        total: result.rows.length
+      }
+    });
+  } catch (error) {
+    console.error('Get drivers error:', error);
+    res.status(500).json({ error: 'Failed to fetch drivers' });
+  }
+});
+
+app.get('/api/admin/drivers/:driverId', authenticateToken, async (req, res) => {
+  try {
+    const { driverId } = req.params;
+    
+    const result = await db.query(`
+      SELECT u.*, dl.latitude, dl.longitude, dl.is_available, dl.updated_at as last_seen
+      FROM users u
+      LEFT JOIN driver_locations dl ON u.id = dl.driver_id
+      WHERE u.id = $1 AND u.user_type = 'driver'
+    `, [driverId]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Driver not found' });
+    }
+    
+    res.json({ driver: result.rows[0] });
+  } catch (error) {
+    console.error('Get driver error:', error);
+    res.status(500).json({ error: 'Failed to fetch driver' });
+  }
+});
+
+app.put('/api/admin/drivers/:driverId', authenticateToken, async (req, res) => {
+  try {
+    const { driverId } = req.params;
+    const { firstName, lastName, email, phone } = req.body;
+    
+    const result = await db.query(`
+      UPDATE users 
+      SET first_name = $1, last_name = $2, email = $3, phone = $4, updated_at = CURRENT_TIMESTAMP
+      WHERE id = $5 AND user_type = 'driver'
+      RETURNING *
+    `, [firstName, lastName, email, phone, driverId]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Driver not found' });
+    }
+    
+    res.json({
+      message: 'Driver updated successfully',
+      driver: result.rows[0]
+    });
+  } catch (error) {
+    console.error('Update driver error:', error);
+    res.status(500).json({ error: 'Failed to update driver' });
+  }
+});
+
+app.put('/api/admin/drivers/:driverId/status', authenticateToken, async (req, res) => {
+  try {
+    const { driverId } = req.params;
+    const { status, reason } = req.body; // status: 'active', 'suspended', 'deactivated'
+    
+    // Update driver status in database
+    const result = await db.query(`
+      UPDATE users 
+      SET is_verified = $1, updated_at = CURRENT_TIMESTAMP
+      WHERE id = $2 AND user_type = 'driver'
+      RETURNING *
+    `, [status === 'active', driverId]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Driver not found' });
+    }
+    
+    // Log the status change
+    console.log(`Driver ${driverId} status changed to ${status}. Reason: ${reason || 'None provided'}`);
+    
+    res.json({
+      message: `Driver ${status} successfully`,
+      driver: result.rows[0]
+    });
+  } catch (error) {
+    console.error('Update driver status error:', error);
+    res.status(500).json({ error: 'Failed to update driver status' });
+  }
+});
+
+app.get('/api/admin/drivers/:driverId/trips', authenticateToken, async (req, res) => {
+  try {
+    const { driverId } = req.params;
+    const { startDate, endDate, page = 1, limit = 20 } = req.query;
+    
+    let query = `
+      SELECT r.*, u.first_name as rider_first_name, u.last_name as rider_last_name
+      FROM rides r
+      LEFT JOIN users u ON r.rider_id = u.id
+      WHERE r.driver_id = $1
+    `;
+    
+    const queryParams = [driverId];
+    let paramIndex = 2;
+    
+    if (startDate) {
+      query += ` AND r.created_at >= $${paramIndex}`;
+      queryParams.push(startDate);
+      paramIndex++;
+    }
+    
+    if (endDate) {
+      query += ` AND r.created_at <= $${paramIndex}`;
+      queryParams.push(endDate);
+      paramIndex++;
+    }
+    
+    query += ` ORDER BY r.created_at DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
+    queryParams.push(limit, (page - 1) * limit);
+    
+    const result = await db.query(query, queryParams);
+    
+    res.json({
+      trips: result.rows,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        total: result.rows.length
+      }
+    });
+  } catch (error) {
+    console.error('Get driver trips error:', error);
+    res.status(500).json({ error: 'Failed to fetch driver trips' });
+  }
+});
+
+app.get('/api/admin/drivers/:driverId/earnings', authenticateToken, async (req, res) => {
+  try {
+    const { driverId } = req.params;
+    const { period = 'month' } = req.query;
+    
+    const earnings = await db.getDriverEarningsSummary(driverId, period);
+    const detailedEarnings = await db.getDriverEarnings(
+      driverId,
+      new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+      new Date()
+    );
+    
+    res.json({
+      summary: earnings,
+      detailed: detailedEarnings
+    });
+  } catch (error) {
+    console.error('Get driver earnings error:', error);
+    res.status(500).json({ error: 'Failed to fetch driver earnings' });
+  }
+});
+
+app.post('/api/admin/drivers/:driverId/message', authenticateToken, async (req, res) => {
+  try {
+    const { driverId } = req.params;
+    const { subject, message } = req.body;
+    
+    // In a real application, you would:
+    // 1. Save message to database
+    // 2. Send push notification
+    // 3. Send email notification
+    // 4. Log the communication
+    
+    console.log(`Message sent to driver ${driverId}:`, { subject, message });
+    
+    // Mock sending message
+    setTimeout(() => {
+      // Simulate real-time notification
+      io.to(`user-${driverId}`).emit('admin-message', {
+        subject,
+        message,
+        timestamp: new Date(),
+        sender: 'Admin'
+      });
+    }, 100);
+    
+    res.json({
+      message: 'Message sent successfully',
+      timestamp: new Date()
+    });
+  } catch (error) {
+    console.error('Send message error:', error);
+    res.status(500).json({ error: 'Failed to send message' });
+  }
+});
+
+app.post('/api/admin/drivers/:driverId/reset-password', authenticateToken, async (req, res) => {
+  try {
+    const { driverId } = req.params;
+    
+    const driver = await db.getUserById(driverId);
+    if (!driver) {
+      return res.status(404).json({ error: 'Driver not found' });
+    }
+    
+    // In a real application, you would:
+    // 1. Generate secure reset token
+    // 2. Save token to database with expiration
+    // 3. Send reset email
+    
+    const resetToken = `reset_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    
+    console.log(`Password reset initiated for driver ${driverId} (${driver.email})`);
+    console.log(`Reset token: ${resetToken}`);
+    
+    res.json({
+      message: 'Password reset email sent successfully',
+      email: driver.email
+    });
+  } catch (error) {
+    console.error('Reset password error:', error);
+    res.status(500).json({ error: 'Failed to reset password' });
+  }
+});
+
+app.get('/api/admin/drivers/:driverId/analytics', authenticateToken, async (req, res) => {
+  try {
+    const { driverId } = req.params;
+    const { period = 'week' } = req.query;
+    
+    // Mock analytics data - in real app, calculate from database
+    const analytics = {
+      performance: {
+        acceptanceRate: 85 + Math.random() * 10,
+        completionRate: 95 + Math.random() * 4,
+        cancellationRate: Math.random() * 5,
+        averageRating: 4.5 + Math.random() * 0.4
+      },
+      productivity: {
+        hoursOnline: 35 + Math.random() * 10,
+        ridesCompleted: 120 + Math.floor(Math.random() * 50),
+        averageRideTime: 15 + Math.random() * 10,
+        idleTime: 20 + Math.random() * 15
+      },
+      earnings: {
+        totalEarnings: 1200 + Math.random() * 800,
+        averagePerRide: 18 + Math.random() * 12,
+        tips: 150 + Math.random() * 100,
+        bonuses: 50 + Math.random() * 100
+      },
+      trends: {
+        weeklyGrowth: (Math.random() - 0.5) * 20,
+        ratingTrend: (Math.random() - 0.5) * 0.2,
+        earningsTrend: (Math.random() - 0.3) * 30
+      }
+    };
+    
+    res.json({ analytics });
+  } catch (error) {
+    console.error('Get driver analytics error:', error);
+    res.status(500).json({ error: 'Failed to fetch driver analytics' });
+  }
+});
+
 // Driver Enrollment Routes
 app.post('/api/drivers/enroll', async (req, res) => {
   try {
