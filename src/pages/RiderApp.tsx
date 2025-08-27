@@ -1083,9 +1083,9 @@ export default function RiderApp() {
         .then(fare => {
           const oldTotal = fareEstimate?.total || 0;
           const newTotal = fare.total;
-          
+
           setFareEstimate(fare);
-          
+
           // Only show notification if price changed significantly (more than $0.50)
           if (Math.abs(newTotal - oldTotal) > 0.50) {
             const change = newTotal > oldTotal ? 'increased' : 'decreased';
@@ -1177,7 +1177,7 @@ export default function RiderApp() {
   const calculateFareWithSettings = async (pickup: Location, destination: Location, rideType: string) => {
     try {
       console.log('🔄 Fetching live pricing settings from backend...');
-      
+
       // Always fetch fresh pricing settings
       const response = await fetch('/api/settings/pricing', {
         method: 'GET',
@@ -1201,19 +1201,17 @@ export default function RiderApp() {
       let maxSurgeMultiplier = 3.0;
 
       if (data.success && data.settings) {
-        // Apply ride type multipliers to live pricing
-        const rideTypeMultipliers = {
-          economy: 0.85,
-          standard: 1.0,
-          xl: 1.4,
-          premium: 1.8
+        // Use vehicle-specific base fares from settings
+        const baseFaresByType = {
+          economy: parseFloat(data.settings.baseFareEconomy) || 2.10,
+          standard: parseFloat(data.settings.baseFareStandard) || 2.50,
+          xl: parseFloat(data.settings.baseFareXL) || 3.50,
+          premium: parseFloat(data.settings.baseFarePremium) || 4.50
         };
 
-        const multiplier = rideTypeMultipliers[rideType as keyof typeof rideTypeMultipliers] || 1.0;
-
-        baseFare = parseFloat(data.settings.baseFare) * multiplier;
-        perMile = parseFloat(data.settings.perMileFare) * multiplier;
-        perMinute = parseFloat(data.settings.perMinuteFare) * multiplier;
+        baseFare = baseFaresByType[rideType as keyof typeof baseFaresByType] || baseFaresByType.standard;
+        perMile = parseFloat(data.settings.perMileFare) || 1.25; // Add fallback for perMile
+        perMinute = parseFloat(data.settings.perMinuteFare) || 0.35; // Add fallback for perMinute
         surgePricingEnabled = data.settings.surgePricing;
         maxSurgeMultiplier = parseFloat(data.settings.maxSurgeMultiplier);
 
@@ -1271,8 +1269,8 @@ export default function RiderApp() {
         total,
         estimatedMinutes,
         distanceMiles,
-        surge: { 
-          isActive: surgeMultiplier > 1, 
+        surge: {
+          isActive: surgeMultiplier > 1,
           multiplier: surgeMultiplier,
           factors: surgeFactors,
           demandLevel: surgeMultiplier > 2 ? 'Very High' : surgeMultiplier > 1.5 ? 'High' : surgeMultiplier > 1.2 ? 'Moderate' : 'Low',
@@ -1285,7 +1283,7 @@ export default function RiderApp() {
     } catch (error) {
       console.error('❌ Failed to fetch pricing settings:', error);
       showNotification('⚠️ Using default pricing - connection issue', 'warning');
-      
+
       // Fallback to default pricing if API fails
       const baseFare = 2.50;
       const perMile = 1.25;
@@ -1642,7 +1640,7 @@ export default function RiderApp() {
                 <div key={option.id} onClick={() => {
                   setSelectedRide(option.id);
                   console.log(`🚗 Switched to ${option.name} ride type`);
-                  
+
                   // 🔄 Immediately recalculate fare with new ride type and live admin settings
                   if (currentLocation && destinationCoords) {
                     showNotification(`🔄 Updating pricing for ${option.name}...`, 'info');
@@ -2313,7 +2311,7 @@ export default function RiderApp() {
                 No Tip
               </button>
               {selectedTip > 0 && (
-                <div style={{ background: '#f0fdf4', padding: '12px', borderRadius: '8px', border: '2px solid #bbf7d0', fontSize: '14px', color: '#059669' }}>
+                <div style={{ background: '#f0fdf4', padding: '12px', borderRadius: '8px', border: '2px solid #bbf7d0' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Trip total:</span><span>${fareBreakdown?.total.toFixed(2) || '18.75'}</span></div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Tip ({selectedTip}%):</span><span>${((fareBreakdown?.total || 18.75) * selectedTip / 100).toFixed(2)}</span></div>
                   <hr style={{ margin: '8px 0', border: '1px solid #bbf7d0' }} />

@@ -1031,7 +1031,10 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
 
 // Dynamic pricing settings (now stored in database)
 let pricingSettings = {
-  baseFare: 2.50,
+  baseFareEconomy: 2.10,
+  baseFareStandard: 2.50,
+  baseFareXL: 3.50,
+  baseFarePremium: 4.50,
   perMileFare: 1.25,
   perMinuteFare: 0.35,
   driverCommission: 20, // percentage
@@ -1055,7 +1058,10 @@ app.get('/api/settings/pricing', (req, res) => {
 app.put('/api/settings/pricing', (req, res) => {
   try {
     const {
-      baseFare,
+      baseFareEconomy,
+      baseFareStandard,
+      baseFareXL,
+      baseFarePremium,
       perMileFare,
       perMinuteFare,
       driverCommission,
@@ -1066,8 +1072,17 @@ app.put('/api/settings/pricing', (req, res) => {
     console.log('📨 Received pricing update request:', req.body);
 
     // Validate pricing values (only validate if provided)
-    if (baseFare !== undefined && (isNaN(parseFloat(baseFare)) || parseFloat(baseFare) < 0)) {
-      return res.status(400).json({ success: false, error: 'Invalid base fare' });
+    if (baseFareEconomy !== undefined && (isNaN(parseFloat(baseFareEconomy)) || parseFloat(baseFareEconomy) < 0)) {
+      return res.status(400).json({ success: false, error: 'Invalid economy base fare' });
+    }
+    if (baseFareStandard !== undefined && (isNaN(parseFloat(baseFareStandard)) || parseFloat(baseFareStandard) < 0)) {
+      return res.status(400).json({ success: false, error: 'Invalid standard base fare' });
+    }
+    if (baseFareXL !== undefined && (isNaN(parseFloat(baseFareXL)) || parseFloat(baseFareXL) < 0)) {
+      return res.status(400).json({ success: false, error: 'Invalid XL base fare' });
+    }
+    if (baseFarePremium !== undefined && (isNaN(parseFloat(baseFarePremium)) || parseFloat(baseFarePremium) < 0)) {
+      return res.status(400).json({ success: false, error: 'Invalid premium base fare' });
     }
     if (perMileFare !== undefined && (isNaN(parseFloat(perMileFare)) || parseFloat(perMileFare) < 0)) {
       return res.status(400).json({ success: false, error: 'Invalid per mile rate' });
@@ -1083,7 +1098,10 @@ app.put('/api/settings/pricing', (req, res) => {
     }
 
     // Update pricing settings - only update provided values
-    if (baseFare !== undefined) pricingSettings.baseFare = parseFloat(baseFare);
+    if (baseFareEconomy !== undefined) pricingSettings.baseFareEconomy = parseFloat(baseFareEconomy);
+    if (baseFareStandard !== undefined) pricingSettings.baseFareStandard = parseFloat(baseFareStandard);
+    if (baseFareXL !== undefined) pricingSettings.baseFareXL = parseFloat(baseFareXL);
+    if (baseFarePremium !== undefined) pricingSettings.baseFarePremium = parseFloat(baseFarePremium);
     if (perMileFare !== undefined) pricingSettings.perMileFare = parseFloat(perMileFare);
     if (perMinuteFare !== undefined) pricingSettings.perMinuteFare = parseFloat(perMinuteFare);
     if (driverCommission !== undefined) pricingSettings.driverCommission = parseInt(driverCommission);
@@ -1109,20 +1127,18 @@ app.put('/api/settings/pricing', (req, res) => {
 
 // Enhanced fare calculation with dynamic pricing settings
 function calculateFare(pickup, destination, rideType) {
-  // Use settings-based pricing with ride type multipliers
-  const rideTypeMultipliers = {
-    economy: 0.85,
-    standard: 1.0,
-    xl: 1.4,
-    premium: 1.8
+  // Use vehicle-specific base fares from settings
+  const baseFaresByType = {
+    economy: pricingSettings.baseFareEconomy,
+    standard: pricingSettings.baseFareStandard,
+    xl: pricingSettings.baseFareXL,
+    premium: pricingSettings.baseFarePremium
   };
 
-  const multiplier = rideTypeMultipliers[rideType] || 1.0;
-
-  // Use current pricing settings (now dynamic)
-  const baseFare = pricingSettings.baseFare * multiplier;
-  const perMile = pricingSettings.perMileFare * multiplier;
-  const perMinute = pricingSettings.perMinuteFare * multiplier;
+  // Get the base fare for the specific vehicle type
+  const baseFare = baseFaresByType[rideType] || baseFaresByType.standard;
+  const perMile = pricingSettings.perMileFare;
+  const perMinute = pricingSettings.perMinuteFare;
 
   // Calculate actual distance between pickup and destination
   const estimatedDistance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);

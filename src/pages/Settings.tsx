@@ -30,7 +30,11 @@ const SettingsPage: React.FC = () => {
     country: 'United States',
     timezone: 'PST',
     currency: 'USD',
-    baseFare: '2.50',
+    // Vehicle-specific base fares
+    baseFareEconomy: '2.10',
+    baseFareStandard: '2.50',
+    baseFareXL: '3.50',
+    baseFarePremium: '4.50',
     perMileFare: '1.25',
     perMinuteFare: '0.35',
     surgePricing: true,
@@ -60,7 +64,10 @@ const SettingsPage: React.FC = () => {
       if (data.success && data.settings) {
         setSettings(prev => ({
           ...prev,
-          baseFare: data.settings.baseFare.toString(),
+          baseFareEconomy: data.settings.baseFareEconomy?.toString() || prev.baseFareEconomy,
+          baseFareStandard: data.settings.baseFareStandard?.toString() || prev.baseFareStandard,
+          baseFareXL: data.settings.baseFareXL?.toString() || prev.baseFareXL,
+          baseFarePremium: data.settings.baseFarePremium?.toString() || prev.baseFarePremium,
           perMileFare: data.settings.perMileFare.toString(),
           perMinuteFare: data.settings.perMinuteFare.toString(),
           surgePricing: data.settings.surgePricing,
@@ -81,7 +88,10 @@ const SettingsPage: React.FC = () => {
     setIsSaving(true);
     try {
       const pricingData = {
-        baseFare: parseFloat(settings.baseFare),
+        baseFareEconomy: parseFloat(settings.baseFareEconomy),
+        baseFareStandard: parseFloat(settings.baseFareStandard),
+        baseFareXL: parseFloat(settings.baseFareXL),
+        baseFarePremium: parseFloat(settings.baseFarePremium),
         perMileFare: parseFloat(settings.perMileFare),
         perMinuteFare: parseFloat(settings.perMinuteFare),
         surgePricing: settings.surgePricing,
@@ -349,25 +359,99 @@ const SettingsPage: React.FC = () => {
                 Pricing Configuration
               </h3>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', marginBottom: '32px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
-                    Base Fare ($)
-                  </label>
-                  <input
-                    type="number"
-                    value={settings.baseFare}
-                    onChange={(e) => handleInputChange('baseFare', e.target.value)}
-                    step="0.25"
-                    style={{
-                      width: '100%',
-                      padding: '12px',
-                      border: '1px solid #e2e8f0',
-                      borderRadius: '8px',
-                      fontSize: '14px'
-                    }}
-                  />
+              <div style={{ marginBottom: '32px' }}>
+                <h4 style={{ fontSize: '16px', fontWeight: '700', color: '#1e293b', marginBottom: '16px' }}>
+                  Base Fare by Vehicle Type
+                </h4>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', marginBottom: '24px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                      Economy Base Fare ($)
+                    </label>
+                    <input
+                      type="number"
+                      value={settings.baseFareEconomy}
+                      onChange={(e) => handleInputChange('baseFareEconomy', e.target.value)}
+                      step="0.25"
+                      style={{
+                        width: '100%',
+                        padding: '12px',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '8px',
+                        fontSize: '14px'
+                      }}
+                    />
+                    <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '4px' }}>
+                      Most affordable option
+                    </div>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                      Standard Base Fare ($)
+                    </label>
+                    <input
+                      type="number"
+                      value={settings.baseFareStandard}
+                      onChange={(e) => handleInputChange('baseFareStandard', e.target.value)}
+                      step="0.25"
+                      style={{
+                        width: '100%',
+                        padding: '12px',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '8px',
+                        fontSize: '14px'
+                      }}
+                    />
+                    <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '4px' }}>
+                      Regular service
+                    </div>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                      XL Base Fare ($)
+                    </label>
+                    <input
+                      type="number"
+                      value={settings.baseFareXL}
+                      onChange={(e) => handleInputChange('baseFareXL', e.target.value)}
+                      step="0.25"
+                      style={{
+                        width: '100%',
+                        padding: '12px',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '8px',
+                        fontSize: '14px'
+                      }}
+                    />
+                    <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '4px' }}>
+                      Larger vehicles, up to 6 passengers
+                    </div>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                      Premium Base Fare ($)
+                    </label>
+                    <input
+                      type="number"
+                      value={settings.baseFarePremium}
+                      onChange={(e) => handleInputChange('baseFarePremium', e.target.value)}
+                      step="0.25"
+                      style={{
+                        width: '100%',
+                        padding: '12px',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '8px',
+                        fontSize: '14px'
+                      }}
+                    />
+                    <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '4px' }}>
+                      Luxury vehicles and professional service
+                    </div>
+                  </div>
                 </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', marginBottom: '32px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
                     Per Mile Rate ($)
