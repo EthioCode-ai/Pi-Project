@@ -957,9 +957,9 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
 
   // Enhanced area-based surge with city locations
   const highDemandAreas = [
-    { lat: 36.3729, lng: -94.2088, radius: 2, name: 'Downtown', multiplier: 0.3 },
-    { lat: 36.3818, lng: -94.2087, radius: 1.5, name: 'Crystal Bridges', multiplier: 0.25 },
-    { lat: 36.3650, lng: -94.2100, radius: 1, name: 'Walmart HQ', multiplier: 0.4 },
+    { lat: 36.3729, lng: -94.2088, radius: 2, name: 'Downtown', multiplier: 0.5 }, // Increased for demo
+    { lat: 36.3818, lng: -94.2087, radius: 1.5, name: 'Crystal Bridges', multiplier: 0.4 }, // Increased for demo
+    { lat: 36.3650, lng: -94.2100, radius: 1, name: 'Walmart HQ', multiplier: 0.6 }, // Increased for demo
     { lat: 34.1022, lng: -118.3390, radius: 1.8, name: 'Hollywood', multiplier: 0.4 },
     { lat: 40.7580, lng: -73.9855, radius: 2.0, name: 'Times Square', multiplier: 0.9 },
     { lat: 25.7907, lng: -80.1300, radius: 1.5, name: 'South Beach', multiplier: 0.6 }
@@ -1326,12 +1326,6 @@ function calculateFare(pickup, destination, rideType) {
   const subtotal = baseFareAmount + distanceFare + timeFare;
   const surgeAmount = subtotal * (surgeInfo.multiplier - 1);
   const total = subtotal * surgeInfo.multiplier;
-
-  // Estimated pickup time based on driver availability
-  const basePickupTime = surgeInfo.availableDrivers > 5 ? 3 :
-                        surgeInfo.availableDrivers > 2 ? 6 :
-                        surgeInfo.availableDrivers > 0 ? 10 : 15;
-  const estimatedPickupTime = basePickupTime + Math.random() * 3;
 
   // Estimated pickup time based on driver availability
   const basePickupTime = surgeInfo.availableDrivers > 5 ? 3 :

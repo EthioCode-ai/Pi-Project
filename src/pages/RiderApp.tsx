@@ -18,6 +18,8 @@ interface RideOption {
   price: number;
   eta: number;
   multiplier: number;
+  hasSurge?: boolean;
+  surgeMultiplier?: number;
 }
 
 interface PaymentMethod {
@@ -208,7 +210,7 @@ export default function RiderApp() {
       if (status === window.google.maps.places.PlacesServiceStatus.OK && place.geometry) {
         const location = { lat: place.geometry.location.lat(), lng: place.geometry.location.lng() };
         setDestinationCoords(location);
-        if (map) {
+        if (map && currentLocation) {
           addDestinationMarker(map, location, place.name);
           calculateRoute(currentLocation, location);
           calculateFareEstimate(currentLocation, location, selectedRide);
@@ -285,6 +287,8 @@ export default function RiderApp() {
 
       if (data.success) {
         setFareEstimate(data.fareEstimate);
+        // Update all ride options with calculated fares
+        updateRideOptionPrices(pickup, destination);
       } else {
         // Fallback calculation
         const distance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
@@ -299,10 +303,69 @@ export default function RiderApp() {
           estimatedMinutes,
           distanceMiles
         });
+        updateRideOptionPrices(pickup, destination);
       }
     } catch (error) {
       console.error('Fare calculation error:', error);
+      updateRideOptionPrices(pickup, destination);
     }
+  };
+
+  const updateRideOptionPrices = async (pickup: Location, destination: Location) => {
+    const updatedOptions = await Promise.all(
+      rideOptions.map(async (option) => {
+        try {
+          const response = await fetch('/api/rides/estimate', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              pickup,
+              destination,
+              rideType: option.id
+            }),
+          });
+
+          const data = await response.json();
+          
+          if (data.success) {
+            return {
+              ...option,
+              price: data.fareEstimate.total || option.price,
+              hasSurge: data.fareEstimate.surge?.isActive || false,
+              surgeMultiplier: data.fareEstimate.surge?.multiplier || 1.0,
+              eta: data.fareEstimate.estimatedPickupTime || option.eta
+            };
+          }
+        } catch (error) {
+          console.error('Price update error for', option.id, ':', error);
+        }
+        
+        // Fallback calculation if API fails
+        const distance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
+        const distanceMiles = distance * 0.621371;
+        const estimatedMinutes = Math.max(5, Math.round(distanceMiles / 0.5 + 3));
+        const baseFaresByType: { [key: string]: number } = {
+          economy: 2.10,
+          standard: 2.50,
+          xl: 3.50,
+          premium: 4.50
+        };
+        const baseFare = baseFaresByType[option.id] || 2.50;
+        const total = baseFare + (distanceMiles * 1.25) + (estimatedMinutes * 0.35);
+        
+        return {
+          ...option,
+          price: total,
+          hasSurge: false,
+          surgeMultiplier: 1.0,
+          eta: Math.max(5, Math.round(estimatedMinutes))
+        };
+      })
+    );
+
+    setRideOptions(updatedOptions);
   };
 
   const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
@@ -699,25 +762,65 @@ export default function RiderApp() {
                 borderRadius: '12px', 
                 marginBottom: '12px', 
                 cursor: 'pointer',
-                backgroundColor: selectedRide === option.id ? '#eff6ff' : 'white'
+                backgroundColor: selectedRide === option.id ? '#eff6ff' : 'white',
+                position: 'relative'
               }}
             >
+              {option.hasSurge && (
+                <div style={{
+                  position: 'absolute',
+                  top: '8px',
+                  right: '8px',
+                  backgroundColor: '#ef4444',
+                  color: 'white',
+                  fontSize: '10px',
+                  padding: '2px 6px',
+                  borderRadius: '4px',
+                  fontWeight: '600'
+                }}>
+                  🔥 {option.surgeMultiplier?.toFixed(1)}x
+                </div>
+              )}
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <div style={{ fontSize: '24px' }}>{option.icon}</div>
                 <div>
-                  <div style={{ fontWeight: '600', color: '#1f2937' }}>{option.name}</div>
+                  <div style={{ 
+                    fontWeight: '600', 
+                    color: '#1f2937',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px'
+                  }}>
+                    {option.name}
+                    {option.hasSurge && (
+                      <span style={{ fontSize: '12px', color: '#ef4444' }}>⚡</span>
+                    )}
+                  </div>
                   <div style={{ fontSize: '12px', color: '#6b7280' }}>{option.description}</div>
                   <div style={{ fontSize: '12px', color: '#6b7280' }}>{option.eta} min away</div>
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
-                <div style={{ fontWeight: '700', color: '#1f2937', fontSize: '16px' }}>
+                <div style={{ 
+                  fontWeight: '700', 
+                  color: option.hasSurge ? '#ef4444' : '#1f2937', 
+                  fontSize: '16px' 
+                }}>
                   {formatPrice(option.price)}
                 </div>
+                {option.hasSurge && option.surgeMultiplier && option.surgeMultiplier > 1 && (
+                  <div style={{ 
+                    fontSize: '10px', 
+                    color: '#ef4444', 
+                    fontWeight: '500' 
+                  }}>
+                    High demand
+                  </div>
+                )}
               </div>
             </div>
           ))}
-        </div>
+        </div></option>
 
         {/* Fare Estimate */}
         {fareEstimate && (
