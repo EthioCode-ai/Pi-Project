@@ -66,31 +66,45 @@ export default function RiderApp() {
     { id: 'premium', name: 'Premium', description: 'Luxury vehicles • Premium experience', icon: '🏎️', price: 28.90, eta: 7, multiplier: 1.8 }
   ]);
 
-  // Initialize Google Maps and load data
+  // Initialize Google Maps and load data (refresh paused)
   useEffect(() => {
+    console.log('🗺️ Google Maps refresh PAUSED - manual activation required');
     initializeGoogleMaps();
     loadPaymentMethods();
     loadVehicleTypes();
   }, []);
 
   const initializeGoogleMaps = () => {
-    if (window.google && window.google.maps) {
+    // Prevent duplicate script loading during hot reloads
+    const existingScript = document.querySelector('script[src*="maps.googleapis.com"]');
+    
+    if (window.google && window.google.maps && !existingScript) {
+      console.log('🗺️ Google Maps API already loaded - reusing existing instance');
       initializeMap();
       return;
     }
 
+    if (existingScript) {
+      console.log('🗺️ Google Maps script already exists - skipping reload');
+      if (window.google && window.google.maps) {
+        initializeMap();
+      }
+      return;
+    }
+
+    console.log('🗺️ Loading Google Maps API (manual refresh only)');
     const script = document.createElement('script');
     script.src = `https://maps.googleapis.com/maps/api/js?key=AIzaSyCYJnVS_4EdeLrxACl4W5eTOCQiwgYTk28&libraries=places,geometry&callback=initMap`;
     script.async = true;
     script.defer = true;
 
     window.initMap = () => {
-      console.log('Google Maps API loaded');
+      console.log('🗺️ Google Maps API loaded successfully');
       initializeMap();
     };
 
     script.onerror = () => {
-      console.error('Failed to load Google Maps API');
+      console.error('❌ Failed to load Google Maps API');
       setIsMapLoaded(false);
     };
 
@@ -771,7 +785,7 @@ export default function RiderApp() {
               }}
               onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
             />
-            {/* Hey Pi Voice Command Button */}
+            {/* Map Controls */}
             <div style={{ 
               position: 'absolute', 
               right: '12px', 
@@ -780,6 +794,21 @@ export default function RiderApp() {
               display: 'flex',
               gap: '8px'
             }}>
+              <div 
+                style={{ 
+                  color: '#ef4444',
+                  cursor: 'pointer',
+                  transition: 'color 0.2s ease',
+                  fontSize: '20px'
+                }} 
+                onClick={() => {
+                  console.log('🗺️ Manual Google Maps refresh activated');
+                  initializeGoogleMaps();
+                }}
+                title="Manual Map Refresh (Currently Paused)"
+              >
+                🔄
+              </div>
               <Navigation 
                 size={20} 
                 style={{ 
