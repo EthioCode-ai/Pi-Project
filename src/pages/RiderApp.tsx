@@ -5,6 +5,8 @@ declare global {
   interface Window {
     google: any;
     initMap: () => void;
+    SpeechRecognition: any;
+    webkitSpeechRecognition: any;
   }
 }
 
@@ -403,6 +405,95 @@ export default function RiderApp() {
     alert('Ride booked successfully! 🚗');
   };
 
+  const startVoiceRecognition = () => {
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+      alert('Voice recognition not supported in this browser');
+      return;
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = 'en-US';
+
+    recognition.onstart = () => {
+      console.log('🎤 Hey Pi listening...');
+      // Visual feedback that Pi is listening
+      const micIcon = document.querySelector('[title="Hey Pi - Voice Command"]') as HTMLElement;
+      if (micIcon) {
+        micIcon.style.color = '#ef4444';
+        micIcon.style.animation = 'pulse 1s infinite';
+      }
+    };
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript.toLowerCase().trim();
+      console.log('🗣️ Voice command:', transcript);
+
+      // Hey Pi command processing
+      if (transcript.includes('hey pi') || transcript.includes('hey pie')) {
+        processVoiceCommand(transcript);
+      } else {
+        // Treat as destination search
+        setDestination(transcript);
+        handleDestinationInput(transcript);
+      }
+    };
+
+    recognition.onerror = (event) => {
+      console.error('Voice recognition error:', event.error);
+      resetMicIcon();
+    };
+
+    recognition.onend = () => {
+      console.log('🎤 Voice recognition ended');
+      resetMicIcon();
+    };
+
+    recognition.start();
+  };
+
+  const resetMicIcon = () => {
+    const micIcon = document.querySelector('[title="Hey Pi - Voice Command"]') as HTMLElement;
+    if (micIcon) {
+      micIcon.style.color = '#3b82f6';
+      micIcon.style.animation = 'none';
+    }
+  };
+
+  const processVoiceCommand = (command: string) => {
+    console.log('🤖 Hey Pi processing:', command);
+
+    // Pi voice commands
+    if (command.includes('take me home')) {
+      setDestination('Home');
+      handleDestinationInput('Home');
+    } else if (command.includes('take me to work')) {
+      setDestination('Work');
+      handleDestinationInput('Work');
+    } else if (command.includes('airport')) {
+      setDestination('Airport');
+      handleDestinationInput('Airport');
+    } else if (command.includes('book a ride')) {
+      if (destination.trim() && currentLocation) {
+        bookRide();
+      } else {
+        alert('Please set a destination first');
+      }
+    } else if (command.includes('show me nearby')) {
+      getCurrentLocation(map);
+    } else {
+      // Extract destination from command
+      const destinationText = command.replace(/hey pi,?\s*/i, '').replace(/take me to\s*/i, '');
+      if (destinationText) {
+        setDestination(destinationText);
+        handleDestinationInput(destinationText);
+      }
+    }
+  };
+
   return (
     <div style={{ 
       maxWidth: '450px', 
@@ -476,7 +567,7 @@ export default function RiderApp() {
               placeholder="Enter destination"
               style={{
                 width: '100%',
-                padding: '12px 12px 12px 44px',
+                padding: '12px 50px 12px 44px',
                 border: '2px solid #e5e7eb',
                 borderRadius: '12px',
                 fontSize: '16px',
@@ -487,6 +578,21 @@ export default function RiderApp() {
                 if (suggestions.length > 0) setShowSuggestions(true); 
               }}
               onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+            />
+            {/* Hey Pi Voice Command Button */}
+            <Mic 
+              size={20} 
+              style={{ 
+                position: 'absolute', 
+                right: '12px', 
+                top: '50%', 
+                transform: 'translateY(-50%)', 
+                color: '#3b82f6',
+                cursor: 'pointer',
+                transition: 'color 0.2s ease'
+              }} 
+              onClick={() => startVoiceRecognition()}
+              title="Hey Pi - Voice Command"
             />
 
             {/* Suggestions */}
