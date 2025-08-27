@@ -1305,7 +1305,7 @@ export default function RiderApp() {
     }
   };
 
-  // Enhanced fare calculation that always uses live pricing from backend
+  // Enhanced fare calculation using the formula: Base Rate + (Distance × Per Mile Rate) + (Wait Minutes × Per Minute Rate)
   const calculateFareWithSettings = async (pickup: Location, destination: Location, rideType: string) => {
     try {
       console.log('🔄 Fetching live pricing settings from backend...');
@@ -1342,21 +1342,31 @@ export default function RiderApp() {
         };
 
         baseFare = baseFaresByType[rideType as keyof typeof baseFaresByType] || baseFaresByType.standard;
-        perMile = parseFloat(data.settings.perMileFare) || 1.25; // Add fallback for perMile
-        perMinute = parseFloat(data.settings.perMinuteFare) || 0.35; // Add fallback for perMinute
+        perMile = parseFloat(data.settings.perMileFare) || 1.25;
+        perMinute = parseFloat(data.settings.perMinuteFare) || 0.35;
         surgePricingEnabled = data.settings.surgePricing;
         maxSurgeMultiplier = parseFloat(data.settings.maxSurgeMultiplier);
 
         console.log(`📊 Applied ${rideType} pricing: Base=$${baseFare.toFixed(2)}, PerMile=$${perMile.toFixed(2)}, PerMin=$${perMinute.toFixed(2)}`);
       }
 
+      // Calculate distance to destination
       const distance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
       const distanceMiles = distance * 0.621371;
-      const estimatedMinutes = Math.ceil(distanceMiles * 2.5); // More realistic estimate
-
+      
+      // Estimate travel time in minutes (more realistic city driving speeds)
+      const estimatedMinutes = Math.ceil(distanceMiles / 0.4); // ~24 mph average city speed
+      
+      // Apply the requested formula: Base Rate + (Distance × Per Mile Rate) + (Wait Minutes × Per Minute Rate)
       const distanceFare = distanceMiles * perMile;
       const timeFare = estimatedMinutes * perMinute;
       const subtotal = baseFare + distanceFare + timeFare;
+
+      console.log(`📐 Fare calculation breakdown:
+        Base Rate (${rideType}): $${baseFare.toFixed(2)}
+        Distance (${distanceMiles.toFixed(2)} mi × $${perMile.toFixed(2)}): $${distanceFare.toFixed(2)}
+        Time (${estimatedMinutes} min × $${perMinute.toFixed(2)}): $${timeFare.toFixed(2)}
+        Subtotal: $${subtotal.toFixed(2)}`);
 
       // Enhanced surge calculation using admin settings
       let surgeMultiplier = 1.0;
@@ -1391,7 +1401,7 @@ export default function RiderApp() {
       const surgeAmount = subtotal * (surgeMultiplier - 1);
       const total = subtotal * surgeMultiplier;
 
-      console.log(`💵 Calculated fare: $${total.toFixed(2)} (Base: $${subtotal.toFixed(2)}, Surge: ${surgeMultiplier.toFixed(1)}x)`);
+      console.log(`💵 Final fare: $${total.toFixed(2)} (${surgeMultiplier > 1 ? `${surgeMultiplier.toFixed(1)}x surge` : 'no surge'})`);
 
       return {
         baseFare,
@@ -1422,7 +1432,7 @@ export default function RiderApp() {
       const perMinute = 0.35;
       const distance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
       const distanceMiles = distance * 0.621371;
-      const estimatedMinutes = Math.ceil(distanceMiles * 2.5);
+      const estimatedMinutes = Math.ceil(distanceMiles / 0.4);
       const distanceFare = distanceMiles * perMile;
       const timeFare = estimatedMinutes * perMinute;
       const subtotal = baseFare + distanceFare + timeFare;
@@ -1768,38 +1778,62 @@ export default function RiderApp() {
             {/* Ride Options */}
             <div style={{ marginBottom: '16px' }}>
               <h3 style={{ fontSize: '16px', fontWeight: '700', color: '#1f2937', marginBottom: '12px' }}>Choose your ride</h3>
-              {rideOptions.map((option) => (
-                <div key={option.id} onClick={() => {
-                  setSelectedRide(option.id);
-                  console.log(`🚗 Switched to ${option.name} ride type`);
-
-                  // 🔄 Immediately recalculate fare with new ride type and live admin settings
-                  if (currentLocation && destinationCoords) {
-                    showNotification(`🔄 Updating pricing for ${option.name}...`, 'info');
-                    calculateFareWithSettings(currentLocation, destinationCoords, option.id)
-                      .then(fare => {
-                        console.log(`💰 Updated fare for ${option.name}:`, fare);
-                        setFareEstimate(fare);
-                        showNotification(`✅ ${option.name} price: ${formatPrice(fare.total)}`, 'success');
-                      })
-                      .catch(error => {
-                        console.error('Failed to recalculate fare:', error);
-                        showNotification('❌ Failed to update pricing', 'error');
-                      });
+              {rideOptions.map((option) => {
+                // Calculate the display fare for this vehicle type
+                const getDisplayFare = () => {
+                  if (fareEstimate && currentLocation && destinationCoords) {
+                    // If we have a fare estimate and the selected ride type matches, show calculated fare
+                    if (selectedRide === option.id) {
+                      return fareEstimate.total;
+                    }
+                    // For other vehicle types, estimate based on their base fare difference
+                    const baseRateDifference = option.price - rideOptions.find(r => r.id === selectedRide)?.price || 0;
+                    return fareEstimate.total + baseRateDifference;
                   }
-                }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', border: `2px solid ${selectedRide === option.id ? '#3b82f6' : '#e5e7eb'}`, borderRadius: '10px', marginBottom: '8px', cursor: 'pointer', backgroundColor: selectedRide === option.id ? '#eff6ff' : 'white', transition: 'all 0.2s' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div style={{ fontSize: '26px', filter: selectedRide === option.id ? 'brightness(1.1)' : 'brightness(0.9)' }}>{option.icon}</div>
-                    <div>
-                      <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '15px', marginBottom: '1px' }}>{option.name}</div>
-                      <div style={{ fontSize: '12px', color: '#6b7280' }}>{option.description} • {option.eta} min</div>
+                  // Fallback to static price if no destination set
+                  return option.price;
+                };
+
+                return (
+                  <div key={option.id} onClick={() => {
+                    setSelectedRide(option.id);
+                    console.log(`🚗 Switched to ${option.name} ride type`);
+
+                    // 🔄 Immediately recalculate fare with new ride type and live admin settings
+                    if (currentLocation && destinationCoords) {
+                      showNotification(`🔄 Updating pricing for ${option.name}...`, 'info');
+                      calculateFareWithSettings(currentLocation, destinationCoords, option.id)
+                        .then(fare => {
+                          console.log(`💰 Updated fare for ${option.name}:`, fare);
+                          setFareEstimate(fare);
+                          showNotification(`✅ ${option.name} price: ${formatPrice(fare.total)}`, 'success');
+                        })
+                        .catch(error => {
+                          console.error('Failed to recalculate fare:', error);
+                          showNotification('❌ Failed to update pricing', 'error');
+                        });
+                    }
+                  }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', border: `2px solid ${selectedRide === option.id ? '#3b82f6' : '#e5e7eb'}`, borderRadius: '10px', marginBottom: '8px', cursor: 'pointer', backgroundColor: selectedRide === option.id ? '#eff6ff' : 'white', transition: 'all 0.2s' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <div style={{ fontSize: '26px', filter: selectedRide === option.id ? 'brightness(1.1)' : 'brightness(0.9)' }}>{option.icon}</div>
+                      <div>
+                        <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '15px', marginBottom: '1px' }}>{option.name}</div>
+                        <div style={{ fontSize: '12px', color: '#6b7280' }}>{option.description} • {option.eta} min</div>
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontWeight: '700', color: '#1f2937', fontSize: '16px' }}>
+                        {formatPrice(getDisplayFare())}
+                      </div>
+                      {currentLocation && destinationCoords && (
+                        <div style={{ fontSize: '10px', color: '#6b7280', marginTop: '2px' }}>
+                          Base + Distance + Time
+                        </div>
+                      )}
                     </div>
                   </div>
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontWeight: '700', color: '#1f2937', fontSize: '16px' }}>{formatPrice(fareEstimate?.total || option.price)}</div>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Schedule Toggle */}
