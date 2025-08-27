@@ -1132,33 +1132,77 @@ export default function RiderApp() {
     }
   };
 
-  // Handle fare calculation
-  const calculateFare = (distanceMiles: number) => {
-    const baseFare = 3.50;
-    const perMile = 1.50;
-    const perMinute = 0.25;
-    const estimatedMinutes = Math.ceil(distanceMiles * 2); // Rough estimate: 2 min per mile
+  // Handle fare calculation with dynamic pricing
+  const calculateFare = async (distanceMiles: number) => {
+    try {
+      // Fetch current pricing settings from backend
+      const response = await fetch('/api/settings/pricing');
+      const data = await response.json();
+      
+      let baseFare = 2.50;
+      let perMile = 1.25;
+      let perMinute = 0.35;
+      
+      if (data.success && data.settings) {
+        // Apply ride type multipliers
+        const rideTypeMultipliers = {
+          economy: 0.85,
+          standard: 1.0,
+          xl: 1.4,
+          premium: 1.8
+        };
+        
+        const multiplier = rideTypeMultipliers[selectedRide as keyof typeof rideTypeMultipliers] || 1.0;
+        
+        baseFare = data.settings.baseFare * multiplier;
+        perMile = data.settings.perMileFare * multiplier;
+        perMinute = data.settings.perMinuteFare * multiplier;
+      }
+      
+      const estimatedMinutes = Math.ceil(distanceMiles * 2); // Rough estimate: 2 min per mile
 
-    const distanceFare = distanceMiles * perMile;
-    const timeFare = estimatedMinutes * perMinute;
-    const subtotal = baseFare + distanceFare + timeFare;
+      const distanceFare = distanceMiles * perMile;
+      const timeFare = estimatedMinutes * perMinute;
+      const subtotal = baseFare + distanceFare + timeFare;
 
-    const hour = new Date().getHours();
-    // Simulate surge pricing during peak hours (7-9 AM, 5-7 PM)
-    const surgeMultiplier = (hour >= 7 && hour <= 9) || (hour >= 17 && hour <= 19) ? 1.2 : 1.0;
-    const surgeAmount = subtotal * (surgeMultiplier - 1);
+      const hour = new Date().getHours();
+      // Simulate surge pricing during peak hours (7-9 AM, 5-7 PM)
+      const surgeMultiplier = (hour >= 7 && hour <= 9) || (hour >= 17 && hour <= 19) ? 1.2 : 1.0;
+      const surgeAmount = subtotal * (surgeMultiplier - 1);
 
-    const total = subtotal * surgeMultiplier;
+      const total = subtotal * surgeMultiplier;
 
-    return {
-      baseFare,
-      distanceFare,
-      timeFare,
-      surgeAmount,
-      total,
-      estimatedMinutes,
-      distanceMiles
-    };
+      return {
+        baseFare,
+        distanceFare,
+        timeFare,
+        surgeAmount,
+        total,
+        estimatedMinutes,
+        distanceMiles
+      };
+    } catch (error) {
+      console.error('Failed to fetch pricing settings:', error);
+      // Fallback to default pricing
+      const baseFare = 2.50;
+      const perMile = 1.25;
+      const perMinute = 0.35;
+      const estimatedMinutes = Math.ceil(distanceMiles * 2);
+      const distanceFare = distanceMiles * perMile;
+      const timeFare = estimatedMinutes * perMinute;
+      const subtotal = baseFare + distanceFare + timeFare;
+      const total = subtotal;
+
+      return {
+        baseFare,
+        distanceFare,
+        timeFare,
+        surgeAmount: 0,
+        total,
+        estimatedMinutes,
+        distanceMiles
+      };
+    }
   };
 
   // Handle state updates for booking flow

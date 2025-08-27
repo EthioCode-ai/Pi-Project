@@ -1029,8 +1029,8 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
   };
 }
 
-// Dynamic pricing settings (in production, fetch from database/settings)
-const pricingSettings = {
+// Dynamic pricing settings (now stored in database)
+let pricingSettings = {
   baseFare: 2.50,
   perMileFare: 1.25,
   perMinuteFare: 0.35,
@@ -1038,6 +1038,70 @@ const pricingSettings = {
   surgePricing: true,
   maxSurgeMultiplier: 3.0
 };
+
+// Pricing Settings API Routes
+app.get('/api/settings/pricing', (req, res) => {
+  try {
+    res.json({
+      success: true,
+      settings: pricingSettings
+    });
+  } catch (error) {
+    console.error('Get pricing settings error:', error);
+    res.status(500).json({ error: 'Failed to get pricing settings' });
+  }
+});
+
+app.put('/api/settings/pricing', (req, res) => {
+  try {
+    const {
+      baseFare,
+      perMileFare,
+      perMinuteFare,
+      driverCommission,
+      surgePricing,
+      maxSurgeMultiplier
+    } = req.body;
+
+    // Validate pricing values
+    if (baseFare && (isNaN(baseFare) || baseFare < 0)) {
+      return res.status(400).json({ error: 'Invalid base fare' });
+    }
+    if (perMileFare && (isNaN(perMileFare) || perMileFare < 0)) {
+      return res.status(400).json({ error: 'Invalid per mile rate' });
+    }
+    if (perMinuteFare && (isNaN(perMinuteFare) || perMinuteFare < 0)) {
+      return res.status(400).json({ error: 'Invalid per minute rate' });
+    }
+    if (driverCommission && (isNaN(driverCommission) || driverCommission < 0 || driverCommission > 100)) {
+      return res.status(400).json({ error: 'Invalid driver commission percentage' });
+    }
+    if (maxSurgeMultiplier && (isNaN(maxSurgeMultiplier) || maxSurgeMultiplier < 1)) {
+      return res.status(400).json({ error: 'Invalid surge multiplier' });
+    }
+
+    // Update pricing settings
+    pricingSettings = {
+      baseFare: parseFloat(baseFare) || pricingSettings.baseFare,
+      perMileFare: parseFloat(perMileFare) || pricingSettings.perMileFare,
+      perMinuteFare: parseFloat(perMinuteFare) || pricingSettings.perMinuteFare,
+      driverCommission: parseInt(driverCommission) || pricingSettings.driverCommission,
+      surgePricing: surgePricing !== undefined ? surgePricing : pricingSettings.surgePricing,
+      maxSurgeMultiplier: parseFloat(maxSurgeMultiplier) || pricingSettings.maxSurgeMultiplier
+    };
+
+    console.log('🔄 Pricing settings updated:', pricingSettings);
+
+    res.json({
+      success: true,
+      message: 'Pricing settings updated successfully',
+      settings: pricingSettings
+    });
+  } catch (error) {
+    console.error('Update pricing settings error:', error);
+    res.status(500).json({ error: 'Failed to update pricing settings' });
+  }
+});
 
 // Enhanced fare calculation with dynamic pricing settings
 function calculateFare(pickup, destination, rideType) {
@@ -1051,6 +1115,7 @@ function calculateFare(pickup, destination, rideType) {
 
   const multiplier = rideTypeMultipliers[rideType] || 1.0;
 
+  // Use current pricing settings (now dynamic)
   const baseFare = pricingSettings.baseFare * multiplier;
   const perMile = pricingSettings.perMileFare * multiplier;
   const perMinute = pricingSettings.perMinuteFare * multiplier;

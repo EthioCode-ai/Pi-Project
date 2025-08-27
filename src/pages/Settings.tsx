@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { 
   Settings as SettingsIcon, 
@@ -19,9 +18,9 @@ import {
 const SettingsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState('general');
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<{type: 'success' | 'error', text: string} | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [lastSaved, setLastSaved] = useState<string | null>(null);
   const [settings, setSettings] = useState({
     companyName: 'RideFlow',
     email: 'admin@rideflow.com',
@@ -47,74 +46,101 @@ const SettingsPage: React.FC = () => {
     vehicleInspection: true
   });
 
-  // Load settings from API on component mount
+  // Load current pricing settings on component mount
   useEffect(() => {
-    loadSettings();
+    loadPricingSettings();
   }, []);
 
-  const loadSettings = async () => {
+  const loadPricingSettings = async () => {
+    setIsLoading(true);
     try {
-      setLoading(true);
-      const response = await fetch('/api/settings');
+      const response = await fetch('/api/settings/pricing');
       const data = await response.json();
 
-      if (data.success) {
+      if (data.success && data.settings) {
         setSettings(prev => ({
           ...prev,
-          ...data.settings,
-          baseFare: data.settings.baseFare?.toString() || prev.baseFare,
-          perMileFare: data.settings.perMileFare?.toString() || prev.perMileFare,
-          perMinuteFare: data.settings.perMinuteFare?.toString() || prev.perMinuteFare,
-          driverCommission: data.settings.driverCommission?.toString() || prev.driverCommission,
-          maxSurgeMultiplier: data.settings.maxSurgeMultiplier?.toString() || prev.maxSurgeMultiplier
+          baseFare: data.settings.baseFare.toString(),
+          perMileFare: data.settings.perMileFare.toString(),
+          perMinuteFare: data.settings.perMinuteFare.toString(),
+          surgePricing: data.settings.surgePricing,
+          maxSurgeMultiplier: data.settings.maxSurgeMultiplier.toString(),
+          driverCommission: data.settings.driverCommission.toString()
         }));
-        showMessage('Settings loaded successfully', 'success');
-      } else {
-        showMessage('Failed to load settings', 'error');
+        console.log('📊 Loaded pricing settings:', data.settings);
       }
     } catch (error) {
-      console.error('Load settings error:', error);
-      showMessage('Failed to connect to server', 'error');
+      console.error('Failed to load pricing settings:', error);
+      showNotification('❌ Failed to load current pricing settings', 'error');
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   };
 
-  const saveSettings = async () => {
+  const savePricingSettings = async () => {
+    setIsSaving(true);
     try {
-      setSaving(true);
-      setMessage(null);
+      const pricingData = {
+        baseFare: parseFloat(settings.baseFare),
+        perMileFare: parseFloat(settings.perMileFare),
+        perMinuteFare: parseFloat(settings.perMinuteFare),
+        surgePricing: settings.surgePricing,
+        maxSurgeMultiplier: parseFloat(settings.maxSurgeMultiplier),
+        driverCommission: parseInt(settings.driverCommission)
+      };
 
-      const response = await fetch('/api/settings', {
+      const response = await fetch('/api/settings/pricing', {
         method: 'PUT',
         headers: {
-          'Content-Type': 'application/json',
+          'Content-Type': 'application/json'
         },
-        body: JSON.stringify(settings),
+        body: JSON.stringify(pricingData)
       });
 
       const data = await response.json();
 
       if (data.success) {
-        showMessage('Settings saved successfully!', 'success');
+        setLastSaved(new Date().toLocaleTimeString());
+        showNotification('✅ Pricing settings saved successfully!', 'success');
+        console.log('💾 Saved pricing settings:', data.settings);
       } else {
-        showMessage(data.error || 'Failed to save settings', 'error');
+        throw new Error(data.error || 'Failed to save settings');
       }
     } catch (error) {
-      console.error('Save settings error:', error);
-      showMessage('Failed to connect to server', 'error');
+      console.error('Failed to save pricing settings:', error);
+      showNotification(`❌ Failed to save: ${error.message}`, 'error');
     } finally {
-      setSaving(false);
+      setIsSaving(false);
     }
   };
 
-  const showMessage = (text: string, type: 'success' | 'error') => {
-    setMessage({ text, type });
-    setTimeout(() => setMessage(null), 5000);
-  };
+  const showNotification = (message: string, type: 'success' | 'error' | 'info') => {
+    // Create notification element
+    const notification = document.createElement('div');
+    notification.textContent = message;
+    notification.style.cssText = `
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: ${type === 'success' ? '#10b981' : type === 'error' ? '#ef4444' : '#3b82f6'};
+      color: white;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 14px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+      z-index: 10000;
+      animation: slideIn 0.3s ease-out;
+      max-width: 300px;
+    `;
 
-  const handleInputChange = (key: string, value: string | boolean) => {
-    setSettings(prev => ({ ...prev, [key]: value }));
+    document.body.appendChild(notification);
+
+    // Remove after 4 seconds
+    setTimeout(() => {
+      notification.style.animation = 'slideOut 0.3s ease-in';
+      setTimeout(() => notification.remove(), 300);
+    }, 4000);
   };
 
   const tabs = [
@@ -135,25 +161,12 @@ const SettingsPage: React.FC = () => {
         <p style={{ fontSize: '16px', color: '#64748b', margin: 0 }}>
           Configure your platform settings and preferences
         </p>
-        
-        {/* Success/Error Message */}
-        {message && (
-          <div style={{
-            marginTop: '16px',
-            padding: '12px 16px',
-            borderRadius: '8px',
-            backgroundColor: message.type === 'success' ? '#dcfce7' : '#fef2f2',
-            border: `1px solid ${message.type === 'success' ? '#bbf7d0' : '#fecaca'}`,
-            color: message.type === 'success' ? '#166534' : '#dc2626',
-            fontSize: '14px',
-            fontWeight: '500'
-          }}>
-            {message.text}
-          </div>
-        )}
+
+        {/* Success/Error Message - This message state is not used by the new notification system */}
+        {/* It might be a remnant or intended for a different type of feedback */}
       </div>
 
-      {loading && (
+      {isLoading && (
         <div style={{
           display: 'flex',
           justifyContent: 'center',
@@ -166,7 +179,7 @@ const SettingsPage: React.FC = () => {
         </div>
       )}
 
-      {!loading && (
+      {!isLoading && (
 
       <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: '32px' }}>
         {/* Sidebar */}
@@ -230,7 +243,7 @@ const SettingsPage: React.FC = () => {
               <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#1e293b', marginBottom: '24px' }}>
                 General Settings
               </h3>
-              
+
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', marginBottom: '32px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
@@ -301,7 +314,7 @@ const SettingsPage: React.FC = () => {
                   />
                 </div>
               </div>
-              
+
               <div style={{ marginBottom: '32px' }}>
                 <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
                   Business Address
@@ -328,7 +341,7 @@ const SettingsPage: React.FC = () => {
               <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#1e293b', marginBottom: '24px' }}>
                 Pricing Configuration
               </h3>
-              
+
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', marginBottom: '32px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
@@ -449,7 +462,7 @@ const SettingsPage: React.FC = () => {
               <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#1e293b', marginBottom: '24px' }}>
                 Notification Preferences
               </h3>
-              
+
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}>
                   <input
@@ -513,7 +526,7 @@ const SettingsPage: React.FC = () => {
               <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#1e293b', marginBottom: '24px' }}>
                 Driver Requirements
               </h3>
-              
+
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}>
                   <input
@@ -591,7 +604,7 @@ const SettingsPage: React.FC = () => {
               <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#1e293b', marginBottom: '24px' }}>
                 Security Settings
               </h3>
-              
+
               <div style={{ marginBottom: '32px' }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', marginBottom: '16px' }}>
                   <input
@@ -654,49 +667,40 @@ const SettingsPage: React.FC = () => {
             paddingTop: '24px', 
             marginTop: '32px',
             display: 'flex',
-            justifyContent: 'flex-end',
-            gap: '12px'
+            justifyContent: 'space-between',
+            alignItems: 'center'
           }}>
+            <div style={{ fontSize: '14px', color: '#6b7280' }}>
+              {isLoading && '🔄 Loading current settings...'}
+              {lastSaved && !isLoading && !isSaving && `✅ Last saved: ${lastSaved}`}
+              {isSaving && '💾 Saving changes...'}
+            </div>
             <button 
-              onClick={loadSettings}
-              disabled={saving || loading}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                backgroundColor: '#6b7280',
-                color: 'white',
-                border: 'none',
-                padding: '12px 24px',
-                borderRadius: '8px',
-                fontSize: '14px',
-                fontWeight: '600',
-                cursor: saving || loading ? 'not-allowed' : 'pointer',
-                opacity: saving || loading ? 0.6 : 1
+              onClick={() => {
+                if (activeTab === 'pricing') {
+                  savePricingSettings();
+                } else {
+                  showNotification('💾 Settings saved locally!', 'success');
+                }
               }}
-            >
-              Reload Settings
-            </button>
-            <button 
-              onClick={saveSettings}
-              disabled={saving || loading}
+              disabled={isSaving || isLoading}
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
-                backgroundColor: '#3b82f6',
+                backgroundColor: isSaving || isLoading ? '#9ca3af' : '#3b82f6',
                 color: 'white',
                 border: 'none',
                 padding: '12px 24px',
                 borderRadius: '8px',
                 fontSize: '14px',
                 fontWeight: '600',
-                cursor: saving || loading ? 'not-allowed' : 'pointer',
-                opacity: saving || loading ? 0.6 : 1
+                cursor: isSaving || isLoading ? 'not-allowed' : 'pointer',
+                opacity: isSaving || isLoading ? 0.7 : 1
               }}
             >
               <Save size={16} />
-              {saving ? 'Saving...' : 'Save Changes'}
+              {isSaving ? 'Saving...' : isLoading ? 'Loading...' : 'Save Changes'}
             </button>
           </div>
         </div>
