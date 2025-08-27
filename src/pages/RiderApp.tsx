@@ -250,12 +250,12 @@ export default function RiderApp() {
         showNotification('🎉 Your driver has arrived!', 'success');
         setCurrentStep('pickup');
         setRealTimeETA(0);
-        
+
         // Start wait time tracking when driver arrives
         const arrivalTime = new Date();
         setWaitTimeStart(arrivalTime);
         console.log('⏱️ Wait time tracking started at:', arrivalTime.toLocaleTimeString());
-        
+
         // Load pricing settings for wait time calculation
         fetch('/api/settings/pricing')
           .then(res => res.json())
@@ -266,7 +266,7 @@ export default function RiderApp() {
             }
           })
           .catch(error => console.error('Failed to load pricing settings:', error));
-        
+
         // Show wait time notification
         showNotification('⏱️ Wait time tracking started. First 2 minutes are free.', 'info');
         break;
@@ -667,7 +667,7 @@ export default function RiderApp() {
           distanceMiles: data.fareEstimate.estimatedDistance,
           surge: data.fareEstimate.surge,
           breakdown: data.fareEstimate.breakdown,
-          pricingSettings: data.pricingSettings
+          pricingSettings: data.fareEstimate.pricingSettings
         };
       } else {
         throw new Error(data.error || 'Failed to calculate fare');
@@ -811,12 +811,12 @@ export default function RiderApp() {
           showNotification('🎉 Your driver has arrived!', 'success');
           setCurrentStep('pickup');
           setRealTimeETA(0);
-          
+
           // Start wait time tracking when driver arrives
           const arrivalTime = new Date();
           setWaitTimeStart(arrivalTime);
           console.log('⏱️ Wait time tracking started at:', arrivalTime.toLocaleTimeString());
-          
+
           // Load pricing settings for wait time calculation
           fetch('/api/settings/pricing')
             .then(res => res.json())
@@ -827,12 +827,15 @@ export default function RiderApp() {
               }
             })
             .catch(error => console.error('Failed to load pricing settings:', error));
-          
+
           // Show wait time notification
           showNotification('⏱️ Wait time tracking started. First 2 minutes are free.', 'info');
-          
-          // Send arrival notification via WebSocket
-          // socket.emit('driver_arrived', { rideId: currentRide.id, driverId: driver.id });
+
+          // Simulate sending location updates (optional, for demonstration)
+          // if (simulationInterval % 5 === 0) { // Send update every 5 intervals
+          //   socket.emit('driver_arrived', { rideId: currentRide.id, driverId: driver.id });
+          // }
+
           return;
         }
 
@@ -1147,19 +1150,19 @@ export default function RiderApp() {
   // Wait time tracking effect
   useEffect(() => {
     let waitInterval: NodeJS.Timeout;
-    
+
     if (waitTimeStart && pricingSettings) {
       waitInterval = setInterval(() => {
         const elapsed = Math.floor((Date.now() - waitTimeStart.getTime()) / 1000);
         setWaitTimeElapsed(elapsed);
-        
+
         // Calculate wait time charges (charge per minute after initial grace period)
         const gracePeriodSeconds = 120; // 2 minutes grace period
         const chargeableSeconds = Math.max(0, elapsed - gracePeriodSeconds);
         const chargeableMinutes = chargeableSeconds / 60;
         const waitRate = parseFloat(pricingSettings.perMinuteFare) || 0.35;
         const charges = chargeableMinutes * waitRate;
-        
+
         setWaitTimeCharges(charges);
       }, 1000);
     }
@@ -1189,15 +1192,15 @@ export default function RiderApp() {
   const loadVehicleTypes = async () => {
     try {
       console.log('🚗 Loading vehicle types from backend...');
-      
+
       // First get pricing settings to calculate estimated prices
       const pricingResponse = await fetch('/api/settings/pricing');
       const pricingData = await pricingResponse.json();
-      
+
       if (pricingData.success && pricingData.settings) {
         const settings = pricingData.settings;
         console.log('💰 Loaded pricing settings for vehicle types:', settings);
-        
+
         // Create updated ride options with current pricing
         const updatedRideOptions: RideOption[] = [
           {
@@ -1237,7 +1240,7 @@ export default function RiderApp() {
             multiplier: 1.8
           }
         ];
-        
+
         setRideOptions(updatedRideOptions);
         console.log('🚗 Updated ride options with live pricing:', updatedRideOptions);
       } else {
@@ -1353,10 +1356,10 @@ export default function RiderApp() {
       // Calculate distance to destination
       const distance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
       const distanceMiles = distance * 0.621371;
-      
+
       // Estimate travel time in minutes (more realistic city driving speeds)
       const estimatedMinutes = Math.ceil(distanceMiles / 0.4); // ~24 mph average city speed
-      
+
       // Apply the requested formula: Base Rate + (Distance × Per Mile Rate) + (Wait Minutes × Per Minute Rate)
       const distanceFare = distanceMiles * perMile;
       const timeFare = estimatedMinutes * perMinute;
@@ -1625,7 +1628,7 @@ export default function RiderApp() {
       </div>
 
       {/* Purple Scrollable Container */}
-      <div style={{ 
+      <div style={{
         flex: 1,
         background: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)',
         padding: '4px',
@@ -1634,14 +1637,14 @@ export default function RiderApp() {
         position: 'relative',
         overflow: 'hidden'
       }}>
-        <div style={{ 
+        <div style={{
           height: '100%',
           backgroundColor: '#f8fafc',
           borderRadius: '12px 12px 0 0',
           overflow: 'auto',
           position: 'relative'
         }}>
-          
+
           {/* Where to? Section - Compact */}
           <div style={{ backgroundColor: 'white', padding: '12px', margin: '8px 8px 4px 8px', borderRadius: '12px', border: '2px solid #e11d48', boxShadow: '0 2px 8px rgba(225, 29, 72, 0.1)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
@@ -1789,7 +1792,7 @@ export default function RiderApp() {
                 <span style={{ fontSize: '16px' }}>💳</span>
                 <div>
                   <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '12px' }}>Visa ****4567</div>
-                  <div style={{ fontSize: '10px', color: '#6b7280' }}>Default payment</div>
+                  <div style={{ fontSize: '10px', color: '#6b7280' }}>Default payment method</div>
                 </div>
               </div>
               <div style={{ transform: 'rotate(0deg)', fontSize: '12px', color: '#6b7280' }}>⌄</div>
@@ -2304,14 +2307,14 @@ export default function RiderApp() {
                 <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', fontSize: '36px', animation: 'bounce 2s infinite' }}>👋</div>
                 <h2 style={{ fontSize: '24px', fontWeight: '700', color: '#1f2937', marginBottom: '8px' }}>Driver is Here!</h2>
                 <p style={{ color: '#6b7280', marginBottom: '24px' }}>{currentRide?.driver?.name || rideData?.driver?.name} has arrived at your pickup location</p>
-                
+
                 {/* Wait Time Display */}
                 {waitTimeStart && (
-                  <div style={{ 
-                    background: waitTimeElapsed > 120 ? 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)' : 'linear-gradient(135deg, #10b981 0%, #059669 100%)', 
-                    color: 'white', 
-                    padding: '16px', 
-                    borderRadius: '12px', 
+                  <div style={{
+                    background: waitTimeElapsed > 120 ? 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)' : 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                    color: 'white',
+                    padding: '16px',
+                    borderRadius: '12px',
                     marginBottom: '20px',
                     border: '2px solid ' + (waitTimeElapsed > 120 ? '#fbbf24' : '#10b981')
                   }}>
@@ -2364,15 +2367,15 @@ export default function RiderApp() {
                     <MessageCircle size={16} />Message
                   </button>
                 </div>
-                <button onClick={() => { 
+                <button onClick={() => {
                   // Stop wait time tracking when trip starts
                   if (waitTimeStart) {
                     console.log('⏱️ Wait time tracking stopped. Total charges: $' + waitTimeCharges.toFixed(2));
                     showNotification(`⏱️ Wait time: ${Math.floor(waitTimeElapsed / 60)}:${(waitTimeElapsed % 60).toString().padStart(2, '0')} - $${waitTimeCharges.toFixed(2)} charged`, 'info');
                   }
-                  
-                  setCurrentStep('riding'); 
-                  showNotification('🚗 Have a safe trip!', 'success'); 
+
+                  setCurrentStep('riding');
+                  showNotification('🚗 Have a safe trip!', 'success');
                 }} style={{ width: '100%', background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)', color: 'white', border: 'none', borderRadius: '12px', padding: '16px', fontSize: '16px', fontWeight: '700', cursor: 'pointer', marginBottom: '12px' }}>
                   🚗 Start Trip
                 </button>
