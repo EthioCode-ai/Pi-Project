@@ -86,6 +86,12 @@ interface Message {
   timestamp: string;
 }
 
+// Interface for Location coordinates
+interface Location {
+  lat: number;
+  lng: number;
+}
+
 
 // Mock data and state for real-time features
 const authToken = localStorage.getItem('authToken'); // Assume you have a way to get auth token
@@ -94,9 +100,9 @@ const getUserIdFromToken = (token: string | null) => token ? token.split('.')[0]
 export default function RiderApp() {
   const mapRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<any>(null);
-  const [currentLocation, setCurrentLocation] = useState<{lat: number, lng: number} | null>(null);
+  const [currentLocation, setCurrentLocation] = useState<Location | null>(null);
   const [destination, setDestination] = useState<string>('');
-  const [destinationCoords, setDestinationCoords] = useState<{lat: number, lng: number} | null>(null);
+  const [destinationCoords, setDestinationCoords] = useState<Location | null>(null);
   const [selectedRide, setSelectedRide] = useState<string>('standard');
   const [currentStep, setCurrentStep] = useState<'booking' | 'searching' | 'matched' | 'pickup' | 'riding' | 'completed'>('booking');
   const [currentRide, setCurrentRide] = useState<any>(null); // Stores details of the current ride
@@ -139,7 +145,7 @@ export default function RiderApp() {
   const [messages, setMessages] = useState<any[]>([]); // Mock messages for chat
   const [rideMessages, setRideMessages] = useState<Message[]>([]); // Real messages for a specific ride
   const [newMessage, setNewMessage] = useState(''); // Input for sending new messages
-  const [pickup, setPickup] = useState<{lat: number, lng: number} | null>(null);
+  const [pickup, setPickup] = useState<Location | null>(null);
   const [rideStatus, setRideStatus] = useState<'idle' | 'booking' | 'confirmed' | 'in-progress' | 'completed'>('idle');
   const [selectedDriver, setSelectedDriver] = useState<string>('');
   const [isRushHour, setIsRushHour] = useState(false);
@@ -387,7 +393,7 @@ export default function RiderApp() {
     }
   };
 
-  const addCurrentLocationMarker = (mapInstance: any, location: {lat: number, lng:number}) => {
+  const addCurrentLocationMarker = (mapInstance: any, location: Location) => {
     if (!window.google || !window.google.maps) return;
 
     // Use AdvancedMarkerElement if available, fallback to legacy Marker
@@ -433,7 +439,7 @@ export default function RiderApp() {
     setPickupMarker(marker);
   };
 
-  const updatePickupAddress = (location: {lat: number, lng: number}) => {
+  const updatePickupAddress = (location: Location) => {
     if (!window.google || !window.google.maps) return;
     const geocoder = new window.google.maps.Geocoder();
     geocoder.geocode({ location }, (results, status) => {
@@ -543,7 +549,7 @@ export default function RiderApp() {
     });
   };
 
-  const addDestinationMarker = (mapInstance: any, location: {lat: number, lng: number}, title: string) => {
+  const addDestinationMarker = (mapInstance: any, location: Location, title: string) => {
     if (!window.google || !window.google.maps) return;
 
     // Updated destination marker styling
@@ -564,7 +570,7 @@ export default function RiderApp() {
     // Optionally store destination marker to remove later
   };
 
-  const calculateRoute = (origin: {lat: number, lng: number} | null, destination: {lat: number, lng: number}) => {
+  const calculateRoute = (origin: Location | null, destination: Location) => {
     if (!origin || !map || !window.google || !window.google.maps) return;
 
     const directionsService = new window.google.maps.DirectionsService();
@@ -595,7 +601,79 @@ export default function RiderApp() {
     });
   };
 
-  const startDriverTrackingSimulation = (driver: Driver, pickupLoc: {lat: number, lng: number}, destinationLoc: {lat: number, lng: number}) => {
+  // Calculate fare estimate using backend API
+  const calculateFareEstimate = async (pickup: Location, destination: Location, rideType: string) => {
+    try {
+      const response = await fetch('/api/rides/estimate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          pickup,
+          destination,
+          rideType
+        }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        return {
+          baseFare: data.fareEstimate.baseFare,
+          distanceFare: data.fareEstimate.distanceFare,
+          timeFare: data.fareEstimate.timeFare,
+          surgeAmount: data.fareEstimate.surge?.amount || 0,
+          total: data.fareEstimate.total,
+          estimatedMinutes: data.fareEstimate.estimatedTravelTime,
+          distanceMiles: data.fareEstimate.estimatedDistance,
+          surge: data.fareEstimate.surge,
+          breakdown: data.fareEstimate.breakdown,
+          pricingSettings: data.pricingSettings
+        };
+      } else {
+        throw new Error(data.error || 'Failed to calculate fare');
+      }
+    } catch (error) {
+      console.error('Fare calculation error:', error);
+      // Fallback to local calculation
+      const distance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
+      const distanceMiles = distance * 0.621371;
+      const estimatedMinutes = Math.max(5, Math.round(distanceMiles / 0.5 + 3));
+
+      return {
+        baseFare: 2.50,
+        distanceFare: distanceMiles * 1.25,
+        timeFare: estimatedMinutes * 0.35,
+        surgeAmount: 0,
+        total: 2.50 + (distanceMiles * 1.25) + (estimatedMinutes * 0.35),
+        estimatedMinutes,
+        distanceMiles,
+        surge: { isActive: false, multiplier: 1.0 }
+      };
+    }
+  };
+
+  // Utility to calculate distance (Haversine formula)
+  const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
+    const R = 6371; // Radius of the Earth in km
+    const dLat = deg2rad(lat2 - lat1);
+    const dLon = deg2rad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    const distance = R * c; // Distance in km
+    return distance;
+  };
+
+  const deg2rad = (deg: number) => {
+    return deg * (Math.PI / 180);
+  };
+
+
+  const startDriverTrackingSimulation = (driver: Driver, pickupLoc: Location, destinationLoc: Location) => {
     if (!map) return;
 
     // Remove existing driver marker if any
@@ -1556,11 +1634,11 @@ export default function RiderApp() {
                     <span>${fareEstimate.baseFare.toFixed(2)}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>Distance ({fareEstimate.estimatedDistance.toFixed(1)} mi)</span>
+                    <span>Distance ({fareEstimate.distanceMiles.toFixed(1)} mi)</span>
                     <span>${fareEstimate.distanceFare.toFixed(2)}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>Time ({fareEstimate.estimatedTravelTime} min)</span>
+                    <span>Time ({fareEstimate.estimatedMinutes} min)</span>
                     <span>${fareEstimate.timeFare.toFixed(2)}</span>
                   </div>
 
@@ -1575,7 +1653,7 @@ export default function RiderApp() {
                       fontWeight: '600'
                     }}>
                       <span>Surge pricing ({fareEstimate.surge.multiplier.toFixed(1)}x)</span>
-                      <span>+${fareEstimate.surge.amount.toFixed(2)}</span>
+                      <span>+${fareEstimate.surgeAmount.toFixed(2)}</span>
                     </div>
                   )}
 
@@ -1882,7 +1960,7 @@ export default function RiderApp() {
                       </>
                     )}
                   </div>
-                  <div style={{ backgroundColor: 'rgba(16, 185, 129, 0.1)', padding: '12px', borderRadius: '8px', fontSize: '12px', color: '#059669' }}>
+                  <div style={{ backgroundColor: 'rgba(16, 185, 129, 0.1)', padding: '12px', borderRadius: '8px', border: '2px solid #bbf7d0' }}>
                     💳 Charged to {paymentMethods.find(p => p.id === selectedPaymentMethod?.id)?.name} {paymentMethods.find(p => p.id === selectedPaymentMethod?.id)?.details}
                   </div>
                 </div>

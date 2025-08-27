@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Settings as SettingsIcon, 
   Bell, 
@@ -19,6 +19,9 @@ import {
 const SettingsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState('general');
   const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{type: 'success' | 'error', text: string} | null>(null);
   const [settings, setSettings] = useState({
     companyName: 'RideFlow',
     email: 'admin@rideflow.com',
@@ -44,6 +47,72 @@ const SettingsPage: React.FC = () => {
     vehicleInspection: true
   });
 
+  // Load settings from API on component mount
+  useEffect(() => {
+    loadSettings();
+  }, []);
+
+  const loadSettings = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch('/api/settings');
+      const data = await response.json();
+
+      if (data.success) {
+        setSettings(prev => ({
+          ...prev,
+          ...data.settings,
+          baseFare: data.settings.baseFare?.toString() || prev.baseFare,
+          perMileFare: data.settings.perMileFare?.toString() || prev.perMileFare,
+          perMinuteFare: data.settings.perMinuteFare?.toString() || prev.perMinuteFare,
+          driverCommission: data.settings.driverCommission?.toString() || prev.driverCommission,
+          maxSurgeMultiplier: data.settings.maxSurgeMultiplier?.toString() || prev.maxSurgeMultiplier
+        }));
+        showMessage('Settings loaded successfully', 'success');
+      } else {
+        showMessage('Failed to load settings', 'error');
+      }
+    } catch (error) {
+      console.error('Load settings error:', error);
+      showMessage('Failed to connect to server', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const saveSettings = async () => {
+    try {
+      setSaving(true);
+      setMessage(null);
+
+      const response = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(settings),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        showMessage('Settings saved successfully!', 'success');
+      } else {
+        showMessage(data.error || 'Failed to save settings', 'error');
+      }
+    } catch (error) {
+      console.error('Save settings error:', error);
+      showMessage('Failed to connect to server', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const showMessage = (text: string, type: 'success' | 'error') => {
+    setMessage({ text, type });
+    setTimeout(() => setMessage(null), 5000);
+  };
+
   const handleInputChange = (key: string, value: string | boolean) => {
     setSettings(prev => ({ ...prev, [key]: value }));
   };
@@ -66,7 +135,38 @@ const SettingsPage: React.FC = () => {
         <p style={{ fontSize: '16px', color: '#64748b', margin: 0 }}>
           Configure your platform settings and preferences
         </p>
+        
+        {/* Success/Error Message */}
+        {message && (
+          <div style={{
+            marginTop: '16px',
+            padding: '12px 16px',
+            borderRadius: '8px',
+            backgroundColor: message.type === 'success' ? '#dcfce7' : '#fef2f2',
+            border: `1px solid ${message.type === 'success' ? '#bbf7d0' : '#fecaca'}`,
+            color: message.type === 'success' ? '#166534' : '#dc2626',
+            fontSize: '14px',
+            fontWeight: '500'
+          }}>
+            {message.text}
+          </div>
+        )}
       </div>
+
+      {loading && (
+        <div style={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          height: '400px',
+          fontSize: '16px',
+          color: '#64748b'
+        }}>
+          Loading settings...
+        </div>
+      )}
+
+      {!loading && (
 
       <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: '32px' }}>
         {/* Sidebar */}
@@ -554,27 +654,54 @@ const SettingsPage: React.FC = () => {
             paddingTop: '24px', 
             marginTop: '32px',
             display: 'flex',
-            justifyContent: 'flex-end'
+            justifyContent: 'flex-end',
+            gap: '12px'
           }}>
-            <button style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              backgroundColor: '#3b82f6',
-              color: 'white',
-              border: 'none',
-              padding: '12px 24px',
-              borderRadius: '8px',
-              fontSize: '14px',
-              fontWeight: '600',
-              cursor: 'pointer'
-            }}>
+            <button 
+              onClick={loadSettings}
+              disabled={saving || loading}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                backgroundColor: '#6b7280',
+                color: 'white',
+                border: 'none',
+                padding: '12px 24px',
+                borderRadius: '8px',
+                fontSize: '14px',
+                fontWeight: '600',
+                cursor: saving || loading ? 'not-allowed' : 'pointer',
+                opacity: saving || loading ? 0.6 : 1
+              }}
+            >
+              Reload Settings
+            </button>
+            <button 
+              onClick={saveSettings}
+              disabled={saving || loading}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                backgroundColor: '#3b82f6',
+                color: 'white',
+                border: 'none',
+                padding: '12px 24px',
+                borderRadius: '8px',
+                fontSize: '14px',
+                fontWeight: '600',
+                cursor: saving || loading ? 'not-allowed' : 'pointer',
+                opacity: saving || loading ? 0.6 : 1
+              }}
+            >
               <Save size={16} />
-              Save Changes
+              {saving ? 'Saving...' : 'Save Changes'}
             </button>
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 };

@@ -136,7 +136,7 @@ app.post('/api/rides/request', authenticateToken, async (req, res) => {
     const { pickup, destination, rideType, scheduledTime, paymentMethodId } = req.body;
 
     // Calculate fare with surge pricing
-    const estimatedFare = calculateFare(pickup.coordinates, destination.coordinates, rideType);
+    const estimatedFare = calculateFare(pickup, destination, rideType);
 
     const ride = await db.createRide({
       rider_id: req.user.userId,
@@ -690,8 +690,8 @@ app.post('/api/payments/test/validate-flow', authenticateToken, async (req, res)
     validationResults.estimatedProcessingTime = Math.round(baseTime + networkLatency + processingDelay);
 
     // Overall validation status
-    validationResults.isValid = validationResults.rideExists && 
-                               validationResults.paymentMethodValid && 
+    validationResults.isValid = validationResults.rideExists &&
+                               validationResults.paymentMethodValid &&
                                validationResults.potentialIssues.length === 0;
 
     res.json({
@@ -1013,14 +1013,14 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
   }
 
   // Cap surge pricing using settings
-  const finalMultiplier = pricingSettings.surgePricing ? 
+  const finalMultiplier = pricingSettings.surgePricing ?
     Math.min(baseMultiplier, pricingSettings.maxSurgeMultiplier) : 1.0;
 
   return {
     multiplier: finalMultiplier,
     isActive: finalMultiplier > 1.0,
     factors: surgeFactors,
-    demandLevel: driverCount === 0 ? 'Critical' : 
+    demandLevel: driverCount === 0 ? 'Critical' :
                  (requestCount / Math.max(driverCount, 1)) > 2 ? 'Very High' :
                  (requestCount / Math.max(driverCount, 1)) > 1.5 ? 'High' :
                  (requestCount / Math.max(driverCount, 1)) > 1 ? 'Moderate' : 'Low',
@@ -1091,7 +1091,7 @@ function calculateFare(pickup, destination, rideType) {
   // Apply zone multipliers to base fare components
   const appliedBaseFare = baseFare[rideType] * pickupZoneMultiplier;
   const appliedDistanceFare = distanceInMiles * perMile[rideType] * pickupZoneMultiplier;
-  
+
   // Time-based fare calculation (more realistic city speed)
   const estimatedTravelTime = Math.max(5, Math.round(distanceInMiles / 0.4 + 2)); // More realistic city speed
   const appliedTimeFare = estimatedTravelTime * perMinute[rideType] * pickupZoneMultiplier;
@@ -1104,7 +1104,7 @@ function calculateFare(pickup, destination, rideType) {
   const finalTotal = total * destinationZoneMultiplier;
 
   // Estimated pickup time based on driver availability
-  const basePickupTime = surgeInfo.availableDrivers > 5 ? 3 : 
+  const basePickupTime = surgeInfo.availableDrivers > 5 ? 3 :
                         surgeInfo.availableDrivers > 2 ? 6 :
                         surgeInfo.availableDrivers > 0 ? 10 : 15;
   const estimatedPickupTime = basePickupTime + Math.random() * 3;
@@ -1130,14 +1130,45 @@ function calculateFare(pickup, destination, rideType) {
     total: Number(finalTotal.toFixed(2)),
     breakdown: {
       baseFare: appliedBaseFare,
-      distance: `${distanceInMiles.toFixed(1)} mi × $${perMile[rideType]} = $${appliedDistanceFare.toFixed(2)}`,
-      time: `${estimatedTravelTime} min × $${perMinute[rideType]} = $${appliedTimeFare.toFixed(2)}`,
+      distance: `${distanceInMiles.toFixed(1)} mi × $${perMile.toFixed(2)} = $${appliedDistanceFare.toFixed(2)}`,
+      time: `${estimatedTravelTime} min × $${perMinute.toFixed(2)} = $${appliedTimeFare.toFixed(2)}`,
       surge: surgeInfo.isActive ? `${surgeInfo.multiplier.toFixed(1)}x surge = +$${surgeAmount.toFixed(2)}` : null,
       pickupZone: pickupZoneName ? `${pickupZoneName} Multiplier: ${pickupZoneMultiplier.toFixed(2)}x` : null,
       dropoffZone: destinationZoneName ? `${destinationZoneName} Multiplier: ${destinationZoneMultiplier.toFixed(2)}x` : null
     }
   };
 }
+
+// Fare estimate endpoint
+app.post('/api/rides/estimate', (req, res) => {
+  try {
+    const { pickup, destination, rideType } = req.body;
+
+    if (!pickup || !destination || !pickup.lat || !pickup.lng || !destination.lat || !destination.lng) {
+      return res.status(400).json({
+        error: 'Invalid pickup or destination coordinates'
+      });
+    }
+
+    const fareEstimate = calculateFare(pickup, destination, rideType || 'standard');
+
+    res.json({
+      success: true,
+      fareEstimate,
+      pricingSettings: {
+        baseFare: pricingSettings.baseFare,
+        perMileFare: pricingSettings.perMileFare,
+        perMinuteFare: pricingSettings.perMinuteFare,
+        surgePricing: pricingSettings.surgePricing,
+        maxSurgeMultiplier: pricingSettings.maxSurgeMultiplier
+      },
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    console.error('Fare estimate error:', error);
+    res.status(500).json({ error: 'Failed to calculate fare estimate' });
+  }
+});
 
 // Enhanced smart driver matching algorithm with airport queue priority
 async function findBestDriver(rideRequest) {
@@ -1212,7 +1243,7 @@ async function findBestDriver(rideRequest) {
       const distanceScore = Math.max(0, (maxSearchRadius - distance) / maxSearchRadius);
       score += distanceScore * 35;
 
-      // 2. Driver rating with exponential scaling - 25% weight  
+      // 2. Driver rating with exponential scaling - 25% weight
       const ratingScore = Math.pow(driverData.avgRating / 5.0, 2); // Exponential to favor high ratings
       score += ratingScore * 25;
 
@@ -1298,7 +1329,7 @@ async function findBestDriver(rideRequest) {
     scoredDrivers.sort((a, b) => b.score - a.score);
 
     // Advanced filtering: ensure minimum quality standards
-    const qualifiedDrivers = scoredDrivers.filter(driver => 
+    const qualifiedDrivers = scoredDrivers.filter(driver =>
       driver.score >= 30 && // Minimum score threshold
       driver.distance <= maxSearchRadius &&
       driver.driverData.acceptanceRate >= 0.6 // Minimum acceptance rate
