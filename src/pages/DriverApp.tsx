@@ -121,6 +121,10 @@ const DriverApp: React.FC = () => {
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(true);
   const [lastAnnouncedStep, setLastAnnouncedStep] = useState<number>(-1);
 
+  // Online time tracking
+  const [onlineStartTime, setOnlineStartTime] = useState<Date | null>(null);
+  const [totalOnlineTime, setTotalOnlineTime] = useState<number>(8.5); // Start with existing hours
+
   // Persistent earnings tracking
   const [earnings, setEarnings] = useState<EarningsData>({
     today: 247.50,
@@ -517,6 +521,27 @@ const DriverApp: React.FC = () => {
     window.speechSynthesis.speak(utterance);
   };
 
+  // Update online hours in real-time
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    
+    if (driverStatus === 'online' && onlineStartTime) {
+      interval = setInterval(() => {
+        const sessionTime = (new Date().getTime() - onlineStartTime.getTime()) / (1000 * 60 * 60);
+        const currentTotalHours = totalOnlineTime + sessionTime;
+        
+        setEarnings(prevEarnings => ({
+          ...prevEarnings,
+          hours: parseFloat(currentTotalHours.toFixed(1))
+        }));
+      }, 30000); // Update every 30 seconds
+    }
+    
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [driverStatus, onlineStartTime, totalOnlineTime]);
+
   // Get and track current location
   useEffect(() => {
     if (navigator.geolocation) {
@@ -620,7 +645,22 @@ const DriverApp: React.FC = () => {
   const toggleDriverStatus = () => {
     const newStatus = driverStatus === 'offline' ? 'online' : 'offline';
     setDriverStatus(newStatus);
-    if (newStatus === 'offline') {
+    
+    if (newStatus === 'online') {
+      // Start tracking online time
+      setOnlineStartTime(new Date());
+    } else if (newStatus === 'offline') {
+      // Calculate and add online time when going offline
+      if (onlineStartTime) {
+        const sessionTime = (new Date().getTime() - onlineStartTime.getTime()) / (1000 * 60 * 60); // Convert to hours
+        setTotalOnlineTime(prev => prev + sessionTime);
+        setEarnings(prevEarnings => ({
+          ...prevEarnings,
+          hours: totalOnlineTime + sessionTime
+        }));
+        setOnlineStartTime(null);
+      }
+      
       setRideRequest(null);
       setCurrentTrip(null);
       setRequestTimeout(0);
@@ -681,6 +721,15 @@ const DriverApp: React.FC = () => {
         
         // Update earnings when trip is completed
         if (currentTrip) {
+          const tripMiles = parseFloat(rideRequest?.distance?.replace(' miles', '') || '0');
+          
+          // Calculate current online time
+          let currentOnlineHours = totalOnlineTime;
+          if (onlineStartTime) {
+            const sessionTime = (new Date().getTime() - onlineStartTime.getTime()) / (1000 * 60 * 60);
+            currentOnlineHours = totalOnlineTime + sessionTime;
+          }
+          
           setEarnings(prevEarnings => ({
             ...prevEarnings,
             today: prevEarnings.today + currentTrip.fare,
@@ -688,7 +737,8 @@ const DriverApp: React.FC = () => {
             month: prevEarnings.month + currentTrip.fare,
             trips: prevEarnings.trips + 1,
             lastRide: currentTrip.fare,
-            miles: prevEarnings.miles + parseFloat(rideRequest?.distance?.replace(' miles', '') || '0')
+            miles: prevEarnings.miles + tripMiles,
+            hours: parseFloat(currentOnlineHours.toFixed(1))
           }));
         }
         
