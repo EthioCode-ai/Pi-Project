@@ -1278,6 +1278,21 @@ app.put('/api/settings/pricing', (req, res) => {
   }
 });
 
+// Helper function to get nearby airport
+function getNearbyAirport(lat, lng) {
+  for (const airport of AIRPORT_LOCATIONS) {
+    const distance = calculateDistance(lat, lng, airport.lat, airport.lng);
+    if (distance <= airport.radius) {
+      return {
+        name: airport.name,
+        code: airport.name.split(' - ')[0] || airport.name.substring(0, 3).toUpperCase(),
+        distance
+      };
+    }
+  }
+  return null;
+}
+
 // Enhanced fare calculation with dynamic pricing settings
 function calculateFare(pickup, destination, rideType) {
   // Use vehicle-specific base fares from settings
@@ -1300,46 +1315,23 @@ function calculateFare(pickup, destination, rideType) {
   // Get detailed surge information
   const surgeInfo = calculateSurgeMultiplier(pickup.lat, pickup.lng);
 
-  // Calculate fare based on pickup location to determine if it's an airport
-  const pickupAirport = getNearbyAirport(pickup.lat, pickup.lng);
-  let pickupZoneMultiplier = 1.0;
-  let pickupZoneName = '';
-
-  if (pickupAirport) {
-    const nearestPickupZone = findNearestAirportZone(pickup.lat, pickup.lng, pickupAirport.code, 'pickup');
-    if (nearestPickupZone) {
-      pickupZoneMultiplier = nearestPickupZone.fareMultiplier || 1.0;
-      pickupZoneName = nearestPickupZone.name;
-    }
-  }
-
-  // Calculate fare based on destination location to determine if it's an airport
-  const destinationAirport = getNearbyAirport(destination.lat, destination.lng);
-  let destinationZoneMultiplier = 1.0;
-  let destinationZoneName = '';
-
-  if (destinationAirport) {
-    const nearestDropoffZone = findNearestAirportZone(destination.lat, destination.lng, destinationAirport.code, 'dropoff');
-    if (nearestDropoffZone) {
-      destinationZoneMultiplier = nearestDropoffZone.fareMultiplier || 1.0;
-      destinationZoneName = nearestDropoffZone.name;
-    }
-  }
-
-  // Apply zone multipliers to base fare components
-  const appliedBaseFare = baseFare[rideType] * pickupZoneMultiplier;
-  const appliedDistanceFare = distanceInMiles * perMile[rideType] * pickupZoneMultiplier;
-
-  // Time-based fare calculation (more realistic city speed)
+  // Calculate fare using the formula: Fare = Vehicle Type Base Rate + (Distance * Per Mile Rate) + (Wait Minutes * Per Minute Rate)
+  const baseFareAmount = baseFare;
+  const distanceFare = distanceInMiles * perMile;
+  
+  // Estimated time includes driving time (wait time will be calculated separately during actual ride)
   const estimatedTravelTime = Math.max(5, Math.round(distanceInMiles / 0.4 + 2)); // More realistic city speed
-  const appliedTimeFare = estimatedTravelTime * perMinute[rideType] * pickupZoneMultiplier;
+  const timeFare = estimatedTravelTime * perMinute;
 
-  const subtotal = appliedBaseFare + appliedDistanceFare + appliedTimeFare;
+  const subtotal = baseFareAmount + distanceFare + timeFare;
   const surgeAmount = subtotal * (surgeInfo.multiplier - 1);
   const total = subtotal * surgeInfo.multiplier;
 
-  // Adjust total fare by destination zone multiplier
-  const finalTotal = total * destinationZoneMultiplier;
+  // Estimated pickup time based on driver availability
+  const basePickupTime = surgeInfo.availableDrivers > 5 ? 3 :
+                        surgeInfo.availableDrivers > 2 ? 6 :
+                        surgeInfo.availableDrivers > 0 ? 10 : 15;
+  const estimatedPickupTime = basePickupTime + Math.random() * 3;
 
   // Estimated pickup time based on driver availability
   const basePickupTime = surgeInfo.availableDrivers > 5 ? 3 :
@@ -1348,9 +1340,9 @@ function calculateFare(pickup, destination, rideType) {
   const estimatedPickupTime = basePickupTime + Math.random() * 3;
 
   return {
-    baseFare: appliedBaseFare,
-    distanceFare: appliedDistanceFare,
-    timeFare: appliedTimeFare,
+    baseFare: baseFareAmount,
+    distanceFare: distanceFare,
+    timeFare: timeFare,
     estimatedDistance: distanceInMiles,
     estimatedTravelTime,
     estimatedPickupTime: Math.round(estimatedPickupTime),
@@ -1365,14 +1357,12 @@ function calculateFare(pickup, destination, rideType) {
       pendingRequests: surgeInfo.pendingRequests
     },
     subtotal,
-    total: Number(finalTotal.toFixed(2)),
+    total: Number(total.toFixed(2)),
     breakdown: {
-      baseFare: appliedBaseFare,
-      distance: `${distanceInMiles.toFixed(1)} mi × $${perMile.toFixed(2)} = $${appliedDistanceFare.toFixed(2)}`,
-      time: `${estimatedTravelTime} min × $${perMinute.toFixed(2)} = $${appliedTimeFare.toFixed(2)}`,
-      surge: surgeInfo.isActive ? `${surgeInfo.multiplier.toFixed(1)}x surge = +$${surgeAmount.toFixed(2)}` : null,
-      pickupZone: pickupZoneName ? `${pickupZoneName} Multiplier: ${pickupZoneMultiplier.toFixed(2)}x` : null,
-      dropoffZone: destinationZoneName ? `${destinationZoneName} Multiplier: ${destinationZoneMultiplier.toFixed(2)}x` : null
+      baseFare: `Vehicle Base Rate: $${baseFareAmount.toFixed(2)}`,
+      distance: `${distanceInMiles.toFixed(1)} mi × $${perMile.toFixed(2)} = $${distanceFare.toFixed(2)}`,
+      time: `${estimatedTravelTime} min × $${perMinute.toFixed(2)} = $${timeFare.toFixed(2)}`,
+      surge: surgeInfo.isActive ? `${surgeInfo.multiplier.toFixed(1)}x surge = +$${surgeAmount.toFixed(2)}` : null
     }
   };
 }

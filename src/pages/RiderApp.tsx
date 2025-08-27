@@ -731,17 +731,23 @@ export default function RiderApp() {
             <h3 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '16px' }}>Fare Estimate</h3>
             <div style={{ fontSize: '14px', marginBottom: '8px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                <span>Base fare:</span>
+                <span>Base Rate ({rideOptions.find(r => r.id === selectedRide)?.name}):</span>
                 <span>${fareEstimate.baseFare?.toFixed(2)}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                <span>Distance ({fareEstimate.distanceMiles?.toFixed(1)} mi):</span>
+                <span>Distance ({fareEstimate.estimatedDistance?.toFixed(1)} mi):</span>
                 <span>${fareEstimate.distanceFare?.toFixed(2)}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                <span>Time ({fareEstimate.estimatedMinutes} min):</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                <span>Time ({fareEstimate.estimatedTravelTime} min):</span>
                 <span>${fareEstimate.timeFare?.toFixed(2)}</span>
               </div>
+              {fareEstimate.surge?.isActive && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px', color: '#ef4444' }}>
+                  <span>Surge ({fareEstimate.surge.multiplier.toFixed(1)}x):</span>
+                  <span>+${fareEstimate.surge.amount?.toFixed(2)}</span>
+                </div>
+              )}
               <div style={{ 
                 borderTop: '1px solid #e5e7eb', 
                 paddingTop: '8px', 
@@ -754,6 +760,18 @@ export default function RiderApp() {
                 <span>${fareEstimate.total?.toFixed(2)}</span>
               </div>
             </div>
+            {fareEstimate.surge?.isActive && (
+              <div style={{ 
+                fontSize: '12px', 
+                color: '#ef4444', 
+                backgroundColor: '#fef2f2', 
+                padding: '8px', 
+                borderRadius: '8px', 
+                marginTop: '8px' 
+              }}>
+                🔥 High demand in your area ({fareEstimate.surge.demandLevel})
+              </div>
+            )}
           </div>
         )}
 
