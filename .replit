@@ -19,6 +19,10 @@ from = "/*"
 to = "/index.html"
 
 [[ports]]
+localPort = 3001
+externalPort = 3001
+
+[[ports]]
 localPort = 5000
 externalPort = 5000
 
