@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  MapPin, 
-  Navigation, 
-  Phone, 
-  MessageCircle, 
-  Star, 
-  DollarSign, 
-  Clock, 
-  User, 
+import {
+  MapPin,
+  Navigation,
+  Phone,
+  MessageCircle,
+  Star,
+  DollarSign,
+  Clock,
+  User,
   Menu,
   Power,
   CheckCircle,
@@ -68,6 +68,7 @@ interface Trip {
   pickup: string;
   destination: string;
   fare: number;
+  duration?: string; // Added duration
   status: 'accepted' | 'pickup' | 'enroute' | 'completed';
   startTime: string;
 }
@@ -225,7 +226,7 @@ const DriverApp: React.FC = () => {
 
   // Update mock ride request to use dynamic generation
   const [mockRideRequest, setMockRideRequest] = useState(generateDynamicRideRequest());
-  
+
 
   const [driverMarker, setDriverMarker] = useState<any>(null);
   const [directionsService, setDirectionsService] = useState<any>(null);
@@ -392,7 +393,7 @@ const DriverApp: React.FC = () => {
       radius: 2.0
     },
     {
-      name: 'LIT - Little Rock Airport', 
+      name: 'LIT - Little Rock Airport',
       lat: 34.7293,
       lng: -92.2241,
       radius: 2.5
@@ -478,16 +479,16 @@ const DriverApp: React.FC = () => {
         }
       };
 
-      navigator.geolocation.getCurrentPosition(updateLocation, 
-        (error) => console.error('Error getting location:', error), 
+      navigator.geolocation.getCurrentPosition(updateLocation,
+        (error) => console.error('Error getting location:', error),
         options
       );
 
       // Watch position if driver is online
       let watchId: number;
       if (driverStatus === 'online' || driverStatus === 'busy') {
-        watchId = navigator.geolocation.watchPosition(updateLocation, 
-          (error) => console.error('Error watching location:', error), 
+        watchId = navigator.geolocation.watchPosition(updateLocation,
+          (error) => console.error('Error watching location:', error),
           options
         );
       }
@@ -517,25 +518,25 @@ const DriverApp: React.FC = () => {
     directionsService.route(request, (result: any, status: any) => {
       if (status === 'OK' && result) {
         directionsRenderer.setDirections(result);
-        
+
         // Extract route information
         const route = result.routes[0];
         const leg = route.legs[0];
-        
+
         setRouteDistance(leg.distance.text);
         setRouteDuration(leg.duration.text);
-        
+
         // Get all steps for turn-by-turn navigation
         const steps = leg.steps;
         setRouteSteps(steps);
         setCurrentStepIndex(0);
-        
+
         // Add custom markers
         addCustomMarkers(currentLocation, destination, map);
-        
+
         // Start route progress tracking
         startRouteProgressTracking(steps);
-        
+
         // Fit the map to show the entire route
         map.fitBounds(result.routes[0].bounds);
       } else {
@@ -750,7 +751,8 @@ const DriverApp: React.FC = () => {
         rider: rideRequest.rider,
         pickup: rideRequest.pickup.address,
         destination: rideRequest.destination.address,
-        fare: parseFloat(rideRequest.estimatedFare?.replace(/[^0-9.-]+/g,"") || "0"), // Parse fare
+        fare: parseFloat(rideRequest.estimatedFare?.replace(/[^0-9.-]+/g,"") || "0"),
+        duration: rideRequest.estimatedTime || '0 min',
         status: 'accepted',
         startTime: new Date().toISOString()
       });
@@ -836,11 +838,11 @@ const DriverApp: React.FC = () => {
   // };
 
   return (
-    <div style={{ 
-      maxWidth: '450px', 
-      margin: '0 auto', 
-      height: '100vh', 
-      backgroundColor: '#f8fafc', 
+    <div style={{
+      maxWidth: '450px',
+      margin: '0 auto',
+      height: '100vh',
+      backgroundColor: '#f8fafc',
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
       position: 'relative',
       overflow: 'hidden',
@@ -865,8 +867,8 @@ const DriverApp: React.FC = () => {
             backgroundColor: getStatusColor()
           }} />
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div style={{ 
-              fontSize: '18px', 
+            <div style={{
+              fontSize: '18px',
               fontWeight: '800',
               color: 'white',
               letterSpacing: '0.5px',
@@ -993,15 +995,15 @@ const DriverApp: React.FC = () => {
                 fontSize: '11px',
                 fontWeight: '600'
               }}>
-                {currentTrip.status === 'accepted' ? '📍 TO PICKUP' : 
-                 currentTrip.status === 'pickup' ? '🚗 PICKUP RIDER' : 
+                {currentTrip.status === 'accepted' ? '📍 TO PICKUP' :
+                 currentTrip.status === 'pickup' ? '🚗 PICKUP RIDER' :
                  '🎯 TO DESTINATION'}
               </div>
               <div style={{ opacity: 0.9 }}>
                 Step {currentStepIndex + 1} of {totalSteps}
               </div>
             </div>
-            <div style={{ 
+            <div style={{
               fontWeight: '700',
               fontSize: '16px',
               color: '#fbbf24'
@@ -1025,13 +1027,13 @@ const DriverApp: React.FC = () => {
         }}>
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: '12px', opacity: 0.9 }}>
-              {currentTrip.status === 'accepted' ? 'Going to pickup' : 
-               currentTrip.status === 'pickup' ? 'Picking up rider' : 
+              {currentTrip.status === 'accepted' ? 'Going to pickup' :
+               currentTrip.status === 'pickup' ? 'Picking up rider' :
                'Going to destination'}
             </div>
             <div style={{ fontSize: '14px', fontWeight: '600' }}>
-              {currentTrip.status === 'accepted' || currentTrip.status === 'pickup' 
-                ? currentTrip.pickup 
+              {currentTrip.status === 'accepted' || currentTrip.status === 'pickup'
+                ? currentTrip.pickup
                 : currentTrip.destination}
             </div>
           </div>
@@ -1047,7 +1049,7 @@ const DriverApp: React.FC = () => {
       )}
 
       {/* Map Container - takes remaining space */}
-      <div style={{ 
+      <div style={{
         flex: 1,
         position: 'relative',
         minHeight: 0 // Important for flex child
@@ -1349,7 +1351,7 @@ const DriverApp: React.FC = () => {
       </div>
 
       {/* Bottom Status Panel - Prominent Online Button */}
-      <div style={{ 
+      <div style={{
         background: 'white',
         padding: '16px',
         borderTop: '1px solid #e5e7eb',
@@ -1364,7 +1366,7 @@ const DriverApp: React.FC = () => {
             height: '60px',
             borderRadius: '12px',
             border: 'none',
-            background: driverStatus === 'offline' 
+            background: driverStatus === 'offline'
               ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
               : driverStatus === 'online'
               ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)'
@@ -1385,8 +1387,8 @@ const DriverApp: React.FC = () => {
         >
           <Power size={24} />
           <span>
-            {driverStatus === 'offline' ? '🟢 GO ONLINE' : 
-             driverStatus === 'online' ? '🔴 GO OFFLINE' : 
+            {driverStatus === 'offline' ? '🟢 GO ONLINE' :
+             driverStatus === 'online' ? '🔴 GO OFFLINE' :
              '🟡 ON TRIP'}
           </span>
         </button>
@@ -1397,9 +1399,9 @@ const DriverApp: React.FC = () => {
           justifyContent: 'space-between',
           alignItems: 'center'
         }}>
-          <div style={{ 
-            display: 'flex', 
-            alignItems: 'center', 
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
             gap: '8px',
             padding: '8px 12px',
             backgroundColor: '#f8fafc',
@@ -1432,34 +1434,34 @@ const DriverApp: React.FC = () => {
             gap: '12px',
             alignItems: 'center'
           }}>
-            <div style={{ 
-              display: 'flex', 
-              alignItems: 'center', 
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
               gap: '4px',
               padding: '4px 8px',
               backgroundColor: batteryLevel > 20 ? '#f0fdf4' : '#fef2f2',
               borderRadius: '6px'
             }}>
               <Battery size={16} color={batteryLevel > 20 ? '#10b981' : '#ef4444'} />
-              <span style={{ 
-                fontSize: '12px', 
+              <span style={{
+                fontSize: '12px',
                 fontWeight: '600',
                 color: batteryLevel > 20 ? '#10b981' : '#ef4444'
               }}>
                 {batteryLevel}%
               </span>
             </div>
-            <div style={{ 
-              display: 'flex', 
-              alignItems: 'center', 
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
               gap: '4px',
               padding: '4px 8px',
               backgroundColor: fuelLevel > 25 ? '#f0fdf4' : '#fefbf2',
               borderRadius: '6px'
             }}>
               <Fuel size={16} color={fuelLevel > 25 ? '#10b981' : '#f59e0b'} />
-              <span style={{ 
-                fontSize: '12px', 
+              <span style={{
+                fontSize: '12px',
                 fontWeight: '600',
                 color: fuelLevel > 25 ? '#10b981' : '#f59e0b'
               }}>

@@ -687,7 +687,7 @@ export default function RiderApp() {
         // Fallback: direct movement towards pickup if no route or route finished
         const distanceToPickup = window.google.maps.geometry.spherical.computeDistanceBetween(
           new window.google.maps.LatLng(currentSimulatedLocation.lat, currentSimulatedLocation.lng),
-          new window.google.maps.LatLng(pickupLoc.lat, pickupLoc.lng)
+          new window.google.maps.LatLng(pickupLoc.lat, pickupLoc.lng) // ETA to pickup
         );
 
         if (distanceToPickup < 50) { // Within 50 meters, driver has arrived
@@ -823,7 +823,7 @@ export default function RiderApp() {
         fare: data.ride.estimatedFare.total,
         driver: data.driver.name,
         rating: data.driver.rating,
-        status: 'searching' // Initial status
+        status: 'completed' as 'completed' | 'cancelled'
       };
       setRideHistory(prev => [rideHistoryItem, ...prev]);
 
@@ -1523,7 +1523,7 @@ export default function RiderApp() {
             {fareEstimate && currentStep === 'booking' && (
               <div style={{ background: 'white', borderRadius: '12px', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.1)', marginTop: '20px' }}>
                 <h3 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '16px' }}>💰 Fare Estimate</h3>
-                
+
                 {/* Surge Pricing Alert */}
                 {fareEstimate.surge?.isActive && (
                   <div style={{ 
@@ -1563,7 +1563,7 @@ export default function RiderApp() {
                     <span>Time ({fareEstimate.estimatedTravelTime} min)</span>
                     <span>${fareEstimate.timeFare.toFixed(2)}</span>
                   </div>
-                  
+
                   {fareEstimate.surge?.isActive && (
                     <div style={{ 
                       display: 'flex', 
@@ -1578,7 +1578,7 @@ export default function RiderApp() {
                       <span>+${fareEstimate.surge.amount.toFixed(2)}</span>
                     </div>
                   )}
-                  
+
                   <div style={{ 
                     borderTop: '1px solid #e5e7eb', 
                     paddingTop: '8px', 
