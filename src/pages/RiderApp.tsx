@@ -1612,143 +1612,218 @@ export default function RiderApp() {
 
   // Main render logic
   return (
-    <div style={{ maxWidth: '450px', margin: '0 auto', height: '100vh', backgroundColor: '#f8fafc', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', position: 'relative', overflow: 'hidden' }}>
+    <div style={{ maxWidth: '450px', margin: '0 auto', height: '100vh', backgroundColor: '#f8fafc', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', position: 'relative', display: 'flex', flexDirection: 'column' }}>
 
       {/* Header */}
-      <div style={{ background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)', color: 'white', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'sticky', top: 0, zIndex: 1000, boxShadow: '0 2px 10px rgba(0,0,0,0.1)' }}>
+      <div style={{ background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)', color: 'white', padding: '8px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', zIndex: 1000, boxShadow: '0 2px 10px rgba(0,0,0,0.1)', flexShrink: 0 }}>
         <button onClick={() => setShowMenu(!showMenu)} style={{ background: 'rgba(255,255,255,0.1)', border: 'none', borderRadius: '6px', padding: '6px', color: 'white', cursor: 'pointer' }}><Menu size={18} /></button>
         <div style={{ textAlign: 'center' }}>
-          <h1 style={{ fontSize: '48px', fontWeight: '700', margin: 0, lineHeight: '1' }}>π</h1>
-          <p style={{ fontSize: '11px', opacity: 0.8, margin: 0, color: '#60a5fa' }}>Premium Rideshare</p>
+          <h1 style={{ fontSize: '36px', fontWeight: '700', margin: 0, lineHeight: '1' }}>π</h1>
+          <p style={{ fontSize: '10px', opacity: 0.8, margin: 0, color: '#60a5fa' }}>Premium Rideshare</p>
         </div>
-        <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><User size={18} /></div>
+        <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><User size={16} /></div>
       </div>
 
-      {/* Where to? Section */}
-      <div style={{ backgroundColor: 'white', padding: '16px', borderBottom: '1px solid #e5e7eb' }}>
-        <div style={{ marginBottom: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-            <h2 style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937', margin: 0, flex: 1 }}>Where to?</h2>
-            <button onClick={() => startVoiceInput()} disabled={isVoiceActive} style={{ background: isVoiceActive ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)' : 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)', border: 'none', borderRadius: '10px', padding: '10px', color: 'white', cursor: isVoiceActive ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '13px', fontWeight: '600', boxShadow: isVoiceActive ? '0 2px 6px rgba(239, 68, 68, 0.3)' : '0 2px 6px rgba(59, 130, 246, 0.3)', opacity: isVoiceActive ? 0.8 : 1, transform: isVoiceActive ? 'scale(0.98)' : 'scale(1)', transition: 'all 0.2s' }}>🎤 {isVoiceActive ? 'Listening...' : 'Hey Pi'}</button>
-          </div>
-          <div style={{ position: 'relative' }}>
-            <Search size={20} style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', zIndex: 2 }} />
-            <input
-              type="text"
-              value={destination}
-              onChange={(e) => handleDestinationInput(e.target.value)}
-              placeholder="Enter destination or say 'Hey Pi, book me a ride'"
-              style={{
-                width: '100%',
-                padding: '14px 14px 14px 44px',
-                border: `2px solid ${showSuggestions ? '#3b82f6' : '#e5e7eb'}`,
-                borderRadius: showSuggestions ? '10px 10px 0 0' : '10px',
-                fontSize: '14px',
-                backgroundColor: '#f9fafb',
-                transition: 'all 0.2s',
-                outline: 'none',
-                zIndex: 1
-              }}
-              onFocus={(e) => { e.target.style.borderColor = '#3b82f6'; if (suggestions.length > 0) setShowSuggestions(true); }}
-              onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-            />
+      {/* Purple Scrollable Container */}
+      <div style={{ 
+        flex: 1,
+        background: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)',
+        padding: '4px',
+        borderRadius: '16px 16px 0 0',
+        margin: '0 4px',
+        position: 'relative',
+        overflow: 'hidden'
+      }}>
+        <div style={{ 
+          height: '100%',
+          backgroundColor: '#f8fafc',
+          borderRadius: '12px 12px 0 0',
+          overflow: 'auto',
+          position: 'relative'
+        }}>
+          
+          {/* Where to? Section - Compact */}
+          <div style={{ backgroundColor: 'white', padding: '12px', margin: '8px 8px 4px 8px', borderRadius: '12px', border: '2px solid #e11d48', boxShadow: '0 2px 8px rgba(225, 29, 72, 0.1)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+              <h2 style={{ fontSize: '16px', fontWeight: '700', color: '#1f2937', margin: 0, flex: 1 }}>Where to?</h2>
+              <button onClick={() => startVoiceInput()} disabled={isVoiceActive} style={{ background: isVoiceActive ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)' : 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)', border: 'none', borderRadius: '8px', padding: '6px 8px', color: 'white', cursor: isVoiceActive ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', fontWeight: '600', boxShadow: isVoiceActive ? '0 2px 6px rgba(239, 68, 68, 0.3)' : '0 2px 6px rgba(59, 130, 246, 0.3)', opacity: isVoiceActive ? 0.8 : 1, transform: isVoiceActive ? 'scale(0.98)' : 'scale(1)', transition: 'all 0.2s' }}>🎤 {isVoiceActive ? 'Listening...' : 'Hey Pi'}</button>
+            </div>
+            <div style={{ position: 'relative' }}>
+              <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', zIndex: 2 }} />
+              <input
+                type="text"
+                value={destination}
+                onChange={(e) => handleDestinationInput(e.target.value)}
+                placeholder="Enter destination"
+                style={{
+                  width: '100%',
+                  padding: '10px 10px 10px 36px',
+                  border: `2px solid ${showSuggestions ? '#3b82f6' : '#e5e7eb'}`,
+                  borderRadius: showSuggestions ? '8px 8px 0 0' : '8px',
+                  fontSize: '13px',
+                  backgroundColor: '#f9fafb',
+                  transition: 'all 0.2s',
+                  outline: 'none',
+                  zIndex: 1
+                }}
+                onFocus={(e) => { e.target.style.borderColor = '#3b82f6'; if (suggestions.length > 0) setShowSuggestions(true); }}
+                onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+              />
 
-            {showSuggestions && suggestions.length > 0 && (
-              <div style={{ position: 'absolute', top: '100%', left: '0', right: '0', backgroundColor: 'white', border: '2px solid #3b82f6', borderTop: 'none', borderRadius: '0 0 12px 12px', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', zIndex: 10, maxHeight: '200px', overflowY: 'auto' }}>
-                {suggestions.map((suggestion, index) => (
-                  <div key={suggestion.place_id} onClick={() => selectSuggestion(suggestion)} style={{ padding: '12px 16px', cursor: 'pointer', borderBottom: index < suggestions.length - 1 ? '1px solid #f3f4f6' : 'none', transition: 'background-color 0.2s' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f8fafc'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'white'}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      <MapPin size={16} color="#6b7280" />
-                      <div>
-                        <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '12px' }}>{suggestion.main_text}</div>
-                        {suggestion.secondary_text && <div style={{ fontSize: '10px', color: '#6b7280', marginTop: '2px' }}>{suggestion.secondary_text}</div>}
+              {showSuggestions && suggestions.length > 0 && (
+                <div style={{ position: 'absolute', top: '100%', left: '0', right: '0', backgroundColor: 'white', border: '2px solid #3b82f6', borderTop: 'none', borderRadius: '0 0 8px 8px', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', zIndex: 10, maxHeight: '120px', overflowY: 'auto' }}>
+                  {suggestions.map((suggestion, index) => (
+                    <div key={suggestion.place_id} onClick={() => selectSuggestion(suggestion)} style={{ padding: '8px 12px', cursor: 'pointer', borderBottom: index < suggestions.length - 1 ? '1px solid #f3f4f6' : 'none', transition: 'background-color 0.2s' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f8fafc'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'white'}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <MapPin size={14} color="#6b7280" />
+                        <div>
+                          <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '11px' }}>{suggestion.main_text}</div>
+                          {suggestion.secondary_text && <div style={{ fontSize: '9px', color: '#6b7280', marginTop: '1px' }}>{suggestion.secondary_text}</div>}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Current Location Section - Compact */}
+          <div style={{ backgroundColor: 'white', padding: '8px 12px', margin: '4px 8px', borderRadius: '8px', border: '2px solid #e11d48', boxShadow: '0 1px 4px rgba(225, 29, 72, 0.1)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <MapPin size={14} color="#10b981" />
+              <span style={{ fontSize: '12px', color: '#1f2937', fontWeight: '500' }}>Current Location</span>
+            </div>
+          </div>
+
+          {/* Map Container - Embedded in scroll */}
+          <div style={{ height: '240px', position: 'relative', backgroundColor: '#e5e7eb', margin: '4px 8px', borderRadius: '12px', border: '2px solid #e5e7eb', boxShadow: '0 2px 8px rgba(0,0,0,0.1)', overflow: 'hidden' }}>
+            <div ref={mapRef} style={{ width: '100%', height: '100%', borderRadius: '10px' }} />
+
+            {!isMapLoaded && (
+              <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', textAlign: 'center', padding: '16px', borderRadius: '10px' }}>
+                <div>
+                  <div style={{ fontSize: '32px', marginBottom: '12px' }}>🗺️</div>
+                  <div style={{ fontSize: '14px', fontWeight: '600', marginBottom: '4px' }}>Loading Map...</div>
+                  <div style={{ fontSize: '11px', opacity: 0.8 }}>Connecting to Google Maps</div>
+                </div>
+              </div>
+            )}
+
+            {currentLocation && isMapLoaded && (
+              <button
+                onClick={() => {
+                  if (currentLocation && map) {
+                    map.setCenter(currentLocation);
+                    map.setZoom(18);
+                    if (pickupMarker) {
+                      pickupMarker.setAnimation(window.google.maps.Animation.BOUNCE);
+                      setTimeout(() => pickupMarker.setAnimation(null), 1500);
+                    }
+                    showNotification('📍 Centered on your location', 'info');
+                  }
+                }}
+                style={{
+                  position: 'absolute',
+                  top: '12px',
+                  left: '12px',
+                  background: 'rgba(255,255,255,0.95)',
+                  backdropFilter: 'blur(10px)',
+                  padding: '6px 10px',
+                  borderRadius: '16px',
+                  fontSize: '10px',
+                  fontWeight: '600',
+                  color: '#1e293b',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+                  border: 'none',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                <MapPin size={12} color="#10b981" />Current Location
+              </button>
+            )}
+
+            {/* Dynamic UI based on currentStep */}
+            {currentStep === 'searching' && (
+              <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'rgba(255,255,255,0.95)', backdropFilter: 'blur(10px)', padding: '16px', borderRadius: '12px', textAlign: 'center', boxShadow: '0 4px 15px rgba(0,0,0,0.15)' }}>
+                <div style={{ width: '32px', height: '32px', border: '2px solid #e2e8f0', borderTop: '2px solid #3b82f6', borderRadius: '50%', animation: 'spin 1s linear infinite', margin: '0 auto 12px' }} />
+                <div style={{ fontWeight: '600', color: '#1e293b', marginBottom: '2px', fontSize: '12px' }}>Finding your driver...</div>
+                <div style={{ fontSize: '10px', color: '#6b7280' }}>Just a moment</div>
               </div>
             )}
           </div>
+
+          {/* Bottom Panel - Compact */}
+          <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '12px', margin: '4px 8px 8px 8px', border: '2px solid #e11d48', boxShadow: '0 2px 8px rgba(225, 29, 72, 0.1)', minHeight: '200px' }}>
+        {/* Premium Vehicle Selection - Compact */}
+            {currentStep === 'booking' && (
+              <div style={{ marginBottom: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '16px' }}>🏎️</span>
+                    <div>
+                      <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '14px' }}>Premium</div>
+                      <div style={{ fontSize: '10px', color: '#6b7280' }}>Luxury vehicles • Premium experience • 7 min</div>
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontWeight: '700', color: '#1f2937', fontSize: '16px' }}>$4.50</div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Schedule Checkbox - Compact */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px', padding: '6px 10px', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+              <input type="checkbox" id="scheduleToggle" checked={isScheduled} onChange={handleScheduleToggle} style={{ width: '16px', height: '16px', accentColor: '#3b82f6' }} />
+              <label htmlFor="scheduleToggle" style={{ fontSize: '12px', fontWeight: '600', color: '#1f2937', cursor: 'pointer' }}>Schedule this ride for later</label>
+            </div>
+
+            {/* Payment Method - Compact */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 10px', backgroundColor: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0', marginBottom: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '16px' }}>💳</span>
+                <div>
+                  <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '12px' }}>Visa ****4567</div>
+                  <div style={{ fontSize: '10px', color: '#6b7280' }}>Default payment</div>
+                </div>
+              </div>
+              <div style={{ transform: 'rotate(0deg)', fontSize: '12px', color: '#6b7280' }}>⌄</div>
+            </div>
+
+            {/* Book Ride Button - Compact */}
+            <button
+              onClick={handleBookRide}
+              disabled={!destination.trim()}
+              style={{
+                width: '100%',
+                background: destination.trim()
+                  ? 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)'
+                  : '#d1d5db',
+                color: 'white',
+                border: 'none',
+                borderRadius: '10px',
+                padding: '12px',
+                fontSize: '14px',
+                fontWeight: '700',
+                cursor: destination.trim() ? 'pointer' : 'not-allowed',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px'
+              }}
+            >
+              {isConnected ? '🚀' : '📱'}
+              {isScheduled ? 'Schedule Ride' : 'Confirm Ride'} •
+              $4.50
+            </button>
+          </div>
         </div>
       </div>
-
-      {/* Map Container */}
-      <div style={{ height: '28vh', position: 'relative', backgroundColor: '#e5e7eb', margin: '12px 16px', borderRadius: '12px', border: '2px solid #e5e7eb', boxShadow: '0 3px 15px rgba(0,0,0,0.1)', overflow: 'hidden' }}>
-        <div ref={mapRef} style={{ width: '100%', height: '100%', borderRadius: '12px' }} />
-
-        {!isMapLoaded && (
-          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', textAlign: 'center', padding: '20px', borderRadius: '12px' }}>
-            <div>
-              <div style={{ fontSize: '48px', marginBottom: '16px' }}>🗺️</div>
-              <div style={{ fontSize: '18px', fontWeight: '600', marginBottom: '8px' }}>Loading Map...</div>
-              <div style={{ fontSize: '14px', opacity: 0.8 }}>Connecting to Google Maps</div>
-            </div>
-          </div>
-        )}
-
-        {currentLocation && isMapLoaded && (
-          <button
-            onClick={() => {
-              if (currentLocation && map) {
-                map.setCenter(currentLocation);
-                map.setZoom(18);
-                if (pickupMarker) {
-                  pickupMarker.setAnimation(window.google.maps.Animation.BOUNCE);
-                  setTimeout(() => pickupMarker.setAnimation(null), 1500);
-                }
-                showNotification('📍 Centered on your location. Drag the pin to adjust pickup spot', 'info');
-              }
-            }}
-            style={{
-              position: 'absolute',
-              top: '16px',
-              left: '16px',
-              background: 'rgba(255,255,255,0.95)',
-              backdropFilter: 'blur(10px)',
-              padding: '8px 12px',
-              borderRadius: '20px',
-              fontSize: '12px',
-              fontWeight: '600',
-              color: '#1e293b',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
-              border: 'none',
-              cursor: 'pointer',
-              transition: 'all 0.2s ease',
-              ':hover': {
-                background: 'rgba(255,255,255,1)',
-                boxShadow: '0 4px 15px rgba(0,0,0,0.15)'
-              }
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = 'rgba(255,255,255,1)';
-              e.currentTarget.style.boxShadow = '0 4px 15px rgba(0,0,0,0.15)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = 'rgba(255,255,255,0.95)';
-              e.currentTarget.style.boxShadow = '0 2px 10px rgba(0,0,0,0.1)';
-            }}
-          >
-            <MapPin size={14} color="#10b981" />Current Location
-          </button>
-        )}
-
-        {/* Dynamic UI based on currentStep */}
-        {currentStep === 'searching' && (
-          <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', background: 'rgba(255,255,255,0.95)', backdropFilter: 'blur(10px)', padding: '24px', borderRadius: '16px', textAlign: 'center', boxShadow: '0 4px 20px rgba(0,0,0,0.15)' }}>
-            <div style={{ width: '48px', height: '48px', border: '3px solid #e2e8f0', borderTop: '3px solid #3b82f6', borderRadius: '50%', animation: 'spin 1s linear infinite', margin: '0 auto 16px' }} />
-            <div style={{ fontWeight: '600', color: '#1e293b', marginBottom: '4px' }}>Finding your driver...</div>
-            <div style={{ fontSize: '14px', color: '#6b7280' }}>This should take just a moment</div>
-          </div>
-        )}
-      </div>
-
-      {/* Bottom Panel */}
-      <div style={{ backgroundColor: 'white', borderTopLeftRadius: '20px', borderTopRightRadius: '20px', padding: '16px 16px 16px', height: '40vh', overflow: 'auto', boxShadow: '0 -3px 15px rgba(0,0,0,0.1)', position: 'relative' }}>
-        {/* Handle */}
-        <div style={{ width: '40px', height: '4px', background: '#e2e8f0', borderRadius: '2px', margin: '0 auto -16px', position: 'absolute', top: '12px', left: '50%', transform: 'translateX(-50%)' }} />
 
         {/* Ride Status Bar */}
         {rideStatus !== 'idle' && (
