@@ -209,6 +209,117 @@ const initializeDatabase = async () => {
       );
     `);
 
+    // Driver applications table
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS driver_applications (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        application_id VARCHAR(50) UNIQUE NOT NULL,
+        first_name VARCHAR(100) NOT NULL,
+        last_name VARCHAR(100) NOT NULL,
+        email VARCHAR(255) UNIQUE NOT NULL,
+        phone VARCHAR(20) NOT NULL,
+        date_of_birth DATE NOT NULL,
+        ssn_encrypted TEXT NOT NULL,
+        address TEXT NOT NULL,
+        city VARCHAR(100),
+        state VARCHAR(50),
+        zip_code VARCHAR(20),
+        
+        -- License Information
+        license_number VARCHAR(50) NOT NULL,
+        license_state VARCHAR(50),
+        license_valid_until DATE NOT NULL,
+        license_image_url TEXT,
+        
+        -- Vehicle Information
+        vehicle_make VARCHAR(50) NOT NULL,
+        vehicle_model VARCHAR(50) NOT NULL,
+        vehicle_year INTEGER NOT NULL,
+        license_plate VARCHAR(20) NOT NULL,
+        vehicle_color VARCHAR(30),
+        vehicle_vin VARCHAR(17),
+        
+        -- Insurance Information
+        insurance_company VARCHAR(100) NOT NULL,
+        policy_number VARCHAR(100) NOT NULL,
+        insurance_expiry_date DATE NOT NULL,
+        insurance_image_url TEXT,
+        
+        -- Registration Information
+        registration_expiry_date DATE NOT NULL,
+        registration_image_url TEXT,
+        
+        -- Banking Information (encrypted)
+        bank_name VARCHAR(100) NOT NULL,
+        routing_number_encrypted TEXT NOT NULL,
+        account_number_encrypted TEXT NOT NULL,
+        account_holder_name VARCHAR(100) NOT NULL,
+        
+        -- Emergency Contact
+        emergency_contact_name VARCHAR(100),
+        emergency_contact_phone VARCHAR(20),
+        
+        -- Application Status
+        application_status VARCHAR(30) DEFAULT 'pending_review',
+        background_check_status VARCHAR(30) DEFAULT 'pending',
+        documents_status VARCHAR(30) DEFAULT 'pending',
+        vehicle_inspection_status VARCHAR(30) DEFAULT 'pending',
+        
+        -- Consents
+        background_check_consent BOOLEAN NOT NULL DEFAULT false,
+        data_processing_consent BOOLEAN NOT NULL DEFAULT false,
+        terms_accepted BOOLEAN NOT NULL DEFAULT false,
+        
+        -- Additional Documents
+        profile_photo_url TEXT,
+        
+        -- Timestamps
+        submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        reviewed_at TIMESTAMP,
+        approved_at TIMESTAMP,
+        rejected_at TIMESTAMP,
+        
+        -- Review Notes
+        review_notes TEXT,
+        rejection_reason TEXT,
+        
+        -- Admin who reviewed
+        reviewed_by UUID REFERENCES users(id),
+        
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
+    // Application status history table
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS driver_application_history (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        application_id UUID REFERENCES driver_applications(id),
+        status_from VARCHAR(30),
+        status_to VARCHAR(30) NOT NULL,
+        changed_by UUID REFERENCES users(id),
+        change_reason TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
+    // Application documents table
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS driver_application_documents (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        application_id UUID REFERENCES driver_applications(id),
+        document_type VARCHAR(50) NOT NULL, -- 'license', 'insurance', 'registration', 'profile_photo'
+        file_url TEXT NOT NULL,
+        file_name VARCHAR(255) NOT NULL,
+        file_size INTEGER,
+        mime_type VARCHAR(100),
+        upload_status VARCHAR(20) DEFAULT 'uploaded',
+        verification_status VARCHAR(20) DEFAULT 'pending',
+        uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
     console.log('✅ Database schema initialized successfully');
   } catch (error) {
     console.error('❌ Database initialization error:', error);

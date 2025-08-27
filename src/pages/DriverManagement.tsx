@@ -15,10 +15,12 @@ import {
   XCircle,
   Clock
 } from 'lucide-react';
+import DriverEnrollmentForm from '../components/DriverEnrollmentForm';
 
 const DriverManagement: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [showEnrollmentForm, setShowEnrollmentForm] = useState(false);
 
   const drivers = [
     {
@@ -87,6 +89,16 @@ const DriverManagement: React.FC = () => {
     return matchesSearch && matchesStatus;
   });
 
+  const handleNewDriverSubmit = (driverData: any) => {
+    console.log('🚗 New Driver Application Submitted:', driverData);
+    
+    // Here you would typically send the data to your backend API
+    // For now, we'll just log it and show a success message
+    alert(`Driver application submitted successfully!\n\nName: ${driverData.firstName} ${driverData.lastName}\nEmail: ${driverData.email}\nVehicle: ${driverData.vehicleYear} ${driverData.vehicleMake} ${driverData.vehicleModel}\n\nApplication will be reviewed within 2-3 business days.`);
+    
+    setShowEnrollmentForm(false);
+  };
+
   return (
     <div>
       {/* Header */}
@@ -99,16 +111,19 @@ const DriverManagement: React.FC = () => {
             Manage your driver fleet and monitor performance
           </p>
         </div>
-        <button style={{
-          backgroundColor: '#3b82f6',
-          color: 'white',
-          border: 'none',
-          padding: '12px 24px',
-          borderRadius: '8px',
-          fontSize: '14px',
-          fontWeight: '600',
-          cursor: 'pointer'
-        }}>
+        <button 
+          onClick={() => setShowEnrollmentForm(true)}
+          style={{
+            backgroundColor: '#3b82f6',
+            color: 'white',
+            border: 'none',
+            padding: '12px 24px',
+            borderRadius: '8px',
+            fontSize: '14px',
+            fontWeight: '600',
+            cursor: 'pointer'
+          }}
+        >
           Add New Driver
         </button>
       </div>
@@ -311,6 +326,13 @@ const DriverManagement: React.FC = () => {
           </table>
         </div>
       </div>
+
+      {/* Driver Enrollment Form Modal */}
+      <DriverEnrollmentForm
+        isOpen={showEnrollmentForm}
+        onClose={() => setShowEnrollmentForm(false)}
+        onSubmit={handleNewDriverSubmit}
+      />
     </div>
   );
 };

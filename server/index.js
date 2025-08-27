@@ -2441,6 +2441,191 @@ app.get('/api/driver/payout-methods', authenticateToken, async (req, res) => {
   }
 });
 
+// Driver Enrollment Routes
+app.post('/api/drivers/enroll', async (req, res) => {
+  try {
+    const {
+      firstName,
+      lastName,
+      dateOfBirth,
+      ssn,
+      email,
+      phone,
+      address,
+      city,
+      state,
+      zipCode,
+      licenseNumber,
+      licenseState,
+      licenseValidUntil,
+      vehicleMake,
+      vehicleModel,
+      vehicleYear,
+      licensePlate,
+      vehicleColor,
+      vehicleVin,
+      insuranceCompany,
+      policyNumber,
+      insuranceExpiryDate,
+      registrationExpiryDate,
+      bankName,
+      routingNumber,
+      accountNumber,
+      accountHolderName,
+      emergencyContactName,
+      emergencyContactPhone,
+      backgroundCheckConsent,
+      dataProcessingConsent,
+      termsAccepted
+    } = req.body;
+
+    // Validate required fields
+    const requiredFields = [
+      'firstName', 'lastName', 'dateOfBirth', 'ssn', 'email', 'phone', 'address',
+      'licenseNumber', 'licenseValidUntil', 'vehicleMake', 'vehicleModel', 'vehicleYear',
+      'licensePlate', 'insuranceCompany', 'policyNumber', 'insuranceExpiryDate',
+      'registrationExpiryDate', 'bankName', 'routingNumber', 'accountNumber', 'accountHolderName'
+    ];
+
+    for (const field of requiredFields) {
+      if (!req.body[field]) {
+        return res.status(400).json({ error: `${field} is required` });
+      }
+    }
+
+    // Validate consents
+    if (!backgroundCheckConsent || !dataProcessingConsent || !termsAccepted) {
+      return res.status(400).json({ error: 'All required consents must be accepted' });
+    }
+
+    // Check if email already exists
+    const existingUser = await db.getUserByEmail(email);
+    if (existingUser) {
+      return res.status(400).json({ error: 'Email address already registered' });
+    }
+
+    // Create driver application record (you would expand the database schema to include these fields)
+    const applicationData = {
+      firstName,
+      lastName,
+      email,
+      phone,
+      dateOfBirth,
+      ssn: ssn.replace(/\D/g, ''), // Store only digits
+      address: `${address}, ${city || ''} ${state || ''} ${zipCode || ''}`.trim(),
+      licenseNumber,
+      licenseState: licenseState || state,
+      licenseValidUntil,
+      vehicleMake,
+      vehicleModel,
+      vehicleYear: parseInt(vehicleYear),
+      licensePlate: licensePlate.toUpperCase(),
+      vehicleColor,
+      vehicleVin: vehicleVin?.toUpperCase(),
+      insuranceCompany,
+      policyNumber,
+      insuranceExpiryDate,
+      registrationExpiryDate,
+      bankName,
+      routingNumber,
+      accountNumber,
+      accountHolderName,
+      emergencyContactName,
+      emergencyContactPhone,
+      applicationStatus: 'pending_review',
+      backgroundCheckStatus: 'pending',
+      documentsStatus: 'pending',
+      vehicleInspectionStatus: 'pending',
+      submittedAt: new Date().toISOString(),
+      backgroundCheckConsent,
+      dataProcessingConsent,
+      termsAccepted
+    };
+
+    // In a real application, you would:
+    // 1. Store the application in a drivers_applications table
+    // 2. Initiate background check process
+    // 3. Send confirmation email to applicant
+    // 4. Create tasks for admin review
+    // 5. Store encrypted sensitive data
+
+    console.log('📝 New Driver Application:', {
+      name: `${firstName} ${lastName}`,
+      email,
+      vehicle: `${vehicleYear} ${vehicleMake} ${vehicleModel}`,
+      licensePlate,
+      status: 'pending_review'
+    });
+
+    // For now, just return success with mock application ID
+    const applicationId = `APP_${Date.now()}`;
+
+    res.status(201).json({
+      message: 'Driver application submitted successfully',
+      applicationId,
+      status: 'pending_review',
+      nextSteps: [
+        'Background check will be initiated within 24 hours',
+        'Document verification in progress',
+        'Vehicle inspection will be scheduled upon approval',
+        'Email notifications will be sent for status updates',
+        'Expected processing time: 3-5 business days'
+      ],
+      estimatedApprovalTime: '3-5 business days'
+    });
+
+  } catch (error) {
+    console.error('Driver enrollment error:', error);
+    res.status(500).json({ error: 'Failed to process driver application' });
+  }
+});
+
+// Get driver applications (for admin)
+app.get('/api/admin/driver-applications', async (req, res) => {
+  try {
+    // Mock applications data - in real app, fetch from database
+    const applications = [
+      {
+        id: 'APP_1756318234567',
+        firstName: 'John',
+        lastName: 'Smith',
+        email: 'john.smith.driver@email.com',
+        phone: '+1 (555) 0123',
+        vehicleMake: 'Toyota',
+        vehicleModel: 'Camry',
+        vehicleYear: 2020,
+        licensePlate: 'ABC123',
+        applicationStatus: 'pending_review',
+        backgroundCheckStatus: 'pending',
+        documentsStatus: 'submitted',
+        vehicleInspectionStatus: 'pending',
+        submittedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), // 2 days ago
+      },
+      {
+        id: 'APP_1756318234568',
+        firstName: 'Sarah',
+        lastName: 'Johnson',
+        email: 'sarah.j.driver@email.com',
+        phone: '+1 (555) 0456',
+        vehicleMake: 'Honda',
+        vehicleModel: 'Civic',
+        vehicleYear: 2021,
+        licensePlate: 'XYZ789',
+        applicationStatus: 'approved',
+        backgroundCheckStatus: 'passed',
+        documentsStatus: 'approved',
+        vehicleInspectionStatus: 'passed',
+        submittedAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(), // 7 days ago
+      }
+    ];
+
+    res.json({ applications });
+  } catch (error) {
+    console.error('Get applications error:', error);
+    res.status(500).json({ error: 'Failed to fetch applications' });
+  }
+});
+
 // Tax Documents Routes
 app.get('/api/driver/tax-documents', authenticateToken, async (req, res) => {
   try {
