@@ -705,6 +705,49 @@ app.post('/api/payments/test/validate-flow', authenticateToken, async (req, res)
   }
 });
 
+// Wait time calculation endpoint
+app.post('/api/rides/calculate-wait-time', authenticateToken, async (req, res) => {
+  try {
+    const { rideId, waitTimeStart, waitTimeEnd } = req.body;
+
+    if (!waitTimeStart || !waitTimeEnd) {
+      return res.status(400).json({ error: 'Wait time start and end times are required' });
+    }
+
+    const startTime = new Date(waitTimeStart);
+    const endTime = new Date(waitTimeEnd);
+    const waitTimeSeconds = Math.floor((endTime.getTime() - startTime.getTime()) / 1000);
+    
+    // Grace period of 2 minutes
+    const gracePeriodSeconds = 120;
+    const chargeableSeconds = Math.max(0, waitTimeSeconds - gracePeriodSeconds);
+    const chargeableMinutes = chargeableSeconds / 60;
+    
+    // Get current pricing settings for wait time rate
+    const waitRate = pricingSettings.perMinuteFare || 0.35;
+    const waitCharges = chargeableMinutes * waitRate;
+
+    // Update ride with wait time information
+    await db.query(
+      'UPDATE rides SET wait_time_seconds = $1, wait_time_charges = $2 WHERE id = $3',
+      [waitTimeSeconds, waitCharges, rideId]
+    );
+
+    res.json({
+      success: true,
+      waitTimeSeconds,
+      chargeableSeconds,
+      waitCharges: waitCharges.toFixed(2),
+      gracePeriodSeconds,
+      waitRate
+    });
+
+  } catch (error) {
+    console.error('Wait time calculation error:', error);
+    res.status(500).json({ error: 'Failed to calculate wait time' });
+  }
+});
+
 // Enhanced error handling for payment failures
 app.post('/api/payments/handle-failure', authenticateToken, async (req, res) => {
   try {
@@ -1992,6 +2035,39 @@ io.on('connection', (socket) => {
     }
   });
 
+  // Driver arrival notification
+  socket.on('driver-arrived', async (data) => {
+    try {
+      const { rideId, driverId, arrivalTime } = data;
+      
+      // Update ride status to driver arrived
+      const updatedRide = await db.updateRideStatus(rideId, 'driver_arrived', {
+        driver_arrived_at: arrivalTime || new Date()
+      });
+
+      // Notify rider that driver has arrived
+      io.to(`user-${updatedRide.rider_id}`).emit('driver_arrived', {
+        rideId,
+        driverId,
+        arrivalTime: arrivalTime || new Date(),
+        message: 'Your driver has arrived! Wait time tracking has started.',
+        gracePeriod: 120 // 2 minutes free wait time
+      });
+
+      // Confirm to driver
+      socket.emit('arrival-confirmed', {
+        rideId,
+        message: 'Arrival confirmed. Rider has been notified.'
+      });
+
+      console.log(`🚗 Driver ${driverId} arrived for ride ${rideId}`);
+
+    } catch (error) {
+      console.error('Driver arrival error:', error);
+      socket.emit('arrival-failed', { rideId, error: 'Failed to confirm arrival' });
+    }
+  });
+
   // Driver accepts ride
   socket.on('accept-ride', async (data) => {
     try {
@@ -2167,14 +2243,30 @@ io.on('connection', (socket) => {
   // Trip status updates
   socket.on('trip-status', async (data) => {
     try {
-      const { rideId, status } = data;
+      const { rideId, status, waitTimeStart, waitTimeEnd } = data;
       const updateFields = {};
 
       if (status === 'arrived') {
         updateFields.status = 'driver_arrived';
+        updateFields.driver_arrived_at = new Date();
       } else if (status === 'started') {
         updateFields.status = 'in_progress';
         updateFields.started_at = new Date();
+        
+        // Calculate wait time charges if provided
+        if (waitTimeStart && waitTimeEnd) {
+          const waitTimeSeconds = (new Date(waitTimeEnd).getTime() - new Date(waitTimeStart).getTime()) / 1000;
+          const gracePeriodSeconds = 120; // 2 minutes grace period
+          const chargeableSeconds = Math.max(0, waitTimeSeconds - gracePeriodSeconds);
+          const chargeableMinutes = chargeableSeconds / 60;
+          const waitRate = pricingSettings.perMinuteFare || 0.35;
+          const waitCharges = chargeableMinutes * waitRate;
+          
+          updateFields.wait_time_seconds = Math.floor(waitTimeSeconds);
+          updateFields.wait_time_charges = waitCharges;
+          
+          console.log(`⏱️ Wait time calculated: ${Math.floor(waitTimeSeconds)}s, charges: $${waitCharges.toFixed(2)}`);
+        }
       } else if (status === 'completed') {
         updateFields.status = 'completed';
         updateFields.completed_at = new Date();
