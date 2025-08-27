@@ -118,6 +118,8 @@ const DriverApp: React.FC = () => {
   const [upcomingTurn, setUpcomingTurn] = useState<string>('');
   const [upcomingDistance, setUpcomingDistance] = useState<string>('');
   const [totalSteps, setTotalSteps] = useState<number>(0);
+  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(true);
+  const [lastAnnouncedStep, setLastAnnouncedStep] = useState<number>(-1);
 
   const earnings: EarningsData = {
     today: 247.50,
@@ -343,6 +345,7 @@ const DriverApp: React.FC = () => {
 
   const startRouteProgressTracking = (steps: any[]) => {
     setTotalSteps(steps.length);
+    setLastAnnouncedStep(-1); // Reset voice announcements for new route
 
     if (routeProgressInterval) {
       clearInterval(routeProgressInterval);
@@ -353,6 +356,14 @@ const DriverApp: React.FC = () => {
       const cleanInstruction = currentStep.instructions.replace(/<[^>]*>/g, '');
       setCurrentInstruction(cleanInstruction);
       setTurnIcon(getTurnIcon(cleanInstruction));
+
+      // Initial voice announcement for the route
+      if (voiceEnabled) {
+        setTimeout(() => {
+          announceInstruction('Starting navigation. ' + cleanInstruction, currentStep.distance ? currentStep.distance.text : '');
+          setLastAnnouncedStep(0);
+        }, 1000);
+      }
     }
 
     const interval = setInterval(() => {
@@ -391,8 +402,15 @@ const DriverApp: React.FC = () => {
       const cleanInstruction = currentStep.instructions.replace(/<[^>]*>/g, '');
       setCurrentInstruction(cleanInstruction);
       setNextTurn(cleanInstruction);
-      setDistanceToNextTurn(currentStep.distance ? currentStep.distance.text : '');
+      const stepDistance = currentStep.distance ? currentStep.distance.text : '';
+      setDistanceToNextTurn(stepDistance);
       setTurnIcon(getTurnIcon(cleanInstruction));
+
+      // Voice announcement for new step (only announce each step once)
+      if (closestStepIndex !== lastAnnouncedStep && voiceEnabled) {
+        announceInstruction(cleanInstruction, stepDistance);
+        setLastAnnouncedStep(closestStepIndex);
+      }
 
       if (closestStepIndex + 1 < routeSteps.length) {
         const nextStep = routeSteps[closestStepIndex + 1];
@@ -402,6 +420,12 @@ const DriverApp: React.FC = () => {
       } else {
         setUpcomingTurn('Destination ahead');
         setUpcomingDistance('');
+        
+        // Announce destination approach
+        if (closestStepIndex === routeSteps.length - 1 && lastAnnouncedStep !== -999) {
+          announceInstruction('Destination ahead', '');
+          setLastAnnouncedStep(-999);
+        }
       }
     }
   };
@@ -416,6 +440,11 @@ const DriverApp: React.FC = () => {
       setRouteProgressInterval(null);
     }
 
+    // Stop any ongoing speech
+    if (window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+
     setIsNavigating(false);
     setRouteDistance('');
     setRouteDuration('');
@@ -428,6 +457,7 @@ const DriverApp: React.FC = () => {
     setUpcomingTurn('');
     setUpcomingDistance('');
     setTotalSteps(0);
+    setLastAnnouncedStep(-1);
 
     if (currentLocation && map) {
       map.setCenter(currentLocation);
@@ -444,6 +474,46 @@ const DriverApp: React.FC = () => {
       Math.sin(dLng/2) * Math.sin(dLng/2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
     return R * c;
+  };
+
+  const announceInstruction = (instruction: string, distance: string) => {
+    if (!voiceEnabled || !window.speechSynthesis) return;
+
+    // Cancel any ongoing speech
+    window.speechSynthesis.cancel();
+
+    let announcement = '';
+    
+    if (distance && distance !== '') {
+      announcement = `In ${distance}, ${instruction}`;
+    } else {
+      announcement = instruction;
+    }
+
+    // Clean up the announcement text
+    announcement = announcement
+      .replace(/<[^>]*>/g, '') // Remove HTML tags
+      .replace(/\b(US|I-|Route|SR|Highway|Hwy)\s*/gi, '') // Simplify road names
+      .replace(/\s+/g, ' ') // Clean up extra spaces
+      .trim();
+
+    const utterance = new SpeechSynthesisUtterance(announcement);
+    utterance.rate = 0.9;
+    utterance.pitch = 1.0;
+    utterance.volume = 0.8;
+    
+    // Use a clear, neutral voice if available
+    const voices = window.speechSynthesis.getVoices();
+    const preferredVoice = voices.find(voice => 
+      voice.lang.startsWith('en') && 
+      (voice.name.includes('Google') || voice.name.includes('Microsoft'))
+    );
+    if (preferredVoice) {
+      utterance.voice = preferredVoice;
+    }
+
+    console.log('🔊 Voice announcement:', announcement);
+    window.speechSynthesis.speak(utterance);
   };
 
   // Get and track current location
@@ -803,6 +873,24 @@ const DriverApp: React.FC = () => {
               <div style={{ opacity: 0.9 }}>
                 Step {currentStepIndex + 1} of {totalSteps}
               </div>
+              <button
+                onClick={() => setVoiceEnabled(!voiceEnabled)}
+                style={{
+                  background: voiceEnabled ? 'rgba(16, 185, 129, 0.3)' : 'rgba(255, 255, 255, 0.2)',
+                  border: voiceEnabled ? '1px solid rgba(16, 185, 129, 0.5)' : '1px solid rgba(255, 255, 255, 0.3)',
+                  borderRadius: '6px',
+                  padding: '4px 6px',
+                  color: 'white',
+                  cursor: 'pointer',
+                  fontSize: '11px',
+                  fontWeight: '600',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '2px'
+                }}
+              >
+                {voiceEnabled ? '🔊' : '🔇'}
+              </button>
             </div>
             <div style={{
               fontWeight: '700',
