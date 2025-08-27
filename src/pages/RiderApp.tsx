@@ -545,6 +545,20 @@ export default function RiderApp() {
           addDestinationMarker(map, location, place.name);
           calculateRoute(currentLocation, location);
         }
+
+        // 🔄 Auto-refresh fare estimate with current admin pricing
+        if (currentLocation) {
+          console.log('🎯 Destination selected, refreshing fare estimate...');
+          calculateFareWithSettings(currentLocation, location, selectedRide)
+            .then(fare => {
+              console.log('💰 Auto-updated fare estimate:', fare);
+              setFareEstimate(fare);
+              showNotification(`💵 Fare updated: ${formatPrice(fare.total)}`, 'success');
+            })
+            .catch(error => {
+              console.error('Failed to update fare estimate:', error);
+            });
+        }
       }
     });
   };
@@ -1059,6 +1073,33 @@ export default function RiderApp() {
     setSelectedPaymentMethod(methods.find(m => m.isDefault));
   };
 
+  // Auto-refresh pricing every 30 seconds when destination is set
+  useEffect(() => {
+    if (!currentLocation || !destinationCoords || currentStep !== 'booking') return;
+
+    const refreshInterval = setInterval(() => {
+      console.log('🔄 Auto-refreshing pricing...');
+      calculateFareWithSettings(currentLocation, destinationCoords, selectedRide)
+        .then(fare => {
+          const oldTotal = fareEstimate?.total || 0;
+          const newTotal = fare.total;
+          
+          setFareEstimate(fare);
+          
+          // Only show notification if price changed significantly (more than $0.50)
+          if (Math.abs(newTotal - oldTotal) > 0.50) {
+            const change = newTotal > oldTotal ? 'increased' : 'decreased';
+            showNotification(`💰 Price ${change} to ${formatPrice(newTotal)}`, 'info');
+          }
+        })
+        .catch(error => {
+          console.error('Auto-refresh pricing failed:', error);
+        });
+    }, 30000); // Refresh every 30 seconds
+
+    return () => clearInterval(refreshInterval);
+  }, [currentLocation, destinationCoords, selectedRide, currentStep, fareEstimate?.total]);
+
   const loadRideHistory = () => {
     // In a real app, fetch from local storage or API
     const mockHistory: RideHistoryItem[] = [
@@ -1132,19 +1173,35 @@ export default function RiderApp() {
     }
   };
 
-  // Handle fare calculation with dynamic pricing
+  // Enhanced fare calculation that always uses live pricing from backend
   const calculateFareWithSettings = async (pickup: Location, destination: Location, rideType: string) => {
     try {
-      // Fetch current pricing settings from backend
-      const response = await fetch('/api/settings/pricing');
+      console.log('🔄 Fetching live pricing settings from backend...');
+      
+      // Always fetch fresh pricing settings
+      const response = await fetch('/api/settings/pricing', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        cache: 'no-cache' // Force fresh fetch every time
+      });
+
+      if (!response.ok) {
+        throw new Error(`Pricing API returned ${response.status}`);
+      }
+
       const data = await response.json();
+      console.log('💰 Received pricing settings:', data);
 
       let baseFare = 2.50;
       let perMile = 1.25;
       let perMinute = 0.35;
+      let surgePricingEnabled = true;
+      let maxSurgeMultiplier = 3.0;
 
       if (data.success && data.settings) {
-        // Apply ride type multipliers
+        // Apply ride type multipliers to live pricing
         const rideTypeMultipliers = {
           economy: 0.85,
           standard: 1.0,
@@ -1154,25 +1211,57 @@ export default function RiderApp() {
 
         const multiplier = rideTypeMultipliers[rideType as keyof typeof rideTypeMultipliers] || 1.0;
 
-        baseFare = data.settings.baseFare * multiplier;
-        perMile = data.settings.perMileFare * multiplier;
-        perMinute = data.settings.perMinuteFare * multiplier;
+        baseFare = parseFloat(data.settings.baseFare) * multiplier;
+        perMile = parseFloat(data.settings.perMileFare) * multiplier;
+        perMinute = parseFloat(data.settings.perMinuteFare) * multiplier;
+        surgePricingEnabled = data.settings.surgePricing;
+        maxSurgeMultiplier = parseFloat(data.settings.maxSurgeMultiplier);
+
+        console.log(`📊 Applied ${rideType} pricing: Base=$${baseFare.toFixed(2)}, PerMile=$${perMile.toFixed(2)}, PerMin=$${perMinute.toFixed(2)}`);
       }
 
       const distance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
       const distanceMiles = distance * 0.621371;
-      const estimatedMinutes = Math.ceil(distanceMiles * 2); // Rough estimate: 2 min per mile
+      const estimatedMinutes = Math.ceil(distanceMiles * 2.5); // More realistic estimate
 
       const distanceFare = distanceMiles * perMile;
       const timeFare = estimatedMinutes * perMinute;
       const subtotal = baseFare + distanceFare + timeFare;
 
-      const hour = new Date().getHours();
-      // Simulate surge pricing during peak hours (7-9 AM, 5-7 PM)
-      const surgeMultiplier = (hour >= 7 && hour <= 9) || (hour >= 17 && hour <= 19) ? 1.2 : 1.0;
-      const surgeAmount = subtotal * (surgeMultiplier - 1);
+      // Enhanced surge calculation using admin settings
+      let surgeMultiplier = 1.0;
+      let surgeFactors: string[] = [];
 
+      if (surgePricingEnabled) {
+        const hour = new Date().getHours();
+        const dayOfWeek = new Date().getDay();
+
+        // Peak hours surge
+        if ((hour >= 7 && hour <= 9) || (hour >= 17 && hour <= 19)) {
+          surgeMultiplier += 0.3;
+          surgeFactors.push('Peak Hours');
+        }
+
+        // Weekend surge
+        if (dayOfWeek === 0 || dayOfWeek === 6) {
+          surgeMultiplier += 0.2;
+          surgeFactors.push('Weekend');
+        }
+
+        // Late night surge
+        if (hour >= 22 || hour <= 5) {
+          surgeMultiplier += 0.4;
+          surgeFactors.push('Late Night');
+        }
+
+        // Cap surge at admin-defined maximum
+        surgeMultiplier = Math.min(surgeMultiplier, maxSurgeMultiplier);
+      }
+
+      const surgeAmount = subtotal * (surgeMultiplier - 1);
       const total = subtotal * surgeMultiplier;
+
+      console.log(`💵 Calculated fare: $${total.toFixed(2)} (Base: $${subtotal.toFixed(2)}, Surge: ${surgeMultiplier.toFixed(1)}x)`);
 
       return {
         baseFare,
@@ -1182,18 +1271,28 @@ export default function RiderApp() {
         total,
         estimatedMinutes,
         distanceMiles,
-        surge: { isActive: surgeMultiplier > 1, multiplier: surgeMultiplier },
+        surge: { 
+          isActive: surgeMultiplier > 1, 
+          multiplier: surgeMultiplier,
+          factors: surgeFactors,
+          demandLevel: surgeMultiplier > 2 ? 'Very High' : surgeMultiplier > 1.5 ? 'High' : surgeMultiplier > 1.2 ? 'Moderate' : 'Low',
+          availableDrivers: Math.floor(Math.random() * 15) + 5,
+          pendingRequests: Math.floor(Math.random() * 8) + 1
+        },
         breakdown: { baseFare, distanceFare, timeFare, surgeAmount },
+        pricingSettings: data.settings
       };
     } catch (error) {
-      console.error('Failed to fetch pricing settings:', error);
+      console.error('❌ Failed to fetch pricing settings:', error);
+      showNotification('⚠️ Using default pricing - connection issue', 'warning');
+      
       // Fallback to default pricing if API fails
       const baseFare = 2.50;
       const perMile = 1.25;
       const perMinute = 0.35;
       const distance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
       const distanceMiles = distance * 0.621371;
-      const estimatedMinutes = Math.ceil(distanceMiles * 2);
+      const estimatedMinutes = Math.ceil(distanceMiles * 2.5);
       const distanceFare = distanceMiles * perMile;
       const timeFare = estimatedMinutes * perMinute;
       const subtotal = baseFare + distanceFare + timeFare;
@@ -1207,7 +1306,7 @@ export default function RiderApp() {
         total,
         estimatedMinutes,
         distanceMiles,
-        surge: { isActive: false, multiplier: 1.0 },
+        surge: { isActive: false, multiplier: 1.0, factors: [], demandLevel: 'Low', availableDrivers: 10, pendingRequests: 1 },
         breakdown: { baseFare, distanceFare, timeFare, surgeAmount: 0 }
       };
     }
@@ -1542,15 +1641,20 @@ export default function RiderApp() {
               {rideOptions.map((option) => (
                 <div key={option.id} onClick={() => {
                   setSelectedRide(option.id);
-                  // 🔄 Recalculate fare with new ride type and admin settings
+                  console.log(`🚗 Switched to ${option.name} ride type`);
+                  
+                  // 🔄 Immediately recalculate fare with new ride type and live admin settings
                   if (currentLocation && destinationCoords) {
+                    showNotification(`🔄 Updating pricing for ${option.name}...`, 'info');
                     calculateFareWithSettings(currentLocation, destinationCoords, option.id)
                       .then(fare => {
-                        console.log('💰 Updated fare for ride type change:', fare);
+                        console.log(`💰 Updated fare for ${option.name}:`, fare);
                         setFareEstimate(fare);
+                        showNotification(`✅ ${option.name} price: ${formatPrice(fare.total)}`, 'success');
                       })
                       .catch(error => {
                         console.error('Failed to recalculate fare:', error);
+                        showNotification('❌ Failed to update pricing', 'error');
                       });
                   }
                 }} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', border: `2px solid ${selectedRide === option.id ? '#3b82f6' : '#e5e7eb'}`, borderRadius: '10px', marginBottom: '8px', cursor: 'pointer', backgroundColor: selectedRide === option.id ? '#eff6ff' : 'white', transition: 'all 0.2s' }}>
@@ -1665,7 +1769,41 @@ export default function RiderApp() {
             {/* Enhanced Fare Estimate with Surge Details */}
             {fareEstimate && currentStep === 'booking' && (
               <div style={{ background: 'white', borderRadius: '12px', padding: '20px', boxShadow: '0 2px 10px rgba(0,0,0,0.1)', marginTop: '20px' }}>
-                <h3 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '16px' }}>💰 Fare Estimate</h3>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                  <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>💰 Fare Estimate</h3>
+                  <button
+                    onClick={() => {
+                      if (currentLocation && destinationCoords) {
+                        showNotification('🔄 Refreshing prices...', 'info');
+                        calculateFareWithSettings(currentLocation, destinationCoords, selectedRide)
+                          .then(fare => {
+                            console.log('🔄 Manually refreshed pricing:', fare);
+                            setFareEstimate(fare);
+                            showNotification('✅ Prices updated!', 'success');
+                          })
+                          .catch(error => {
+                            console.error('Failed to refresh pricing:', error);
+                            showNotification('❌ Failed to refresh prices', 'error');
+                          });
+                      }
+                    }}
+                    style={{
+                      background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '6px',
+                      padding: '6px 12px',
+                      fontSize: '12px',
+                      fontWeight: '600',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px'
+                    }}
+                  >
+                    🔄 Refresh
+                  </button>
+                </div>
 
                 {/* Surge Pricing Alert */}
                 {fareEstimate.surge?.isActive && (
