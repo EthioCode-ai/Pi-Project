@@ -1067,19 +1067,19 @@ app.put('/api/settings/pricing', (req, res) => {
 
     // Validate pricing values (only validate if provided)
     if (baseFare !== undefined && (isNaN(parseFloat(baseFare)) || parseFloat(baseFare) < 0)) {
-      return res.status(400).json({ error: 'Invalid base fare' });
+      return res.status(400).json({ success: false, error: 'Invalid base fare' });
     }
     if (perMileFare !== undefined && (isNaN(parseFloat(perMileFare)) || parseFloat(perMileFare) < 0)) {
-      return res.status(400).json({ error: 'Invalid per mile rate' });
+      return res.status(400).json({ success: false, error: 'Invalid per mile rate' });
     }
     if (perMinuteFare !== undefined && (isNaN(parseFloat(perMinuteFare)) || parseFloat(perMinuteFare) < 0)) {
-      return res.status(400).json({ error: 'Invalid per minute rate' });
+      return res.status(400).json({ success: false, error: 'Invalid per minute rate' });
     }
     if (driverCommission !== undefined && (isNaN(parseInt(driverCommission)) || parseInt(driverCommission) < 0 || parseInt(driverCommission) > 100)) {
-      return res.status(400).json({ error: 'Invalid driver commission percentage' });
+      return res.status(400).json({ success: false, error: 'Invalid driver commission percentage' });
     }
     if (maxSurgeMultiplier !== undefined && (isNaN(parseFloat(maxSurgeMultiplier)) || parseFloat(maxSurgeMultiplier) < 1)) {
-      return res.status(400).json({ error: 'Invalid surge multiplier' });
+      return res.status(400).json({ success: false, error: 'Invalid surge multiplier' });
     }
 
     // Update pricing settings - only update provided values
@@ -1092,14 +1092,14 @@ app.put('/api/settings/pricing', (req, res) => {
 
     console.log('✅ Pricing settings updated successfully:', pricingSettings);
 
-    res.json({
+    return res.json({
       success: true,
       message: 'Pricing settings updated successfully',
       settings: pricingSettings
     });
   } catch (error) {
     console.error('❌ Update pricing settings error:', error);
-    res.status(500).json({ 
+    return res.status(500).json({ 
       success: false,
       error: 'Failed to update pricing settings',
       details: error.message 
