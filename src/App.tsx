@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import Layout from './components/Layout';
@@ -27,16 +26,11 @@ export default function App() {
         {/* Public routes */}
         <Route path="/rider" element={<RiderApp />} />
         <Route path="/rider/auth" element={<RiderAuth />} />
-        <Route path="/driver" element={
-          <div>
-            {console.log('🔄 Driver route matched!')}
-            <DriverApp />
-          </div>
-        } />
+        <Route path="/driver" element={<DriverApp />} />
         <Route path="/driver/earnings" element={<DriverEarnings />} />
         <Route path="/airport-queue" element={<AirportQueue />} />
         <Route path="/surge-map" element={<SurgeMap />} />
-        
+
         {/* Admin Dashboard routes with Layout */}
         <Route path="/" element={<Layout />}>
           <Route index element={<Dashboard />} />
