@@ -1063,34 +1063,34 @@ app.put('/api/settings/pricing', (req, res) => {
       maxSurgeMultiplier
     } = req.body;
 
-    // Validate pricing values
-    if (baseFare && (isNaN(baseFare) || baseFare < 0)) {
+    console.log('📨 Received pricing update request:', req.body);
+
+    // Validate pricing values (only validate if provided)
+    if (baseFare !== undefined && (isNaN(parseFloat(baseFare)) || parseFloat(baseFare) < 0)) {
       return res.status(400).json({ error: 'Invalid base fare' });
     }
-    if (perMileFare && (isNaN(perMileFare) || perMileFare < 0)) {
+    if (perMileFare !== undefined && (isNaN(parseFloat(perMileFare)) || parseFloat(perMileFare) < 0)) {
       return res.status(400).json({ error: 'Invalid per mile rate' });
     }
-    if (perMinuteFare && (isNaN(perMinuteFare) || perMinuteFare < 0)) {
+    if (perMinuteFare !== undefined && (isNaN(parseFloat(perMinuteFare)) || parseFloat(perMinuteFare) < 0)) {
       return res.status(400).json({ error: 'Invalid per minute rate' });
     }
-    if (driverCommission && (isNaN(driverCommission) || driverCommission < 0 || driverCommission > 100)) {
+    if (driverCommission !== undefined && (isNaN(parseInt(driverCommission)) || parseInt(driverCommission) < 0 || parseInt(driverCommission) > 100)) {
       return res.status(400).json({ error: 'Invalid driver commission percentage' });
     }
-    if (maxSurgeMultiplier && (isNaN(maxSurgeMultiplier) || maxSurgeMultiplier < 1)) {
+    if (maxSurgeMultiplier !== undefined && (isNaN(parseFloat(maxSurgeMultiplier)) || parseFloat(maxSurgeMultiplier) < 1)) {
       return res.status(400).json({ error: 'Invalid surge multiplier' });
     }
 
-    // Update pricing settings
-    pricingSettings = {
-      baseFare: parseFloat(baseFare) || pricingSettings.baseFare,
-      perMileFare: parseFloat(perMileFare) || pricingSettings.perMileFare,
-      perMinuteFare: parseFloat(perMinuteFare) || pricingSettings.perMinuteFare,
-      driverCommission: parseInt(driverCommission) || pricingSettings.driverCommission,
-      surgePricing: surgePricing !== undefined ? surgePricing : pricingSettings.surgePricing,
-      maxSurgeMultiplier: parseFloat(maxSurgeMultiplier) || pricingSettings.maxSurgeMultiplier
-    };
+    // Update pricing settings - only update provided values
+    if (baseFare !== undefined) pricingSettings.baseFare = parseFloat(baseFare);
+    if (perMileFare !== undefined) pricingSettings.perMileFare = parseFloat(perMileFare);
+    if (perMinuteFare !== undefined) pricingSettings.perMinuteFare = parseFloat(perMinuteFare);
+    if (driverCommission !== undefined) pricingSettings.driverCommission = parseInt(driverCommission);
+    if (surgePricing !== undefined) pricingSettings.surgePricing = surgePricing;
+    if (maxSurgeMultiplier !== undefined) pricingSettings.maxSurgeMultiplier = parseFloat(maxSurgeMultiplier);
 
-    console.log('🔄 Pricing settings updated:', pricingSettings);
+    console.log('✅ Pricing settings updated successfully:', pricingSettings);
 
     res.json({
       success: true,
@@ -1098,8 +1098,12 @@ app.put('/api/settings/pricing', (req, res) => {
       settings: pricingSettings
     });
   } catch (error) {
-    console.error('Update pricing settings error:', error);
-    res.status(500).json({ error: 'Failed to update pricing settings' });
+    console.error('❌ Update pricing settings error:', error);
+    res.status(500).json({ 
+      success: false,
+      error: 'Failed to update pricing settings',
+      details: error.message 
+    });
   }
 });
 
