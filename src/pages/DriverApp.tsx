@@ -1850,6 +1850,62 @@ const DriverApp: React.FC = () => {
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {/* Voice Guidance Settings */}
+              <div style={{
+                padding: '20px',
+                backgroundColor: '#f0f9ff',
+                borderRadius: '12px',
+                border: '2px solid #e0f2fe'
+              }}>
+                <div style={{ 
+                  display: 'flex', 
+                  justifyContent: 'space-between', 
+                  alignItems: 'center',
+                  marginBottom: '12px' 
+                }}>
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: '700', color: '#1f2937', marginBottom: '4px' }}>
+                      🔊 Voice Guidance
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                      Turn-by-turn navigation announcements
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setVoiceEnabled(!voiceEnabled)}
+                    style={{
+                      width: '60px',
+                      height: '32px',
+                      borderRadius: '16px',
+                      border: 'none',
+                      backgroundColor: voiceEnabled ? '#10b981' : '#d1d5db',
+                      position: 'relative',
+                      cursor: 'pointer',
+                      transition: 'all 0.3s ease'
+                    }}
+                  >
+                    <div style={{
+                      width: '24px',
+                      height: '24px',
+                      borderRadius: '50%',
+                      backgroundColor: 'white',
+                      position: 'absolute',
+                      top: '4px',
+                      left: voiceEnabled ? '32px' : '4px',
+                      transition: 'all 0.3s ease',
+                      boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                    }} />
+                  </button>
+                </div>
+                <div style={{ 
+                  fontSize: '14px', 
+                  color: voiceEnabled ? '#059669' : '#6b7280',
+                  fontWeight: '600'
+                }}>
+                  {voiceEnabled ? '✅ Voice guidance is ON' : '❌ Voice guidance is OFF'}
+                </div>
+              </div>
+
               <div style={{
                 display: 'flex',
                 justifyContent: 'space-between',
