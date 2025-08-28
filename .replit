@@ -22,6 +22,10 @@ to = "/index.html"
 localPort = 3001
 externalPort = 80
 
+[[ports]]
+localPort = 5173
+externalPort = 5173
+
 [workflows]
 runButton = "Full Stack Dev"
 
