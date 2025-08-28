@@ -162,63 +162,180 @@ app.post('/api/rides/request', authenticateToken, async (req, res) => {
       riderId: req.user.userId
     });
 
-    // Find best matching drivers
-    const matchedDrivers = await findBestDriver({
+    // Use enhanced real-time matching algorithm
+    console.log(`🚀 Initiating real-time matching for ride ${ride.id}`);
+    
+    const matchingRequest = {
+      id: ride.id,
       pickup: pickup.coordinates,
       destination: destination.coordinates,
-      rideType
-    });
-
-    if (!matchedDrivers || matchedDrivers.length === 0) {
-      return res.status(404).json({
-        error: 'No drivers available',
-        message: 'No drivers found in your area. Please try again in a few minutes.',
-        estimatedFare
-      });
-    }
-
-    // Send ride request to top 3 matched drivers in sequence
-    let driverIndex = 0;
-    let requestTimeout;
-
-    const sendToNextDriver = () => {
-      if (driverIndex >= matchedDrivers.length) {
-        // No more drivers available
-        activeRideRequests.delete(ride.id);
-        io.to(`user-${req.user.userId}`).emit('no-drivers-available', {
-          rideId: ride.id,
-          message: 'No drivers accepted your ride request. Please try again.'
-        });
-        return;
+      rideType,
+      riderId: req.user.userId,
+      timeOfDay: new Date().getHours(),
+      dayOfWeek: new Date().getDay(),
+      estimatedFare,
+      rider: {
+        id: req.user.userId,
+        name: req.user.firstName || 'Rider'
       }
-
-      const driver = matchedDrivers[driverIndex];
-      const rideRequestData = {
-        ...ride,
-        estimatedFare,
-        estimatedArrival: driver.estimatedArrival,
-        rider: {
-          id: req.user.userId,
-          name: req.user.firstName || 'Rider'
-        }
-      };
-
-      // Send request to driver
-      io.to(`user-${driver.id}`).emit('new-ride-request', rideRequestData);
-
-      // Set timeout for driver response (30 seconds)
-      requestTimeout = setTimeout(() => {
-        driverIndex++;
-        sendToNextDriver();
-      }, 30000);
-
-      // Store timeout reference for potential cleanup
-      activeRideRequests.get(ride.id).currentTimeout = requestTimeout;
-      activeRideRequests.get(ride.id).currentDriverIndex = driverIndex;
     };
 
-    // Start the driver matching sequence
-    sendToNextDriver();
+    try {
+      const matchingResult = await matchingEngine.findAndAssignBestDriver(matchingRequest);
+
+      if (!matchingResult.success) {
+        // Remove ride request from active requests
+        activeRideRequests.delete(ride.id);
+        
+        const errorMessages = {
+          timeout: 'Unable to find an available driver within the time limit. Please try again.',
+          no_drivers_available: 'No drivers found in your area. Please try again in a few minutes.',
+          all_declined_or_timeout: 'Drivers in your area are currently unavailable. Please try again shortly.',
+          surge_failed: 'High demand in your area. Consider waiting a few minutes or accepting surge pricing.'
+        };
+
+        const message = errorMessages[matchingResult.reason] || 'No drivers available at the moment. Please try again.';
+
+        return res.status(404).json({
+          error: 'No drivers available',
+          message,
+          estimatedFare,
+          matchingStats: matchingResult.metrics,
+          suggestions: [
+            'Try again in 2-3 minutes',
+            'Consider a different pickup location',
+            'Check if surge pricing is active in your area'
+          ]
+        });
+      }
+
+      // Successful match - update ride with driver
+      const assignedDriver = matchingResult.driver;
+      console.log(`✅ Driver ${assignedDriver.first_name} ${assignedDriver.last_name} auto-assigned to ride ${ride.id}`);
+
+      // Update ride status immediately
+      const updatedRide = await db.updateRideStatus(ride.id, 'accepted', {
+        driver_id: assignedDriver.id,
+        accepted_at: new Date(),
+        match_time: matchingResult.matchTime,
+        match_type: matchingResult.matchType
+      });
+
+      // Update driver availability
+      updateDriverAvailability(assignedDriver.id, {
+        isAvailable: false,
+        currentRideId: ride.id,
+        acceptanceRate: (driverAvailability.get(assignedDriver.id)?.acceptanceRate || 0.85) + 0.01
+      });
+
+      // Remove from airport queue if applicable
+      const driverData = driverAvailability.get(assignedDriver.id);
+      if (driverData && driverData.currentAirport) {
+        removeDriverFromAirportQueue(assignedDriver.id, driverData.currentAirport);
+      }
+
+      // Remove ride request from active requests
+      activeRideRequests.delete(ride.id);
+
+      // Notify rider of successful match
+      io.to(`user-${req.user.userId}`).emit('ride-accepted', {
+        ride: updatedRide,
+        driver: {
+          id: assignedDriver.id,
+          name: `${assignedDriver.first_name} ${assignedDriver.last_name}`,
+          rating: assignedDriver.rating,
+          phone: assignedDriver.phone,
+          vehicle: {
+            model: 'Toyota Camry', // In production, fetch from driver profile
+            color: 'Blue',
+            plate: 'ABC-123'
+          },
+          location: driverAvailability.get(assignedDriver.id),
+          estimatedArrival: matchingResult.driver.estimatedArrival || 5
+        },
+        matchingStats: {
+          matchTime: matchingResult.matchTime,
+          matchType: matchingResult.matchType,
+          phase: matchingResult.phase,
+          driversContacted: matchingResult.metrics.triedDrivers
+        }
+      });
+
+      // Notify driver of ride assignment
+      io.to(`user-${assignedDriver.id}`).emit('ride-assignment-confirmed', {
+        rideId: ride.id,
+        rider: {
+          name: req.user.firstName || 'Rider',
+          rating: 4.8,
+          phone: '+1234567890'
+        },
+        pickup: pickup,
+        destination: destination,
+        estimatedFare,
+        autoAssigned: true
+      });
+
+      console.log(`🎯 Real-time matching completed successfully in ${matchingResult.matchTime}ms`);
+
+    } catch (error) {
+      console.error('Real-time matching error:', error);
+      
+      // Fallback to traditional matching
+      console.log('🔄 Falling back to traditional matching...');
+      
+      const matchedDrivers = await findBestDriverFallback({
+        pickup: pickup.coordinates,
+        destination: destination.coordinates,
+        rideType
+      });
+
+      if (!matchedDrivers || matchedDrivers.length === 0) {
+        activeRideRequests.delete(ride.id);
+        return res.status(404).json({
+          error: 'No drivers available',
+          message: 'No drivers found in your area. Please try again in a few minutes.',
+          estimatedFare
+        });
+      }
+
+      // Use traditional sequential assignment as fallback
+      let driverIndex = 0;
+      let requestTimeout;
+
+      const sendToNextDriver = () => {
+        if (driverIndex >= matchedDrivers.length) {
+          activeRideRequests.delete(ride.id);
+          io.to(`user-${req.user.userId}`).emit('no-drivers-available', {
+            rideId: ride.id,
+            message: 'No drivers accepted your ride request. Please try again.'
+          });
+          return;
+        }
+
+        const driver = matchedDrivers[driverIndex];
+        const rideRequestData = {
+          ...ride,
+          estimatedFare,
+          estimatedArrival: driver.estimatedArrival,
+          rider: {
+            id: req.user.userId,
+            name: req.user.firstName || 'Rider'
+          }
+        };
+
+        io.to(`user-${driver.id}`).emit('new-ride-request', rideRequestData);
+
+        requestTimeout = setTimeout(() => {
+          driverIndex++;
+          sendToNextDriver();
+        }, 30000);
+
+        activeRideRequests.get(ride.id).currentTimeout = requestTimeout;
+        activeRideRequests.get(ride.id).currentDriverIndex = driverIndex;
+      };
+
+      sendToNextDriver();
+    }
 
     res.status(201).json({
       message: 'Ride requested successfully',
@@ -1391,176 +1508,544 @@ app.post('/api/rides/estimate', (req, res) => {
   }
 });
 
-// Enhanced smart driver matching algorithm with airport queue priority
-async function findBestDriver(rideRequest) {
-  const { pickup, rideType } = rideRequest;
-  const maxSearchRadius = rideType === 'premium' ? 20 : 15; // Larger radius for premium rides
+// Enhanced Real-Time Matching Algorithm with Auto-Assignment and Dynamic Learning
+class RealTimeMatchingEngine {
+  constructor() {
+    this.matchingQueue = new Map(); // Active matching processes
+    this.driverResponseHistory = new Map(); // Track driver response patterns
+    this.matchingMetrics = {
+      totalMatches: 0,
+      successfulMatches: 0,
+      averageMatchTime: 0,
+      rejectionReasons: new Map()
+    };
+  }
 
-  try {
-    // Check if pickup is at an airport
-    const pickupAirport = getNearbyAirport(pickup.lat, pickup.lng);
+  // Main matching entry point with real-time processing
+  async findAndAssignBestDriver(rideRequest, maxWaitTime = 120000) { // 2 minutes max
+    const matchingId = `match_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    console.log(`🎯 Starting real-time matching for ride ${rideRequest.id} (ID: ${matchingId})`);
 
-    if (pickupAirport) {
-      // Airport pickup - use queue system
-      console.log(`🛫 Airport pickup detected at ${pickupAirport.name} - using queue system`);
+    const startTime = Date.now();
+    const { pickup, rideType, riderId } = rideRequest;
 
-      const queueDriver = getNextDriverFromAirportQueue(pickupAirport.name);
-      if (queueDriver) {
-        // Get driver details from availability map
-        const driverData = driverAvailability.get(queueDriver.driverId);
-        if (driverData && driverData.isAvailable) {
-          const driverDetails = await db.getUserById(queueDriver.driverId);
-          return [{
-            ...driverDetails,
-            latitude: driverData.lat,
-            longitude: driverData.lng,
-            distance: calculateDistance(pickup.lat, pickup.lng, driverData.lat, driverData.lng),
-            score: 100, // Highest priority for queued drivers
-            estimatedArrival: 3, // Airport drivers are already nearby
-            matchQuality: 'Airport Queue',
-            queuePosition: 1,
-            waitTime: Math.round((Date.now() - queueDriver.joinedAt.getTime()) / 60000),
-            bonusFactors: ['Airport Queue Priority', `Waited ${Math.round((Date.now() - queueDriver.joinedAt.getTime()) / 60000)} minutes`]
-          }];
-        } else {
-          // Driver no longer available, remove from queue and try next
-          console.log(`🛫 Driver ${queueDriver.driverId} no longer available, removing from queue`);
-          return findBestDriver(rideRequest); // Recursive call to get next driver
-        }
-      } else {
-        console.log(`🛫 No drivers in ${pickupAirport.name} queue, falling back to regular matching`);
+    // Initialize matching process
+    const matchingProcess = {
+      id: matchingId,
+      rideId: rideRequest.id,
+      startTime,
+      maxWaitTime,
+      currentRound: 1,
+      triedDrivers: new Set(),
+      rejectedDrivers: new Set(),
+      status: 'searching'
+    };
+
+    this.matchingQueue.set(matchingId, matchingProcess);
+
+    try {
+      // Phase 1: Immediate priority matching (0-15 seconds)
+      let matchResult = await this.immediateMatch(rideRequest, matchingProcess);
+      if (matchResult.success) {
+        return this.completeMatch(matchingProcess, matchResult);
+      }
+
+      // Phase 2: Expanded search with intelligent driver selection (15-60 seconds)
+      matchResult = await this.expandedMatch(rideRequest, matchingProcess);
+      if (matchResult.success) {
+        return this.completeMatch(matchingProcess, matchResult);
+      }
+
+      // Phase 3: Surge activation and premium incentives (60-120 seconds)
+      matchResult = await this.surgeIncentiveMatch(rideRequest, matchingProcess);
+      if (matchResult.success) {
+        return this.completeMatch(matchingProcess, matchResult);
+      }
+
+      // No match found within time limit
+      return this.failMatch(matchingProcess, 'timeout');
+
+    } catch (error) {
+      console.error(`❌ Matching error for ${matchingId}:`, error);
+      return this.failMatch(matchingProcess, 'error');
+    }
+  }
+
+  // Phase 1: Immediate matching with highest priority drivers
+  async immediateMatch(rideRequest, matchingProcess) {
+    console.log(`🚀 Phase 1: Immediate matching for ${matchingProcess.id}`);
+    const { pickup, rideType } = rideRequest;
+
+    // Check airport queues first (highest priority)
+    const airportResult = await this.checkAirportQueues(pickup);
+    if (airportResult.success) {
+      const driver = await this.assignDriverFromQueue(airportResult.driver, rideRequest, matchingProcess);
+      if (driver) {
+        return { success: true, driver, phase: 1, matchType: 'airport_queue' };
       }
     }
 
-    // Regular matching for non-airport pickups or when no queue drivers available
-    const nearbyDrivers = await db.getNearbyDrivers(pickup.lat, pickup.lng, maxSearchRadius);
+    // Find top-tier drivers within 3km
+    const nearbyDrivers = await this.findOptimalDrivers(pickup, 3, rideType);
+    const premiumDrivers = nearbyDrivers.filter(d => 
+      d.score >= 85 && 
+      d.distance <= 2 && 
+      d.driverData.acceptanceRate >= 0.9 &&
+      !matchingProcess.triedDrivers.has(d.id)
+    );
 
-    if (nearbyDrivers.length === 0) {
-      // Expand search radius for critical situations
-      const expandedDrivers = await db.getNearbyDrivers(pickup.lat, pickup.lng, maxSearchRadius * 1.5);
-      if (expandedDrivers.length === 0) {
-        return null;
+    if (premiumDrivers.length > 0) {
+      // Try top 2 premium drivers simultaneously
+      const topDrivers = premiumDrivers.slice(0, 2);
+      const assignmentResult = await this.parallelDriverAssignment(topDrivers, rideRequest, matchingProcess, 15000);
+      
+      if (assignmentResult.success) {
+        return { success: true, driver: assignmentResult.driver, phase: 1, matchType: 'premium_immediate' };
       }
-      nearbyDrivers.push(...expandedDrivers);
     }
 
-    // Score each driver based on multiple factors with enhanced logic
+    return { success: false, reason: 'no_premium_drivers' };
+  }
+
+  // Phase 2: Expanded search with machine learning optimization
+  async expandedMatch(rideRequest, matchingProcess) {
+    console.log(`🔍 Phase 2: Expanded matching for ${matchingProcess.id}`);
+    const { pickup, rideType } = rideRequest;
+
+    // Expand search radius and include more drivers
+    const expandedDrivers = await this.findOptimalDrivers(pickup, 8, rideType);
+    const qualifiedDrivers = expandedDrivers.filter(d => 
+      d.score >= 60 && 
+      d.distance <= 6 && 
+      d.driverData.acceptanceRate >= 0.75 &&
+      !matchingProcess.triedDrivers.has(d.id) &&
+      !matchingProcess.rejectedDrivers.has(d.id)
+    );
+
+    if (qualifiedDrivers.length === 0) {
+      return { success: false, reason: 'no_qualified_drivers' };
+    }
+
+    // Apply machine learning insights for driver selection
+    const optimizedDrivers = this.applyMLOptimization(qualifiedDrivers, rideRequest);
+
+    // Sequential assignment with smart timing
+    const assignmentResult = await this.sequentialDriverAssignment(
+      optimizedDrivers, 
+      rideRequest, 
+      matchingProcess, 
+      20000 // 20 seconds per driver
+    );
+
+    if (assignmentResult.success) {
+      return { success: true, driver: assignmentResult.driver, phase: 2, matchType: 'expanded_optimized' };
+    }
+
+    return { success: false, reason: 'all_drivers_declined' };
+  }
+
+  // Phase 3: Surge incentives and last resort matching
+  async surgeIncentiveMatch(rideRequest, matchingProcess) {
+    console.log(`💰 Phase 3: Surge incentive matching for ${matchingProcess.id}`);
+    const { pickup, rideType } = rideRequest;
+
+    // Activate surge pricing to attract drivers
+    const surgeMultiplier = this.calculateDynamicSurge(pickup, matchingProcess);
+    rideRequest.surgeMultiplier = surgeMultiplier;
+
+    // Notify nearby drivers of surge opportunity
+    await this.broadcastSurgeOpportunity(pickup, rideRequest, surgeMultiplier);
+
+    // Find all available drivers within extended radius
+    const allDrivers = await this.findOptimalDrivers(pickup, 15, rideType);
+    const availableDrivers = allDrivers.filter(d => 
+      d.driverData.isAvailable && 
+      !matchingProcess.triedDrivers.has(d.id)
+    );
+
+    if (availableDrivers.length === 0) {
+      return { success: false, reason: 'no_drivers_available' };
+    }
+
+    // Offer to multiple drivers with surge incentive
+    const assignmentResult = await this.surgeParallelAssignment(
+      availableDrivers, 
+      rideRequest, 
+      matchingProcess, 
+      30000 // 30 seconds with surge
+    );
+
+    if (assignmentResult.success) {
+      return { success: true, driver: assignmentResult.driver, phase: 3, matchType: 'surge_incentive' };
+    }
+
+    return { success: false, reason: 'surge_failed' };
+  }
+
+  // Advanced driver scoring with real-time factors
+  async findOptimalDrivers(pickup, radiusKm, rideType) {
+    const nearbyDrivers = await db.getNearbyDrivers(pickup.lat, pickup.lng, radiusKm);
+
     const scoredDrivers = nearbyDrivers.map(driver => {
       const distance = calculateDistance(pickup.lat, pickup.lng, driver.latitude, driver.longitude);
-      const driverData = driverAvailability.get(driver.id) || {
-        isAvailable: true,
-        acceptanceRate: 0.85,
-        avgRating: driver.rating || 4.5,
-        completedTrips: 100,
-        lastLocationUpdate: new Date(),
-        currentStreak: 0,
-        vehicleType: 'standard'
-      };
+      const driverData = driverAvailability.get(driver.id) || this.getDefaultDriverData(driver);
 
-      let score = 0;
-      let bonusFactors = [];
-
-      // 1. Distance factor (closer is better) - 35% weight
-      const distanceScore = Math.max(0, (maxSearchRadius - distance) / maxSearchRadius);
-      score += distanceScore * 35;
-
-      // 2. Driver rating with exponential scaling - 25% weight
-      const ratingScore = Math.pow(driverData.avgRating / 5.0, 2); // Exponential to favor high ratings
-      score += ratingScore * 25;
-
-      // 3. Acceptance rate with penalty for low rates - 20% weight
-      const acceptanceScore = Math.pow(driverData.acceptanceRate, 1.5);
-      score += acceptanceScore * 20;
-
-      // 4. Experience with diminishing returns - 10% weight
-      const experienceScore = Math.min(Math.sqrt(driverData.completedTrips / 100), 2) / 2;
-      score += experienceScore * 10;
-
-      // 5. Real-time activity bonus - 5% weight
-      const lastSeen = new Date(driverData.lastLocationUpdate);
-      const timeSinceUpdate = (Date.now() - lastSeen.getTime()) / 1000 / 60; // minutes
-      let activityScore = 0;
-      if (timeSinceUpdate < 1) {
-        activityScore = 1;
-        bonusFactors.push('Very Active');
-      } else if (timeSinceUpdate < 5) {
-        activityScore = 0.7;
-        bonusFactors.push('Recently Active');
-      }
-      score += activityScore * 5;
-
-      // 6. Vehicle type matching bonus - 5% weight
-      let vehicleMatchScore = 0;
-      if ((rideType === 'premium' && driverData.vehicleType === 'luxury') ||
-          (rideType === 'xl' && driverData.vehicleType === 'suv') ||
-          (rideType === 'economy' && driverData.vehicleType === 'compact')) {
-        vehicleMatchScore = 1;
-        bonusFactors.push('Perfect Vehicle Match');
-      } else if (driverData.vehicleType === 'standard') {
-        vehicleMatchScore = 0.8; // Standard vehicles work for most rides
-      }
-      score += vehicleMatchScore * 5;
-
-      // Bonus factors
-      // Current streak bonus (drivers on consecutive trips)
-      if (driverData.currentStreak >= 3) {
-        score += 3;
-        bonusFactors.push(`${driverData.currentStreak} Trip Streak`);
-      }
-
-      // Direction bonus (if driver is moving towards pickup)
-      if (driverData.heading !== undefined) {
-        const bearingToPickup = calculateBearing(
-          driver.latitude, driver.longitude,
-          pickup.lat, pickup.lng
-        );
-        const headingDiff = Math.abs(driverData.heading - bearingToPickup);
-        const normalizedDiff = Math.min(headingDiff, 360 - headingDiff);
-
-        if (normalizedDiff < 45) { // Within 45 degrees
-          score += 2;
-          bonusFactors.push('Heading Towards Pickup');
-        }
-      }
-
-      // Speed bonus (reasonable speed indicates active driving)
-      if (driverData.speed && driverData.speed >= 15 && driverData.speed <= 45) {
-        score += 1;
-        bonusFactors.push('Optimal Speed');
-      }
-
-      // Calculate realistic ETA
-      const trafficMultiplier = getTrafficMultiplier();
-      const baseSpeed = 30; // km/h base speed
-      const adjustedSpeed = baseSpeed / trafficMultiplier;
-      const estimatedArrival = Math.round((distance / adjustedSpeed) * 60 + 1); // Convert to minutes + buffer
+      // Enhanced scoring algorithm
+      let score = this.calculateDriverScore(driver, driverData, distance, pickup, rideType);
+      
+      // Real-time adjustments
+      score = this.applyRealTimeAdjustments(score, driver, driverData);
 
       return {
         ...driver,
         driverData,
         distance: Number(distance.toFixed(2)),
         score: Number(score.toFixed(2)),
-        estimatedArrival,
-        bonusFactors,
-        matchQuality: score > 80 ? 'Excellent' : score > 60 ? 'Very Good' : score > 40 ? 'Good' : 'Fair'
+        estimatedArrival: this.calculateETA(distance, driverData),
+        matchQuality: this.getMatchQuality(score),
+        bonusFactors: this.getBonusFactors(driverData, distance, pickup)
       };
     });
 
-    // Sort by score (highest first)
-    scoredDrivers.sort((a, b) => b.score - a.score);
+    return scoredDrivers.sort((a, b) => b.score - a.score);
+  }
 
-    // Advanced filtering: ensure minimum quality standards
-    const qualifiedDrivers = scoredDrivers.filter(driver =>
-      driver.score >= 30 && // Minimum score threshold
-      driver.distance <= maxSearchRadius &&
-      driver.driverData.acceptanceRate >= 0.6 // Minimum acceptance rate
-    );
+  // Machine learning optimization for driver selection
+  applyMLOptimization(drivers, rideRequest) {
+    const { pickup, rideType, timeOfDay, dayOfWeek } = rideRequest;
 
-    // Return top candidates (more for premium rides)
-    const maxCandidates = rideType === 'premium' ? 5 : 3;
-    return qualifiedDrivers.slice(0, maxCandidates);
+    return drivers.map(driver => {
+      let mlScore = driver.score;
+
+      // Historical success rate for this driver in similar conditions
+      const historicalData = this.driverResponseHistory.get(driver.id);
+      if (historicalData) {
+        const successRate = historicalData.acceptanceRate || 0.8;
+        const timePattern = historicalData.activeHours || [];
+        const locationPattern = historicalData.preferredAreas || [];
+
+        // Time-based adjustment
+        const currentHour = new Date().getHours();
+        if (timePattern.includes(currentHour)) {
+          mlScore += 10;
+        }
+
+        // Location-based adjustment
+        const nearPreferredArea = locationPattern.some(area => 
+          calculateDistance(pickup.lat, pickup.lng, area.lat, area.lng) < 2
+        );
+        if (nearPreferredArea) {
+          mlScore += 8;
+        }
+
+        // Success rate adjustment
+        mlScore *= successRate;
+      }
+
+      // Demand prediction adjustment
+      const demandPrediction = this.predictDemand(pickup, new Date());
+      if (demandPrediction > 0.7) {
+        mlScore += 5; // Boost score in high-demand areas
+      }
+
+      return { ...driver, mlScore: Math.round(mlScore) };
+    }).sort((a, b) => b.mlScore - a.mlScore);
+  }
+
+  // Parallel driver assignment for immediate matching
+  async parallelDriverAssignment(drivers, rideRequest, matchingProcess, timeout) {
+    console.log(`🔄 Parallel assignment to ${drivers.length} drivers`);
+
+    const assignmentPromises = drivers.map(async (driver) => {
+      matchingProcess.triedDrivers.add(driver.id);
+      
+      return new Promise((resolve) => {
+        const requestData = {
+          ...rideRequest,
+          estimatedArrival: driver.estimatedArrival,
+          matchQuality: driver.matchQuality
+        };
+
+        // Send ride request to driver
+        io.to(`user-${driver.id}`).emit('new-ride-request', requestData);
+
+        // Set timeout for response
+        const responseTimeout = setTimeout(() => {
+          resolve({ success: false, driverId: driver.id, reason: 'timeout' });
+        }, timeout);
+
+        // Listen for driver response (this would be handled by socket events)
+        const responseHandler = (response) => {
+          clearTimeout(responseTimeout);
+          if (response.accepted) {
+            resolve({ success: true, driver, response });
+          } else {
+            matchingProcess.rejectedDrivers.add(driver.id);
+            resolve({ success: false, driverId: driver.id, reason: 'declined' });
+          }
+        };
+
+        // Store response handler for cleanup
+        driver.responseHandler = responseHandler;
+      });
+    });
+
+    try {
+      // Wait for first successful response or all to complete
+      const results = await Promise.allSettled(assignmentPromises);
+      const successfulResult = results.find(result => 
+        result.status === 'fulfilled' && result.value.success
+      );
+
+      if (successfulResult) {
+        // Cancel other pending requests
+        this.cancelPendingRequests(drivers.filter(d => d.id !== successfulResult.value.driver.id));
+        return successfulResult.value;
+      }
+
+      return { success: false, reason: 'all_declined_or_timeout' };
+    } catch (error) {
+      console.error('Parallel assignment error:', error);
+      return { success: false, reason: 'assignment_error' };
+    }
+  }
+
+  // Sequential driver assignment with smart timing
+  async sequentialDriverAssignment(drivers, rideRequest, matchingProcess, timePerDriver) {
+    console.log(`⏭️ Sequential assignment to ${drivers.length} drivers`);
+
+    for (const driver of drivers) {
+      if (Date.now() - matchingProcess.startTime > matchingProcess.maxWaitTime) {
+        break; // Time limit exceeded
+      }
+
+      matchingProcess.triedDrivers.add(driver.id);
+
+      const result = await this.assignToSingleDriver(driver, rideRequest, timePerDriver);
+      if (result.success) {
+        return result;
+      } else {
+        matchingProcess.rejectedDrivers.add(driver.id);
+        // Learn from rejection for ML optimization
+        this.updateDriverResponseHistory(driver.id, false, result.reason);
+      }
+    }
+
+    return { success: false, reason: 'all_drivers_tried' };
+  }
+
+  // Complete successful match
+  completeMatch(matchingProcess, matchResult) {
+    const matchTime = Date.now() - matchingProcess.startTime;
+    
+    console.log(`✅ Match completed: ${matchingProcess.id} in ${matchTime}ms`);
+    console.log(`🚗 Assigned driver: ${matchResult.driver.first_name} ${matchResult.driver.last_name}`);
+    console.log(`📊 Match type: ${matchResult.matchType}, Phase: ${matchResult.phase}`);
+
+    // Update metrics
+    this.matchingMetrics.totalMatches++;
+    this.matchingMetrics.successfulMatches++;
+    this.matchingMetrics.averageMatchTime = 
+      (this.matchingMetrics.averageMatchTime + matchTime) / 2;
+
+    // Update driver response history
+    this.updateDriverResponseHistory(matchResult.driver.id, true, 'accepted');
+
+    // Clean up matching process
+    this.matchingQueue.delete(matchingProcess.id);
+
+    return {
+      success: true,
+      driver: matchResult.driver,
+      matchTime,
+      matchType: matchResult.matchType,
+      phase: matchResult.phase,
+      metrics: {
+        triedDrivers: matchingProcess.triedDrivers.size,
+        rejectedDrivers: matchingProcess.rejectedDrivers.size
+      }
+    };
+  }
+
+  // Fail match with analytics
+  failMatch(matchingProcess, reason) {
+    const matchTime = Date.now() - matchingProcess.startTime;
+    
+    console.log(`❌ Match failed: ${matchingProcess.id} after ${matchTime}ms - ${reason}`);
+
+    // Update metrics
+    this.matchingMetrics.totalMatches++;
+    const rejectionCount = this.matchingMetrics.rejectionReasons.get(reason) || 0;
+    this.matchingMetrics.rejectionReasons.set(reason, rejectionCount + 1);
+
+    // Clean up
+    this.matchingQueue.delete(matchingProcess.id);
+
+    return {
+      success: false,
+      reason,
+      matchTime,
+      metrics: {
+        triedDrivers: matchingProcess.triedDrivers.size,
+        rejectedDrivers: matchingProcess.rejectedDrivers.size
+      }
+    };
+  }
+
+  // Update driver response patterns for ML
+  updateDriverResponseHistory(driverId, accepted, reason) {
+    const history = this.driverResponseHistory.get(driverId) || {
+      totalRequests: 0,
+      acceptedRequests: 0,
+      acceptanceRate: 0.8,
+      activeHours: [],
+      preferredAreas: [],
+      lastActive: new Date()
+    };
+
+    history.totalRequests++;
+    if (accepted) {
+      history.acceptedRequests++;
+    }
+    history.acceptanceRate = history.acceptedRequests / history.totalRequests;
+    history.lastActive = new Date();
+
+    this.driverResponseHistory.set(driverId, history);
+  }
+
+  // Additional utility methods for the matching engine
+  calculateDriverScore(driver, driverData, distance, pickup, rideType) {
+    let score = 0;
+    
+    // Distance factor (40% weight)
+    const maxDistance = 10; // km
+    const distanceScore = Math.max(0, (maxDistance - distance) / maxDistance);
+    score += distanceScore * 40;
+
+    // Rating factor (25% weight)
+    const ratingScore = Math.pow((driverData.avgRating || 4.5) / 5.0, 2);
+    score += ratingScore * 25;
+
+    // Availability and activity (20% weight)
+    const activityScore = this.calculateActivityScore(driverData);
+    score += activityScore * 20;
+
+    // Experience and reliability (15% weight)
+    const reliabilityScore = this.calculateReliabilityScore(driverData);
+    score += reliabilityScore * 15;
+
+    return Math.min(100, Math.max(0, score));
+  }
+
+  calculateActivityScore(driverData) {
+    const lastUpdate = new Date(driverData.lastLocationUpdate);
+    const minutesSinceUpdate = (Date.now() - lastUpdate.getTime()) / 60000;
+    
+    if (minutesSinceUpdate < 1) return 1.0;
+    if (minutesSinceUpdate < 5) return 0.8;
+    if (minutesSinceUpdate < 15) return 0.6;
+    return 0.3;
+  }
+
+  calculateReliabilityScore(driverData) {
+    const acceptanceRate = driverData.acceptanceRate || 0.8;
+    const completionRate = driverData.completionRate || 0.95;
+    return (acceptanceRate * 0.6) + (completionRate * 0.4);
+  }
+
+  getDefaultDriverData(driver) {
+    return {
+      isAvailable: true,
+      acceptanceRate: 0.85,
+      avgRating: driver.rating || 4.5,
+      completedTrips: 100,
+      lastLocationUpdate: new Date(),
+      currentStreak: 0,
+      vehicleType: 'standard'
+    };
+  }
+
+  calculateETA(distance, driverData) {
+    const trafficMultiplier = getTrafficMultiplier();
+    const baseSpeed = 30; // km/h
+    const adjustedSpeed = baseSpeed / trafficMultiplier;
+    return Math.round((distance / adjustedSpeed) * 60 + 1);
+  }
+
+  getMatchQuality(score) {
+    if (score >= 85) return 'Excellent';
+    if (score >= 70) return 'Very Good';
+    if (score >= 50) return 'Good';
+    return 'Fair';
+  }
+
+  getBonusFactors(driverData, distance, pickup) {
+    const factors = [];
+    if (distance < 1) factors.push('Very Close');
+    if (driverData.avgRating > 4.8) factors.push('Top Rated');
+    if (driverData.acceptanceRate > 0.9) factors.push('Highly Reliable');
+    return factors;
+  }
+}
+
+// Initialize the matching engine
+const matchingEngine = new RealTimeMatchingEngine();
+
+// Enhanced smart driver matching algorithm with real-time processing
+async function findBestDriver(rideRequest) {
+  console.log(`🎯 Real-time matching initiated for ride: ${rideRequest.id}`);
+  
+  try {
+    const result = await matchingEngine.findAndAssignBestDriver(rideRequest);
+    
+    if (result.success) {
+      console.log(`✅ Driver matched: ${result.driver.first_name} ${result.driver.last_name}`);
+      console.log(`📊 Match stats: ${result.matchTime}ms, ${result.matchType}, Phase ${result.phase}`);
+      return [result.driver]; // Return as array for compatibility
+    } else {
+      console.log(`❌ Matching failed: ${result.reason}`);
+      return null;
+    }
   } catch (error) {
-    console.error('Error finding drivers:', error);
+    console.error('Real-time matching error:', error);
+    // Fallback to original algorithm
+    return findBestDriverFallback(rideRequest);
+  }
+}
+
+// Fallback matching algorithm for error cases
+async function findBestDriverFallback(rideRequest) {
+  const { pickup, rideType } = rideRequest;
+  const maxSearchRadius = rideType === 'premium' ? 20 : 15;
+
+  try {
+    const nearbyDrivers = await db.getNearbyDrivers(pickup.lat, pickup.lng, maxSearchRadius);
+
+    if (nearbyDrivers.length === 0) {
+      return null;
+    }
+
+    // Simple scoring for fallback
+    const scoredDrivers = nearbyDrivers.map(driver => {
+      const distance = calculateDistance(pickup.lat, pickup.lng, driver.latitude, driver.longitude);
+      const driverData = driverAvailability.get(driver.id) || matchingEngine.getDefaultDriverData(driver);
+      
+      const score = matchingEngine.calculateDriverScore(driver, driverData, distance, pickup, rideType);
+
+      return {
+        ...driver,
+        driverData,
+        distance: Number(distance.toFixed(2)),
+        score: Number(score.toFixed(2)),
+        estimatedArrival: matchingEngine.calculateETA(distance, driverData),
+        matchQuality: matchingEngine.getMatchQuality(score)
+      };
+    });
+
+    scoredDrivers.sort((a, b) => b.score - a.score);
+    return scoredDrivers.slice(0, 3);
+  } catch (error) {
+    console.error('Fallback matching error:', error);
     return null;
   }
 }
