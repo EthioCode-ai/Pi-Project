@@ -645,14 +645,13 @@ const SurgeMap: React.FC = () => {
   };
 
   useEffect(() => {
-    // Maps refresh paused for development
+    // Google Maps refresh PAUSED - manual activation only
+    console.log('🗺️ SurgeMap Google Maps refresh PAUSED for development');
+    // All automatic map updates are disabled
     // const timer = setInterval(() => {
-    //   // Simulate real-time updates
     //   console.log('Updating surge data...');
     // }, refreshInterval * 1000);
-
     // return () => clearInterval(timer);
-    console.log('Maps refresh paused for development');
   }, [refreshInterval]);
 
   return (
