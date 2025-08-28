@@ -164,7 +164,6 @@ const DriverApp: React.FC = () => {
   // Initialize Google Maps with enhanced styling
   useEffect(() => {
     console.log('🗺️ DriverApp Google Maps initializing (auto-refresh paused)');
-    initializeMap();
     
     const initializeMap = () => {
       if (mapRef.current && window.google && !map) {
