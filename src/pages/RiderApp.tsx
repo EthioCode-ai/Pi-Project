@@ -731,7 +731,7 @@ export default function RiderApp() {
           <Menu size={20} />
         </button>
         <div style={{ textAlign: 'center' }}>
-          <h1 style={{ fontSize: '24px', fontWeight: '700', margin: 0 }}>Pi</h1>
+          <h1 style={{ fontSize: '24px', fontWeight: '700', margin: 0 }}>π</h1>
           <p style={{ fontSize: '12px', opacity: 0.8, margin: 0, color: '#3b82f6' }}>Your VIP Ride</p>
         </div>
         <div style={{ 
