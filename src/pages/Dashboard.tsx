@@ -232,9 +232,8 @@ const Dashboard: React.FC = () => {
 
   // Initialize Google Maps
   useEffect(() => {
-    // Google Maps refresh PAUSED - manual activation only
-    console.log('🗺️ Dashboard Google Maps refresh PAUSED for development');
-    // initializeGoogleMaps(); // Commented out to prevent auto-refresh
+    console.log('🗺️ Dashboard Google Maps initializing (auto-refresh paused)');
+    initializeGoogleMaps();
   }, []);
 
   // Update markers when visibility toggles change

@@ -645,9 +645,8 @@ const SurgeMap: React.FC = () => {
   };
 
   useEffect(() => {
-    // Google Maps refresh PAUSED - manual activation only
-    console.log('🗺️ SurgeMap Google Maps refresh PAUSED for development');
-    // All automatic map updates are disabled
+    console.log('🗺️ SurgeMap automatic data refresh PAUSED for development');
+    // All automatic data updates are disabled during development
     // const timer = setInterval(() => {
     //   console.log('Updating surge data...');
     // }, refreshInterval * 1000);

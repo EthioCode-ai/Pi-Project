@@ -66,9 +66,9 @@ export default function RiderApp() {
     { id: 'premium', name: 'Premium', description: 'Luxury vehicles • Premium experience', icon: '🏎️', price: 28.90, eta: 7, multiplier: 1.8 }
   ]);
 
-  // Initialize Google Maps and load data (refresh paused)
+  // Initialize Google Maps and load data (auto-refresh paused)
   useEffect(() => {
-    console.log('🗺️ Google Maps refresh PAUSED - manual activation required');
+    console.log('🗺️ RiderApp Google Maps initializing (auto-refresh paused)');
     initializeGoogleMaps();
     loadPaymentMethods();
     loadVehicleTypes();
