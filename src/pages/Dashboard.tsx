@@ -52,6 +52,8 @@ const Dashboard: React.FC = () => {
   });
   const [marketRadius, setMarketRadius] = useState(15);
   const [radiusCircle, setRadiusCircle] = useState<any>(null);
+  const [adminLocation, setAdminLocation] = useState<{lat: number, lng: number} | null>(null);
+  const [adminMarker, setAdminMarker] = useState<any>(null);
 
   // Available markets
   const availableMarkets: Market[] = [
@@ -235,6 +237,69 @@ const Dashboard: React.FC = () => {
     console.log('🗺️ Dashboard Google Maps initializing (auto-refresh paused)');
     initializeGoogleMaps();
   }, []);
+
+  // Track admin location
+  useEffect(() => {
+    if (map && isMapLoaded) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const location = {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude
+          };
+          setAdminLocation(location);
+          
+          // Add admin location marker
+          if (adminMarker) {
+            adminMarker.setMap(null);
+          }
+          
+          const marker = new window.google.maps.Marker({
+            position: location,
+            map: map,
+            title: 'Your Admin Location',
+            icon: {
+              url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+                <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+                  <circle cx="16" cy="16" r="14" fill="#dc2626" stroke="white" stroke-width="3"/>
+                  <text x="16" y="20" text-anchor="middle" fill="white" font-size="12" font-weight="bold">A</text>
+                </svg>
+              `),
+              scaledSize: new window.google.maps.Size(32, 32),
+              anchor: new window.google.maps.Point(16, 16)
+            }
+          });
+
+          const infoWindow = new window.google.maps.InfoWindow({
+            content: `
+              <div style="padding: 8px; font-family: Arial, sans-serif;">
+                <div style="font-weight: bold; color: #dc2626;">👨‍💼 Admin Location</div>
+                <div style="font-size: 12px; color: #6b7280; margin: 4px 0;">Live GPS Position</div>
+                <div style="font-size: 12px; margin: 2px 0;">
+                  📍 ${location.lat.toFixed(6)}, ${location.lng.toFixed(6)}
+                </div>
+              </div>
+            `
+          });
+
+          marker.addListener('click', () => {
+            infoWindow.open(map, marker);
+          });
+
+          setAdminMarker(marker);
+          console.log('📍 Admin location added to Dashboard map:', location);
+        },
+        (error) => {
+          console.log('📍 Admin location unavailable:', error.message);
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 300000
+        }
+      );
+    }
+  }, [map, isMapLoaded]);
 
   // Update markers when visibility toggles change
   useEffect(() => {
@@ -735,6 +800,10 @@ const Dashboard: React.FC = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <div style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#3b82f6' }}></div>
                   <span>Active Rides</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <div style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#dc2626' }}></div>
+                  <span>Admin Location</span>
                 </div>
               </div>
             </div>
