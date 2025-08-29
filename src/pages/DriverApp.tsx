@@ -10,7 +10,82 @@ export default function DriverApp() {
   const [rideRequest, setRideRequest] = useState(null);
   const [inQueue, setInQueue] = useState(false);
   const [queuePosition, setQueuePosition] = useState(0);
+  const [map, setMap] = useState(null);
+  const [isMapLoaded, setIsMapLoaded] = useState(false);
   const audioRef = useRef(null);
+  const mapRef = useRef(null);
+
+  // Initialize Google Maps
+  useEffect(() => {
+    console.log('🗺️ DriverApp Google Maps initializing...');
+    
+    const initMap = () => {
+      if (mapRef.current && window.google) {
+        try {
+          const mapInstance = new window.google.maps.Map(mapRef.current, {
+            center: driverLocation,
+            zoom: 13,
+            styles: [
+              {
+                featureType: 'poi',
+                elementType: 'labels',
+                stylers: [{ visibility: 'off' }]
+              },
+              {
+                featureType: 'transit',
+                elementType: 'labels.icon',
+                stylers: [{ visibility: 'off' }]
+              }
+            ],
+            mapTypeControl: false,
+            streetViewControl: false,
+            fullscreenControl: false,
+            zoomControlOptions: {
+              position: window.google.maps.ControlPosition.RIGHT_CENTER
+            }
+          });
+
+          // Add driver marker
+          new window.google.maps.Marker({
+            position: driverLocation,
+            map: mapInstance,
+            title: 'Your Location',
+            icon: {
+              path: window.google.maps.SymbolPath.CIRCLE,
+              scale: 8,
+              fillColor: '#10b981',
+              fillOpacity: 1,
+              strokeColor: 'white',
+              strokeWeight: 3
+            }
+          });
+
+          setMap(mapInstance);
+          setIsMapLoaded(true);
+          console.log('Google Maps API loaded for DriverApp');
+          console.log('DriverApp map initialized');
+        } catch (error) {
+          console.error('Error initializing map:', error);
+        }
+      }
+    };
+
+    if (window.google && window.google.maps) {
+      initMap();
+    } else {
+      const script = document.createElement('script');
+      script.src = `https://maps.googleapis.com/maps/api/js?key=AIzaSyBHAVlhOKMnxn-QHhcM0s8RQY9eFrHNgE4&libraries=places`;
+      script.async = true;
+      script.onload = initMap;
+      document.head.appendChild(script);
+      
+      return () => {
+        if (script.parentNode) {
+          script.parentNode.removeChild(script);
+        }
+      };
+    }
+  }, [driverLocation]);
 
   // Mock ride request for demo
   useEffect(() => {
@@ -66,32 +141,30 @@ export default function DriverApp() {
       background: '#f8fafc',
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
     }}>
-      {/* Map Container */}
+      {/* Header */}
       <div style={{
-        width: '100%',
-        height: '60vh',
         background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        color: 'white',
+        padding: '16px 20px',
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'center',
-        color: 'white',
-        fontSize: '18px',
-        fontWeight: '600',
-        position: 'relative'
+        justifyContent: 'space-between',
+        boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
+        position: 'relative',
+        zIndex: 10
       }}>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '24px', marginBottom: '8px' }}>📍</div>
-          <div>Interactive Map Loading...</div>
-          <div style={{ fontSize: '14px', opacity: 0.8, marginTop: '4px' }}>
-            Current Location: {driverLocation.lat.toFixed(4)}, {driverLocation.lng.toFixed(4)}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ fontSize: '24px' }}>🚗</div>
+          <div>
+            <h1 style={{ margin: 0, fontSize: '20px', fontWeight: '700' }}>Driver App</h1>
+            <p style={{ margin: 0, fontSize: '14px', opacity: 0.9 }}>
+              {isOnline ? 'You\'re online and available' : 'You\'re offline'}
+            </p>
           </div>
         </div>
-
-        {/* Driver status indicator */}
+        
+        {/* Status indicator */}
         <div style={{
-          position: 'absolute',
-          top: '20px',
-          right: '20px',
           background: isOnline ? '#10b981' : '#ef4444',
           color: 'white',
           padding: '8px 16px',
@@ -102,13 +175,49 @@ export default function DriverApp() {
         }}>
           {isOnline ? '🟢 ONLINE' : '🔴 OFFLINE'}
         </div>
+      </div>
 
-        {/* Rider indicator (blue head shape) */}
-        {currentRide && (
+      {/* Map Container */}
+      <div style={{
+        width: '100%',
+        height: 'calc(60vh - 80px)',
+        position: 'relative',
+        backgroundColor: '#f8fafc',
+        overflow: 'hidden'
+      }}>
+        <div ref={mapRef} style={{ width: '100%', height: '100%' }} />
+        
+        {!isMapLoaded && (
           <div style={{
             position: 'absolute',
-            top: '100px',
-            left: '100px',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: 'white',
+            fontSize: '18px',
+            fontWeight: '600'
+          }}>
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ fontSize: '24px', marginBottom: '8px' }}>📍</div>
+              <div>Loading Driver Map...</div>
+              <div style={{ fontSize: '14px', opacity: 0.8, marginTop: '4px' }}>
+                Current Location: {driverLocation.lat.toFixed(4)}, {driverLocation.lng.toFixed(4)}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Rider indicator (blue head shape) - positioned on map */}
+        {currentRide && isMapLoaded && (
+          <div style={{
+            position: 'absolute',
+            top: '20%',
+            left: '30%',
             background: '#3b82f6',
             color: 'white',
             padding: '8px 12px',
@@ -119,7 +228,8 @@ export default function DriverApp() {
             alignItems: 'center',
             gap: '6px',
             boxShadow: '0 2px 10px rgba(59, 130, 246, 0.3)',
-            animation: 'pulse 2s infinite'
+            animation: 'pulse 2s infinite',
+            zIndex: 5
           }}>
             <div style={{
               width: '16px',
@@ -128,7 +238,9 @@ export default function DriverApp() {
               background: 'white',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center'
+              justifyContent: 'center',
+              fontSize: '10px',
+              color: '#3b82f6'
             }}>
               👤
             </div>
@@ -206,11 +318,11 @@ export default function DriverApp() {
         )}
       </div>
 
-      {/* Ride Request Notification */}
+      {/* Ride Request Notification with Chime */}
       {rideRequest && (
         <div style={{
           position: 'fixed',
-          top: '20px',
+          top: '100px',
           left: '50%',
           transform: 'translateX(-50%)',
           background: 'white',
@@ -219,24 +331,25 @@ export default function DriverApp() {
           boxShadow: '0 4px 20px rgba(0,0,0,0.2)',
           zIndex: 1000,
           maxWidth: '350px',
-          borderLeft: '4px solid #10b981'
+          borderLeft: '4px solid #10b981',
+          animation: 'slideDown 0.3s ease-out'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
             <div style={{
-              width: '16px',
-              height: '16px',
+              width: '20px',
+              height: '20px',
               borderRadius: '50%',
               background: '#3b82f6',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               color: 'white',
-              fontSize: '10px'
+              fontSize: '12px'
             }}>
               👤
             </div>
-            <h3 style={{ color: '#10b981', fontSize: '18px', margin: 0 }}>
-              New Ride Request - {rideRequest.riderName}
+            <h3 style={{ color: '#10b981', fontSize: '18px', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+              🔔 New Ride Request - {rideRequest.riderName}
             </h3>
           </div>
           <p style={{ margin: '8px 0', color: '#374151', fontSize: '14px' }}>
@@ -303,15 +416,15 @@ export default function DriverApp() {
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
             <div style={{
-              width: '16px',
-              height: '16px',
+              width: '20px',
+              height: '20px',
               borderRadius: '50%',
               background: '#3b82f6',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               color: 'white',
-              fontSize: '10px'
+              fontSize: '12px'
             }}>
               👤
             </div>
@@ -348,12 +461,18 @@ export default function DriverApp() {
       )}
 
       {/* Audio element for chime sound */}
-      <audio ref={audioRef} src="/path/to/chime.mp3" preload="auto"></audio>
+      <audio ref={audioRef} preload="auto">
+        <source src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFAl6" type="audio/wav" />
+      </audio>
 
       <style jsx>{`
         @keyframes pulse {
           0%, 100% { opacity: 1; }
           50% { opacity: 0.7; }
+        }
+        @keyframes slideDown {
+          from { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+          to { opacity: 1; transform: translateX(-50%) translateY(0); }
         }
       `}</style>
     </div>
