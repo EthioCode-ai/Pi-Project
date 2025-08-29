@@ -28,8 +28,7 @@ const initializeDatabase = async () => {
   try {
     client = await pool.connect();
     console.log('✅ Database connection established successfully');
-  
-  try {
+    
     // Users table
     await client.query(`
       CREATE TABLE IF NOT EXISTS users (
@@ -336,9 +335,12 @@ const initializeDatabase = async () => {
     console.error('❌ Database initialization error:', error);
     throw error;
   } finally {
-    client.release();
+    if (client) client.release();
   }
-};
+} catch (error) {
+  console.error('❌ Database connection error:', error);
+  // Continue without database in development mode
+}
 
 // Database query helpers
 const db = {
