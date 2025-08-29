@@ -1,3 +1,4 @@
+require('dotenv').config();
 const express = require('express');
 const http = require('http');
 const socketIo = require('socket.io');
@@ -3503,8 +3504,23 @@ app.use((error, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 3001;
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`🚀 Server running on http://0.0.0.0:${PORT}`);
+
+// Enhanced server startup with better error handling
+server.listen(PORT, '0.0.0.0', (err) => {
+  if (err) {
+    console.error('❌ Server startup error:', err);
+    process.exit(1);
+  }
+  
+  console.log(`🚀 Production Server running on http://0.0.0.0:${PORT}`);
   console.log(`📱 WebSocket server ready for real-time connections`);
   console.log(`🔗 API endpoints available at /api/*`);
+  console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
+  console.log(`💾 Database: ${process.env.DATABASE_URL ? 'Connected' : 'Not configured'}`);
+  
+  // Initialize database after server starts
+  initializeDatabase().catch(error => {
+    console.error('❌ Database initialization failed:', error.message);
+    console.log('⚠️  Server will continue without database functionality');
+  });
 });

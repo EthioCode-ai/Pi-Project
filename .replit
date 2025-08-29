@@ -13,6 +13,7 @@ language = "nodejs"
 deploymentTarget = "static"
 build = ["sh", "-c", "npm run build"]
 publicDir = "dist"
+run = ["sh", "-c", "cd server && npm install && node index.js"]
 
 [[deployment.rewrites]]
 from = "/*"

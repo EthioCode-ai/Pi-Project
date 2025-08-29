@@ -69,6 +69,11 @@ export default function RiderApp() {
   // Initialize Google Maps and load data (auto-refresh paused)
   useEffect(() => {
     console.log('🗺️ RiderApp Google Maps initializing (auto-refresh paused)');
+    
+    // Configure API base URL for production
+    const API_BASE_URL = window.location.hostname === 'localhost' 
+      ? 'http://localhost:3001' 
+      : `${window.location.protocol}//${window.location.hostname}:3001`;
     initializeGoogleMaps();
     loadPaymentMethods();
     loadVehicleTypes();

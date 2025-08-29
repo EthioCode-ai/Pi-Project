@@ -1,22 +1,33 @@
 
 const { Pool } = require('pg');
 
-// Database connection pool
+// Database connection pool with Replit PostgreSQL integration
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL || 'postgresql://postgres:password@localhost:5432/rideshare',
-  host: process.env.DB_HOST || 'localhost',
-  port: process.env.DB_PORT || 5432,
-  database: process.env.DB_NAME || 'rideshare',
-  user: process.env.DB_USER || 'postgres',
-  password: process.env.DB_PASSWORD || 'password',
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false,
   max: 20,
   idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 2000,
+  connectionTimeoutMillis: 10000, // Increased timeout
+  acquireTimeoutMillis: 10000,
+  createTimeoutMillis: 10000,
+  destroyTimeoutMillis: 5000,
+  reapIntervalMillis: 1000,
+  createRetryIntervalMillis: 2000,
 });
 
 // Database schema initialization
 const initializeDatabase = async () => {
-  const client = await pool.connect();
+  console.log('🔄 Initializing database connection...');
+  
+  if (!process.env.DATABASE_URL) {
+    console.log('⚠️  No DATABASE_URL found. Using development mode without database.');
+    return;
+  }
+
+  let client;
+  try {
+    client = await pool.connect();
+    console.log('✅ Database connection established successfully');
   
   try {
     // Users table
