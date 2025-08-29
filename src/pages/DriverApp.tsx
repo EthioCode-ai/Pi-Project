@@ -1,6 +1,13 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 
+declare global {
+  interface Window {
+    google: any;
+    initDriverMap: () => void;
+  }
+}
+
 export default function DriverApp() {
   // State variables
   const [driverLocation, setDriverLocation] = useState({ lat: 40.7831, lng: -73.9712 });
@@ -10,7 +17,102 @@ export default function DriverApp() {
   const [rideRequest, setRideRequest] = useState(null);
   const [inQueue, setInQueue] = useState(false);
   const [queuePosition, setQueuePosition] = useState(0);
+  const [mapLoaded, setMapLoaded] = useState(false);
   const audioRef = useRef(null);
+  const mapRef = useRef(null);
+  const driverMapRef = useRef(null);
+
+  // Initialize Google Maps
+  useEffect(() => {
+    const initGoogleMaps = () => {
+      if (window.google && window.google.maps) {
+        console.log('🗺️ Driver Google Maps initializing');
+        initDriverMap();
+      } else {
+        // Load Google Maps API
+        const script = document.createElement('script');
+        script.src = `https://maps.googleapis.com/maps/api/js?key=AIzaSyBOti4mM-6x9WDnZIjIeyEU21OpxXqWBgw&libraries=places&callback=initDriverMap`;
+        script.async = true;
+        script.defer = true;
+        document.head.appendChild(script);
+      }
+    };
+
+    const initDriverMap = () => {
+      if (!mapRef.current || !window.google) return;
+
+      try {
+        console.log('Driver Google Maps API loaded');
+        
+        const map = new window.google.maps.Map(mapRef.current, {
+          center: driverLocation,
+          zoom: 15,
+          styles: [
+            {
+              featureType: 'all',
+              elementType: 'geometry.fill',
+              stylers: [{ saturation: -40 }, { lightness: 20 }]
+            }
+          ],
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: false
+        });
+
+        driverMapRef.current = map;
+
+        // Add driver marker
+        new window.google.maps.Marker({
+          position: driverLocation,
+          map: map,
+          title: 'Your Location',
+          icon: {
+            url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+              <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="20" cy="20" r="18" fill="#3b82f6" stroke="white" stroke-width="4"/>
+                <text x="20" y="26" text-anchor="middle" fill="white" font-size="16">🚗</text>
+              </svg>
+            `),
+            scaledSize: new window.google.maps.Size(40, 40)
+          }
+        });
+
+        // Add rider marker if there's an active ride
+        if (currentRide) {
+          new window.google.maps.Marker({
+            position: { lat: 40.7831 + 0.01, lng: -73.9712 + 0.01 },
+            map: map,
+            title: currentRide.riderName,
+            icon: {
+              url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+                <svg width="30" height="30" viewBox="0 0 30 30" xmlns="http://www.w3.org/2000/svg">
+                  <circle cx="15" cy="15" r="13" fill="#10b981" stroke="white" stroke-width="3"/>
+                  <text x="15" y="20" text-anchor="middle" fill="white" font-size="12">👤</text>
+                </svg>
+              `),
+              scaledSize: new window.google.maps.Size(30, 30)
+            }
+          });
+        }
+
+        setMapLoaded(true);
+        console.log('Driver map initialized');
+      } catch (error) {
+        console.error('Driver map initialization error:', error);
+      }
+    };
+
+    // Make initDriverMap globally available
+    window.initDriverMap = initDriverMap;
+
+    initGoogleMaps();
+
+    return () => {
+      if (window.initDriverMap) {
+        delete window.initDriverMap;
+      }
+    };
+  }, [driverLocation, currentRide]);
 
   // Mock ride request for demo
   useEffect(() => {
@@ -79,7 +181,7 @@ export default function DriverApp() {
         zIndex: 10
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ fontSize: '24px' }}>🚗</div>
+          <div style={{ fontSize: '32px', fontWeight: '700' }}>π</div>
           <div>
             <h1 style={{ margin: 0, fontSize: '20px', fontWeight: '700' }}>Driver App</h1>
             <p style={{ margin: 0, fontSize: '14px', opacity: 0.9 }}>
@@ -102,60 +204,29 @@ export default function DriverApp() {
         </div>
       </div>
 
-      {/* Map Container */}
-      <div style={{
-        width: '100%',
-        height: '60vh',
-        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        color: 'white',
-        fontSize: '18px',
-        fontWeight: '600',
-        position: 'relative'
-      }}>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: '24px', marginBottom: '8px' }}>📍</div>
-          <div>Interactive Map Loading...</div>
-          <div style={{ fontSize: '14px', opacity: 0.8, marginTop: '4px' }}>
-            Current Location: {driverLocation.lat.toFixed(4)}, {driverLocation.lng.toFixed(4)}
-          </div>
-        </div>
-
-        {/* Rider indicator (blue head shape) - positioned on map */}
-        {currentRide && (
-          <div style={{
-            position: 'absolute',
-            top: '20%',
-            left: '30%',
-            background: '#3b82f6',
-            color: 'white',
-            padding: '8px 12px',
-            borderRadius: '20px',
-            fontSize: '12px',
-            fontWeight: '600',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            boxShadow: '0 2px 10px rgba(59, 130, 246, 0.3)',
-            animation: 'pulse 2s infinite',
-            zIndex: 5
-          }}>
-            <div style={{
-              width: '16px',
-              height: '16px',
-              borderRadius: '50%',
-              background: 'white',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '10px',
-              color: '#3b82f6'
-            }}>
-              👤
+      {/* Google Maps Container */}
+      <div 
+        ref={mapRef}
+        style={{
+          width: '100%',
+          height: '60vh',
+          background: mapLoaded ? 'transparent' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+          display: mapLoaded ? 'block' : 'flex',
+          alignItems: mapLoaded ? 'unset' : 'center',
+          justifyContent: mapLoaded ? 'unset' : 'center',
+          color: 'white',
+          fontSize: '18px',
+          fontWeight: '600',
+          position: 'relative'
+        }}
+      >
+        {!mapLoaded && (
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontSize: '24px', marginBottom: '8px' }}>📍</div>
+            <div>Loading Google Maps...</div>
+            <div style={{ fontSize: '14px', opacity: 0.8, marginTop: '4px' }}>
+              Current Location: {driverLocation.lat.toFixed(4)}, {driverLocation.lng.toFixed(4)}
             </div>
-            {currentRide.riderName}
           </div>
         )}
 
@@ -172,7 +243,8 @@ export default function DriverApp() {
           fontWeight: '600',
           display: 'flex',
           alignItems: 'center',
-          gap: '6px'
+          gap: '6px',
+          zIndex: 5
         }}>
           <div style={{
             width: '8px',
