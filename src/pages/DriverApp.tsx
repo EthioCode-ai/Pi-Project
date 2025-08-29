@@ -694,18 +694,60 @@ const DriverApp: React.FC = () => {
     }
   }, [map, driverMarker, driverStatus, isNavigating]);
 
-  // Simulate ride requests
+  // WebSocket connection for real-time ride requests
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (driverStatus === 'online' && !rideRequest && !currentTrip) {
-      interval = setInterval(() => {
-        if (Math.random() > 0.7) {
-          setRideRequest(sampleRideRequest);
-          setRequestTimeout(30);
-        }
-      }, 10000);
+    if (typeof window !== 'undefined' && window.io) {
+      const socket = window.io();
+      
+      // Join driver room when online
+      if (driverStatus === 'online') {
+        socket.emit('join-room', {
+          userId: 'demo-driver-456',
+          userType: 'driver'
+        });
+        
+        console.log('🔗 Driver connected to WebSocket');
+      }
+
+      // Listen for ride requests
+      socket.on('new-ride-request', (rideData: any) => {
+        console.log('🚗 New ride request received:', rideData);
+        setRideRequest({
+          id: rideData.id,
+          rider: rideData.rider || { name: 'Demo Rider', rating: 4.8, phone: '+1234567890' },
+          pickup: rideData.pickup || sampleRideRequest.pickup,
+          destination: rideData.destination || sampleRideRequest.destination,
+          fare: rideData.estimatedFare || 12.50,
+          distance: rideData.distance || '2.3 miles',
+          duration: rideData.duration || '8 minutes',
+          estimatedFare: rideData.estimatedFare?.toString() || '$12.50',
+          estimatedTime: '8 min',
+          rideType: rideData.rideType || 'standard'
+        });
+        setRequestTimeout(30);
+      });
+
+      // Listen for ride acceptance confirmations
+      socket.on('ride-assignment-confirmed', (data: any) => {
+        console.log('✅ Ride assignment confirmed:', data);
+      });
+
+      return () => {
+        socket.disconnect();
+      };
+    } else {
+      // Fallback to simulation when WebSocket not available
+      let interval: NodeJS.Timeout;
+      if (driverStatus === 'online' && !rideRequest && !currentTrip) {
+        interval = setInterval(() => {
+          if (Math.random() > 0.8) {
+            setRideRequest(sampleRideRequest);
+            setRequestTimeout(30);
+          }
+        }, 15000);
+      }
+      return () => clearInterval(interval);
     }
-    return () => clearInterval(interval);
   }, [driverStatus, rideRequest, currentTrip]);
 
   // Request timeout countdown
@@ -754,6 +796,13 @@ const DriverApp: React.FC = () => {
 
   const acceptRide = () => {
     if (rideRequest) {
+      // Send acceptance to backend via WebSocket if available
+      if (typeof window !== 'undefined' && window.io) {
+        const socket = window.io();
+        socket.emit('accept-ride', { rideId: rideRequest.id });
+        console.log('✅ Ride acceptance sent to backend:', rideRequest.id);
+      }
+
       setCurrentTrip({
         id: rideRequest.id,
         rider: rideRequest.rider,

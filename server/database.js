@@ -337,9 +337,6 @@ const initializeDatabase = async () => {
   } finally {
     if (client) client.release();
   }
-} catch (error) {
-  console.error('❌ Database connection error:', error);
-  // Continue without database in development mode
 }
 
 // Database query helpers

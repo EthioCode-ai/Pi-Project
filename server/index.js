@@ -27,10 +27,33 @@ const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-producti
 // Initialize database
 initializeDatabase().catch(console.error);
 
-// Authentication middleware
+// Authentication middleware with demo mode
 const authenticateToken = (req, res, next) => {
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];
+
+  // Demo mode for testing
+  if (token === 'demo-rider-token') {
+    req.user = {
+      userId: 'demo-rider-123',
+      email: 'demo@rider.com',
+      userType: 'rider',
+      firstName: 'Demo',
+      lastName: 'Rider'
+    };
+    return next();
+  }
+
+  if (token === 'demo-driver-token') {
+    req.user = {
+      userId: 'demo-driver-456',
+      email: 'demo@driver.com',
+      userType: 'driver',
+      firstName: 'Demo',
+      lastName: 'Driver'
+    };
+    return next();
+  }
 
   if (!token) {
     return res.sendStatus(401);

@@ -69,11 +69,6 @@ export default function RiderApp() {
   // Initialize Google Maps and load data (auto-refresh paused)
   useEffect(() => {
     console.log('🗺️ RiderApp Google Maps initializing (auto-refresh paused)');
-    
-    // Configure API base URL for production
-    const API_BASE_URL = window.location.hostname === 'localhost' 
-      ? 'http://localhost:3001' 
-      : `${window.location.protocol}//${window.location.hostname}:3001`;
     initializeGoogleMaps();
     loadPaymentMethods();
     loadVehicleTypes();
@@ -608,12 +603,52 @@ export default function RiderApp() {
     }
   };
 
-  const bookRide = () => {
+  const bookRide = async () => {
     if (!currentLocation || !destination.trim() || !destinationCoords || !selectedPaymentMethod) {
       alert('Please complete all required fields');
       return;
     }
-    alert('Ride booked successfully! 🚗');
+
+    try {
+      console.log('🚗 Booking ride request...', {
+        pickup: currentLocation,
+        destination: destinationCoords,
+        rideType: selectedRide
+      });
+
+      const response = await fetch('/api/rides/request', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer demo-rider-token' // Mock auth for demo
+        },
+        body: JSON.stringify({
+          pickup: {
+            address: 'Current Location',
+            coordinates: currentLocation
+          },
+          destination: {
+            address: destination,
+            coordinates: destinationCoords
+          },
+          rideType: selectedRide,
+          paymentMethodId: selectedPaymentMethod.id
+        })
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        console.log('✅ Ride request successful:', data);
+        alert(`🚗 Ride booked successfully!\nRide ID: ${data.ride?.id}\nEstimated fare: ${data.fareBreakdown ? '$' + data.fareBreakdown.total : 'N/A'}`);
+      } else {
+        console.error('❌ Ride request failed:', data);
+        alert(`Failed to book ride: ${data.error || 'Unknown error'}`);
+      }
+    } catch (error) {
+      console.error('❌ Network error during ride booking:', error);
+      alert('Network error. Please check your connection and try again.');
+    }
   };
 
   const startVoiceRecognition = () => {
