@@ -8,19 +8,19 @@ declare global {
   }
 }
 
-export default function DriverApp() {
+const DriverApp: React.FC = () => {
   // State variables
   const [driverLocation, setDriverLocation] = useState({ lat: 40.7831, lng: -73.9712 });
   const [isOnline, setIsOnline] = useState(false);
   const [hasActiveRide, setHasActiveRide] = useState(false);
-  const [currentRide, setCurrentRide] = useState(null);
-  const [rideRequest, setRideRequest] = useState(null);
+  const [currentRide, setCurrentRide] = useState<any>(null);
+  const [rideRequest, setRideRequest] = useState<any>(null);
   const [inQueue, setInQueue] = useState(false);
   const [queuePosition, setQueuePosition] = useState(0);
   const [mapLoaded, setMapLoaded] = useState(false);
-  const audioRef = useRef(null);
-  const mapRef = useRef(null);
-  const driverMapRef = useRef(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const mapRef = useRef<HTMLDivElement>(null);
+  const driverMapRef = useRef<any>(null);
 
   // Initialize Google Maps
   useEffect(() => {
@@ -223,7 +223,7 @@ export default function DriverApp() {
         {!mapLoaded && (
           <div style={{ textAlign: 'center' }}>
             <div style={{ fontSize: '24px', marginBottom: '8px' }}>📍</div>
-            <div>Loading Google Maps...</div>
+            <div>Interactive Google Maps Loading...</div>
             <div style={{ fontSize: '14px', opacity: 0.8, marginTop: '4px' }}>
               Current Location: {driverLocation.lat.toFixed(4)}, {driverLocation.lng.toFixed(4)}
             </div>
@@ -472,7 +472,7 @@ export default function DriverApp() {
         <source src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFAl6" type="audio/wav" />
       </audio>
 
-      <style jsx>{`
+      <style>{`
         @keyframes pulse {
           0%, 100% { opacity: 1; }
           50% { opacity: 0.7; }
@@ -484,4 +484,6 @@ export default function DriverApp() {
       `}</style>
     </div>
   );
-}
+};
+
+export default DriverApp;
