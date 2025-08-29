@@ -1,306 +1,361 @@
-import React, { useState, useEffect, useRef } from 'react';
-import './DriverApp.css'; // Assuming you have a CSS file for styling
 
-function DriverApp() {
+import React, { useState, useEffect, useRef } from 'react';
+
+export default function DriverApp() {
   // State variables
   const [driverLocation, setDriverLocation] = useState({ lat: 40.7831, lng: -73.9712 });
   const [isOnline, setIsOnline] = useState(false);
-  const [currentSpeed, setCurrentSpeed] = useState(0);
-  const [batteryLevel, setBatteryLevel] = useState(85);
-  const [earnings, setEarnings] = useState({ today: 0, week: 0 });
-  const [rideRequest, setRideRequest] = useState(null);
+  const [hasActiveRide, setHasActiveRide] = useState(false);
   const [currentRide, setCurrentRide] = useState(null);
-  const [queuePosition, setQueuePosition] = useState(null);
-  const [map, setMap] = useState(null);
-  const [riderMarker, setRiderMarker] = useState(null);
-  const mapRef = useRef(null);
+  const [rideRequest, setRideRequest] = useState(null);
+  const [inQueue, setInQueue] = useState(false);
+  const [queuePosition, setQueuePosition] = useState(0);
   const audioRef = useRef(null);
 
-  // Function to toggle online/offline status
+  // Mock ride request for demo
+  useEffect(() => {
+    if (isOnline && !hasActiveRide && !rideRequest) {
+      const timer = setTimeout(() => {
+        setRideRequest({
+          id: 'ride_' + Date.now(),
+          pickup: '123 Main St, Bentonville, AR',
+          destination: '456 Oak Ave, Rogers, AR',
+          fare: '$18.50',
+          riderName: 'Sarah M.',
+          estimatedArrival: '5 min'
+        });
+        
+        // Play chime sound
+        if (audioRef.current) {
+          audioRef.current.play().catch(console.error);
+        }
+      }, 8000);
+
+      return () => clearTimeout(timer);
+    }
+  }, [isOnline, hasActiveRide, rideRequest]);
+
   const toggleOnlineStatus = () => {
     setIsOnline(!isOnline);
-    // In a real app, this would communicate with a backend service
-    console.log(`Driver is now ${isOnline ? 'offline' : 'online'}`);
-  };
-
-  // Function to simulate driver moving
-  const simulateDriverMovement = () => {
-    if (!isOnline) return;
-
-    // Simulate speed change
-    const newSpeed = Math.floor(Math.random() * 40);
-    setCurrentSpeed(newSpeed);
-
-    // Simulate location change (small random movement)
-    const latDelta = (Math.random() - 0.5) * 0.001;
-    const lngDelta = (Math.random() - 0.5) * 0.001;
-    setDriverLocation(prev => ({
-      lat: prev.lat + latDelta,
-      lng: prev.lng + lngDelta,
-    }));
-
-    // Simulate battery drain
-    setBatteryLevel(prev => Math.max(0, prev - 1));
-
-    // Simulate earnings (e.g., add small amount if speed > 0)
-    if (newSpeed > 0) {
-      setEarnings(prev => ({ ...prev, today: prev.today + 0.05 }));
+    if (isOnline) {
+      setRideRequest(null);
+      setCurrentRide(null);
+      setHasActiveRide(false);
     }
   };
 
-  // Play chime sound for ride requests
-  const playChime = () => {
-    if (audioRef.current) {
-      audioRef.current.play().catch(e => console.log('Audio play failed:', e));
-    }
+  const acceptRide = () => {
+    setCurrentRide(rideRequest);
+    setRideRequest(null);
+    setHasActiveRide(true);
   };
 
-  // Add rider marker to map
-  const addRiderMarker = (location, riderName) => {
-    if (!map || !window.google) return;
-
-    // Remove existing rider marker
-    if (riderMarker) {
-      riderMarker.setMap(null);
-    }
-
-    // Create custom rider marker
-    const marker = new window.google.maps.Marker({
-      position: location,
-      map: map,
-      icon: {
-        path: window.google.maps.SymbolPath.CIRCLE,
-        fillColor: '#3b82f6',
-        fillOpacity: 1,
-        strokeColor: '#ffffff',
-        strokeWeight: 2,
-        scale: 8
-      },
-      title: riderName
-    });
-
-    // Add info window with rider name
-    const infoWindow = new window.google.maps.InfoWindow({
-      content: `
-        <div style="padding: 8px; text-align: center;">
-          <div style="font-weight: 600; color: #1e293b; margin-bottom: 4px;">👤 ${riderName}</div>
-          <div style="font-size: 12px; color: #64748b;">Pickup Location</div>
-        </div>
-      `
-    });
-
-    marker.addListener('click', () => {
-      infoWindow.open(map, marker);
-    });
-
-    setRiderMarker(marker);
+  const declineRide = () => {
+    setRideRequest(null);
   };
 
-  // Initialize Google Maps with enhanced styling
-  useEffect(() => {
-    console.log('🗺️ DriverApp Google Maps auto-refresh PAUSED for performance');
-    // Google Maps initialization paused to improve system performance
-    // Uncomment below to re-enable maps when needed
-    /*
-    const initializeMap = () => {
-      if (mapRef.current && window.google && !map) {
-        console.log('🗺️ Initializing Google Maps...');
-        const googleMap = new window.google.maps.Map(mapRef.current, {
-          center: driverLocation,
-          zoom: 14,
-          disableDefaultUI: true, // Disable default UI elements
-          styles: [ // Custom map styling
-            {
-              featureType: 'road',
-              elementType: 'geometry',
-              stylers: [{ color: '#f0f0f0' }]
-            },
-            {
-              featureType: 'landscape',
-              elementType: 'geometry',
-              stylers: [{ color: '#e0e0e0' }]
-            },
-            {
-              featureType: 'poi',
-              elementType: 'labels',
-              stylers: [{ visibility: 'off' }]
-            },
-            {
-              featureType: 'transit',
-              elementType: 'all',
-              stylers: [{ visibility: 'off' }]
-            }
-          ]
-        });
-        setMap(googleMap);
-        console.log('🗺️ Google Maps initialized.');
-      }
-    };
-    initializeMap();
-    */
-  }, [driverLocation, map]); // Re-initialize if driverLocation changes
-
-  // Effect for simulating driver movement and ride requests
-  useEffect(() => {
-    const movementInterval = setInterval(simulateDriverMovement, 5000); // Update every 5 seconds
-
-    // Simulate incoming ride requests
-    const interval = setInterval(() => {
-      if (isOnline && !rideRequest && !currentRide && Math.random() > 0.7) {
-        console.log('📱 New ride request received!');
-
-        const newRequest = {
-          id: Date.now(),
-          riderName: ['Sarah Johnson', 'Mike Chen', 'Emma Wilson', 'David Rodriguez'][Math.floor(Math.random() * 4)],
-          pickup: 'Central Park West',
-          destination: 'Times Square',
-          distance: '2.1 mi',
-          estimatedEarnings: '$12.50',
-          rating: 4.8,
-          timestamp: new Date().toLocaleTimeString(),
-          riderLocation: {
-            lat: driverLocation.lat + (Math.random() - 0.5) * 0.01,
-            lng: driverLocation.lng + (Math.random() - 0.5) * 0.01
-          }
-        };
-
-        setRideRequest(newRequest);
-        playChime();
-
-        // Add rider marker to map
-        if (newRequest.riderLocation) {
-          addRiderMarker(newRequest.riderLocation, newRequest.riderName);
-        }
-      }
-    }, 15000);
-
-    return () => {
-      clearInterval(movementInterval);
-      clearInterval(interval);
-    };
-  }, [isOnline, rideRequest, currentRide, driverLocation]); // Dependencies for effects
-
-  // Effect to handle accepting/rejecting ride requests
-  useEffect(() => {
-    if (rideRequest) {
-      // In a real app, this would trigger UI for accepting/rejecting
-      console.log(`ℹ️ Ride request from ${rideRequest.riderName} for ${rideRequest.pickup}`);
-
-      // Simulate accepting the ride after a short delay
-      const acceptTimeout = setTimeout(() => {
-        console.log(`✅ Accepted ride request from ${rideRequest.riderName}`);
-        setCurrentRide({
-          ...rideRequest,
-          status: 'en_route_to_pickup'
-        });
-        setRideRequest(null); // Clear the pending request
-        if (riderMarker) {
-          riderMarker.setMap(null); // Remove rider marker once ride is accepted
-          setRiderMarker(null);
-        }
-      }, 10000); // Auto-accept after 10 seconds for simulation
-
-      return () => clearTimeout(acceptTimeout);
-    }
-  }, [rideRequest]);
-
-  // Effect to handle current ride status updates (simulated)
-  useEffect(() => {
-    if (currentRide) {
-      // Simulate ride progress
-      const rideProgressInterval = setInterval(() => {
-        console.log(` RIDE PROGRESS: ${currentRide.riderName} - ${currentRide.status}`);
-        // In a real app, this would update based on driver/rider location and backend status
-        setCurrentRide(prevRide => {
-          if (!prevRide) return null;
-          // Example: Simulate arriving at pickup
-          if (prevRide.status === 'en_route_to_pickup' && Math.random() > 0.5) {
-            return { ...prevRide, status: 'arrived_at_pickup' };
-          }
-          // Example: Simulate starting the ride
-          if (prevRide.status === 'arrived_at_pickup' && Math.random() > 0.5) {
-            return { ...prevRide, status: 'on_ride' };
-          }
-          // Example: Simulate completing the ride
-          if (prevRide.status === 'on_ride' && Math.random() > 0.5) {
-            setEarnings(prev => ({ ...prev, today: prev.today + 12.50 })); // Add earnings for completed ride
-            console.log(` 🎉 Ride completed with ${prevRide.riderName}!`);
-            return null; // End the current ride
-          }
-          return prevRide;
-        });
-      }, 20000); // Update ride status every 20 seconds
-
-      return () => clearInterval(rideProgressInterval);
-    } else {
-      // Clear rider marker if there's no current ride
-      if (riderMarker) {
-        riderMarker.setMap(null);
-        setRiderMarker(null);
-      }
-    }
-  }, [currentRide]);
-
+  const completeRide = () => {
+    setCurrentRide(null);
+    setHasActiveRide(false);
+  };
 
   return (
-    <div className="driver-app-container">
-      {/* Map Placeholder */}
-      <div ref={mapRef} className="map-container">
-        {/* Map will be rendered here by Google Maps API */}
+    <div style={{
+      position: 'relative',
+      height: '100vh',
+      background: '#f8fafc',
+      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    }}>
+      {/* Map Container */}
+      <div style={{
+        width: '100%',
+        height: '60vh',
+        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        color: 'white',
+        fontSize: '18px',
+        fontWeight: '600',
+        position: 'relative'
+      }}>
+        <div style={{ textAlign: 'center' }}>
+          <div style={{ fontSize: '24px', marginBottom: '8px' }}>📍</div>
+          <div>Interactive Map Loading...</div>
+          <div style={{ fontSize: '14px', opacity: 0.8, marginTop: '4px' }}>
+            Current Location: {driverLocation.lat.toFixed(4)}, {driverLocation.lng.toFixed(4)}
+          </div>
+        </div>
+
+        {/* Driver status indicator */}
+        <div style={{
+          position: 'absolute',
+          top: '20px',
+          right: '20px',
+          background: isOnline ? '#10b981' : '#ef4444',
+          color: 'white',
+          padding: '8px 16px',
+          borderRadius: '20px',
+          fontSize: '14px',
+          fontWeight: '600',
+          boxShadow: '0 2px 10px rgba(0,0,0,0.2)'
+        }}>
+          {isOnline ? '🟢 ONLINE' : '🔴 OFFLINE'}
+        </div>
+
+        {/* Rider indicator (blue head shape) */}
+        {currentRide && (
+          <div style={{
+            position: 'absolute',
+            top: '100px',
+            left: '100px',
+            background: '#3b82f6',
+            color: 'white',
+            padding: '8px 12px',
+            borderRadius: '20px',
+            fontSize: '12px',
+            fontWeight: '600',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            boxShadow: '0 2px 10px rgba(59, 130, 246, 0.3)',
+            animation: 'pulse 2s infinite'
+          }}>
+            <div style={{
+              width: '16px',
+              height: '16px',
+              borderRadius: '50%',
+              background: 'white',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}>
+              👤
+            </div>
+            {currentRide.riderName}
+          </div>
+        )}
       </div>
 
       {/* Status Bar */}
-      <div className="status-bar">
-        <span className="status-icon">●</span>
-        <span className="status-text">{isOnline ? 'Online' : 'Offline'}</span>
-        <span className="status-icon">🚀</span>
-        <span className="status-text">{currentSpeed} km/h</span>
-        <span className="status-icon">🔋</span>
-        <span className="status-text">{batteryLevel}%</span>
-        <span className="status-icon">💰</span>
-        <span className="status-text">Today: ${earnings.today.toFixed(2)}</span>
-        <span className="status-icon">🗓️</span>
-        <span className="status-text">Week: ${earnings.week.toFixed(2)}</span>
+      <div style={{
+        background: 'white',
+        padding: '16px',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '16px',
+        boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
+        fontSize: '14px',
+        color: '#374151',
+        flexWrap: 'wrap'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '16px' }}>⚡</span>
+          <span style={{ fontWeight: '600' }}>Status: {isOnline ? 'Available' : 'Offline'}</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '16px' }}>🚗</span>
+          <span style={{ fontWeight: '600' }}>
+            {hasActiveRide ? 'In Ride' : inQueue ? `Queue Position: ${queuePosition}` : 'Waiting for requests'}
+          </span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '16px' }}>💰</span>
+          <span style={{ fontWeight: '600' }}>Today: $142.50</span>
+        </div>
       </div>
 
-      {/* Driver Controls */}
-      <div className="controls-container">
-        <button onClick={toggleOnlineStatus} className={`toggle-button ${isOnline ? 'online' : 'offline'}`}>
+      {/* Controls Container */}
+      <div style={{
+        padding: '20px',
+        background: 'white',
+        margin: '16px',
+        borderRadius: '12px',
+        boxShadow: '0 2px 10px rgba(0,0,0,0.1)'
+      }}>
+        <button
+          onClick={toggleOnlineStatus}
+          style={{
+            width: '100%',
+            padding: '16px',
+            border: 'none',
+            borderRadius: '8px',
+            fontSize: '16px',
+            fontWeight: '700',
+            cursor: 'pointer',
+            transition: 'all 0.2s',
+            background: isOnline ? '#ef4444' : '#10b981',
+            color: 'white'
+          }}
+        >
           {isOnline ? 'Go Offline' : 'Go Online'}
         </button>
-        {queuePosition !== null && <div className="queue-info">Queue Position: {queuePosition}</div>}
+
+        {inQueue && (
+          <div style={{
+            marginTop: '12px',
+            padding: '12px',
+            background: '#f3f4f6',
+            borderRadius: '8px',
+            textAlign: 'center',
+            fontWeight: '600',
+            color: '#374151'
+          }}>
+            Position {queuePosition} in airport queue
+          </div>
+        )}
       </div>
 
       {/* Ride Request Notification */}
       {rideRequest && (
-        <div className="ride-request-notification">
-          <h3>New Ride Request!</h3>
-          <p><strong>Rider:</strong> {rideRequest.riderName}</p>
-          <p><strong>Pickup:</strong> {rideRequest.pickup}</p>
-          <p><strong>Distance:</strong> {rideRequest.distance}</p>
-          <p><strong>Est. Earnings:</strong> {rideRequest.estimatedEarnings}</p>
-          <p><strong>Rating:</strong> {rideRequest.rating} ⭐</p>
-          <p><strong>Time:</strong> {rideRequest.timestamp}</p>
-          {/* Buttons for accepting/rejecting would go here */}
+        <div style={{
+          position: 'fixed',
+          top: '20px',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          background: 'white',
+          padding: '20px',
+          borderRadius: '12px',
+          boxShadow: '0 4px 20px rgba(0,0,0,0.2)',
+          zIndex: 1000,
+          maxWidth: '350px',
+          borderLeft: '4px solid #10b981'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+            <div style={{
+              width: '16px',
+              height: '16px',
+              borderRadius: '50%',
+              background: '#3b82f6',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'white',
+              fontSize: '10px'
+            }}>
+              👤
+            </div>
+            <h3 style={{ color: '#10b981', fontSize: '18px', margin: 0 }}>
+              New Ride Request - {rideRequest.riderName}
+            </h3>
+          </div>
+          <p style={{ margin: '8px 0', color: '#374151', fontSize: '14px' }}>
+            <strong>Pickup:</strong> {rideRequest.pickup}
+          </p>
+          <p style={{ margin: '8px 0', color: '#374151', fontSize: '14px' }}>
+            <strong>Destination:</strong> {rideRequest.destination}
+          </p>
+          <p style={{ margin: '8px 0', color: '#374151', fontSize: '14px' }}>
+            <strong>Fare:</strong> {rideRequest.fare}
+          </p>
+          <p style={{ margin: '8px 0', color: '#374151', fontSize: '14px' }}>
+            <strong>Arrival:</strong> {rideRequest.estimatedArrival}
+          </p>
+          <div style={{ display: 'flex', gap: '12px', marginTop: '16px' }}>
+            <button
+              onClick={acceptRide}
+              style={{
+                flex: 1,
+                padding: '12px',
+                background: '#10b981',
+                color: 'white',
+                border: 'none',
+                borderRadius: '8px',
+                fontWeight: '600',
+                cursor: 'pointer'
+              }}
+            >
+              Accept
+            </button>
+            <button
+              onClick={declineRide}
+              style={{
+                flex: 1,
+                padding: '12px',
+                background: '#ef4444',
+                color: 'white',
+                border: 'none',
+                borderRadius: '8px',
+                fontWeight: '600',
+                cursor: 'pointer'
+              }}
+            >
+              Decline
+            </button>
+          </div>
         </div>
       )}
 
       {/* Current Ride Info */}
       {currentRide && (
-        <div className="current-ride-info">
-          <h3>Current Ride</h3>
-          <p><strong>Rider:</strong> {currentRide.riderName}</p>
-          <p><strong>Pickup:</strong> {currentRide.pickup}</p>
-          <p><strong>Destination:</strong> {currentRide.destination}</p>
-          <p><strong>Status:</strong> {currentRide.status.replace('_', ' ').replace('en_route_to_pickup', 'En route to pickup')}</p>
+        <div style={{
+          position: 'fixed',
+          bottom: '20px',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          background: 'white',
+          padding: '20px',
+          borderRadius: '12px',
+          boxShadow: '0 4px 20px rgba(0,0,0,0.2)',
+          zIndex: 1000,
+          maxWidth: '350px',
+          borderLeft: '4px solid #3b82f6'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+            <div style={{
+              width: '16px',
+              height: '16px',
+              borderRadius: '50%',
+              background: '#3b82f6',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'white',
+              fontSize: '10px'
+            }}>
+              👤
+            </div>
+            <h3 style={{ color: '#3b82f6', fontSize: '18px', margin: 0 }}>
+              Current Ride - {currentRide.riderName}
+            </h3>
+          </div>
+          <p style={{ margin: '8px 0', color: '#374151', fontSize: '14px' }}>
+            <strong>Pickup:</strong> {currentRide.pickup}
+          </p>
+          <p style={{ margin: '8px 0', color: '#374151', fontSize: '14px' }}>
+            <strong>Destination:</strong> {currentRide.destination}
+          </p>
+          <p style={{ margin: '8px 0', color: '#374151', fontSize: '14px' }}>
+            <strong>Fare:</strong> {currentRide.fare}
+          </p>
+          <button
+            onClick={completeRide}
+            style={{
+              width: '100%',
+              padding: '12px',
+              background: '#10b981',
+              color: 'white',
+              border: 'none',
+              borderRadius: '8px',
+              fontWeight: '600',
+              cursor: 'pointer',
+              marginTop: '12px'
+            }}
+          >
+            Complete Ride
+          </button>
         </div>
       )}
 
       {/* Audio element for chime sound */}
       <audio ref={audioRef} src="/path/to/chime.mp3" preload="auto"></audio>
 
+      <style jsx>{`
+        @keyframes pulse {
+          0%, 100% { opacity: 1; }
+          50% { opacity: 0.7; }
+        }
+      `}</style>
     </div>
   );
 }
-
-export default DriverApp;
