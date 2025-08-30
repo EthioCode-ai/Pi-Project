@@ -121,6 +121,15 @@ const DriverApp: React.FC = () => {
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(true);
   const [lastAnnouncedStep, setLastAnnouncedStep] = useState<number>(-1);
 
+  // Driver Preferences
+  const [driverPreferences, setDriverPreferences] = useState({
+    acceptCash: false,
+    acceptLongTrips: true,
+    acceptPoolRides: true,
+    autoAcceptRides: false,
+    notifications: true
+  });
+
   // Online time tracking
   const [onlineStartTime, setOnlineStartTime] = useState<Date | null>(null);
   const [totalOnlineTime, setTotalOnlineTime] = useState<number>(8.5); // Start with existing hours
@@ -481,6 +490,11 @@ const DriverApp: React.FC = () => {
       Math.sin(dLng/2) * Math.sin(dLng/2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
     return R * c;
+  };
+
+  const updateDriverPreference = (key: string, value: boolean) => {
+    setDriverPreferences(prev => ({ ...prev, [key]: value }));
+    console.log(`🔧 Driver preference updated: ${key} = ${value}`);
   };
 
   const announceInstruction = (instruction: string, distance: string) => {
@@ -2028,7 +2042,9 @@ const DriverApp: React.FC = () => {
             borderRadius: '20px',
             padding: '24px',
             width: '100%',
-            maxWidth: '400px'
+            maxWidth: '400px',
+            maxHeight: '85vh',
+            overflow: 'auto'
           }}>
             <div style={{
               display: 'flex',
@@ -2110,27 +2126,257 @@ const DriverApp: React.FC = () => {
                 </div>
               </div>
 
+              {/* Accept Cash Payments */}
               <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
                 padding: '16px',
                 backgroundColor: '#f8fafc',
-                borderRadius: '12px'
+                borderRadius: '12px',
+                border: '1px solid #e2e8f0'
               }}>
-                <span style={{ fontWeight: '600', color: '#1f2937' }}>Notifications</span>
-                <Bell size={20} color="#6b7280" />
+                <div style={{ 
+                  display: 'flex', 
+                  justifyContent: 'space-between', 
+                  alignItems: 'center' 
+                }}>
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '4px' }}>
+                      💵 Accept Cash
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                      Accept cash payments from riders
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => updateDriverPreference('acceptCash', !driverPreferences.acceptCash)}
+                    style={{
+                      width: '50px',
+                      height: '28px',
+                      borderRadius: '14px',
+                      border: 'none',
+                      backgroundColor: driverPreferences.acceptCash ? '#10b981' : '#d1d5db',
+                      position: 'relative',
+                      cursor: 'pointer',
+                      transition: 'all 0.3s ease'
+                    }}
+                  >
+                    <div style={{
+                      width: '20px',
+                      height: '20px',
+                      borderRadius: '50%',
+                      backgroundColor: 'white',
+                      position: 'absolute',
+                      top: '4px',
+                      left: driverPreferences.acceptCash ? '26px' : '4px',
+                      transition: 'all 0.3s ease',
+                      boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                    }} />
+                  </button>
+                </div>
               </div>
 
+              {/* Accept Long Trips */}
+              <div style={{
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
+                border: '1px solid #e2e8f0'
+              }}>
+                <div style={{ 
+                  display: 'flex', 
+                  justifyContent: 'space-between', 
+                  alignItems: 'center' 
+                }}>
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '4px' }}>
+                      🛣️ Long Trips
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                      Accept rides over 45 minutes
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => updateDriverPreference('acceptLongTrips', !driverPreferences.acceptLongTrips)}
+                    style={{
+                      width: '50px',
+                      height: '28px',
+                      borderRadius: '14px',
+                      border: 'none',
+                      backgroundColor: driverPreferences.acceptLongTrips ? '#10b981' : '#d1d5db',
+                      position: 'relative',
+                      cursor: 'pointer',
+                      transition: 'all 0.3s ease'
+                    }}
+                  >
+                    <div style={{
+                      width: '20px',
+                      height: '20px',
+                      borderRadius: '50%',
+                      backgroundColor: 'white',
+                      position: 'absolute',
+                      top: '4px',
+                      left: driverPreferences.acceptLongTrips ? '26px' : '4px',
+                      transition: 'all 0.3s ease',
+                      boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                    }} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Accept Pool Rides */}
+              <div style={{
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
+                border: '1px solid #e2e8f0'
+              }}>
+                <div style={{ 
+                  display: 'flex', 
+                  justifyContent: 'space-between', 
+                  alignItems: 'center' 
+                }}>
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '4px' }}>
+                      👥 Pool Rides
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                      Accept shared rides with multiple passengers
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => updateDriverPreference('acceptPoolRides', !driverPreferences.acceptPoolRides)}
+                    style={{
+                      width: '50px',
+                      height: '28px',
+                      borderRadius: '14px',
+                      border: 'none',
+                      backgroundColor: driverPreferences.acceptPoolRides ? '#10b981' : '#d1d5db',
+                      position: 'relative',
+                      cursor: 'pointer',
+                      transition: 'all 0.3s ease'
+                    }}
+                  >
+                    <div style={{
+                      width: '20px',
+                      height: '20px',
+                      borderRadius: '50%',
+                      backgroundColor: 'white',
+                      position: 'absolute',
+                      top: '4px',
+                      left: driverPreferences.acceptPoolRides ? '26px' : '4px',
+                      transition: 'all 0.3s ease',
+                      boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                    }} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Auto Accept Rides */}
+              <div style={{
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
+                border: '1px solid #e2e8f0'
+              }}>
+                <div style={{ 
+                  display: 'flex', 
+                  justifyContent: 'space-between', 
+                  alignItems: 'center' 
+                }}>
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '4px' }}>
+                      ⚡ Auto Accept
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                      Automatically accept ride requests
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => updateDriverPreference('autoAcceptRides', !driverPreferences.autoAcceptRides)}
+                    style={{
+                      width: '50px',
+                      height: '28px',
+                      borderRadius: '14px',
+                      border: 'none',
+                      backgroundColor: driverPreferences.autoAcceptRides ? '#10b981' : '#d1d5db',
+                      position: 'relative',
+                      cursor: 'pointer',
+                      transition: 'all 0.3s ease'
+                    }}
+                  >
+                    <div style={{
+                      width: '20px',
+                      height: '20px',
+                      borderRadius: '50%',
+                      backgroundColor: 'white',
+                      position: 'absolute',
+                      top: '4px',
+                      left: driverPreferences.autoAcceptRides ? '26px' : '4px',
+                      transition: 'all 0.3s ease',
+                      boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                    }} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Notifications */}
+              <div style={{
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
+                border: '1px solid #e2e8f0'
+              }}>
+                <div style={{ 
+                  display: 'flex', 
+                  justifyContent: 'space-between', 
+                  alignItems: 'center' 
+                }}>
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '4px' }}>
+                      🔔 Notifications
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                      Push notifications and alerts
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => updateDriverPreference('notifications', !driverPreferences.notifications)}
+                    style={{
+                      width: '50px',
+                      height: '28px',
+                      borderRadius: '14px',
+                      border: 'none',
+                      backgroundColor: driverPreferences.notifications ? '#10b981' : '#d1d5db',
+                      position: 'relative',
+                      cursor: 'pointer',
+                      transition: 'all 0.3s ease'
+                    }}
+                  >
+                    <div style={{
+                      width: '20px',
+                      height: '20px',
+                      borderRadius: '50%',
+                      backgroundColor: 'white',
+                      position: 'absolute',
+                      top: '4px',
+                      left: driverPreferences.notifications ? '26px' : '4px',
+                      transition: 'all 0.3s ease',
+                      boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                    }} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Additional Settings */}
               <div style={{
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 padding: '16px',
                 backgroundColor: '#f8fafc',
-                borderRadius: '12px'
+                borderRadius: '12px',
+                border: '1px solid #e2e8f0'
               }}>
-                <span style={{ fontWeight: '600', color: '#1f2937' }}>Vehicle Info</span>
+                <span style={{ fontWeight: '600', color: '#1f2937' }}>🚗 Vehicle Info</span>
                 <CarFront size={20} color="#6b7280" />
               </div>
 
@@ -2140,9 +2386,10 @@ const DriverApp: React.FC = () => {
                 alignItems: 'center',
                 padding: '16px',
                 backgroundColor: '#f8fafc',
-                borderRadius: '12px'
+                borderRadius: '12px',
+                border: '1px solid #e2e8f0'
               }}>
-                <span style={{ fontWeight: '600', color: '#1f2937' }}>Insurance</span>
+                <span style={{ fontWeight: '600', color: '#1f2937' }}>🛡️ Insurance</span>
                 <Shield size={20} color="#6b7280" />
               </div>
             </div>
