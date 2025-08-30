@@ -236,6 +236,18 @@ const Dashboard: React.FC = () => {
   useEffect(() => {
     console.log('🗺️ Dashboard Google Maps initializing (auto-refresh paused)');
     initializeGoogleMaps();
+    
+    // Cleanup function to prevent memory leaks
+    return () => {
+      if (adminMarker) {
+        adminMarker.setMap(null);
+      }
+      if (radiusCircle) {
+        radiusCircle.setMap(null);
+      }
+      driverMarkers.forEach(marker => marker.setMap(null));
+      riderMarkers.forEach(marker => marker.setMap(null));
+    };
   }, []);
 
   // Track admin location
@@ -323,8 +335,24 @@ const Dashboard: React.FC = () => {
   }, [marketRadius, selectedMarket, map, isMapLoaded]);
 
   const initializeGoogleMaps = () => {
+    // Prevent multiple initializations during hot reload
+    if (map || (window.google && window.google.maps && isMapLoaded)) {
+      console.log('🗺️ Dashboard map already initialized - skipping');
+      return;
+    }
+
     if (window.google && window.google.maps) {
       initializeMap();
+      return;
+    }
+
+    // Check if script already exists to prevent duplicates
+    const existingScript = document.querySelector('script[src*="maps.googleapis.com"]');
+    if (existingScript) {
+      console.log('🗺️ Google Maps script already loaded - waiting for initialization');
+      if (window.google && window.google.maps) {
+        initializeMap();
+      }
       return;
     }
 
