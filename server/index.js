@@ -32,10 +32,10 @@ const authenticateToken = (req, res, next) => {
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];
 
-  // Demo mode for testing
+  // Demo mode for testing - using valid UUIDs
   if (token === 'demo-rider-token') {
     req.user = {
-      userId: 'demo-rider-123',
+      userId: '550e8400-e29b-41d4-a716-446655440000',
       email: 'demo@rider.com',
       userType: 'rider',
       firstName: 'Demo',
@@ -46,7 +46,7 @@ const authenticateToken = (req, res, next) => {
 
   if (token === 'demo-driver-token') {
     req.user = {
-      userId: 'demo-driver-456',
+      userId: '550e8400-e29b-41d4-a716-446655440001',
       email: 'demo@driver.com',
       userType: 'driver',
       firstName: 'Demo',

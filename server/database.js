@@ -330,7 +330,17 @@ const initializeDatabase = async () => {
       );
     `);
 
+    // Create demo users for testing
+    await client.query(`
+      INSERT INTO users (id, email, password_hash, first_name, last_name, phone, user_type, is_verified)
+      VALUES 
+        ('550e8400-e29b-41d4-a716-446655440000', 'demo@rider.com', '$2a$10$demohashedpassword', 'Demo', 'Rider', '+1234567890', 'rider', true),
+        ('550e8400-e29b-41d4-a716-446655440001', 'demo@driver.com', '$2a$10$demohashedpassword', 'Demo', 'Driver', '+1234567891', 'driver', true)
+      ON CONFLICT (id) DO NOTHING;
+    `);
+
     console.log('✅ Database schema initialized successfully');
+    console.log('✅ Demo users created/verified');
   } catch (error) {
     console.error('❌ Database initialization error:', error);
     throw error;
