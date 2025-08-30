@@ -127,6 +127,8 @@ const DriverApp: React.FC = () => {
     acceptLongTrips: true,
     acceptPoolRides: true,
     autoAcceptRides: false,
+    acceptPets: false,
+    acceptTeens: false,
     notifications: true
   });
 
@@ -2311,6 +2313,102 @@ const DriverApp: React.FC = () => {
                       position: 'absolute',
                       top: '4px',
                       left: driverPreferences.autoAcceptRides ? '26px' : '4px',
+                      transition: 'all 0.3s ease',
+                      boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                    }} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Accept Pets */}
+              <div style={{
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
+                border: '1px solid #e2e8f0'
+              }}>
+                <div style={{ 
+                  display: 'flex', 
+                  justifyContent: 'space-between', 
+                  alignItems: 'center' 
+                }}>
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '4px' }}>
+                      🐕 Accept Pets
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                      Allow riders to bring pets in your vehicle
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => updateDriverPreference('acceptPets', !driverPreferences.acceptPets)}
+                    style={{
+                      width: '50px',
+                      height: '28px',
+                      borderRadius: '14px',
+                      border: 'none',
+                      backgroundColor: driverPreferences.acceptPets ? '#10b981' : '#d1d5db',
+                      position: 'relative',
+                      cursor: 'pointer',
+                      transition: 'all 0.3s ease'
+                    }}
+                  >
+                    <div style={{
+                      width: '20px',
+                      height: '20px',
+                      borderRadius: '50%',
+                      backgroundColor: 'white',
+                      position: 'absolute',
+                      top: '4px',
+                      left: driverPreferences.acceptPets ? '26px' : '4px',
+                      transition: 'all 0.3s ease',
+                      boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                    }} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Accept Teens */}
+              <div style={{
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
+                border: '1px solid #e2e8f0'
+              }}>
+                <div style={{ 
+                  display: 'flex', 
+                  justifyContent: 'space-between', 
+                  alignItems: 'center' 
+                }}>
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '4px' }}>
+                      👦 Accept Teens
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                      Accept rides from unaccompanied minors (13-17)
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => updateDriverPreference('acceptTeens', !driverPreferences.acceptTeens)}
+                    style={{
+                      width: '50px',
+                      height: '28px',
+                      borderRadius: '14px',
+                      border: 'none',
+                      backgroundColor: driverPreferences.acceptTeens ? '#10b981' : '#d1d5db',
+                      position: 'relative',
+                      cursor: 'pointer',
+                      transition: 'all 0.3s ease'
+                    }}
+                  >
+                    <div style={{
+                      width: '20px',
+                      height: '20px',
+                      borderRadius: '50%',
+                      backgroundColor: 'white',
+                      position: 'absolute',
+                      top: '4px',
+                      left: driverPreferences.acceptTeens ? '26px' : '4px',
                       transition: 'all 0.3s ease',
                       boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
                     }} />
