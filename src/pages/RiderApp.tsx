@@ -60,6 +60,7 @@ export default function RiderApp() {
   const [showPaymentMethods, setShowPaymentMethods] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
+  const [activePanel, setActivePanel] = useState<'none' | 'trips' | 'places' | 'payments' | 'help' | 'settings'>('none');
 
   const [rideOptions, setRideOptions] = useState<RideOption[]>([
     { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0 },
@@ -810,6 +811,7 @@ export default function RiderApp() {
         onClick={() => {
           if (showMenu) setShowMenu(false);
           if (showProfile) setShowProfile(false);
+          if (activePanel !== 'none') setActivePanel('none');
         }}
       >
         {/* Where to Section */}
@@ -1275,74 +1277,104 @@ export default function RiderApp() {
             </div>
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '12px',
-                backgroundColor: '#f8fafc',
-                border: 'none',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500'
-              }}>
+              <button 
+                onClick={() => {
+                  setActivePanel('trips');
+                  setShowMenu(false);
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '12px',
+                  backgroundColor: '#f8fafc',
+                  border: 'none',
+                  borderRadius: '8px',
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                  fontWeight: '500'
+                }}
+              >
                 📱 Recent Trips
               </button>
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '12px',
-                backgroundColor: '#f8fafc',
-                border: 'none',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500'
-              }}>
+              <button 
+                onClick={() => {
+                  setActivePanel('places');
+                  setShowMenu(false);
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '12px',
+                  backgroundColor: '#f8fafc',
+                  border: 'none',
+                  borderRadius: '8px',
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                  fontWeight: '500'
+                }}
+              >
                 🏠 Saved Places
               </button>
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '12px',
-                backgroundColor: '#f8fafc',
-                border: 'none',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500'
-              }}>
+              <button 
+                onClick={() => {
+                  setActivePanel('payments');
+                  setShowMenu(false);
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '12px',
+                  backgroundColor: '#f8fafc',
+                  border: 'none',
+                  borderRadius: '8px',
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                  fontWeight: '500'
+                }}
+              >
                 💳 Payment Methods
               </button>
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '12px',
-                backgroundColor: '#f8fafc',
-                border: 'none',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500'
-              }}>
+              <button 
+                onClick={() => {
+                  setActivePanel('help');
+                  setShowMenu(false);
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '12px',
+                  backgroundColor: '#f8fafc',
+                  border: 'none',
+                  borderRadius: '8px',
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                  fontWeight: '500'
+                }}
+              >
                 📞 Help & Support
               </button>
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '12px',
-                backgroundColor: '#f8fafc',
-                border: 'none',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500'
-              }}>
+              <button 
+                onClick={() => {
+                  setActivePanel('settings');
+                  setShowMenu(false);
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '12px',
+                  backgroundColor: '#f8fafc',
+                  border: 'none',
+                  borderRadius: '8px',
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                  fontWeight: '500'
+                }}
+              >
                 ⚙️ Settings
               </button>
             </div>
@@ -1454,6 +1486,463 @@ export default function RiderApp() {
                 width: '100%'
               }}>
                 🔔 Notifications
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Recent Trips Panel */}
+        {activePanel === 'trips' && (
+          <div style={{
+            position: 'fixed',
+            top: '70px',
+            left: '16px',
+            right: '16px',
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            padding: '20px',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
+            zIndex: 1000,
+            maxHeight: '70vh',
+            overflowY: 'auto'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Recent Trips</h3>
+              <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
+            </div>
+            
+            {[
+              { id: '1', date: 'Today 2:30 PM', from: 'Home', to: 'Downtown Mall', fare: '$18.50', status: 'completed' },
+              { id: '2', date: 'Yesterday 9:15 AM', from: 'Coffee Shop', to: 'Office', fare: '$12.75', status: 'completed' },
+              { id: '3', date: 'Jan 23, 11:45 PM', from: 'Restaurant', to: 'Home', fare: '$22.30', status: 'completed' },
+              { id: '4', date: 'Jan 22, 6:20 PM', from: 'Airport', to: 'Hotel', fare: '$45.80', status: 'completed' }
+            ].map((trip) => (
+              <div key={trip.id} style={{
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
+                marginBottom: '12px',
+                border: '1px solid #e2e8f0'
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>{trip.date}</div>
+                  <div style={{ fontSize: '16px', fontWeight: '700', color: '#10b981' }}>{trip.fare}</div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', color: '#6b7280' }}>
+                  <span>📍 {trip.from}</span>
+                  <span>→</span>
+                  <span>🏁 {trip.to}</span>
+                </div>
+                <div style={{ marginTop: '8px' }}>
+                  <button style={{
+                    padding: '6px 12px',
+                    backgroundColor: '#3b82f6',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                    fontWeight: '600',
+                    cursor: 'pointer'
+                  }}>
+                    Book Again
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Saved Places Panel */}
+        {activePanel === 'places' && (
+          <div style={{
+            position: 'fixed',
+            top: '70px',
+            left: '16px',
+            right: '16px',
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            padding: '20px',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
+            zIndex: 1000,
+            maxHeight: '70vh',
+            overflowY: 'auto'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Saved Places</h3>
+              <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
+            </div>
+            
+            {[
+              { id: '1', name: 'Home', address: '123 Main St, Springfield', icon: '🏠', type: 'home' },
+              { id: '2', name: 'Work', address: '456 Corporate Blvd, Downtown', icon: '🏢', type: 'work' },
+              { id: '3', name: 'Gym', address: '789 Fitness Ave, Midtown', icon: '🏋️', type: 'custom' },
+              { id: '4', name: 'Mom\'s House', address: '321 Family Dr, Suburb', icon: '❤️', type: 'custom' }
+            ].map((place) => (
+              <div key={place.id} style={{
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
+                marginBottom: '12px',
+                border: '1px solid #e2e8f0',
+                cursor: 'pointer'
+              }}
+              onClick={() => {
+                setDestination(place.address);
+                setActivePanel('none');
+                handleDestinationInput(place.address);
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <div style={{ fontSize: '24px' }}>{place.icon}</div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '4px' }}>
+                      {place.name}
+                    </div>
+                    <div style={{ fontSize: '14px', color: '#6b7280' }}>{place.address}</div>
+                  </div>
+                  <button style={{
+                    padding: '6px 12px',
+                    backgroundColor: '#3b82f6',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                    fontWeight: '600',
+                    cursor: 'pointer'
+                  }}>
+                    Go Here
+                  </button>
+                </div>
+              </div>
+            ))}
+            
+            <button style={{
+              width: '100%',
+              padding: '16px',
+              backgroundColor: '#e2e8f0',
+              border: '2px dashed #9ca3af',
+              borderRadius: '12px',
+              fontSize: '14px',
+              fontWeight: '600',
+              color: '#6b7280',
+              cursor: 'pointer'
+            }}>
+              + Add New Place
+            </button>
+          </div>
+        )}
+
+        {/* Payment Methods Panel */}
+        {activePanel === 'payments' && (
+          <div style={{
+            position: 'fixed',
+            top: '70px',
+            left: '16px',
+            right: '16px',
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            padding: '20px',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
+            zIndex: 1000,
+            maxHeight: '70vh',
+            overflowY: 'auto'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Payment Methods</h3>
+              <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
+            </div>
+            
+            {paymentMethods.map((method) => (
+              <div key={method.id} style={{
+                padding: '16px',
+                backgroundColor: method.isDefault ? '#eff6ff' : '#f8fafc',
+                borderRadius: '12px',
+                marginBottom: '12px',
+                border: `2px solid ${method.isDefault ? '#3b82f6' : '#e2e8f0'}`,
+                cursor: 'pointer'
+              }}
+              onClick={() => {
+                setSelectedPaymentMethod(method);
+                setActivePanel('none');
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <div style={{ fontSize: '24px' }}>{method.icon}</div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '4px' }}>
+                      {method.name}
+                    </div>
+                    <div style={{ fontSize: '14px', color: '#6b7280' }}>{method.details}</div>
+                  </div>
+                  {method.isDefault && (
+                    <div style={{
+                      padding: '4px 8px',
+                      backgroundColor: '#10b981',
+                      color: 'white',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                      fontWeight: '600'
+                    }}>
+                      Default
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+            
+            <button style={{
+              width: '100%',
+              padding: '16px',
+              backgroundColor: '#3b82f6',
+              color: 'white',
+              border: 'none',
+              borderRadius: '12px',
+              fontSize: '14px',
+              fontWeight: '600',
+              cursor: 'pointer'
+            }}>
+              + Add Payment Method
+            </button>
+          </div>
+        )}
+
+        {/* Help & Support Panel */}
+        {activePanel === 'help' && (
+          <div style={{
+            position: 'fixed',
+            top: '70px',
+            left: '16px',
+            right: '16px',
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            padding: '20px',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
+            zIndex: 1000,
+            maxHeight: '70vh',
+            overflowY: 'auto'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Help & Support</h3>
+              <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
+            </div>
+            
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <button style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '16px',
+                backgroundColor: '#fef2f2',
+                border: '2px solid #fecaca',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                fontSize: '14px',
+                fontWeight: '500'
+              }}>
+                🚨 Emergency Support
+              </button>
+              
+              <button style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                fontSize: '14px',
+                fontWeight: '500'
+              }}>
+                💬 Live Chat
+              </button>
+              
+              <button style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                fontSize: '14px',
+                fontWeight: '500'
+              }}>
+                📞 Call Support
+              </button>
+              
+              <button style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                fontSize: '14px',
+                fontWeight: '500'
+              }}>
+                📧 Report Issue
+              </button>
+              
+              <button style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                fontSize: '14px',
+                fontWeight: '500'
+              }}>
+                ❓ FAQ
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Settings Panel */}
+        {activePanel === 'settings' && (
+          <div style={{
+            position: 'fixed',
+            top: '70px',
+            left: '16px',
+            right: '16px',
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            padding: '20px',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
+            zIndex: 1000,
+            maxHeight: '70vh',
+            overflowY: 'auto'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Settings</h3>
+              <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
+            </div>
+            
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
+                border: '1px solid #e2e8f0'
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>🔔 Push Notifications</div>
+                    <div style={{ fontSize: '12px', color: '#6b7280' }}>Get ride updates and offers</div>
+                  </div>
+                  <label style={{ position: 'relative', display: 'inline-block', width: '50px', height: '24px' }}>
+                    <input type="checkbox" defaultChecked style={{ opacity: 0, width: 0, height: 0 }} />
+                    <span style={{
+                      position: 'absolute',
+                      cursor: 'pointer',
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      backgroundColor: '#3b82f6',
+                      borderRadius: '24px',
+                      transition: '0.3s'
+                    }}></span>
+                  </label>
+                </div>
+              </div>
+              
+              <div style={{
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
+                border: '1px solid #e2e8f0'
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>🌙 Dark Mode</div>
+                    <div style={{ fontSize: '12px', color: '#6b7280' }}>Switch to dark theme</div>
+                  </div>
+                  <label style={{ position: 'relative', display: 'inline-block', width: '50px', height: '24px' }}>
+                    <input type="checkbox" style={{ opacity: 0, width: 0, height: 0 }} />
+                    <span style={{
+                      position: 'absolute',
+                      cursor: 'pointer',
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      backgroundColor: '#9ca3af',
+                      borderRadius: '24px',
+                      transition: '0.3s'
+                    }}></span>
+                  </label>
+                </div>
+              </div>
+              
+              <button style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                fontSize: '14px',
+                fontWeight: '500',
+                width: '100%'
+              }}>
+                🔐 Privacy Settings
+              </button>
+              
+              <button style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                fontSize: '14px',
+                fontWeight: '500',
+                width: '100%'
+              }}>
+                📍 Location Services
+              </button>
+              
+              <button style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                fontSize: '14px',
+                fontWeight: '500',
+                width: '100%'
+              }}>
+                📱 App Preferences
+              </button>
+              
+              <button style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '16px',
+                backgroundColor: '#fef2f2',
+                border: '1px solid #fecaca',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                fontSize: '14px',
+                fontWeight: '500',
+                width: '100%',
+                color: '#dc2626'
+              }}>
+                🚪 Sign Out
               </button>
             </div>
           </div>
