@@ -1639,19 +1639,22 @@ export default function RiderApp() {
 
         {/* Add New Place Panel */}
         {activePanel === 'add-place' && (
-          <div style={{
-            position: 'fixed',
-            top: '70px',
-            left: '16px',
-            right: '16px',
-            backgroundColor: 'white',
-            borderRadius: '16px',
-            padding: '20px',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-            zIndex: 1000,
-            maxHeight: '70vh',
-            overflowY: 'auto'
-          }}>
+          <div 
+            style={{
+              position: 'fixed',
+              top: '70px',
+              left: '16px',
+              right: '16px',
+              backgroundColor: 'white',
+              borderRadius: '16px',
+              padding: '20px',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
+              zIndex: 1000,
+              maxHeight: '70vh',
+              overflowY: 'auto'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
               <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Add New Place</h3>
               <button onClick={() => setActivePanel('places')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
@@ -1675,6 +1678,7 @@ export default function RiderApp() {
                   }}
                   onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
                   onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                  onClick={(e) => e.stopPropagation()}
                 />
               </div>
 
@@ -1695,6 +1699,7 @@ export default function RiderApp() {
                   }}
                   onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
                   onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                  onClick={(e) => e.stopPropagation()}
                 />
               </div>
 
@@ -1716,6 +1721,7 @@ export default function RiderApp() {
                       }}
                       onMouseEnter={(e) => e.target.style.borderColor = '#3b82f6'}
                       onMouseLeave={(e) => e.target.style.borderColor = '#e2e8f0'}
+                      onClick={(e) => e.stopPropagation()}
                     >
                       {icon}
                     </button>
@@ -1725,7 +1731,10 @@ export default function RiderApp() {
 
               <div style={{ display: 'flex', gap: '12px', marginTop: '20px' }}>
                 <button
-                  onClick={() => setActivePanel('places')}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActivePanel('places');
+                  }}
                   style={{
                     flex: 1,
                     padding: '12px',
@@ -1741,7 +1750,8 @@ export default function RiderApp() {
                   Cancel
                 </button>
                 <button
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.stopPropagation();
                     // Here you would save the place
                     alert('Place saved successfully!');
                     setActivePanel('places');
@@ -1843,19 +1853,22 @@ export default function RiderApp() {
 
         {/* Add Payment Method Panel */}
         {activePanel === 'add-payment' && (
-          <div style={{
-            position: 'fixed',
-            top: '70px',
-            left: '16px',
-            right: '16px',
-            backgroundColor: 'white',
-            borderRadius: '16px',
-            padding: '20px',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-            zIndex: 1000,
-            maxHeight: '70vh',
-            overflowY: 'auto'
-          }}>
+          <div 
+            style={{
+              position: 'fixed',
+              top: '70px',
+              left: '16px',
+              right: '16px',
+              backgroundColor: 'white',
+              borderRadius: '16px',
+              padding: '20px',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
+              zIndex: 1000,
+              maxHeight: '70vh',
+              overflowY: 'auto'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
               <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Add Payment Method</h3>
               <button onClick={() => setActivePanel('payments')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
@@ -2326,19 +2339,22 @@ export default function RiderApp() {
 
         {/* Edit Profile Panel */}
         {activePanel === 'edit-profile' && (
-          <div style={{
-            position: 'fixed',
-            top: '70px',
-            left: '16px',
-            right: '16px',
-            backgroundColor: 'white',
-            borderRadius: '16px',
-            padding: '20px',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-            zIndex: 1000,
-            maxHeight: '70vh',
-            overflowY: 'auto'
-          }}>
+          <div 
+            style={{
+              position: 'fixed',
+              top: '70px',
+              left: '16px',
+              right: '16px',
+              backgroundColor: 'white',
+              borderRadius: '16px',
+              padding: '20px',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
+              zIndex: 1000,
+              maxHeight: '70vh',
+              overflowY: 'auto'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
               <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Edit Profile</h3>
               <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
@@ -2377,19 +2393,29 @@ export default function RiderApp() {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center'
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    alert('Photo upload feature coming soon!');
                   }}>
                     📷
                   </button>
                 </div>
-                <button style={{
-                  padding: '6px 12px',
-                  backgroundColor: '#f3f4f6',
-                  border: 'none',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  color: '#6b7280',
-                  cursor: 'pointer'
-                }}>
+                <button 
+                  style={{
+                    padding: '6px 12px',
+                    backgroundColor: '#f3f4f6',
+                    border: 'none',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                    color: '#6b7280',
+                    cursor: 'pointer'
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    alert('Photo upload feature coming soon!');
+                  }}
+                >
                   Change Photo
                 </button>
               </div>
@@ -2412,6 +2438,7 @@ export default function RiderApp() {
                     }}
                     onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
                     onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                    onClick={(e) => e.stopPropagation()}
                   />
                 </div>
 
@@ -2432,6 +2459,7 @@ export default function RiderApp() {
                     }}
                     onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
                     onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                    onClick={(e) => e.stopPropagation()}
                   />
                 </div>
               </div>
@@ -2453,6 +2481,7 @@ export default function RiderApp() {
                   }}
                   onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
                   onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                  onClick={(e) => e.stopPropagation()}
                 />
               </div>
 
@@ -2473,6 +2502,7 @@ export default function RiderApp() {
                   }}
                   onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
                   onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                  onClick={(e) => e.stopPropagation()}
                 />
               </div>
 
@@ -2493,6 +2523,7 @@ export default function RiderApp() {
                   }}
                   onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
                   onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                  onClick={(e) => e.stopPropagation()}
                 />
               </div>
 
@@ -2514,6 +2545,7 @@ export default function RiderApp() {
                   }}
                   onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
                   onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                  onClick={(e) => e.stopPropagation()}
                 />
               </div>
 
@@ -2523,7 +2555,8 @@ export default function RiderApp() {
                 backgroundColor: '#f8fafc',
                 borderRadius: '12px',
                 border: '1px solid #e2e8f0'
-              }}>
+              }}
+              onClick={(e) => e.stopPropagation()}>
                 <h4 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '12px', color: '#1f2937' }}>
                   Ride Preferences
                 </h4>
@@ -2535,7 +2568,7 @@ export default function RiderApp() {
                       <div style={{ fontSize: '12px', color: '#6b7280' }}>Allow driver to play music</div>
                     </div>
                     <label style={{ position: 'relative', display: 'inline-block', width: '44px', height: '24px' }}>
-                      <input type="checkbox" defaultChecked style={{ opacity: 0, width: 0, height: 0 }} />
+                      <input type="checkbox" defaultChecked style={{ opacity: 0, width: 0, height: 0 }} onClick={(e) => e.stopPropagation()} />
                       <span style={{
                         position: 'absolute',
                         cursor: 'pointer',
@@ -2556,7 +2589,7 @@ export default function RiderApp() {
                       <div style={{ fontSize: '12px', color: '#6b7280' }}>Open to chatting during rides</div>
                     </div>
                     <label style={{ position: 'relative', display: 'inline-block', width: '44px', height: '24px' }}>
-                      <input type="checkbox" style={{ opacity: 0, width: 0, height: 0 }} />
+                      <input type="checkbox" style={{ opacity: 0, width: 0, height: 0 }} onClick={(e) => e.stopPropagation()} />
                       <span style={{
                         position: 'absolute',
                         cursor: 'pointer',
@@ -2575,7 +2608,10 @@ export default function RiderApp() {
 
               <div style={{ display: 'flex', gap: '12px', marginTop: '20px' }}>
                 <button
-                  onClick={() => setActivePanel('none')}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActivePanel('none');
+                  }}
                   style={{
                     flex: 1,
                     padding: '12px',
@@ -2591,7 +2627,8 @@ export default function RiderApp() {
                   Cancel
                 </button>
                 <button
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.stopPropagation();
                     // Here you would save the profile changes
                     alert('Profile updated successfully!');
                     setActivePanel('none');
