@@ -60,7 +60,7 @@ export default function RiderApp() {
   const [showPaymentMethods, setShowPaymentMethods] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
-  const [activePanel, setActivePanel] = useState<'none' | 'trips' | 'places' | 'payments' | 'help' | 'settings'>('none');
+  const [activePanel, setActivePanel] = useState<'none' | 'trips' | 'places' | 'payments' | 'help' | 'settings' | 'add-place' | 'add-payment' | 'edit-profile'>('none');
 
   const [rideOptions, setRideOptions] = useState<RideOption[]>([
     { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0 },
@@ -1442,19 +1442,22 @@ export default function RiderApp() {
             
             {/* Profile Actions */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '12px',
-                backgroundColor: '#f8fafc',
-                border: 'none',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500',
-                width: '100%'
-              }}>
+              <button 
+                onClick={() => setActivePanel('edit-profile')}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '12px',
+                  backgroundColor: '#f8fafc',
+                  border: 'none',
+                  borderRadius: '8px',
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                  fontWeight: '500',
+                  width: '100%'
+                }}
+              >
                 📝 Edit Profile
               </button>
               <button style={{
@@ -1615,19 +1618,150 @@ export default function RiderApp() {
               </div>
             ))}
             
-            <button style={{
-              width: '100%',
-              padding: '16px',
-              backgroundColor: '#e2e8f0',
-              border: '2px dashed #9ca3af',
-              borderRadius: '12px',
-              fontSize: '14px',
-              fontWeight: '600',
-              color: '#6b7280',
-              cursor: 'pointer'
-            }}>
+            <button 
+              onClick={() => setActivePanel('add-place')}
+              style={{
+                width: '100%',
+                padding: '16px',
+                backgroundColor: '#e2e8f0',
+                border: '2px dashed #9ca3af',
+                borderRadius: '12px',
+                fontSize: '14px',
+                fontWeight: '600',
+                color: '#6b7280',
+                cursor: 'pointer'
+              }}
+            >
               + Add New Place
             </button>
+          </div>
+        )}
+
+        {/* Add New Place Panel */}
+        {activePanel === 'add-place' && (
+          <div style={{
+            position: 'fixed',
+            top: '70px',
+            left: '16px',
+            right: '16px',
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            padding: '20px',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
+            zIndex: 1000,
+            maxHeight: '70vh',
+            overflowY: 'auto'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Add New Place</h3>
+              <button onClick={() => setActivePanel('places')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                  Place Name
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g., Home, Work, Gym"
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    border: '2px solid #e5e7eb',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    outline: 'none'
+                  }}
+                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                  Address
+                </label>
+                <input
+                  type="text"
+                  placeholder="Enter full address"
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    border: '2px solid #e5e7eb',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    outline: 'none'
+                  }}
+                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                  Icon
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '8px' }}>
+                  {['🏠', '🏢', '🏫', '🏥', '🏪', '⛽', '🏋️', '🍕', '☕', '✈️', '🎬', '❤️'].map((icon) => (
+                    <button
+                      key={icon}
+                      style={{
+                        padding: '12px',
+                        fontSize: '20px',
+                        backgroundColor: '#f8fafc',
+                        border: '2px solid #e2e8f0',
+                        borderRadius: '8px',
+                        cursor: 'pointer'
+                      }}
+                      onMouseEnter={(e) => e.target.style.borderColor = '#3b82f6'}
+                      onMouseLeave={(e) => e.target.style.borderColor = '#e2e8f0'}
+                    >
+                      {icon}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '12px', marginTop: '20px' }}>
+                <button
+                  onClick={() => setActivePanel('places')}
+                  style={{
+                    flex: 1,
+                    padding: '12px',
+                    backgroundColor: '#f3f4f6',
+                    border: 'none',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    color: '#6b7280',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    // Here you would save the place
+                    alert('Place saved successfully!');
+                    setActivePanel('places');
+                  }}
+                  style={{
+                    flex: 1,
+                    padding: '12px',
+                    backgroundColor: '#3b82f6',
+                    border: 'none',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    color: 'white',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Save Place
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -1688,19 +1822,261 @@ export default function RiderApp() {
               </div>
             ))}
             
-            <button style={{
-              width: '100%',
-              padding: '16px',
-              backgroundColor: '#3b82f6',
-              color: 'white',
-              border: 'none',
-              borderRadius: '12px',
-              fontSize: '14px',
-              fontWeight: '600',
-              cursor: 'pointer'
-            }}>
+            <button 
+              onClick={() => setActivePanel('add-payment')}
+              style={{
+                width: '100%',
+                padding: '16px',
+                backgroundColor: '#3b82f6',
+                color: 'white',
+                border: 'none',
+                borderRadius: '12px',
+                fontSize: '14px',
+                fontWeight: '600',
+                cursor: 'pointer'
+              }}
+            >
               + Add Payment Method
             </button>
+          </div>
+        )}
+
+        {/* Add Payment Method Panel */}
+        {activePanel === 'add-payment' && (
+          <div style={{
+            position: 'fixed',
+            top: '70px',
+            left: '16px',
+            right: '16px',
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            padding: '20px',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
+            zIndex: 1000,
+            maxHeight: '70vh',
+            overflowY: 'auto'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Add Payment Method</h3>
+              <button onClick={() => setActivePanel('payments')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                  Payment Type
+                </label>
+                <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
+                  {[
+                    { type: 'credit', icon: '💳', label: 'Credit Card' },
+                    { type: 'debit', icon: '🏦', label: 'Debit Card' }
+                  ].map((paymentType) => (
+                    <button
+                      key={paymentType.type}
+                      style={{
+                        flex: 1,
+                        padding: '12px',
+                        backgroundColor: '#f8fafc',
+                        border: '2px solid #e2e8f0',
+                        borderRadius: '8px',
+                        fontSize: '14px',
+                        fontWeight: '600',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '8px'
+                      }}
+                      onMouseEnter={(e) => e.target.style.borderColor = '#3b82f6'}
+                      onMouseLeave={(e) => e.target.style.borderColor = '#e2e8f0'}
+                    >
+                      <span>{paymentType.icon}</span>
+                      {paymentType.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                  Card Number
+                </label>
+                <input
+                  type="text"
+                  placeholder="1234 5678 9012 3456"
+                  maxLength={19}
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    border: '2px solid #e5e7eb',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    outline: 'none'
+                  }}
+                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                  onChange={(e) => {
+                    // Format card number with spaces
+                    let value = e.target.value.replace(/\D/g, '');
+                    value = value.replace(/(\d{4})(?=\d)/g, '$1 ');
+                    e.target.value = value;
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                    Expiry Date
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="MM/YY"
+                    maxLength={5}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '2px solid #e5e7eb',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      outline: 'none'
+                    }}
+                    onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                    onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                    onChange={(e) => {
+                      // Format expiry date
+                      let value = e.target.value.replace(/\D/g, '');
+                      if (value.length >= 2) {
+                        value = value.substring(0, 2) + '/' + value.substring(2, 4);
+                      }
+                      e.target.value = value;
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                    CVV
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="123"
+                    maxLength={4}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '2px solid #e5e7eb',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      outline: 'none'
+                    }}
+                    onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                    onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                    onChange={(e) => {
+                      // Only allow numbers
+                      e.target.value = e.target.value.replace(/\D/g, '');
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                  Cardholder Name
+                </label>
+                <input
+                  type="text"
+                  placeholder="John Doe"
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    border: '2px solid #e5e7eb',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    outline: 'none'
+                  }}
+                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                  Billing Address
+                </label>
+                <input
+                  type="text"
+                  placeholder="123 Main St, City, State 12345"
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    border: '2px solid #e5e7eb',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    outline: 'none'
+                  }}
+                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                />
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <input type="checkbox" id="setDefault" style={{ accentColor: '#3b82f6' }} />
+                <label htmlFor="setDefault" style={{ fontSize: '14px', color: '#374151' }}>
+                  Set as default payment method
+                </label>
+              </div>
+
+              <div style={{ 
+                padding: '12px', 
+                backgroundColor: '#f0fdf4', 
+                borderRadius: '8px', 
+                border: '1px solid #bbf7d0',
+                fontSize: '12px',
+                color: '#166534'
+              }}>
+                🔒 Your payment information is encrypted and secure
+              </div>
+
+              <div style={{ display: 'flex', gap: '12px', marginTop: '20px' }}>
+                <button
+                  onClick={() => setActivePanel('payments')}
+                  style={{
+                    flex: 1,
+                    padding: '12px',
+                    backgroundColor: '#f3f4f6',
+                    border: 'none',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    color: '#6b7280',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    // Here you would validate and save the payment method
+                    alert('Payment method added successfully!');
+                    setActivePanel('payments');
+                  }}
+                  style={{
+                    flex: 1,
+                    padding: '12px',
+                    backgroundColor: '#3b82f6',
+                    border: 'none',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    color: 'white',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Add Card
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -1944,6 +2320,297 @@ export default function RiderApp() {
               }}>
                 🚪 Sign Out
               </button>
+            </div>
+          </div>
+        )}
+
+        {/* Edit Profile Panel */}
+        {activePanel === 'edit-profile' && (
+          <div style={{
+            position: 'fixed',
+            top: '70px',
+            left: '16px',
+            right: '16px',
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            padding: '20px',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
+            zIndex: 1000,
+            maxHeight: '70vh',
+            overflowY: 'auto'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Edit Profile</h3>
+              <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {/* Profile Photo */}
+              <div style={{ textAlign: 'center', marginBottom: '16px' }}>
+                <div style={{
+                  width: '80px',
+                  height: '80px',
+                  borderRadius: '50%',
+                  backgroundColor: '#3b82f6',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'white',
+                  fontSize: '32px',
+                  fontWeight: '600',
+                  margin: '0 auto 12px auto',
+                  position: 'relative'
+                }}>
+                  JD
+                  <button style={{
+                    position: 'absolute',
+                    bottom: '0',
+                    right: '0',
+                    width: '24px',
+                    height: '24px',
+                    borderRadius: '50%',
+                    backgroundColor: '#10b981',
+                    border: '2px solid white',
+                    color: 'white',
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}>
+                    📷
+                  </button>
+                </div>
+                <button style={{
+                  padding: '6px 12px',
+                  backgroundColor: '#f3f4f6',
+                  border: 'none',
+                  borderRadius: '6px',
+                  fontSize: '12px',
+                  color: '#6b7280',
+                  cursor: 'pointer'
+                }}>
+                  Change Photo
+                </button>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                    First Name
+                  </label>
+                  <input
+                    type="text"
+                    defaultValue="John"
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '2px solid #e5e7eb',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      outline: 'none'
+                    }}
+                    onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                    onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                    Last Name
+                  </label>
+                  <input
+                    type="text"
+                    defaultValue="Doe"
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '2px solid #e5e7eb',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      outline: 'none'
+                    }}
+                    onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                    onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                  Email Address
+                </label>
+                <input
+                  type="email"
+                  defaultValue="john.doe@example.com"
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    border: '2px solid #e5e7eb',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    outline: 'none'
+                  }}
+                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                  Phone Number
+                </label>
+                <input
+                  type="tel"
+                  defaultValue="+1 (555) 123-4567"
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    border: '2px solid #e5e7eb',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    outline: 'none'
+                  }}
+                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                  Date of Birth
+                </label>
+                <input
+                  type="date"
+                  defaultValue="1990-01-15"
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    border: '2px solid #e5e7eb',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    outline: 'none'
+                  }}
+                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                  Emergency Contact
+                </label>
+                <input
+                  type="text"
+                  defaultValue="Jane Doe - +1 (555) 987-6543"
+                  placeholder="Name - Phone Number"
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    border: '2px solid #e5e7eb',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    outline: 'none'
+                  }}
+                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                />
+              </div>
+
+              {/* Preferences */}
+              <div style={{
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
+                border: '1px solid #e2e8f0'
+              }}>
+                <h4 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '12px', color: '#1f2937' }}>
+                  Ride Preferences
+                </h4>
+                
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <div style={{ fontSize: '14px', fontWeight: '500', color: '#1f2937' }}>Music</div>
+                      <div style={{ fontSize: '12px', color: '#6b7280' }}>Allow driver to play music</div>
+                    </div>
+                    <label style={{ position: 'relative', display: 'inline-block', width: '44px', height: '24px' }}>
+                      <input type="checkbox" defaultChecked style={{ opacity: 0, width: 0, height: 0 }} />
+                      <span style={{
+                        position: 'absolute',
+                        cursor: 'pointer',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        backgroundColor: '#3b82f6',
+                        borderRadius: '24px',
+                        transition: '0.3s'
+                      }}></span>
+                    </label>
+                  </div>
+                  
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <div style={{ fontSize: '14px', fontWeight: '500', color: '#1f2937' }}>Conversation</div>
+                      <div style={{ fontSize: '12px', color: '#6b7280' }}>Open to chatting during rides</div>
+                    </div>
+                    <label style={{ position: 'relative', display: 'inline-block', width: '44px', height: '24px' }}>
+                      <input type="checkbox" style={{ opacity: 0, width: 0, height: 0 }} />
+                      <span style={{
+                        position: 'absolute',
+                        cursor: 'pointer',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        backgroundColor: '#9ca3af',
+                        borderRadius: '24px',
+                        transition: '0.3s'
+                      }}></span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '12px', marginTop: '20px' }}>
+                <button
+                  onClick={() => setActivePanel('none')}
+                  style={{
+                    flex: 1,
+                    padding: '12px',
+                    backgroundColor: '#f3f4f6',
+                    border: 'none',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    color: '#6b7280',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    // Here you would save the profile changes
+                    alert('Profile updated successfully!');
+                    setActivePanel('none');
+                  }}
+                  style={{
+                    flex: 1,
+                    padding: '12px',
+                    backgroundColor: '#3b82f6',
+                    border: 'none',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    color: 'white',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Save Changes
+                </button>
+              </div>
             </div>
           </div>
         )}
