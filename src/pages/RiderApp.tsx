@@ -760,31 +760,50 @@ export default function RiderApp() {
         justifyContent: 'space-between',
         flexShrink: 0
       }}>
-        <button style={{ 
-          background: 'rgba(255,255,255,0.1)', 
-          border: 'none', 
-          borderRadius: '8px', 
-          padding: '8px', 
-          color: 'white', 
-          cursor: 'pointer' 
-        }}>
+        <button 
+          onClick={() => {
+            alert('🍔 Menu opened!\n\n📱 Recent trips\n⚙️ Settings\n💳 Payment methods\n📞 Help & Support\n🚗 Ride history');
+          }}
+          style={{ 
+            background: 'rgba(255,255,255,0.1)', 
+            border: 'none', 
+            borderRadius: '8px', 
+            padding: '8px', 
+            color: 'white', 
+            cursor: 'pointer',
+            transition: 'all 0.2s ease'
+          }}
+          onMouseEnter={(e) => e.target.style.background = 'rgba(255,255,255,0.2)'}
+          onMouseLeave={(e) => e.target.style.background = 'rgba(255,255,255,0.1)'}
+        >
           <Menu size={20} />
         </button>
         <div style={{ textAlign: 'center' }}>
           <h1 style={{ fontSize: '24px', fontWeight: '700', margin: 0 }}>π</h1>
           <p style={{ fontSize: '12px', opacity: 0.8, margin: 0, color: '#3b82f6' }}>Your VIP Ride</p>
         </div>
-        <div style={{ 
-          width: '32px', 
-          height: '32px', 
-          borderRadius: '50%', 
-          background: 'rgba(255,255,255,0.1)', 
-          display: 'flex', 
-          alignItems: 'center', 
-          justifyContent: 'center' 
-        }}>
+        <button 
+          onClick={() => {
+            alert('👤 Profile opened!\n\n📝 Edit profile\n⭐ Rating: 4.8/5\n🎯 Trip history\n💳 Payment settings\n🔔 Notifications\n📱 App settings');
+          }}
+          style={{ 
+            width: '32px', 
+            height: '32px', 
+            borderRadius: '50%', 
+            background: 'rgba(255,255,255,0.1)', 
+            border: 'none',
+            display: 'flex', 
+            alignItems: 'center', 
+            justifyContent: 'center',
+            color: 'white',
+            cursor: 'pointer',
+            transition: 'all 0.2s ease'
+          }}
+          onMouseEnter={(e) => e.target.style.background = 'rgba(255,255,255,0.2)'}
+          onMouseLeave={(e) => e.target.style.background = 'rgba(255,255,255,0.1)'}
+        >
           <User size={18} />
-        </div>
+        </button>
       </div>
 
       {/* Content */}
