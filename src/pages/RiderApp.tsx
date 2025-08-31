@@ -61,6 +61,25 @@ export default function RiderApp() {
   const [showMenu, setShowMenu] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [activePanel, setActivePanel] = useState<'none' | 'trips' | 'places' | 'payments' | 'help' | 'settings' | 'add-place' | 'add-payment' | 'edit-profile'>('none');
+  
+  // Form states for Add New Place
+  const [newPlace, setNewPlace] = useState({
+    name: '',
+    address: '',
+    icon: '🏠'
+  });
+
+  // Form states for Edit Profile
+  const [editProfile, setEditProfile] = useState({
+    firstName: 'John',
+    lastName: 'Doe',
+    email: 'john.doe@example.com',
+    phone: '+1 (555) 123-4567',
+    dateOfBirth: '1990-01-15',
+    emergencyContact: 'Jane Doe - +1 (555) 987-6543',
+    music: true,
+    conversation: false
+  });
 
   const [rideOptions, setRideOptions] = useState<RideOption[]>([
     { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0 },
@@ -1667,6 +1686,8 @@ export default function RiderApp() {
                 </label>
                 <input
                   type="text"
+                  value={newPlace.name}
+                  onChange={(e) => setNewPlace(prev => ({ ...prev, name: e.target.value }))}
                   placeholder="e.g., Home, Work, Gym"
                   style={{
                     width: '100%',
@@ -1688,6 +1709,8 @@ export default function RiderApp() {
                 </label>
                 <input
                   type="text"
+                  value={newPlace.address}
+                  onChange={(e) => setNewPlace(prev => ({ ...prev, address: e.target.value }))}
                   placeholder="Enter full address"
                   style={{
                     width: '100%',
@@ -1714,14 +1737,26 @@ export default function RiderApp() {
                       style={{
                         padding: '12px',
                         fontSize: '20px',
-                        backgroundColor: '#f8fafc',
-                        border: '2px solid #e2e8f0',
+                        backgroundColor: newPlace.icon === icon ? '#3b82f6' : '#f8fafc',
+                        border: `2px solid ${newPlace.icon === icon ? '#3b82f6' : '#e2e8f0'}`,
                         borderRadius: '8px',
-                        cursor: 'pointer'
+                        cursor: 'pointer',
+                        color: newPlace.icon === icon ? 'white' : 'black'
                       }}
-                      onMouseEnter={(e) => e.target.style.borderColor = '#3b82f6'}
-                      onMouseLeave={(e) => e.target.style.borderColor = '#e2e8f0'}
-                      onClick={(e) => e.stopPropagation()}
+                      onMouseEnter={(e) => {
+                        if (newPlace.icon !== icon) {
+                          e.target.style.borderColor = '#3b82f6';
+                        }
+                      }}
+                      onMouseLeave={(e) => {
+                        if (newPlace.icon !== icon) {
+                          e.target.style.borderColor = '#e2e8f0';
+                        }
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setNewPlace(prev => ({ ...prev, icon }));
+                      }}
                     >
                       {icon}
                     </button>
@@ -1752,9 +1787,15 @@ export default function RiderApp() {
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    // Here you would save the place
-                    alert('Place saved successfully!');
-                    setActivePanel('places');
+                    if (newPlace.name && newPlace.address) {
+                      // Save the place (here you would typically save to backend)
+                      alert(`Place "${newPlace.name}" saved successfully!`);
+                      // Reset form
+                      setNewPlace({ name: '', address: '', icon: '🏠' });
+                      setActivePanel('places');
+                    } else {
+                      alert('Please fill in both place name and address');
+                    }
                   }}
                   style={{
                     flex: 1,
@@ -2427,7 +2468,8 @@ export default function RiderApp() {
                   </label>
                   <input
                     type="text"
-                    defaultValue="John"
+                    value={editProfile.firstName}
+                    onChange={(e) => setEditProfile(prev => ({ ...prev, firstName: e.target.value }))}
                     style={{
                       width: '100%',
                       padding: '12px',
@@ -2448,7 +2490,8 @@ export default function RiderApp() {
                   </label>
                   <input
                     type="text"
-                    defaultValue="Doe"
+                    value={editProfile.lastName}
+                    onChange={(e) => setEditProfile(prev => ({ ...prev, lastName: e.target.value }))}
                     style={{
                       width: '100%',
                       padding: '12px',
@@ -2470,7 +2513,8 @@ export default function RiderApp() {
                 </label>
                 <input
                   type="email"
-                  defaultValue="john.doe@example.com"
+                  value={editProfile.email}
+                  onChange={(e) => setEditProfile(prev => ({ ...prev, email: e.target.value }))}
                   style={{
                     width: '100%',
                     padding: '12px',
@@ -2491,7 +2535,8 @@ export default function RiderApp() {
                 </label>
                 <input
                   type="tel"
-                  defaultValue="+1 (555) 123-4567"
+                  value={editProfile.phone}
+                  onChange={(e) => setEditProfile(prev => ({ ...prev, phone: e.target.value }))}
                   style={{
                     width: '100%',
                     padding: '12px',
@@ -2512,7 +2557,8 @@ export default function RiderApp() {
                 </label>
                 <input
                   type="date"
-                  defaultValue="1990-01-15"
+                  value={editProfile.dateOfBirth}
+                  onChange={(e) => setEditProfile(prev => ({ ...prev, dateOfBirth: e.target.value }))}
                   style={{
                     width: '100%',
                     padding: '12px',
@@ -2533,7 +2579,8 @@ export default function RiderApp() {
                 </label>
                 <input
                   type="text"
-                  defaultValue="Jane Doe - +1 (555) 987-6543"
+                  value={editProfile.emergencyContact}
+                  onChange={(e) => setEditProfile(prev => ({ ...prev, emergencyContact: e.target.value }))}
                   placeholder="Name - Phone Number"
                   style={{
                     width: '100%',
@@ -2568,7 +2615,15 @@ export default function RiderApp() {
                       <div style={{ fontSize: '12px', color: '#6b7280' }}>Allow driver to play music</div>
                     </div>
                     <label style={{ position: 'relative', display: 'inline-block', width: '44px', height: '24px' }}>
-                      <input type="checkbox" defaultChecked style={{ opacity: 0, width: 0, height: 0 }} onClick={(e) => e.stopPropagation()} />
+                      <input 
+                        type="checkbox" 
+                        checked={editProfile.music}
+                        onChange={(e) => {
+                          e.stopPropagation();
+                          setEditProfile(prev => ({ ...prev, music: e.target.checked }));
+                        }}
+                        style={{ opacity: 0, width: 0, height: 0 }} 
+                      />
                       <span style={{
                         position: 'absolute',
                         cursor: 'pointer',
@@ -2576,8 +2631,19 @@ export default function RiderApp() {
                         left: 0,
                         right: 0,
                         bottom: 0,
-                        backgroundColor: '#3b82f6',
+                        backgroundColor: editProfile.music ? '#3b82f6' : '#9ca3af',
                         borderRadius: '24px',
+                        transition: '0.3s'
+                      }}></span>
+                      <span style={{
+                        position: 'absolute',
+                        content: '',
+                        height: '18px',
+                        width: '18px',
+                        left: editProfile.music ? '23px' : '3px',
+                        bottom: '3px',
+                        backgroundColor: 'white',
+                        borderRadius: '50%',
                         transition: '0.3s'
                       }}></span>
                     </label>
@@ -2589,7 +2655,15 @@ export default function RiderApp() {
                       <div style={{ fontSize: '12px', color: '#6b7280' }}>Open to chatting during rides</div>
                     </div>
                     <label style={{ position: 'relative', display: 'inline-block', width: '44px', height: '24px' }}>
-                      <input type="checkbox" style={{ opacity: 0, width: 0, height: 0 }} onClick={(e) => e.stopPropagation()} />
+                      <input 
+                        type="checkbox" 
+                        checked={editProfile.conversation}
+                        onChange={(e) => {
+                          e.stopPropagation();
+                          setEditProfile(prev => ({ ...prev, conversation: e.target.checked }));
+                        }}
+                        style={{ opacity: 0, width: 0, height: 0 }} 
+                      />
                       <span style={{
                         position: 'absolute',
                         cursor: 'pointer',
@@ -2597,8 +2671,19 @@ export default function RiderApp() {
                         left: 0,
                         right: 0,
                         bottom: 0,
-                        backgroundColor: '#9ca3af',
+                        backgroundColor: editProfile.conversation ? '#3b82f6' : '#9ca3af',
                         borderRadius: '24px',
+                        transition: '0.3s'
+                      }}></span>
+                      <span style={{
+                        position: 'absolute',
+                        content: '',
+                        height: '18px',
+                        width: '18px',
+                        left: editProfile.conversation ? '23px' : '3px',
+                        bottom: '3px',
+                        backgroundColor: 'white',
+                        borderRadius: '50%',
                         transition: '0.3s'
                       }}></span>
                     </label>
@@ -2629,8 +2714,8 @@ export default function RiderApp() {
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    // Here you would save the profile changes
-                    alert('Profile updated successfully!');
+                    // Save the profile changes (here you would typically save to backend)
+                    alert(`Profile updated successfully!\nName: ${editProfile.firstName} ${editProfile.lastName}\nEmail: ${editProfile.email}`);
                     setActivePanel('none');
                   }}
                   style={{
