@@ -58,6 +58,8 @@ export default function RiderApp() {
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod | null>(null);
   const [showPaymentMethods, setShowPaymentMethods] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
 
   const [rideOptions, setRideOptions] = useState<RideOption[]>([
     { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0 },
@@ -761,9 +763,7 @@ export default function RiderApp() {
         flexShrink: 0
       }}>
         <button 
-          onClick={() => {
-            alert('🍔 Menu opened!\n\n📱 Recent trips\n⚙️ Settings\n💳 Payment methods\n📞 Help & Support\n🚗 Ride history');
-          }}
+          onClick={() => setShowMenu(!showMenu)}
           style={{ 
             background: 'rgba(255,255,255,0.1)', 
             border: 'none', 
@@ -783,9 +783,7 @@ export default function RiderApp() {
           <p style={{ fontSize: '12px', opacity: 0.8, margin: 0, color: '#3b82f6' }}>Your VIP Ride</p>
         </div>
         <button 
-          onClick={() => {
-            alert('👤 Profile opened!\n\n📝 Edit profile\n⭐ Rating: 4.8/5\n🎯 Trip history\n💳 Payment settings\n🔔 Notifications\n📱 App settings');
-          }}
+          onClick={() => setShowProfile(!showProfile)}
           style={{ 
             width: '32px', 
             height: '32px', 
@@ -807,7 +805,13 @@ export default function RiderApp() {
       </div>
 
       {/* Content */}
-      <div style={{ flex: 1, padding: '16px', overflow: 'auto' }}>
+      <div 
+        style={{ flex: 1, padding: '16px', overflow: 'auto' }}
+        onClick={() => {
+          if (showMenu) setShowMenu(false);
+          if (showProfile) setShowProfile(false);
+        }}
+      >
         {/* Where to Section */}
         <div style={{ 
           backgroundColor: 'white', 
@@ -1248,6 +1252,209 @@ export default function RiderApp() {
             <div>
               <div style={{ fontWeight: '600' }}>{selectedPaymentMethod.name}</div>
               <div style={{ fontSize: '14px', color: '#6b7280' }}>{selectedPaymentMethod.details}</div>
+            </div>
+          </div>
+        )}
+
+        {/* Menu Panel */}
+        {showMenu && (
+          <div style={{
+            position: 'fixed',
+            top: '70px',
+            left: '16px',
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            padding: '20px',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
+            zIndex: 1000,
+            minWidth: '200px'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Menu</h3>
+              <button onClick={() => setShowMenu(false)} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
+            </div>
+            
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <button style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '12px',
+                backgroundColor: '#f8fafc',
+                border: 'none',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                fontSize: '14px',
+                fontWeight: '500'
+              }}>
+                📱 Recent Trips
+              </button>
+              <button style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '12px',
+                backgroundColor: '#f8fafc',
+                border: 'none',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                fontSize: '14px',
+                fontWeight: '500'
+              }}>
+                🏠 Saved Places
+              </button>
+              <button style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '12px',
+                backgroundColor: '#f8fafc',
+                border: 'none',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                fontSize: '14px',
+                fontWeight: '500'
+              }}>
+                💳 Payment Methods
+              </button>
+              <button style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '12px',
+                backgroundColor: '#f8fafc',
+                border: 'none',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                fontSize: '14px',
+                fontWeight: '500'
+              }}>
+                📞 Help & Support
+              </button>
+              <button style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '12px',
+                backgroundColor: '#f8fafc',
+                border: 'none',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                fontSize: '14px',
+                fontWeight: '500'
+              }}>
+                ⚙️ Settings
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Profile Panel */}
+        {showProfile && (
+          <div style={{
+            position: 'fixed',
+            top: '70px',
+            right: '16px',
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            padding: '20px',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
+            zIndex: 1000,
+            minWidth: '280px'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Profile</h3>
+              <button onClick={() => setShowProfile(false)} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
+            </div>
+            
+            {/* Profile Header */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px', padding: '12px', backgroundColor: '#f8fafc', borderRadius: '12px' }}>
+              <div style={{
+                width: '50px',
+                height: '50px',
+                borderRadius: '50%',
+                backgroundColor: '#3b82f6',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'white',
+                fontSize: '20px',
+                fontWeight: '600'
+              }}>
+                JD
+              </div>
+              <div>
+                <div style={{ fontWeight: '600', fontSize: '16px' }}>John Doe</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '14px', color: '#6b7280' }}>
+                  <Star size={14} fill="#fbbf24" color="#fbbf24" />
+                  4.8 Rating
+                </div>
+              </div>
+            </div>
+
+            {/* Profile Stats */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '20px' }}>
+              <div style={{ textAlign: 'center', padding: '12px', backgroundColor: '#f0fdf4', borderRadius: '8px' }}>
+                <div style={{ fontSize: '18px', fontWeight: '700', color: '#10b981' }}>47</div>
+                <div style={{ fontSize: '12px', color: '#6b7280' }}>Total Rides</div>
+              </div>
+              <div style={{ textAlign: 'center', padding: '12px', backgroundColor: '#eff6ff', borderRadius: '8px' }}>
+                <div style={{ fontSize: '18px', fontWeight: '700', color: '#3b82f6' }}>$247</div>
+                <div style={{ fontSize: '12px', color: '#6b7280' }}>This Month</div>
+              </div>
+              <div style={{ textAlign: 'center', padding: '12px', backgroundColor: '#fef3c7', borderRadius: '8px' }}>
+                <div style={{ fontSize: '18px', fontWeight: '700', color: '#f59e0b' }}>Gold</div>
+                <div style={{ fontSize: '12px', color: '#6b7280' }}>Member</div>
+              </div>
+            </div>
+            
+            {/* Profile Actions */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <button style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '12px',
+                backgroundColor: '#f8fafc',
+                border: 'none',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                fontSize: '14px',
+                fontWeight: '500',
+                width: '100%'
+              }}>
+                📝 Edit Profile
+              </button>
+              <button style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '12px',
+                backgroundColor: '#f8fafc',
+                border: 'none',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                fontSize: '14px',
+                fontWeight: '500',
+                width: '100%'
+              }}>
+                🎯 Trip History
+              </button>
+              <button style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '12px',
+                backgroundColor: '#f8fafc',
+                border: 'none',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                fontSize: '14px',
+                fontWeight: '500',
+                width: '100%'
+              }}>
+                🔔 Notifications
+              </button>
             </div>
           </div>
         )}
