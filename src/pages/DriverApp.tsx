@@ -25,9 +25,40 @@ import {
   ChevronDown
 } from 'lucide-react';
 
+// A simple ToggleSwitch component for settings
+const ToggleSwitch = ({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) => (
+  <button
+    onClick={() => onChange(!checked)}
+    style={{
+      width: '60px',
+      height: '32px',
+      borderRadius: '16px',
+      border: 'none',
+      backgroundColor: checked ? '#10b981' : '#d1d5db',
+      position: 'relative',
+      cursor: 'pointer',
+      transition: 'all 0.3s ease',
+      flexShrink: 0
+    }}
+  >
+    <div style={{
+      width: '24px',
+      height: '24px',
+      borderRadius: '50%',
+      backgroundColor: 'white',
+      position: 'absolute',
+      top: '4px',
+      left: checked ? '32px' : '4px',
+      transition: 'all 0.3s ease',
+      boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+    }} />
+  </button>
+);
+
 declare global {
   interface Window {
     google: any;
+    initDriverMap: () => void;
   }
 }
 
@@ -121,15 +152,17 @@ const DriverApp: React.FC = () => {
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(true);
   const [lastAnnouncedStep, setLastAnnouncedStep] = useState<number>(-1);
 
-  // Driver Preferences
-  const [driverPreferences, setDriverPreferences] = useState({
-    acceptCash: false,
-    acceptLongTrips: true,
-    acceptPoolRides: true,
-    autoAcceptRides: false,
-    acceptPets: false,
-    acceptTeens: false,
-    notifications: true
+  // Driver Preferences (renamed from driverPreferences to driverSettings for clarity in modal)
+  const [driverSettings, setDriverSettings] = useState({
+    isOnline: false,
+    acceptPool: true,
+    voiceGuidance: true,
+    autoAccept: false,
+    acceptPets: false, // Added
+    acceptTeens: false, // Added
+    minimumFare: 5.00,
+    maxDistance: 15,
+    preferredAreas: [] as string[]
   });
 
   // Online time tracking
@@ -175,7 +208,7 @@ const DriverApp: React.FC = () => {
   // Initialize Google Maps with enhanced styling
   useEffect(() => {
     console.log('🗺️ DriverApp Google Maps initializing (auto-refresh paused)');
-    
+
     const initializeMap = () => {
       if (mapRef.current && window.google && !map) {
         console.log('🗺️ Initializing Google Maps...');
@@ -495,7 +528,7 @@ const DriverApp: React.FC = () => {
   };
 
   const updateDriverPreference = (key: string, value: boolean) => {
-    setDriverPreferences(prev => ({ ...prev, [key]: value }));
+    setDriverSettings(prev => ({ ...prev, [key]: value }));
     console.log(`🔧 Driver preference updated: ${key} = ${value}`);
   };
 
@@ -714,14 +747,14 @@ const DriverApp: React.FC = () => {
   useEffect(() => {
     if (typeof window !== 'undefined' && window.io) {
       const socket = window.io();
-      
+
       // Join driver room when online
       if (driverStatus === 'online') {
         socket.emit('join-room', {
           userId: 'demo-driver-456',
           userType: 'driver'
         });
-        
+
         console.log('🔗 Driver connected to WebSocket');
       }
 
@@ -790,6 +823,7 @@ const DriverApp: React.FC = () => {
     if (newStatus === 'online') {
       // Start tracking online time
       setOnlineStartTime(new Date());
+      setDriverSettings(prev => ({ ...prev, isOnline: true }));
     } else if (newStatus === 'offline') {
       // Calculate and add online time when going offline
       if (onlineStartTime) {
@@ -807,6 +841,7 @@ const DriverApp: React.FC = () => {
       setCurrentTrip(null);
       setRequestTimeout(0);
       clearNavigation();
+      setDriverSettings(prev => ({ ...prev, isOnline: false }));
     }
   };
 
@@ -929,6 +964,14 @@ const DriverApp: React.FC = () => {
       style: 'currency',
       currency: 'USD'
     }).format(amount);
+  };
+
+  const handleSettingChange = (key: string, value: boolean) => {
+    setDriverSettings(prev => ({ ...prev, [key]: value }));
+    if (key === 'voiceGuidance') {
+      setVoiceEnabled(value); // Ensure state is consistent
+    }
+    console.log(`⚙️ Setting updated: ${key} = ${value}`);
   };
 
   return (
@@ -2093,38 +2136,17 @@ const DriverApp: React.FC = () => {
                       Turn-by-turn navigation announcements
                     </div>
                   </div>
-                  <button
-                    onClick={() => setVoiceEnabled(!voiceEnabled)}
-                    style={{
-                      width: '60px',
-                      height: '32px',
-                      borderRadius: '16px',
-                      border: 'none',
-                      backgroundColor: voiceEnabled ? '#10b981' : '#d1d5db',
-                      position: 'relative',
-                      cursor: 'pointer',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    <div style={{
-                      width: '24px',
-                      height: '24px',
-                      borderRadius: '50%',
-                      backgroundColor: 'white',
-                      position: 'absolute',
-                      top: '4px',
-                      left: voiceEnabled ? '32px' : '4px',
-                      transition: 'all 0.3s ease',
-                      boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
-                    }} />
-                  </button>
+                  <ToggleSwitch
+                    checked={driverSettings.voiceGuidance}
+                    onChange={(checked) => handleSettingChange('voiceGuidance', checked)}
+                  />
                 </div>
                 <div style={{ 
                   fontSize: '14px', 
-                  color: voiceEnabled ? '#059669' : '#6b7280',
+                  color: driverSettings.voiceGuidance ? '#059669' : '#6b7280',
                   fontWeight: '600'
                 }}>
-                  {voiceEnabled ? '✅ Voice guidance is ON' : '❌ Voice guidance is OFF'}
+                  {driverSettings.voiceGuidance ? '✅ Voice guidance is ON' : '❌ Voice guidance is OFF'}
                 </div>
               </div>
 
@@ -2148,31 +2170,10 @@ const DriverApp: React.FC = () => {
                       Accept cash payments from riders
                     </div>
                   </div>
-                  <button
-                    onClick={() => updateDriverPreference('acceptCash', !driverPreferences.acceptCash)}
-                    style={{
-                      width: '50px',
-                      height: '28px',
-                      borderRadius: '14px',
-                      border: 'none',
-                      backgroundColor: driverPreferences.acceptCash ? '#10b981' : '#d1d5db',
-                      position: 'relative',
-                      cursor: 'pointer',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    <div style={{
-                      width: '20px',
-                      height: '20px',
-                      borderRadius: '50%',
-                      backgroundColor: 'white',
-                      position: 'absolute',
-                      top: '4px',
-                      left: driverPreferences.acceptCash ? '26px' : '4px',
-                      transition: 'all 0.3s ease',
-                      boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
-                    }} />
-                  </button>
+                  <ToggleSwitch
+                    checked={driverSettings.acceptCash}
+                    onChange={(checked) => handleSettingChange('acceptCash', checked)}
+                  />
                 </div>
               </div>
 
@@ -2196,31 +2197,10 @@ const DriverApp: React.FC = () => {
                       Accept rides over 45 minutes
                     </div>
                   </div>
-                  <button
-                    onClick={() => updateDriverPreference('acceptLongTrips', !driverPreferences.acceptLongTrips)}
-                    style={{
-                      width: '50px',
-                      height: '28px',
-                      borderRadius: '14px',
-                      border: 'none',
-                      backgroundColor: driverPreferences.acceptLongTrips ? '#10b981' : '#d1d5db',
-                      position: 'relative',
-                      cursor: 'pointer',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    <div style={{
-                      width: '20px',
-                      height: '20px',
-                      borderRadius: '50%',
-                      backgroundColor: 'white',
-                      position: 'absolute',
-                      top: '4px',
-                      left: driverPreferences.acceptLongTrips ? '26px' : '4px',
-                      transition: 'all 0.3s ease',
-                      boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
-                    }} />
-                  </button>
+                  <ToggleSwitch
+                    checked={driverSettings.acceptLongTrips}
+                    onChange={(checked) => handleSettingChange('acceptLongTrips', checked)}
+                  />
                 </div>
               </div>
 
@@ -2244,31 +2224,10 @@ const DriverApp: React.FC = () => {
                       Accept shared rides with multiple passengers
                     </div>
                   </div>
-                  <button
-                    onClick={() => updateDriverPreference('acceptPoolRides', !driverPreferences.acceptPoolRides)}
-                    style={{
-                      width: '50px',
-                      height: '28px',
-                      borderRadius: '14px',
-                      border: 'none',
-                      backgroundColor: driverPreferences.acceptPoolRides ? '#10b981' : '#d1d5db',
-                      position: 'relative',
-                      cursor: 'pointer',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    <div style={{
-                      width: '20px',
-                      height: '20px',
-                      borderRadius: '50%',
-                      backgroundColor: 'white',
-                      position: 'absolute',
-                      top: '4px',
-                      left: driverPreferences.acceptPoolRides ? '26px' : '4px',
-                      transition: 'all 0.3s ease',
-                      boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
-                    }} />
-                  </button>
+                  <ToggleSwitch
+                    checked={driverSettings.acceptPoolRides}
+                    onChange={(checked) => handleSettingChange('acceptPoolRides', checked)}
+                  />
                 </div>
               </div>
 
@@ -2292,31 +2251,10 @@ const DriverApp: React.FC = () => {
                       Automatically accept ride requests
                     </div>
                   </div>
-                  <button
-                    onClick={() => updateDriverPreference('autoAcceptRides', !driverPreferences.autoAcceptRides)}
-                    style={{
-                      width: '50px',
-                      height: '28px',
-                      borderRadius: '14px',
-                      border: 'none',
-                      backgroundColor: driverPreferences.autoAcceptRides ? '#10b981' : '#d1d5db',
-                      position: 'relative',
-                      cursor: 'pointer',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    <div style={{
-                      width: '20px',
-                      height: '20px',
-                      borderRadius: '50%',
-                      backgroundColor: 'white',
-                      position: 'absolute',
-                      top: '4px',
-                      left: driverPreferences.autoAcceptRides ? '26px' : '4px',
-                      transition: 'all 0.3s ease',
-                      boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
-                    }} />
-                  </button>
+                  <ToggleSwitch
+                    checked={driverSettings.autoAccept}
+                    onChange={(checked) => handleSettingChange('autoAccept', checked)}
+                  />
                 </div>
               </div>
 
@@ -2337,34 +2275,13 @@ const DriverApp: React.FC = () => {
                       🐕 Accept Pets
                     </div>
                     <div style={{ fontSize: '12px', color: '#6b7280' }}>
-                      Allow riders to bring pets in your vehicle
+                      Allow riders to bring pets on rides
                     </div>
                   </div>
-                  <button
-                    onClick={() => updateDriverPreference('acceptPets', !driverPreferences.acceptPets)}
-                    style={{
-                      width: '50px',
-                      height: '28px',
-                      borderRadius: '14px',
-                      border: 'none',
-                      backgroundColor: driverPreferences.acceptPets ? '#10b981' : '#d1d5db',
-                      position: 'relative',
-                      cursor: 'pointer',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    <div style={{
-                      width: '20px',
-                      height: '20px',
-                      borderRadius: '50%',
-                      backgroundColor: 'white',
-                      position: 'absolute',
-                      top: '4px',
-                      left: driverPreferences.acceptPets ? '26px' : '4px',
-                      transition: 'all 0.3s ease',
-                      boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
-                    }} />
-                  </button>
+                  <ToggleSwitch
+                    checked={driverSettings.acceptPets}
+                    onChange={(checked) => handleSettingChange('acceptPets', checked)}
+                  />
                 </div>
               </div>
 
@@ -2385,34 +2302,13 @@ const DriverApp: React.FC = () => {
                       👦 Accept Teens
                     </div>
                     <div style={{ fontSize: '12px', color: '#6b7280' }}>
-                      Accept rides from unaccompanied minors (13-17)
+                      Allow unaccompanied minors (13-17) to book rides
                     </div>
                   </div>
-                  <button
-                    onClick={() => updateDriverPreference('acceptTeens', !driverPreferences.acceptTeens)}
-                    style={{
-                      width: '50px',
-                      height: '28px',
-                      borderRadius: '14px',
-                      border: 'none',
-                      backgroundColor: driverPreferences.acceptTeens ? '#10b981' : '#d1d5db',
-                      position: 'relative',
-                      cursor: 'pointer',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    <div style={{
-                      width: '20px',
-                      height: '20px',
-                      borderRadius: '50%',
-                      backgroundColor: 'white',
-                      position: 'absolute',
-                      top: '4px',
-                      left: driverPreferences.acceptTeens ? '26px' : '4px',
-                      transition: 'all 0.3s ease',
-                      boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
-                    }} />
-                  </button>
+                  <ToggleSwitch
+                    checked={driverSettings.acceptTeens}
+                    onChange={(checked) => handleSettingChange('acceptTeens', checked)}
+                  />
                 </div>
               </div>
 
@@ -2436,31 +2332,10 @@ const DriverApp: React.FC = () => {
                       Push notifications and alerts
                     </div>
                   </div>
-                  <button
-                    onClick={() => updateDriverPreference('notifications', !driverPreferences.notifications)}
-                    style={{
-                      width: '50px',
-                      height: '28px',
-                      borderRadius: '14px',
-                      border: 'none',
-                      backgroundColor: driverPreferences.notifications ? '#10b981' : '#d1d5db',
-                      position: 'relative',
-                      cursor: 'pointer',
-                      transition: 'all 0.3s ease'
-                    }}
-                  >
-                    <div style={{
-                      width: '20px',
-                      height: '20px',
-                      borderRadius: '50%',
-                      backgroundColor: 'white',
-                      position: 'absolute',
-                      top: '4px',
-                      left: driverPreferences.notifications ? '26px' : '4px',
-                      transition: 'all 0.3s ease',
-                      boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
-                    }} />
-                  </button>
+                  <ToggleSwitch
+                    checked={driverSettings.notifications}
+                    onChange={(checked) => handleSettingChange('notifications', checked)}
+                  />
                 </div>
               </div>
 
