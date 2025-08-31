@@ -69,6 +69,14 @@ export default function RiderApp() {
     icon: '🏠'
   });
 
+  // Saved places data
+  const [savedPlaces, setSavedPlaces] = useState([
+    { id: '1', name: 'Home', address: '123 Main St, Springfield', icon: '🏠', type: 'home' },
+    { id: '2', name: 'Work', address: '456 Corporate Blvd, Downtown', icon: '🏢', type: 'work' },
+    { id: '3', name: 'Gym', address: '789 Fitness Ave, Midtown', icon: '🏋️', type: 'custom' },
+    { id: '4', name: 'Mom\'s House', address: '321 Family Dr, Suburb', icon: '❤️', type: 'custom' }
+  ]);
+
   // Form states for Edit Profile
   const [editProfile, setEditProfile] = useState({
     firstName: 'John',
@@ -827,10 +835,13 @@ export default function RiderApp() {
       {/* Content */}
       <div 
         style={{ flex: 1, padding: '16px', overflow: 'auto' }}
-        onClick={() => {
-          if (showMenu) setShowMenu(false);
-          if (showProfile) setShowProfile(false);
-          if (activePanel !== 'none') setActivePanel('none');
+        onClick={(e) => {
+          // Only close panels if clicking directly on content, not on form elements
+          if (e.target === e.currentTarget) {
+            if (showMenu) setShowMenu(false);
+            if (showProfile) setShowProfile(false);
+            if (activePanel !== 'none') setActivePanel('none');
+          }
         }}
       >
         {/* Where to Section */}
@@ -1594,12 +1605,7 @@ export default function RiderApp() {
               <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
             </div>
             
-            {[
-              { id: '1', name: 'Home', address: '123 Main St, Springfield', icon: '🏠', type: 'home' },
-              { id: '2', name: 'Work', address: '456 Corporate Blvd, Downtown', icon: '🏢', type: 'work' },
-              { id: '3', name: 'Gym', address: '789 Fitness Ave, Midtown', icon: '🏋️', type: 'custom' },
-              { id: '4', name: 'Mom\'s House', address: '321 Family Dr, Suburb', icon: '❤️', type: 'custom' }
-            ].map((place) => (
+            {savedPlaces.map((place) => (
               <div key={place.id} style={{
                 padding: '16px',
                 backgroundColor: '#f8fafc',
@@ -1621,18 +1627,50 @@ export default function RiderApp() {
                     </div>
                     <div style={{ fontSize: '14px', color: '#6b7280' }}>{place.address}</div>
                   </div>
-                  <button style={{
-                    padding: '6px 12px',
-                    backgroundColor: '#3b82f6',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '6px',
-                    fontSize: '12px',
-                    fontWeight: '600',
-                    cursor: 'pointer'
-                  }}>
-                    Go Here
-                  </button>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <button 
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDestination(place.address);
+                        setActivePanel('none');
+                        handleDestinationInput(place.address);
+                      }}
+                      style={{
+                        padding: '6px 12px',
+                        backgroundColor: '#3b82f6',
+                        color: 'white',
+                        border: 'none',
+                        borderRadius: '6px',
+                        fontSize: '12px',
+                        fontWeight: '600',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Go Here
+                    </button>
+                    {place.type === 'custom' && (
+                      <button 
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (confirm(`Delete "${place.name}" from saved places?`)) {
+                            setSavedPlaces(prev => prev.filter(p => p.id !== place.id));
+                          }
+                        }}
+                        style={{
+                          padding: '6px 8px',
+                          backgroundColor: '#ef4444',
+                          color: 'white',
+                          border: 'none',
+                          borderRadius: '6px',
+                          fontSize: '12px',
+                          fontWeight: '600',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        🗑️
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}
@@ -1787,10 +1825,46 @@ export default function RiderApp() {
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (newPlace.name && newPlace.address) {
-                      // Save the place (here you would typically save to backend)
-                      alert(`Place "${newPlace.name}" saved successfully!`);
-                      // Reset form
+                    if (newPlace.name.trim() && newPlace.address.trim()) {
+                      // Add the new place to saved places
+                      const newPlaceWithId = {
+                        id: Date.now().toString(),
+                        name: newPlace.name.trim(),
+                        address: newPlace.address.trim(),
+                        icon: newPlace.icon,
+                        type: 'custom'
+                      };
+                      
+                      setSavedPlaces(prev => [...prev, newPlaceWithId]);
+                      
+                      // Show success message
+                      const successMsg = document.createElement('div');
+                      successMsg.innerHTML = `
+                        <div style="
+                          position: fixed; 
+                          top: 80px; 
+                          left: 50%; 
+                          transform: translateX(-50%); 
+                          background: #10b981; 
+                          color: white; 
+                          padding: 12px 20px; 
+                          border-radius: 8px; 
+                          font-size: 14px; 
+                          font-weight: 600; 
+                          z-index: 10000;
+                          box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+                        ">
+                          ✅ "${newPlace.name}" saved successfully!
+                        </div>
+                      `;
+                      document.body.appendChild(successMsg);
+                      setTimeout(() => {
+                        if (document.body.contains(successMsg)) {
+                          document.body.removeChild(successMsg);
+                        }
+                      }, 3000);
+                      
+                      // Reset form and go back to places
                       setNewPlace({ name: '', address: '', icon: '🏠' });
                       setActivePanel('places');
                     } else {
