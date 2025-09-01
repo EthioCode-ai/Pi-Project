@@ -346,28 +346,47 @@ const Dashboard: React.FC = () => {
       return;
     }
 
-    // Check if script already exists to prevent duplicates
-    const existingScript = document.querySelector('script[src*="maps.googleapis.com"]');
-    if (existingScript) {
-      console.log('🗺️ Google Maps script already loaded - waiting for initialization');
+    // Remove any existing broken scripts first
+    const existingScripts = document.querySelectorAll('script[src*="maps.googleapis.com"]');
+    existingScripts.forEach(script => {
+      if (script.src.includes('%VITE_GMAPS_KEY%') || script.src.includes('YOUR_GOOGLE_MAPS_API_KEY')) {
+        console.log('🗺️ Removing broken Google Maps script');
+        script.remove();
+      }
+    });
+
+    // Check if a valid script already exists
+    const validScript = document.querySelector('script[src*="maps.googleapis.com"][src*="AIza"]');
+    if (validScript) {
+      console.log('🗺️ Valid Google Maps script already loaded - waiting for initialization');
       if (window.google && window.google.maps) {
         initializeMap();
       }
       return;
     }
 
+    const apiKey = process.env.GMAPS_KEY || import.meta.env.VITE_GMAPS_KEY;
+    
+    if (!apiKey || apiKey === 'YOUR_GOOGLE_MAPS_API_KEY') {
+      console.error('❌ Google Maps API key not found. Please check your Replit Secrets.');
+      setIsMapLoaded(false);
+      return;
+    }
+
+    console.log('🗺️ Loading Google Maps API with key:', apiKey.substring(0, 10) + '...');
+
     const script = document.createElement('script');
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${process.env.GMAPS_KEY || import.meta.env.VITE_GMAPS_KEY || 'YOUR_GOOGLE_MAPS_API_KEY'}&libraries=places,geometry,visualization&callback=initDashboardMap`;
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places,geometry,visualization&callback=initDashboardMap&loading=async`;
     script.async = true;
     script.defer = true;
 
     window.initDashboardMap = () => {
-      console.log('Google Maps API loaded for dashboard');
+      console.log('✅ Google Maps API loaded successfully for dashboard');
       initializeMap();
     };
 
-    script.onerror = () => {
-      console.error('Failed to load Google Maps API');
+    script.onerror = (error) => {
+      console.error('❌ Failed to load Google Maps API:', error);
       setIsMapLoaded(false);
     };
 

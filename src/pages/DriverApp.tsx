@@ -288,13 +288,50 @@ const DriverApp: React.FC = () => {
       }
     };
 
-    if (window.google) {
+    if (window.google && window.google.maps) {
       initializeMap();
     } else {
+      // Remove any existing broken scripts first
+      const existingScripts = document.querySelectorAll('script[src*="maps.googleapis.com"]');
+      existingScripts.forEach(script => {
+        if (script.src.includes('%VITE_GMAPS_KEY%') || script.src.includes('YOUR_GOOGLE_MAPS_API_KEY')) {
+          console.log('🗺️ Removing broken Google Maps script from DriverApp');
+          script.remove();
+        }
+      });
+
+      // Check if a valid script already exists
+      const validScript = document.querySelector('script[src*="maps.googleapis.com"][src*="AIza"]');
+      if (validScript) {
+        console.log('🗺️ Valid Google Maps script already exists in DriverApp');
+        if (window.google && window.google.maps) {
+          initializeMap();
+        }
+        return;
+      }
+
+      const apiKey = process.env.GMAPS_KEY || import.meta.env.VITE_GMAPS_KEY;
+      
+      if (!apiKey || apiKey === 'YOUR_GOOGLE_MAPS_API_KEY') {
+        console.error('❌ Google Maps API key not found in DriverApp. Please check your Replit Secrets.');
+        return;
+      }
+
+      console.log('🗺️ Loading Google Maps API for DriverApp with key:', apiKey.substring(0, 10) + '...');
       const script = document.createElement('script');
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${process.env.GMAPS_KEY || import.meta.env.VITE_GMAPS_KEY || 'YOUR_GOOGLE_MAPS_API_KEY'}&libraries=places,geometry&callback=initDriverMap`;
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places,geometry&callback=initDriverMap&loading=async`;
       script.async = true;
-      window.initDriverMap = initializeMap;
+      script.defer = true;
+
+      window.initDriverMap = () => {
+        console.log('✅ Google Maps API loaded successfully for DriverApp');
+        initializeMap();
+      };
+
+      script.onerror = (error) => {
+        console.error('❌ Failed to load Google Maps API in DriverApp:', error);
+      };
+
       document.head.appendChild(script);
     }
   }, [map]);
