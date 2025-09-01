@@ -1,2413 +1,2282 @@
-import React, { useState, useEffect, useRef } from 'react';
-import {
-  MapPin,
-  Navigation,
-  Phone,
-  MessageCircle,
-  Star,
-  DollarSign,
-  Clock,
-  User,
-  Menu,
-  Power,
-  CheckCircle,
-  XCircle,
-  AlertCircle,
-  BarChart3,
-  Settings,
-  Bell,
-  CarFront,
-  Route,
-  Fuel,
+
+import React, { useState, useEffect } from 'react';
+import { 
+  MapPin, 
+  Navigation, 
+  DollarSign, 
+  Star, 
+  Clock, 
+  Phone, 
+  MessageCircle, 
+  Car, 
   Battery,
+  Settings,
+  User,
+  CreditCard,
+  BarChart3,
+  Award,
   Shield,
-  ChevronUp,
-  ChevronDown
+  Power,
+  Map,
+  Target,
+  Zap,
+  TrendingUp,
+  Calendar,
+  ChevronRight,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  Smartphone
 } from 'lucide-react';
 
-// A simple ToggleSwitch component for settings
-const ToggleSwitch = ({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) => (
-  <button
-    onClick={() => onChange(!checked)}
-    style={{
-      width: '60px',
-      height: '32px',
-      borderRadius: '16px',
-      border: 'none',
-      backgroundColor: checked ? '#10b981' : '#d1d5db',
-      position: 'relative',
-      cursor: 'pointer',
-      transition: 'all 0.3s ease',
-      flexShrink: 0
-    }}
-  >
-    <div style={{
-      width: '24px',
-      height: '24px',
-      borderRadius: '50%',
-      backgroundColor: 'white',
-      position: 'absolute',
-      top: '4px',
-      left: checked ? '32px' : '4px',
-      transition: 'all 0.3s ease',
-      boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
-    }} />
-  </button>
-);
-
-declare global {
-  interface Window {
-    google: any;
-    initDriverMap: () => void;
-  }
-}
-
-interface RideRequest {
+interface DriverProfile {
   id: string;
-  rider: {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  dateOfBirth: string;
+  licenseNumber: string;
+  licenseState: string;
+  licenseExpiry: string;
+  profilePhoto?: string;
+  address: {
+    street: string;
+    city: string;
+    state: string;
+    zipCode: string;
+  };
+  emergencyContact: {
     name: string;
-    rating: number;
-    photo?: string;
     phone: string;
+    relationship: string;
   };
-  pickup: {
-    address: string;
-    coordinates: { lat: number; lng: number };
+  vehicleInfo: {
+    make: string;
+    model: string;
+    year: string;
+    color: string;
+    licensePlate: string;
+    vin: string;
   };
-  destination: {
-    address: string;
-    coordinates: { lat: number; lng: number };
+  insurance: {
+    company: string;
+    policyNumber: string;
+    expiryDate: string;
   };
-  fare: number;
-  distance: string;
-  duration: string;
-  surgeMultiplier?: number;
-  estimatedFare?: string;
-  estimatedTime?: string;
-  rideType?: string;
-  surgeFare?: string | null;
+  bankAccount: {
+    bankName: string;
+    accountType: 'checking' | 'savings';
+    routingNumber: string;
+    accountNumber: string;
+    accountHolderName: string;
+  };
+  preferences: {
+    maxRideDistance: number;
+    acceptSharedRides: boolean;
+    acceptPetRides: boolean;
+    musicPreference: 'classical' | 'pop' | 'rock' | 'jazz' | 'off' | 'rider-choice';
+    temperaturePreference: 'cool' | 'warm' | 'rider-choice';
+  };
+  verificationStatus: {
+    email: boolean;
+    phone: boolean;
+    identity: boolean;
+    background: boolean;
+    vehicle: boolean;
+  };
 }
 
-interface Trip {
-  id: string;
-  rider: {
-    name: string;
-    rating: number;
-    photo?: string;
-    phone: string;
-  };
-  pickup: string;
-  destination: string;
-  fare: number;
-  duration?: string;
-  status: 'accepted' | 'pickup' | 'enroute' | 'completed';
-  startTime: string;
-}
+export default function DriverApp() {
+  const [currentView, setCurrentView] = useState<'signin' | 'signup' | 'profile' | 'earnings' | 'dashboard'>('signin');
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isOnline, setIsOnline] = useState(false);
+  const [currentLocation, setCurrentLocation] = useState({ lat: 36.3729, lng: -94.2088 });
 
-interface EarningsData {
-  today: number;
-  week: number;
-  month: number;
-  trips: number;
-  hours: number;
-  rating: number;
-  lastRide: number;
-  miles: number;
-}
-
-const DriverApp: React.FC = () => {
-  console.log('🚗 DriverApp component is loading...');
-  console.log('🔄 Driver route matched!');
-
-  const mapRef = useRef<HTMLDivElement>(null);
-  const [map, setMap] = useState<any>(null);
-  const [driverStatus, setDriverStatus] = useState<'offline' | 'online' | 'busy'>('offline');
-  const [currentLocation, setCurrentLocation] = useState<{lat: number; lng: number} | null>(null);
-  const [rideRequest, setRideRequest] = useState<RideRequest | null>(null);
-  const [currentTrip, setCurrentTrip] = useState<Trip | null>(null);
-  const [showEarnings, setShowEarnings] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
-  const [requestTimeout, setRequestTimeout] = useState<number>(0);
-  const [batteryLevel, setBatteryLevel] = useState(85);
-  const [fuelLevel, setFuelLevel] = useState(75);
-  const [showStatsOverlay, setShowStatsOverlay] = useState(true);
-
-  // Enhanced Navigation State
-  const [driverMarker, setDriverMarker] = useState<any>(null);
-  const [directionsService, setDirectionsService] = useState<any>(null);
-  const [directionsRenderer, setDirectionsRenderer] = useState<any>(null);
-  const [isNavigating, setIsNavigating] = useState(false);
-  const [routeDistance, setRouteDistance] = useState<string>('');
-  const [routeDuration, setRouteDuration] = useState<string>('');
-  const [nextTurn, setNextTurn] = useState<string>('');
-  const [currentStepIndex, setCurrentStepIndex] = useState(0);
-  const [routeSteps, setRouteSteps] = useState<any[]>([]);
-  const [distanceToNextTurn, setDistanceToNextTurn] = useState<string>('');
-  const [turnIcon, setTurnIcon] = useState<string>('');
-  const [routeProgressInterval, setRouteProgressInterval] = useState<NodeJS.Timeout | null>(null);
-  const [currentInstruction, setCurrentInstruction] = useState<string>('');
-  const [upcomingTurn, setUpcomingTurn] = useState<string>('');
-  const [upcomingDistance, setUpcomingDistance] = useState<string>('');
-  const [totalSteps, setTotalSteps] = useState<number>(0);
-  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(true);
-  const [lastAnnouncedStep, setLastAnnouncedStep] = useState<number>(-1);
-
-  // Driver Preferences (renamed from driverPreferences to driverSettings for clarity in modal)
-  const [driverSettings, setDriverSettings] = useState({
-    isOnline: false,
-    acceptPool: true,
-    voiceGuidance: true,
-    autoAccept: false,
-    acceptPets: false, // Added
-    acceptTeens: false, // Added
-    minimumFare: 5.00,
-    maxDistance: 15,
-    preferredAreas: [] as string[]
+  // Auth Form Data
+  const [authData, setAuthData] = useState({
+    email: '',
+    password: '',
+    confirmPassword: '',
+    firstName: '',
+    lastName: '',
+    phone: '',
+    licenseNumber: '',
+    vehicleMake: '',
+    vehicleModel: '',
+    vehicleYear: '',
+    licensePlate: '',
+    agreeToTerms: false,
+    agreeToBackground: false,
+    agreeToMarketing: false
   });
 
-  // Online time tracking
-  const [onlineStartTime, setOnlineStartTime] = useState<Date | null>(null);
-  const [totalOnlineTime, setTotalOnlineTime] = useState<number>(8.5); // Start with existing hours
+  // Driver Profile Data
+  const [profileData, setProfileData] = useState<DriverProfile>({
+    id: '',
+    firstName: '',
+    lastName: '',
+    email: '',
+    phone: '',
+    dateOfBirth: '',
+    licenseNumber: '',
+    licenseState: '',
+    licenseExpiry: '',
+    address: {
+      street: '',
+      city: '',
+      state: '',
+      zipCode: ''
+    },
+    emergencyContact: {
+      name: '',
+      phone: '',
+      relationship: ''
+    },
+    vehicleInfo: {
+      make: '',
+      model: '',
+      year: '',
+      color: '',
+      licensePlate: '',
+      vin: ''
+    },
+    insurance: {
+      company: '',
+      policyNumber: '',
+      expiryDate: ''
+    },
+    bankAccount: {
+      bankName: '',
+      accountType: 'checking',
+      routingNumber: '',
+      accountNumber: '',
+      accountHolderName: ''
+    },
+    preferences: {
+      maxRideDistance: 15,
+      acceptSharedRides: true,
+      acceptPetRides: false,
+      musicPreference: 'rider-choice',
+      temperaturePreference: 'rider-choice'
+    },
+    verificationStatus: {
+      email: false,
+      phone: false,
+      identity: false,
+      background: false,
+      vehicle: false
+    }
+  });
 
-  // Persistent earnings tracking
-  const [earnings, setEarnings] = useState<EarningsData>({
-    today: 247.50,
-    week: 1580.25,
-    month: 6420.80,
+  const [errors, setErrors] = useState<{[key: string]: string}>({});
+  const [earnings, setEarnings] = useState({
+    today: 89.50,
+    week: 445.25,
+    month: 1789.00,
+    tips: 142.75,
     trips: 23,
-    hours: 8.5,
-    rating: 4.8,
-    lastRide: 18.75,
-    miles: 142.5
+    rating: 4.92
   });
 
-  // Sample ride request data
-  const sampleRideRequest: RideRequest = {
-    id: 'RIDE_123',
-    rider: {
-      name: 'Sarah Johnson',
-      rating: 4.8,
-      phone: '+1 (555) 123-4567'
-    },
-    pickup: {
-      address: 'Downtown Bentonville Square',
-      coordinates: { lat: 36.3729, lng: -94.2088 }
-    },
-    destination: {
-      address: 'Crystal Bridges Museum',
-      coordinates: { lat: 36.3818, lng: -94.2087 }
-    },
-    fare: 12.50,
-    distance: '2.3 miles',
-    duration: '8 minutes',
-    estimatedFare: '$12.50',
-    estimatedTime: '8 min',
-    rideType: 'standard'
+  useEffect(() => {
+    // Check if driver is already authenticated
+    const savedAuth = localStorage.getItem('rideflow_driver_auth');
+    const savedProfile = localStorage.getItem('rideflow_driver_profile');
+
+    if (savedAuth && savedProfile) {
+      setIsAuthenticated(true);
+      setProfileData(JSON.parse(savedProfile));
+      setCurrentView('dashboard');
+    }
+  }, []);
+
+  const validateEmail = (email: string) => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(email);
   };
 
-  // Initialize Google Maps with enhanced styling
-  useEffect(() => {
-    console.log('🗺️ DriverApp Google Maps initializing (auto-refresh paused)');
+  const validatePhone = (phone: string) => {
+    const phoneRegex = /^\+?[\d\s\-\(\)]{10,}$/;
+    return phoneRegex.test(phone);
+  };
 
-    const initializeMap = () => {
-      if (mapRef.current && window.google && !map) {
-        console.log('🗺️ Initializing Google Maps...');
+  const validatePassword = (password: string) => {
+    return password.length >= 8 && /(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(password);
+  };
 
-        const mapInstance = new window.google.maps.Map(mapRef.current, {
-          zoom: 16,
-          center: { lat: 36.3729, lng: -94.2088 }, // Bentonville, AR
-          styles: [
-            {
-              featureType: 'all',
-              elementType: 'geometry',
-              stylers: [{ color: '#f8fafc' }]
-            },
-            {
-              featureType: 'road',
-              elementType: 'geometry',
-              stylers: [{ color: '#ffffff' }]
-            },
-            {
-              featureType: 'road',
-              elementType: 'geometry.stroke',
-              stylers: [{ color: '#e5e7eb' }, { weight: 1 }]
-            },
-            {
-              featureType: 'road.highway',
-              elementType: 'geometry',
-              stylers: [{ color: '#fef3c7' }]
-            },
-            {
-              featureType: 'road.highway',
-              elementType: 'geometry.stroke',
-              stylers: [{ color: '#f59e0b' }, { weight: 2 }]
-            },
-            {
-              featureType: 'water',
-              elementType: 'geometry',
-              stylers: [{ color: '#bfdbfe' }]
-            },
-            {
-              featureType: 'landscape.natural',
-              elementType: 'geometry',
-              stylers: [{ color: '#f0fdf4' }]
-            },
-            {
-              featureType: 'poi.park',
-              elementType: 'geometry',
-              stylers: [{ color: '#dcfce7' }]
-            }
-          ],
-          mapTypeControl: false,
-          streetViewControl: false,
-          fullscreenControl: false,
-          zoomControl: true,
-          gestureHandling: 'greedy'
-        });
+  const handleSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    setErrors({});
 
-        const dirService = new window.google.maps.DirectionsService();
-        const dirRenderer = new window.google.maps.DirectionsRenderer({
-          suppressMarkers: true,
-          polylineOptions: {
-            strokeColor: '#1f2937',
-            strokeWeight: 6,
-            strokeOpacity: 1.0,
-            strokeLineJoin: 'round',
-            strokeLineCap: 'round',
-            zIndex: 1000
-          }
-        });
+    // Validation
+    const newErrors: {[key: string]: string} = {};
+    if (!validateEmail(authData.email)) {
+      newErrors.email = 'Please enter a valid email address';
+    }
+    if (!authData.password) {
+      newErrors.password = 'Password is required';
+    }
 
-        dirRenderer.setMap(mapInstance);
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      setIsLoading(false);
+      return;
+    }
 
-        setMap(mapInstance);
-        setDirectionsService(dirService);
-        setDirectionsRenderer(dirRenderer);
-
-        console.log('✅ Google Maps initialized successfully');
-      }
-    };
-
-    if (window.google && window.google.maps) {
-      initializeMap();
-    } else {
-      // Remove any existing broken scripts first
-      const existingScripts = document.querySelectorAll('script[src*="maps.googleapis.com"]');
-      existingScripts.forEach(script => {
-        if (script.src.includes('%VITE_GMAPS_KEY%') || script.src.includes('YOUR_GOOGLE_MAPS_API_KEY')) {
-          console.log('🗺️ Removing broken Google Maps script from DriverApp');
-          script.remove();
-        }
+    try {
+      // Real API call to backend
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: authData.email,
+          password: authData.password
+        })
       });
 
-      // Check if a valid script already exists
-      const validScript = document.querySelector('script[src*="maps.googleapis.com"][src*="AIza"]');
-      if (validScript) {
-        console.log('🗺️ Valid Google Maps script already exists in DriverApp');
-        if (window.google && window.google.maps) {
-          initializeMap();
-        }
-        return;
-      }
-
-      const apiKey = process.env.GMAPS_KEY || import.meta.env.VITE_GMAPS_KEY;
-      
-      if (!apiKey || apiKey === 'YOUR_GOOGLE_MAPS_API_KEY') {
-        console.error('❌ Google Maps API key not found in DriverApp. Please check your Replit Secrets.');
-        return;
-      }
-
-      console.log('🗺️ Loading Google Maps API for DriverApp with key:', apiKey.substring(0, 10) + '...');
-      const script = document.createElement('script');
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places,geometry&callback=initDriverMap&loading=async`;
-      script.async = true;
-      script.defer = true;
-
-      window.initDriverMap = () => {
-        console.log('✅ Google Maps API loaded successfully for DriverApp');
-        initializeMap();
-      };
-
-      script.onerror = (error) => {
-        console.error('❌ Failed to load Google Maps API in DriverApp:', error);
-      };
-
-      document.head.appendChild(script);
-    }
-  }, [map]);
-
-  // Enhanced Navigation Functions
-  const navigateToDestination = (destination: { lat: number; lng: number }, address: string) => {
-    if (!directionsService || !directionsRenderer || !currentLocation) {
-      console.error('Navigation services not ready or location not available');
-      return;
-    }
-
-    console.log('🧭 Starting navigation to:', address);
-    setIsNavigating(true);
-
-    const request = {
-      origin: currentLocation,
-      destination: destination,
-      travelMode: window.google.maps.TravelMode.DRIVING,
-      optimizeWaypoints: true
-    };
-
-    directionsService.route(request, (result: any, status: any) => {
-      if (status === 'OK' && result) {
-        directionsRenderer.setDirections(result);
-
-        const route = result.routes[0];
-        const leg = route.legs[0];
-
-        setRouteDistance(leg.distance.text);
-        setRouteDuration(leg.duration.text);
-
-        const steps = leg.steps;
-        setRouteSteps(steps);
-        setCurrentStepIndex(0);
-        setTotalSteps(steps.length);
-
-        addCustomMarkers(currentLocation, destination, map);
-        startRouteProgressTracking(steps);
-        map.fitBounds(result.routes[0].bounds);
-
-        console.log('✅ Navigation route calculated successfully');
-      } else {
-        console.error('Directions request failed:', status);
-        setIsNavigating(false);
-      }
-    });
-  };
-
-  const addCustomMarkers = (origin: any, destination: any, mapInstance: any) => {
-    // Pickup marker (green circle)
-    new window.google.maps.Marker({
-      position: origin,
-      map: mapInstance,
-      icon: {
-        url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-          <svg width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="10" cy="10" r="8" fill="#10b981" stroke="white" stroke-width="2"/>
-          </svg>
-        `),
-        scaledSize: new window.google.maps.Size(20, 20),
-        anchor: new window.google.maps.Point(10, 10)
-      },
-      title: 'Pickup Location'
-    });
-
-    // Destination marker (black square)
-    new window.google.maps.Marker({
-      position: destination,
-      map: mapInstance,
-      icon: {
-        url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-          <svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
-            <rect x="2" y="2" width="12" height="12" fill="#1f2937" stroke="white" stroke-width="2"/>
-          </svg>
-        `),
-        scaledSize: new window.google.maps.Size(16, 16),
-        anchor: new window.google.maps.Point(8, 8)
-      },
-      title: 'Destination'
-    });
-  };
-
-  const getTurnIcon = (instruction: string): string => {
-    const lowerInstruction = instruction.toLowerCase();
-    if (lowerInstruction.includes('turn left')) return '↰';
-    if (lowerInstruction.includes('turn right')) return '↱';
-    if (lowerInstruction.includes('slight left')) return '↖';
-    if (lowerInstruction.includes('slight right')) return '↗';
-    if (lowerInstruction.includes('sharp left')) return '⤺';
-    if (lowerInstruction.includes('sharp right')) return '⤻';
-    if (lowerInstruction.includes('straight') || lowerInstruction.includes('continue')) return '↑';
-    if (lowerInstruction.includes('u-turn')) return '↺';
-    if (lowerInstruction.includes('merge')) return '⤴';
-    if (lowerInstruction.includes('exit') || lowerInstruction.includes('ramp')) return '↗';
-    if (lowerInstruction.includes('keep left')) return '↖';
-    if (lowerInstruction.includes('keep right')) return '↗';
-    return '→';
-  };
-
-  const startRouteProgressTracking = (steps: any[]) => {
-    setTotalSteps(steps.length);
-    setLastAnnouncedStep(-1); // Reset voice announcements for new route
-
-    if (routeProgressInterval) {
-      clearInterval(routeProgressInterval);
-    }
-
-    if (steps.length > 0) {
-      const currentStep = steps[0];
-      const cleanInstruction = currentStep.instructions.replace(/<[^>]*>/g, '');
-      setCurrentInstruction(cleanInstruction);
-      setTurnIcon(getTurnIcon(cleanInstruction));
-
-      // Initial voice announcement for the route
-      if (voiceEnabled) {
-        setTimeout(() => {
-          announceInstruction('Starting navigation. ' + cleanInstruction, currentStep.distance ? currentStep.distance.text : '');
-          setLastAnnouncedStep(0);
-        }, 1000);
-      }
-    }
-
-    const interval = setInterval(() => {
-      if (currentLocation && routeSteps.length > 0) {
-        updateRouteProgress();
-      }
-    }, 2000);
-
-    setRouteProgressInterval(interval);
-  };
-
-  const updateRouteProgress = () => {
-    if (!currentLocation || !window.google || routeSteps.length === 0) return;
-
-    let closestStepIndex = currentStepIndex;
-    let minDistance = Infinity;
-
-    for (let i = currentStepIndex; i < Math.min(routeSteps.length, currentStepIndex + 3); i++) {
-      const step = routeSteps[i];
-      if (step.start_location) {
-        const stepLat = step.start_location.lat();
-        const stepLng = step.start_location.lng();
-        const distance = calculateDistance(currentLocation.lat, currentLocation.lng, stepLat, stepLng);
-
-        if (distance < minDistance) {
-          minDistance = distance;
-          closestStepIndex = i;
-        }
-      }
-    }
-
-    if (closestStepIndex !== currentStepIndex && closestStepIndex < routeSteps.length) {
-      setCurrentStepIndex(closestStepIndex);
-
-      const currentStep = routeSteps[closestStepIndex];
-      const cleanInstruction = currentStep.instructions.replace(/<[^>]*>/g, '');
-      setCurrentInstruction(cleanInstruction);
-      setNextTurn(cleanInstruction);
-      const stepDistance = currentStep.distance ? currentStep.distance.text : '';
-      setDistanceToNextTurn(stepDistance);
-      setTurnIcon(getTurnIcon(cleanInstruction));
-
-      // Voice announcement for new step (only announce each step once)
-      if (closestStepIndex !== lastAnnouncedStep && voiceEnabled) {
-        announceInstruction(cleanInstruction, stepDistance);
-        setLastAnnouncedStep(closestStepIndex);
-      }
-
-      if (closestStepIndex + 1 < routeSteps.length) {
-        const nextStep = routeSteps[closestStepIndex + 1];
-        const nextInstruction = nextStep.instructions.replace(/<[^>]*>/g, '');
-        setUpcomingTurn(nextInstruction);
-        setUpcomingDistance(nextStep.distance ? nextStep.distance.text : '');
-      } else {
-        setUpcomingTurn('Destination ahead');
-        setUpcomingDistance('');
-
-        // Announce destination approach
-        if (closestStepIndex === routeSteps.length - 1 && lastAnnouncedStep !== -999) {
-          announceInstruction('Destination ahead', '');
-          setLastAnnouncedStep(-999);
-        }
-      }
-    }
-  };
-
-  const clearNavigation = () => {
-    if (directionsRenderer) {
-      directionsRenderer.setDirections({ routes: [] });
-    }
-
-    if (routeProgressInterval) {
-      clearInterval(routeProgressInterval);
-      setRouteProgressInterval(null);
-    }
-
-    // Stop any ongoing speech
-    if (window.speechSynthesis) {
-      window.speechSynthesis.cancel();
-    }
-
-    setIsNavigating(false);
-    setRouteDistance('');
-    setRouteDuration('');
-    setNextTurn('');
-    setCurrentStepIndex(0);
-    setRouteSteps([]);
-    setDistanceToNextTurn('');
-    setTurnIcon('');
-    setCurrentInstruction('');
-    setUpcomingTurn('');
-    setUpcomingDistance('');
-    setTotalSteps(0);
-    setLastAnnouncedStep(-1);
-
-    if (currentLocation && map) {
-      map.setCenter(currentLocation);
-      map.setZoom(16);
-    }
-  };
-
-  const calculateDistance = (lat1: number, lng1: number, lat2: number, lng2: number) => {
-    const R = 6371;
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLng = (lng2 - lng1) * Math.PI / 180;
-    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-      Math.sin(dLng/2) * Math.sin(dLng/2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-    return R * c;
-  };
-
-  const updateDriverPreference = (key: string, value: boolean) => {
-    setDriverSettings(prev => ({ ...prev, [key]: value }));
-    console.log(`🔧 Driver preference updated: ${key} = ${value}`);
-  };
-
-  const announceInstruction = (instruction: string, distance: string) => {
-    if (!voiceEnabled || !window.speechSynthesis) return;
-
-    // Cancel any ongoing speech
-    window.speechSynthesis.cancel();
-
-    let announcement = '';
-
-    if (distance && distance !== '') {
-      announcement = `In ${distance}, ${instruction}`;
-    } else {
-      announcement = instruction;
-    }
-
-    // Clean up the announcement text
-    announcement = announcement
-      .replace(/<[^>]*>/g, '') // Remove HTML tags
-      .replace(/\b(US|I-|Route|SR|Highway|Hwy)\s*/gi, '') // Simplify road names
-      .replace(/\s+/g, ' ') // Clean up extra spaces
-      .trim();
-
-    const utterance = new SpeechSynthesisUtterance(announcement);
-    utterance.rate = 0.9;
-    utterance.pitch = 1.0;
-    utterance.volume = 0.8;
-
-    // Use a clear, neutral voice if available
-    const voices = window.speechSynthesis.getVoices();
-    const preferredVoice = voices.find(voice => 
-      voice.lang.startsWith('en') && 
-      (voice.name.includes('Google') || voice.name.includes('Microsoft'))
-    );
-    if (preferredVoice) {
-      utterance.voice = preferredVoice;
-    }
-
-    console.log('🔊 Voice announcement:', announcement);
-    window.speechSynthesis.speak(utterance);
-  };
-
-  const announceSafetyReminder = () => {
-    console.log('🔊 Attempting to play safety reminder...');
-
-    if (!window.speechSynthesis) {
-      console.warn('🔇 Speech synthesis not supported - safety reminder cannot be announced');
-      return;
-    }
-
-    // Cancel any ongoing speech
-    window.speechSynthesis.cancel();
-
-    const safetyMessage = "Reminder for our valued passengers, please fasten your seat belts";
-
-    const utterance = new SpeechSynthesisUtterance(safetyMessage);
-    utterance.rate = 0.8;
-    utterance.pitch = 1.0;
-    utterance.volume = 1.0; // Maximum volume for safety message
-
-    // Add event listeners for debugging
-    utterance.onstart = () => {
-      console.log('🔊 Safety reminder started playing');
-    };
-
-    utterance.onend = () => {
-      console.log('🔊 Safety reminder finished playing');
-    };
-
-    utterance.onerror = (event) => {
-      console.error('🔊 Safety reminder error:', event);
-    };
-
-    // Wait for voices to be loaded
-    const speakMessage = () => {
-      const voices = window.speechSynthesis.getVoices();
-      console.log('🔊 Available voices:', voices.length);
-
-      const preferredVoice = voices.find(voice => 
-        voice.lang.startsWith('en') && 
-        (voice.name.includes('Google') || voice.name.includes('Microsoft') || voice.name.includes('English'))
-      );
-
-      if (preferredVoice) {
-        utterance.voice = preferredVoice;
-        console.log('🔊 Using preferred voice:', preferredVoice.name);
-      } else {
-        console.log('🔊 Using default voice');
-      }
-
-      console.log('🔊 Playing safety reminder:', safetyMessage);
-
-      // Force immediate playback
-      setTimeout(() => {
-        window.speechSynthesis.speak(utterance);
-      }, 100);
-    };
-
-    // Check if voices are already loaded
-    if (window.speechSynthesis.getVoices().length > 0) {
-      speakMessage();
-    } else {
-      console.log('🔊 Waiting for voices to load...');
-      // Wait for voices to load with timeout
-      let voicesLoaded = false;
-      const loadTimeout = setTimeout(() => {
-        if (!voicesLoaded) {
-          console.log('🔊 Voice loading timeout - using default voice');
-          window.speechSynthesis.speak(utterance);
-        }
-      }, 2000);
-
-      window.speechSynthesis.onvoiceschanged = () => {
-        if (!voicesLoaded) {
-          voicesLoaded = true;
-          clearTimeout(loadTimeout);
-          speakMessage();
-          window.speechSynthesis.onvoiceschanged = null;
-        }
-      };
-    }
-  };
-
-  // Update online hours in real-time
-  useEffect(() => {
-    let interval: NodeJS.Timeout;
-
-    if (driverStatus === 'online' && onlineStartTime) {
-      interval = setInterval(() => {
-        const sessionTime = (new Date().getTime() - onlineStartTime.getTime()) / (1000 * 60 * 60);
-        const currentTotalHours = totalOnlineTime + sessionTime;
-
-        setEarnings(prevEarnings => ({
-          ...prevEarnings,
-          hours: parseFloat(currentTotalHours.toFixed(2))
+      const data = await response.json();
+
+      if (response.ok && data.user.userType === 'driver') {
+        // Store authentication data
+        localStorage.setItem('rideflow_driver_auth', JSON.stringify({ 
+          token: data.token, 
+          userId: data.user.id 
         }));
-      }, 30000); // Update every 30 seconds
+        localStorage.setItem('rideflow_driver_profile', JSON.stringify(data.user));
+        
+        setProfileData({
+          id: data.user.id,
+          firstName: data.user.firstName,
+          lastName: data.user.lastName,
+          email: data.user.email,
+          phone: data.user.phone,
+          dateOfBirth: '',
+          licenseNumber: '',
+          licenseState: '',
+          licenseExpiry: '',
+          address: { street: '', city: '', state: '', zipCode: '' },
+          emergencyContact: { name: '', phone: '', relationship: '' },
+          vehicleInfo: { make: '', model: '', year: '', color: '', licensePlate: '', vin: '' },
+          insurance: { company: '', policyNumber: '', expiryDate: '' },
+          bankAccount: { bankName: '', accountType: 'checking', routingNumber: '', accountNumber: '', accountHolderName: '' },
+          preferences: {
+            maxRideDistance: 15,
+            acceptSharedRides: true,
+            acceptPetRides: false,
+            musicPreference: 'rider-choice',
+            temperaturePreference: 'rider-choice'
+          },
+          verificationStatus: { email: false, phone: false, identity: false, background: false, vehicle: false }
+        });
+        
+        setIsAuthenticated(true);
+        setCurrentView('dashboard');
+        showNotification('✅ Welcome back! Signed in successfully.', 'success');
+      } else {
+        setErrors({ general: data.error || 'Invalid email or password' });
+      }
+    } catch (error) {
+      console.error('Sign in error:', error);
+      setErrors({ general: 'Network error. Please try again.' });
+    }
+    
+    setIsLoading(false);
+  };
+
+  const handleSignUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    setErrors({});
+
+    // Validation
+    const newErrors: {[key: string]: string} = {};
+    if (!authData.firstName.trim()) {
+      newErrors.firstName = 'First name is required';
+    }
+    if (!authData.lastName.trim()) {
+      newErrors.lastName = 'Last name is required';
+    }
+    if (!validateEmail(authData.email)) {
+      newErrors.email = 'Please enter a valid email address';
+    }
+    if (!validatePhone(authData.phone)) {
+      newErrors.phone = 'Please enter a valid phone number';
+    }
+    if (!validatePassword(authData.password)) {
+      newErrors.password = 'Password must be at least 8 characters with uppercase, lowercase, and number';
+    }
+    if (authData.password !== authData.confirmPassword) {
+      newErrors.confirmPassword = 'Passwords do not match';
+    }
+    if (!authData.licenseNumber.trim()) {
+      newErrors.licenseNumber = 'Driver license number is required';
+    }
+    if (!authData.vehicleMake.trim()) {
+      newErrors.vehicleMake = 'Vehicle make is required';
+    }
+    if (!authData.vehicleModel.trim()) {
+      newErrors.vehicleModel = 'Vehicle model is required';
+    }
+    if (!authData.vehicleYear.trim()) {
+      newErrors.vehicleYear = 'Vehicle year is required';
+    }
+    if (!authData.licensePlate.trim()) {
+      newErrors.licensePlate = 'License plate is required';
+    }
+    if (!authData.agreeToTerms) {
+      newErrors.terms = 'You must agree to the Terms of Service';
+    }
+    if (!authData.agreeToBackground) {
+      newErrors.background = 'You must consent to background check';
     }
 
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [driverStatus, onlineStartTime, totalOnlineTime]);
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      setIsLoading(false);
+      return;
+    }
 
-  // Get and track current location
-  useEffect(() => {
-    if (navigator.geolocation) {
-      const options = {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 60000
-      };
+    try {
+      // Real API call to backend
+      const response = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: authData.email,
+          password: authData.password,
+          firstName: authData.firstName,
+          lastName: authData.lastName,
+          phone: authData.phone,
+          userType: 'driver'
+        })
+      });
 
-      const updateLocation = (position: GeolocationPosition) => {
-        const location = {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude
+      const data = await response.json();
+
+      if (response.ok) {
+        // Store authentication data
+        localStorage.setItem('rideflow_driver_auth', JSON.stringify({ 
+          token: data.token, 
+          userId: data.user.id 
+        }));
+
+        const newDriver: DriverProfile = {
+          id: data.user.id,
+          firstName: data.user.firstName,
+          lastName: data.user.lastName,
+          email: data.user.email,
+          phone: data.user.phone,
+          dateOfBirth: '',
+          licenseNumber: authData.licenseNumber,
+          licenseState: '',
+          licenseExpiry: '',
+          address: { street: '', city: '', state: '', zipCode: '' },
+          emergencyContact: { name: '', phone: '', relationship: '' },
+          vehicleInfo: {
+            make: authData.vehicleMake,
+            model: authData.vehicleModel,
+            year: authData.vehicleYear,
+            color: '',
+            licensePlate: authData.licensePlate,
+            vin: ''
+          },
+          insurance: { company: '', policyNumber: '', expiryDate: '' },
+          bankAccount: { bankName: '', accountType: 'checking', routingNumber: '', accountNumber: '', accountHolderName: '' },
+          preferences: {
+            maxRideDistance: 15,
+            acceptSharedRides: true,
+            acceptPetRides: false,
+            musicPreference: 'rider-choice',
+            temperaturePreference: 'rider-choice'
+          },
+          verificationStatus: { email: false, phone: false, identity: false, background: false, vehicle: false }
         };
 
-        setCurrentLocation(location);
-
-        if (map) {
-          if (driverMarker) {
-            driverMarker.setPosition(location);
-          } else {
-            const marker = new window.google.maps.Marker({
-              position: location,
-              map: map,
-              icon: {
-                url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-                  <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
-                    <circle cx="20" cy="20" r="18" fill="#10b981" stroke="white" stroke-width="3"/>
-                    <circle cx="20" cy="20" r="8" fill="white"/>
-                    <text x="20" y="25" text-anchor="middle" fill="#10b981" font-size="10" font-weight="bold">🚗</text>
-                  </svg>
-                `),
-                scaledSize: new window.google.maps.Size(40, 40),
-                anchor: new window.google.maps.Point(20, 20)
-              },
-              title: 'Your Location'
-            });
-            setDriverMarker(marker);
-          }
-
-          if (!isNavigating) {
-            map.setCenter(location);
-            map.setZoom(16);
-          } else if (currentTrip) {
-            map.setCenter(location);
-            map.setZoom(18);
-          }
-        }
-      };
-
-      navigator.geolocation.getCurrentPosition(updateLocation,
-        (error) => console.error('Error getting location:', error),
-        options
-      );
-
-      let watchId: number;
-      if (driverStatus === 'online' || driverStatus === 'busy') {
-        watchId = navigator.geolocation.watchPosition(updateLocation,
-          (error) => console.error('Error watching location:', error),
-          options
-        );
+        localStorage.setItem('rideflow_driver_profile', JSON.stringify(newDriver));
+        setProfileData(newDriver);
+        setIsAuthenticated(true);
+        setCurrentView('profile');
+        showNotification('🎉 Driver account created! Please complete your profile and verification.', 'success');
+      } else {
+        setErrors({ general: data.error || 'Registration failed' });
       }
-
-      return () => {
-        if (watchId) navigator.geolocation.clearWatch(watchId);
-      };
+    } catch (error) {
+      console.error('Sign up error:', error);
+      setErrors({ general: 'Network error. Please try again.' });
     }
-  }, [map, driverMarker, driverStatus, isNavigating]);
+    
+    setIsLoading(false);
+  };
 
-  // WebSocket connection for real-time ride requests
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.io) {
-      const socket = window.io();
+  const handleUpdateProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
 
-      // Join driver room when online
-      if (driverStatus === 'online') {
-        socket.emit('join-room', {
-          userId: 'demo-driver-456',
-          userType: 'driver'
-        });
+    // Validation
+    const newErrors: {[key: string]: string} = {};
+    if (!profileData.firstName.trim()) {
+      newErrors.firstName = 'First name is required';
+    }
+    if (!profileData.lastName.trim()) {
+      newErrors.lastName = 'Last name is required';
+    }
+    if (!profileData.dateOfBirth) {
+      newErrors.dateOfBirth = 'Date of birth is required';
+    }
+    if (!profileData.address.street.trim()) {
+      newErrors.street = 'Street address is required';
+    }
+    if (!profileData.vehicleInfo.make.trim()) {
+      newErrors.vehicleMake = 'Vehicle make is required';
+    }
 
-        console.log('🔗 Driver connected to WebSocket');
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      setIsLoading(false);
+      return;
+    }
+
+    // Simulate API call
+    setTimeout(() => {
+      localStorage.setItem('rideflow_driver_profile', JSON.stringify(profileData));
+      showNotification('✅ Driver profile updated successfully!', 'success');
+      setIsLoading(false);
+      setCurrentView('dashboard');
+    }, 1000);
+  };
+
+  const sendVerificationEmail = () => {
+    setTimeout(() => {
+      setProfileData(prev => ({
+        ...prev,
+        verificationStatus: { ...prev.verificationStatus, email: true }
+      }));
+      showNotification('📧 Verification email sent! Check your inbox.', 'info');
+    }, 1000);
+  };
+
+  const sendVerificationSMS = () => {
+    setTimeout(() => {
+      setProfileData(prev => ({
+        ...prev,
+        verificationStatus: { ...prev.verificationStatus, phone: true }
+      }));
+      showNotification('📱 Verification SMS sent! Check your phone.', 'info');
+    }, 1000);
+  };
+
+  const handleSignOut = () => {
+    localStorage.removeItem('rideflow_driver_auth');
+    localStorage.removeItem('rideflow_driver_profile');
+    setIsAuthenticated(false);
+    setCurrentView('signin');
+    setIsOnline(false);
+    setAuthData({
+      email: '',
+      password: '',
+      confirmPassword: '',
+      firstName: '',
+      lastName: '',
+      phone: '',
+      licenseNumber: '',
+      vehicleMake: '',
+      vehicleModel: '',
+      vehicleYear: '',
+      licensePlate: '',
+      agreeToTerms: false,
+      agreeToBackground: false,
+      agreeToMarketing: false
+    });
+    showNotification('👋 Signed out successfully!', 'info');
+  };
+
+  const showNotification = (message: string, type: 'success' | 'error' | 'info' | 'warning') => {
+    // Create notification element
+    const notification = document.createElement('div');
+    notification.style.cssText = `
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: ${type === 'success' ? '#10b981' : type === 'error' ? '#ef4444' : type === 'warning' ? '#f59e0b' : '#3b82f6'};
+      color: white;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 14px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+      z-index: 10000;
+      animation: slideDown 0.3s ease-out;
+      max-width: 90%;
+      text-align: center;
+    `;
+
+    notification.textContent = message;
+    document.body.appendChild(notification);
+
+    // Add animation styles
+    const style = document.createElement('style');
+    style.textContent = `
+      @keyframes slideDown {
+        from { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+        to { opacity: 1; transform: translateX(-50%) translateY(0); }
       }
+    `;
+    document.head.appendChild(style);
 
-      // Listen for ride requests
-      socket.on('new-ride-request', (rideData: any) => {
-        console.log('🚗 New ride request received:', rideData);
-        setRideRequest({
-          id: rideData.id,
-          rider: rideData.rider || { name: 'Demo Rider', rating: 4.8, phone: '+1234567890' },
-          pickup: rideData.pickup || sampleRideRequest.pickup,
-          destination: rideData.destination || sampleRideRequest.destination,
-          fare: rideData.estimatedFare || 12.50,
-          distance: rideData.distance || '2.3 miles',
-          duration: rideData.duration || '8 minutes',
-          estimatedFare: rideData.estimatedFare?.toString() || '$12.50',
-          estimatedTime: '8 min',
-          rideType: rideData.rideType || 'standard'
-        });
-        setRequestTimeout(30);
+    // Remove notification after 4 seconds
+    setTimeout(() => {
+      if (document.body.contains(notification)) {
+        document.body.removeChild(notification);
+      }
+      if (document.head.contains(style)) {
+        document.head.removeChild(style);
+      }
+    }, 4000);
+  };
+
+  // Real password reset functionality
+  const handlePasswordReset = async (email: string) => {
+    if (!email || !validateEmail(email)) {
+      showNotification('❌ Please enter a valid email address first', 'error');
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+          email: email,
+          method: 'email'
+        })
       });
 
-      // Listen for ride acceptance confirmations
-      socket.on('ride-assignment-confirmed', (data: any) => {
-        console.log('✅ Ride assignment confirmed:', data);
-      });
+      const data = await response.json();
 
-      return () => {
-        socket.disconnect();
-      };
-    } else {
-      // Fallback to simulation when WebSocket not available
-      let interval: NodeJS.Timeout;
-      if (driverStatus === 'online' && !rideRequest && !currentTrip) {
-        interval = setInterval(() => {
-          if (Math.random() > 0.8) {
-            setRideRequest(sampleRideRequest);
-            setRequestTimeout(30);
-          }
-        }, 15000);
+      if (response.ok) {
+        showNotification(`📧 Password reset instructions sent to ${email}!`, 'success');
+        console.log('Password reset response:', data);
+      } else {
+        showNotification(`❌ ${data.error || 'Failed to send reset link'}`, 'error');
       }
-      return () => clearInterval(interval);
-    }
-  }, [driverStatus, rideRequest, currentTrip]);
-
-  // Request timeout countdown
-  useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (requestTimeout > 0) {
-      interval = setInterval(() => {
-        setRequestTimeout(prev => {
-          if (prev <= 1) {
-            setRideRequest(null);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
-    return () => clearInterval(interval);
-  }, [requestTimeout]);
-
-  const toggleDriverStatus = () => {
-    const newStatus = driverStatus === 'offline' ? 'online' : 'offline';
-    setDriverStatus(newStatus);
-
-    if (newStatus === 'online') {
-      // Start tracking online time
-      setOnlineStartTime(new Date());
-      setDriverSettings(prev => ({ ...prev, isOnline: true }));
-    } else if (newStatus === 'offline') {
-      // Calculate and add online time when going offline
-      if (onlineStartTime) {
-        const sessionTime = (new Date().getTime() - onlineStartTime.getTime()) / (1000 * 60 * 60); // Convert to hours
-        const newTotalTime = totalOnlineTime + sessionTime;
-        setTotalOnlineTime(newTotalTime);
-        setEarnings(prevEarnings => ({
-          ...prevEarnings,
-          hours: parseFloat(newTotalTime.toFixed(2))
-        }));
-        setOnlineStartTime(null);
-      }
-
-      setRideRequest(null);
-      setCurrentTrip(null);
-      setRequestTimeout(0);
-      clearNavigation();
-      setDriverSettings(prev => ({ ...prev, isOnline: false }));
+    } catch (error) {
+      console.error('Password reset error:', error);
+      showNotification('❌ Network error. Please try again.', 'error');
     }
   };
 
-  const acceptRide = () => {
-    if (rideRequest) {
-      // Send acceptance to backend via WebSocket if available
-      if (typeof window !== 'undefined' && window.io) {
-        const socket = window.io();
-        socket.emit('accept-ride', { rideId: rideRequest.id });
-        console.log('✅ Ride acceptance sent to backend:', rideRequest.id);
-      }
-
-      setCurrentTrip({
-        id: rideRequest.id,
-        rider: rideRequest.rider,
-        pickup: rideRequest.pickup.address,
-        destination: rideRequest.destination.address,
-        fare: rideRequest.fare,
-        duration: rideRequest.duration,
-        status: 'accepted',
-        startTime: new Date().toISOString()
-      });
-      setRideRequest(null);
-      setRequestTimeout(0);
-      setDriverStatus('busy');
-      setShowStatsOverlay(false);
-
-      setTimeout(() => {
-        if (rideRequest) {
-          navigateToDestination(rideRequest.pickup.coordinates, rideRequest.pickup.address);
-        }
-      }, 1000);
-    }
+  const toggleOnlineStatus = () => {
+    setIsOnline(!isOnline);
+    showNotification(isOnline ? '📴 You are now offline' : '🟢 You are now online and available for rides!', 'info');
   };
 
-  const declineRide = () => {
-    setRideRequest(null);
-    setRequestTimeout(0);
-  };
-
-  const updateTripStatus = (status: Trip['status']) => {
-    if (currentTrip) {
-      setCurrentTrip({ ...currentTrip, status });
-
-      if (status === 'pickup') {
-        if (rideRequest) {
-          clearNavigation();
-          setTimeout(() => {
-            navigateToDestination(rideRequest.pickup.coordinates, rideRequest.pickup.address);
-          }, 500);
-        }
-      } else if (status === 'enroute') {
-        if (rideRequest) {
-          clearNavigation();
-
-          // Play safety reminder announcement when trip begins
-          setTimeout(() => {
-            announceSafetyReminder();
-          }, 1000);
-
-          setTimeout(() => {
-            navigateToDestination(rideRequest.destination.coordinates, rideRequest.destination.address);
-          }, 3000); // Increased delay to allow safety message to complete
-        }
-      } else if (status === 'completed') {
-        clearNavigation();
-
-        // Update earnings when trip is completed
-        if (currentTrip) {
-          const tripMiles = parseFloat(rideRequest?.distance?.replace(' miles', '') || '0');
-
-          // Calculate current online time
-          let currentOnlineHours = totalOnlineTime;
-          if (onlineStartTime) {
-            const sessionTime = (new Date().getTime() - onlineStartTime.getTime()) / (1000 * 60 * 60);
-            currentOnlineHours = totalOnlineTime + sessionTime;
-          }
-
-          setEarnings(prevEarnings => ({
-            ...prevEarnings,
-            today: prevEarnings.today + currentTrip.fare,
-            week: prevEarnings.week + currentTrip.fare,
-            month: prevEarnings.month + currentTrip.fare,
-            trips: prevEarnings.trips + 1,
-            lastRide: currentTrip.fare,
-            miles: prevEarnings.miles + tripMiles,
-            hours: parseFloat(currentOnlineHours.toFixed(2))
-          }));
-        }
-
-        setTimeout(() => {
-          setCurrentTrip(null);
-          setDriverStatus('online');
-          setShowStatsOverlay(true);
-        }, 3000);
-      }
-    }
-  };
-
-  const getStatusColor = () => {
-    switch (driverStatus) {
-      case 'online': return '#10b981';
-      case 'busy': return '#f59e0b';
-      case 'offline': return '#6b7280';
-      default: return '#6b7280';
-    }
-  };
-
-  const getStatusText = () => {
-    switch (driverStatus) {
-      case 'online': return 'Online';
-      case 'busy': return 'Busy';
-      case 'offline': return 'Offline';
-      default: return 'Offline';
-    }
-  };
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD'
-    }).format(amount);
-  };
-
-  const handleSettingChange = (key: string, value: boolean) => {
-    setDriverSettings(prev => ({ ...prev, [key]: value }));
-    if (key === 'voiceGuidance') {
-      setVoiceEnabled(value); // Ensure state is consistent
-    }
-    console.log(`⚙️ Setting updated: ${key} = ${value}`);
-  };
-
-  return (
-    <div style={{
-      maxWidth: '450px',
-      margin: '0 auto',
-      height: '100vh',
-      backgroundColor: '#f8fafc',
-      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-      position: 'relative',
-      overflow: 'hidden',
-      display: 'flex',
-      flexDirection: 'column'
-    }}>
-      {/* Header */}
+  if (!isAuthenticated) {
+    return (
       <div style={{
-        background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)',
-        color: 'white',
-        padding: '12px 16px',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        minHeight: '56px'
+        maxWidth: '450px',
+        margin: '0 auto',
+        minHeight: '100vh',
+        backgroundColor: '#f8fafc',
+        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{
-            width: '10px',
-            height: '10px',
-            borderRadius: '50%',
-            backgroundColor: getStatusColor()
-          }} />
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div style={{
-              fontSize: '18px',
-              fontWeight: '800',
-              color: 'white',
-              letterSpacing: '0.5px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px'
-            }}>
-              <span style={{ fontSize: '48px' }}>π</span>
-              <span style={{ color: '#60a5fa' }}>Driver</span>
-            </div>
-            <div style={{ fontSize: '11px', opacity: 0.8 }}>{getStatusText()}</div>
-          </div>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <button
-            onClick={() => setShowEarnings(true)}
-            style={{
-              background: 'rgba(255,255,255,0.1)',
-              border: 'none',
-              borderRadius: '6px',
-              padding: '6px',
-              color: 'white',
-              cursor: 'pointer'
-            }}
-          >
-            <BarChart3 size={18} />
-          </button>
-          <button
-            onClick={() => setShowSettings(true)}
-            style={{
-              background: 'rgba(255,255,255,0.1)',
-              border: 'none',
-              borderRadius: '6px',
-              padding: '6px',
-              color: 'white',
-              cursor: 'pointer'
-            }}
-          >
-            <Settings size={18} />
-          </button>
-        </div>
-      </div>
-
-      {/* Enhanced Turn-by-Turn Navigation Banner */}
-      {currentTrip && isNavigating && (
+        {/* Header */}
         <div style={{
-          background: 'linear-gradient(135deg, #1e40af 0%, #1d4ed8 100%)',
+          background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)',
           color: 'white',
-          padding: '18px 16px',
-          zIndex: 1000,
-          boxShadow: '0 6px 20px rgba(0, 0, 0, 0.2)',
-          borderBottom: '3px solid #1d4ed8'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '12px' }}>
-            <div style={{
-              fontSize: '32px',
-              width: '50px',
-              height: '50px',
-              background: 'rgba(255, 255, 255, 0.25)',
-              borderRadius: '50%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontWeight: 'bold',
-              border: '2px solid rgba(255, 255, 255, 0.3)'
-            }}>
-              {turnIcon}
-            </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: '13px', opacity: 0.9, marginBottom: '4px', fontWeight: '500' }}>
-                {distanceToNextTurn ? `In ${distanceToNextTurn}` : 'Now'}
-              </div>
-              <div style={{ fontSize: '18px', fontWeight: '700', lineHeight: '1.3', marginBottom: '2px' }}>
-                {currentInstruction || nextTurn || 'Continue straight'}
-              </div>
-              {upcomingTurn && upcomingDistance && (
-                <div style={{ fontSize: '12px', opacity: 0.8, fontStyle: 'italic' }}>
-                  Then in {upcomingDistance}: {upcomingTurn.substring(0, 40)}...
-                </div>
-              )}
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '22px', fontWeight: '800', marginBottom: '2px' }}>
-                {routeDuration}
-              </div>
-              <div style={{ fontSize: '12px', opacity: 0.9 }}>
-                {routeDistance}
-              </div>
-            </div>
-          </div>
-
-          <div style={{
-            width: '100%',
-            height: '6px',
-            backgroundColor: 'rgba(255, 255, 255, 0.3)',
-            borderRadius: '3px',
-            overflow: 'hidden',
-            marginBottom: '10px'
-          }}>
-            <div style={{
-              width: `${Math.min(100, ((currentStepIndex + 1) / Math.max(1, totalSteps)) * 100)}%`,
-              height: '100%',
-              backgroundColor: '#10b981',
-              borderRadius: '3px',
-              transition: 'width 0.5s ease',
-              boxShadow: '0 0 8px rgba(16, 185, 129, 0.5)'
-            }} />
-          </div>
-
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            fontSize: '13px'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <div style={{
-                padding: '4px 8px',
-                backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                borderRadius: '12px',
-                fontSize: '11px',
-                fontWeight: '600'
-              }}>
-                {currentTrip.status === 'accepted' ? '📍 TO PICKUP' :
-                 currentTrip.status === 'pickup' ? '🚗 PICKUP RIDER' :
-                 '🎯 TO DESTINATION'}
-              </div>
-              <div style={{ opacity: 0.9 }}>
-                Step {currentStepIndex + 1} of {totalSteps}
-              </div>
-              <button
-                onClick={() => setVoiceEnabled(!voiceEnabled)}
-                style={{
-                  background: voiceEnabled ? 'rgba(16, 185, 129, 0.3)' : 'rgba(255, 255, 255, 0.2)',
-                  border: voiceEnabled ? '1px solid rgba(16, 185, 129, 0.5)' : '1px solid rgba(255, 255, 255, 0.3)',
-                  borderRadius: '6px',
-                  padding: '4px 6px',
-                  color: 'white',
-                  cursor: 'pointer',
-                  fontSize: '11px',
-                  fontWeight: '600',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '2px'
-                }}
-              >
-                {voiceEnabled ? '🔊' : '🔇'}
-              </button>
-            </div>
-            <div style={{
-              fontWeight: '700',
-              fontSize: '16px',
-              color: '#fbbf24'
-            }}>
-              {formatCurrency(currentTrip.fare)}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Map Container */}
-      <div style={{
-        flex: 1,
-        position: 'relative',
-        minHeight: 0
-      }}>
-        <div
-          ref={mapRef}
-          style={{
-            width: '100%',
-            height: '100%'
-          }}
-        />
-
-        {/* Stats Overlay */}
-        {showStatsOverlay && !currentTrip && (
-          <div style={{
-            position: 'absolute',
-            top: '16px',
-            left: '16px',
-            right: '16px',
-            background: 'rgba(255, 255, 255, 0.95)',
-            backdropFilter: 'blur(10px)',
-            borderRadius: '12px',
-            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
-            zIndex: 1000
-          }}>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              padding: '12px 16px',
-              borderBottom: '1px solid #e5e7eb'
-            }}>
-              <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
-                Today's Performance
-              </div>
-              <button
-                onClick={() => setShowStatsOverlay(false)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  padding: '4px'
-                }}
-              >
-                <ChevronUp size={16} color="#6b7280" />
-              </button>
-            </div>
-
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr 1fr 1fr 1fr',
-              gap: '8px',
-              padding: '12px 16px',
-              textAlign: 'center'
-            }}>
-              <div>
-                <div style={{ fontSize: '14px', fontWeight: '700', color: '#10b981' }}>
-                  {formatCurrency(earnings.today)}
-                </div>
-                <div style={{ fontSize: '9px', color: '#6b7280' }}>Today</div>
-              </div>
-              <div>
-                <div style={{ fontSize: '14px', fontWeight: '700', color: '#3b82f6' }}>
-                  {earnings.trips}
-                </div>
-                <div style={{ fontSize: '9px', color: '#6b7280' }}>Trips</div>
-              </div>
-              <div>
-                <div style={{ fontSize: '14px', fontWeight: '700', color: '#f59e0b' }}>
-                  {earnings.hours}h
-                </div>
-                <div style={{ fontSize: '9px', color: '#6b7280' }}>Online</div>
-              </div>
-              <div>
-                <div style={{ fontSize: '14px', fontWeight: '700', color: '#ef4444' }}>
-                  {earnings.miles}
-                </div>
-                <div style={{ fontSize: '9px', color: '#6b7280' }}>Miles</div>
-              </div>
-              <div>
-                <div style={{ fontSize: '14px', fontWeight: '700', color: '#8b5cf6' }}>
-                  {formatCurrency(earnings.lastRide)}
-                </div>
-                <div style={{ fontSize: '9px', color: '#6b7280' }}>Last Ride</div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Show Stats Button when collapsed */}
-        {!showStatsOverlay && !currentTrip && (
-          <div style={{
-            position: 'absolute',
-            top: '16px',
-            left: '16px',
-            right: '16px',
-            zIndex: 1000
-          }}>
-            <button
-              onClick={() => setShowStatsOverlay(true)}
-              style={{
-                width: '100%',
-                background: 'rgba(255, 255, 255, 0.9)',
-                backdropFilter: 'blur(10px)',
-                border: 'none',
-                borderRadius: '8px',
-                padding: '10px 16px',
-                cursor: 'pointer',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.1)'
-              }}
-            >
-              <span style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
-                {formatCurrency(earnings.today)} • {earnings.trips} trips • {earnings.miles} mi
-              </span>
-              <ChevronDown size={16} color="#6b7280" />
-            </button>
-          </div>
-        )}
-
-        {/* Location Controls */}
-        <div style={{
-          position: 'absolute',
-          bottom: '20px',
-          right: '20px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '8px',
-          zIndex: 1000
-        }}>
-          <button
-            onClick={() => {
-              if (currentLocation && map) {
-                map.setCenter(currentLocation);
-                map.setZoom(currentTrip ? 18 : 16);
-              }
-            }}
-            style={{
-              width: '44px',
-              height: '44px',
-              borderRadius: '50%',
-              background: 'white',
-              border: '2px solid #e5e7eb',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)'
-            }}
-          >
-            <Navigation size={18} color="#3b82f6" />
-          </button>
-
-          {currentTrip && (
-            <button
-              onClick={() => {
-                if (currentTrip.status === 'accepted' && rideRequest) {
-                  navigateToDestination(rideRequest.pickup.coordinates, rideRequest.pickup.address);
-                } else if (currentTrip.status === 'pickup' && rideRequest) {
-                  navigateToDestination(rideRequest.destination.coordinates, rideRequest.destination.address);
-                }
-              }}
-              style={{
-                width: '44px',
-                height: '44px',
-                borderRadius: '50%',
-                background: '#3b82f6',
-                border: 'none',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
-                color: 'white'
-              }}
-            >
-              <Route size={18} />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Bottom Status Panel */}
-      <div style={{
-        background: 'white',
-        padding: '16px',
-        borderTop: '1px solid #e5e7eb',
-        boxShadow: '0 -4px 6px -1px rgba(0, 0, 0, 0.1)'
-      }}>
-        <button
-          onClick={toggleDriverStatus}
-          disabled={driverStatus === 'busy'}
-          style={{
-            width: '100%',
-            height: '60px',
-            borderRadius: '12px',
-            border: 'none',
-            background: driverStatus === 'offline'
-              ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
-              : driverStatus === 'online'
-              ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)'
-              : 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-            color: 'white',
-            fontSize: '18px',
-            fontWeight: '700',
-            cursor: driverStatus === 'busy' ? 'not-allowed' : 'pointer',
-            opacity: driverStatus === 'busy' ? 0.7 : 1,
-            transition: 'all 0.3s ease',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '12px',
-            marginBottom: '12px',
-            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)'
-          }}
-        >
-          <Power size={24} />
-          <span>
-            {driverStatus === 'offline' ? '🟢 GO ONLINE' :
-             driverStatus === 'online' ? '🔴 GO OFFLINE' :
-             '🟡 ON TRIP'}
-          </span>
-        </button>
-
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center'
-        }}>
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '8px 12px',
-            backgroundColor: '#f8fafc',
-            borderRadius: '8px'
-          }}>
-            <div style={{
-              width: '8px',
-              height: '8px',
-              borderRadius: '50%',
-              backgroundColor: getStatusColor()
-            }} />
-            <span style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
-              {getStatusText()}
-            </span>
-            {driverStatus === 'online' && (
-              <span style={{ fontSize: '12px', color: '#6b7280' }}>
-                • Ready for rides
-              </span>
-            )}
-            {driverStatus === 'busy' && (
-              <span style={{ fontSize: '12px', color: '#6b7280' }}>
-                • In progress
-              </span>
-            )}
-          </div>
-
-          <div style={{
-            display: 'flex',
-            gap: '12px',
-            alignItems: 'center'
-          }}>
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              padding: '4px 8px',
-              backgroundColor: batteryLevel > 20 ? '#f0fdf4' : '#fef2f2',
-              borderRadius: '6px'
-            }}>
-              <Battery size={16} color={batteryLevel > 20 ? '#10b981' : '#ef4444'} />
-              <span style={{
-                fontSize: '12px',
-                fontWeight: '600',
-                color: batteryLevel > 20 ? '#10b981' : '#ef4444'
-              }}>
-                {batteryLevel}%
-              </span>
-            </div>
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              padding: '4px 8px',
-              backgroundColor: fuelLevel > 25 ? '#f0fdf4' : '#fefbf2',
-              borderRadius: '6px'
-            }}>
-              <Fuel size={16} color={fuelLevel > 25 ? '#10b981' : '#f59e0b'} />
-              <span style={{
-                fontSize: '12px',
-                fontWeight: '600',
-                color: fuelLevel > 25 ? '#10b981' : '#f59e0b'
-              }}>
-                {fuelLevel}%
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Ride Request Modal */}
-      {rideRequest && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.7)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
           padding: '20px',
-          zIndex: 1000
+          textAlign: 'center'
         }}>
-          <div style={{
-            background: 'white',
-            borderRadius: '20px',
-            padding: '24px',
-            width: '100%',
-            maxWidth: '400px'
-          }}>
-            <div style={{
-              width: '100%',
-              height: '4px',
-              backgroundColor: '#e5e7eb',
-              borderRadius: '2px',
-              marginBottom: '20px',
-              overflow: 'hidden'
-            }}>
-              <div style={{
-                width: `${(requestTimeout / 30) * 100}%`,
-                height: '100%',
-                backgroundColor: requestTimeout <= 10 ? '#ef4444' : '#f59e0b',
-                transition: 'width 1s linear'
-              }} />
-            </div>
-
-            <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-              <div style={{ fontSize: '24px', fontWeight: '700', color: '#1f2937' }}>
-                New Ride Request
-              </div>
-              <div style={{ fontSize: '14px', color: '#6b7280' }}>
-                {requestTimeout} seconds to accept
-              </div>
-            </div>
-
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '12px',
-              padding: '16px',
-              backgroundColor: '#f8fafc',
-              borderRadius: '12px',
-              marginBottom: '16px'
-            }}>
-              <div style={{
-                width: '50px',
-                height: '50px',
-                borderRadius: '50%',
-                backgroundColor: '#e5e7eb',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '20px'
-              }}>
-                👤
-              </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: '600', color: '#1f2937' }}>
-                  {rideRequest.rider.name}
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <Star size={14} fill="#fbbf24" color="#fbbf24" />
-                  <span style={{ fontSize: '14px', color: '#6b7280' }}>
-                    {rideRequest.rider.rating}
-                  </span>
-                </div>
-              </div>
-              <button style={{
-                background: '#10b981',
-                color: 'white',
-                border: 'none',
-                borderRadius: '8px',
-                padding: '8px',
-                cursor: 'pointer'
-              }}>
-                <Phone size={16} />
-              </button>
-            </div>
-
-            <div style={{ marginBottom: '20px' }}>
-              <div style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '12px',
-                marginBottom: '12px'
-              }}>
-                <div style={{
-                  width: '8px',
-                  height: '8px',
-                  borderRadius: '50%',
-                  backgroundColor: '#10b981',
-                  marginTop: '6px'
-                }} />
-                <div>
-                  <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
-                    Pickup
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#6b7280' }}>
-                    {rideRequest.pickup.address}
-                  </div>
-                </div>
-              </div>
-              <div style={{
-                width: '2px',
-                height: '20px',
-                backgroundColor: '#e5e7eb',
-                marginLeft: '3px',
-                marginBottom: '12px'
-              }} />
-              <div style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '12px'
-              }}>
-                <div style={{
-                  width: '8px',
-                  height: '8px',
-                  borderRadius: '50%',
-                  backgroundColor: '#ef4444',
-                  marginTop: '6px'
-                }} />
-                <div>
-                  <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
-                    Destination
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#6b7280' }}>
-                    {rideRequest.destination.address}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr 1fr',
-              gap: '12px',
-              marginBottom: '20px',
-              padding: '16px',
-              backgroundColor: '#f8fafc',
-              borderRadius: '12px'
-            }}>
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: '18px', fontWeight: '700', color: '#10b981' }}>
-                  {formatCurrency(rideRequest.fare)}
-                </div>
-                <div style={{ fontSize: '12px', color: '#6b7280' }}>Fare</div>
-              </div>
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: '18px', fontWeight: '700', color: '#3b82f6' }}>
-                  {rideRequest.distance}
-                </div>
-                <div style={{ fontSize: '12px', color: '#6b7280' }}>Distance</div>
-              </div>
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: '18px', fontWeight: '700', color: '#f59e0b' }}>
-                  {rideRequest.duration}
-                </div>
-                <div style={{ fontSize: '12px', color: '#6b7280' }}>Duration</div>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: '12px' }}>
-              <button
-                onClick={declineRide}
-                style={{
-                  flex: 1,
-                  background: '#f3f4f6',
-                  color: '#374151',
-                  border: 'none',
-                  borderRadius: '12px',
-                  padding: '16px',
-                  fontSize: '16px',
-                  fontWeight: '600',
-                  cursor: 'pointer'
-                }}
-              >
-                Decline
-              </button>
-              <button
-                onClick={acceptRide}
-                style={{
-                  flex: 1,
-                  background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '12px',
-                  padding: '16px',
-                  fontSize: '16px',
-                  fontWeight: '600',
-                  cursor: 'pointer'
-                }}
-              >
-                Accept
-              </button>
-            </div>
-          </div>
+          <h1 style={{ fontSize: '28px', fontWeight: '700', margin: '0 0 8px 0' }}>
+            π
+          </h1>
+          <p style={{ fontSize: '16px', opacity: 0.9, margin: 0 }}>
+            {currentView === 'signin' ? 'Driver Portal' : 'Join as a Driver'}
+          </p>
         </div>
-      )}
 
-      {/* Current Trip Modal */}
-      {currentTrip && (
-        <div style={{
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          background: 'white',
-          borderRadius: '20px 20px 0 0',
-          padding: '20px',
-          boxShadow: '0 -4px 6px -1px rgba(0, 0, 0, 0.1)',
-          zIndex: 1000,
-          maxHeight: '40vh',
-          overflow: 'auto'
-        }}>
+        <div style={{ padding: '32px 24px' }}>
+          {/* Toggle between Sign In and Sign Up */}
           <div style={{
-            width: '40px',
-            height: '4px',
+            display: 'flex',
             backgroundColor: '#e5e7eb',
-            borderRadius: '2px',
-            margin: '0 auto 16px'
-          }} />
-
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            marginBottom: '16px'
+            borderRadius: '12px',
+            padding: '4px',
+            marginBottom: '32px'
           }}>
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '6px 12px',
-              borderRadius: '16px',
-              backgroundColor: currentTrip.status === 'accepted' ? '#dbeafe' : '#f3f4f6',
-              color: currentTrip.status === 'accepted' ? '#1d4ed8' : '#6b7280'
-            }}>
-              <CheckCircle size={14} />
-              <span style={{ fontSize: '12px', fontWeight: '600' }}>Accepted</span>
-            </div>
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '6px 12px',
-              borderRadius: '16px',
-              backgroundColor: currentTrip.status === 'pickup' ? '#dbeafe' : '#f3f4f6',
-              color: currentTrip.status === 'pickup' ? '#1d4ed8' : '#6b7280'
-            }}>
-              <Navigation size={14} />
-              <span style={{ fontSize: '12px', fontWeight: '600' }}>Pickup</span>
-            </div>
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '6px 12px',
-              borderRadius: '16px',
-              backgroundColor: currentTrip.status === 'enroute' ? '#dbeafe' : '#f3f4f6',
-              color: currentTrip.status === 'enroute' ? '#1d4ed8' : '#6b7280'
-            }}>
-              <Route size={14} />
-              <span style={{ fontSize: '12px', fontWeight: '600' }}>En Route</span>
-            </div>
-          </div>
-
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: '16px'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <div style={{
-                width: '40px',
-                height: '40px',
-                borderRadius: '50%',
-                backgroundColor: '#e5e7eb',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '16px'
-              }}>
-                👤
-              </div>
-              <div>
-                <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '14px' }}>
-                  {currentTrip.rider.name}
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <Star size={12} fill="#fbbf24" color="#fbbf24" />
-                  <span style={{ fontSize: '12px', color: '#6b7280' }}>
-                    {currentTrip.rider.rating}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button style={{
-                background: '#10b981',
-                color: 'white',
+            <button
+              onClick={() => setCurrentView('signin')}
+              style={{
+                flex: 1,
+                padding: '12px',
+                backgroundColor: currentView === 'signin' ? 'white' : 'transparent',
+                color: currentView === 'signin' ? '#1f2937' : '#6b7280',
                 border: 'none',
                 borderRadius: '8px',
-                padding: '10px',
-                cursor: 'pointer'
-              }}>
-                <Phone size={16} />
-              </button>
-              <button style={{
-                background: '#3b82f6',
-                color: 'white',
+                fontWeight: '600',
+                cursor: 'pointer',
+                transition: 'all 0.2s',
+                boxShadow: currentView === 'signin' ? '0 2px 4px rgba(0,0,0,0.1)' : 'none'
+              }}
+            >
+              Sign In
+            </button>
+            <button
+              onClick={() => setCurrentView('signup')}
+              style={{
+                flex: 1,
+                padding: '12px',
+                backgroundColor: currentView === 'signup' ? 'white' : 'transparent',
+                color: currentView === 'signup' ? '#1f2937' : '#6b7280',
                 border: 'none',
                 borderRadius: '8px',
-                padding: '10px',
-                cursor: 'pointer'
-              }}>
-                <MessageCircle size={16} />
-              </button>
-            </div>
+                fontWeight: '600',
+                cursor: 'pointer',
+                transition: 'all 0.2s',
+                boxShadow: currentView === 'signup' ? '0 2px 4px rgba(0,0,0,0.1)' : 'none'
+              }}
+            >
+              Apply to Drive
+            </button>
           </div>
 
-          {currentTrip.status === 'accepted' && (
-            <div style={{ display: 'flex', gap: '12px' }}>
-              <button
-                onClick={() => updateTripStatus('pickup')}
-                style={{
-                  flex: 1,
-                  background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '12px',
-                  padding: '14px',
+          {currentView === 'signin' && (
+            <form onSubmit={handleSignIn}>
+              <div style={{ marginBottom: '20px' }}>
+                <label style={{
+                  display: 'block',
                   fontSize: '14px',
                   fontWeight: '600',
-                  cursor: 'pointer',
+                  color: '#374151',
+                  marginBottom: '8px'
+                }}>
+                  Email Address
+                </label>
+                <div style={{ position: 'relative' }}>
+                  <Mail size={20} style={{
+                    position: 'absolute',
+                    left: '16px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: '#9ca3af'
+                  }} />
+                  <input
+                    type="email"
+                    value={authData.email}
+                    onChange={(e) => setAuthData({...authData, email: e.target.value})}
+                    style={{
+                      width: '100%',
+                      padding: '16px 16px 16px 48px',
+                      border: `2px solid ${errors.email ? '#ef4444' : '#e5e7eb'}`,
+                      borderRadius: '12px',
+                      fontSize: '16px',
+                      outline: 'none',
+                      transition: 'border-color 0.2s'
+                    }}
+                    placeholder="Enter your email"
+                  />
+                </div>
+                {errors.email && (
+                  <p style={{ color: '#ef4444', fontSize: '14px', marginTop: '4px' }}>
+                    {errors.email}
+                  </p>
+                )}
+              </div>
+
+              <div style={{ marginBottom: '24px' }}>
+                <label style={{
+                  display: 'block',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  color: '#374151',
+                  marginBottom: '8px'
+                }}>
+                  Password
+                </label>
+                <div style={{ position: 'relative' }}>
+                  <Lock size={20} style={{
+                    position: 'absolute',
+                    left: '16px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: '#9ca3af'
+                  }} />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={authData.password}
+                    onChange={(e) => setAuthData({...authData, password: e.target.value})}
+                    style={{
+                      width: '100%',
+                      padding: '16px 48px 16px 48px',
+                      border: `2px solid ${errors.password ? '#ef4444' : '#e5e7eb'}`,
+                      borderRadius: '12px',
+                      fontSize: '16px',
+                      outline: 'none',
+                      transition: 'border-color 0.2s'
+                    }}
+                    placeholder="Enter your password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    style={{
+                      position: 'absolute',
+                      right: '16px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      background: 'none',
+                      border: 'none',
+                      color: '#9ca3af',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                  </button>
+                </div>
+                {errors.password && (
+                  <p style={{ color: '#ef4444', fontSize: '14px', marginTop: '4px' }}>
+                    {errors.password}
+                  </p>
+                )}
+              </div>
+
+              {errors.general && (
+                <div style={{
+                  backgroundColor: '#fef2f2',
+                  border: '2px solid #fecaca',
+                  borderRadius: '8px',
+                  padding: '12px',
+                  marginBottom: '20px'
+                }}>
+                  <p style={{ color: '#dc2626', fontSize: '14px', margin: 0 }}>
+                    {errors.general}
+                  </p>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={isLoading}
+                style={{
+                  width: '100%',
+                  background: isLoading ? '#d1d5db' : 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '16px',
+                  fontSize: '16px',
+                  fontWeight: '700',
+                  cursor: isLoading ? 'not-allowed' : 'pointer',
+                  transition: 'all 0.2s',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '8px'
                 }}
               >
-                <Navigation size={16} />
-                Navigate to Pickup
+                {isLoading ? (
+                  <>
+                    <div style={{
+                      width: '20px',
+                      height: '20px',
+                      border: '2px solid #ffffff40',
+                      borderTop: '2px solid white',
+                      borderRadius: '50%',
+                      animation: 'spin 1s linear infinite'
+                    }} />
+                    Signing In...
+                  </>
+                ) : (
+                  '🚗 Sign In to Drive'
+                )}
               </button>
-            </div>
-          )}
 
-          {currentTrip.status === 'pickup' && (
-            <div style={{ display: 'flex', gap: '12px' }}>
-              <button
-                onClick={() => {
-                  if (rideRequest) {
-                    navigateToDestination(rideRequest.pickup.coordinates, rideRequest.pickup.address);
-                  }
-                }}
-                style={{
-                  flex: '0 0 auto',
-                  background: '#f3f4f6',
-                  color: '#374151',
-                  border: 'none',
-                  borderRadius: '12px',
-                  padding: '14px 16px',
-                  fontSize: '13px',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px'
-                }}
-              >
-                <Route size={14} />
-                Navigate
-              </button>
-              <button
-                onClick={() => updateTripStatus('enroute')}
-                style={{
-                  flex: 1,
-                  background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '12px',
-                  padding: '14px',
-                  fontSize: '14px',
-                  fontWeight: '600',
-                  cursor: 'pointer'
-                }}
-              >
-                Picked Up - Start Trip
-              </button>
-            </div>
-          )}
-
-          {currentTrip.status === 'enroute' && (
-            <div style={{ display: 'flex', gap: '12px' }}>
-              <button
-                onClick={() => {
-                  if (rideRequest) {
-                    navigateToDestination(rideRequest.destination.coordinates, rideRequest.destination.address);
-                  }
-                }}
-                style={{
-                  flex: '0 0 auto',
-                  background: '#f3f4f6',
-                  color: '#374151',
-                  border: 'none',
-                  borderRadius: '12px',
-                  padding: '14px 16px',
-                  fontSize: '13px',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px'
-                }}
-              >
-                <Route size={14} />
-                Navigate
-              </button>
-              <button
-                onClick={() => updateTripStatus('completed')}
-                style={{
-                  flex: 1,
-                  background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '12px',
-                  padding: '14px',
-                  fontSize: '14px',
-                  fontWeight: '600',
-                  cursor: 'pointer'
-                }}
-              >
-                Complete Trip - {formatCurrency(currentTrip.fare)}
-              </button>
-            </div>
-          )}
-
-          {currentTrip.status === 'completed' && (
-            <div style={{ textAlign: 'center', padding: '20px 0' }}>
-              <CheckCircle size={48} color="#10b981" style={{ margin: '0 auto 12px' }} />
-              <div style={{ fontSize: '20px', fontWeight: '700', color: '#1f2937' }}>
-                Trip Completed!
-              </div>
-              <div style={{ fontSize: '16px', color: '#10b981', fontWeight: '600' }}>
-                {formatCurrency(currentTrip.fare)} earned
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Earnings Modal */}
-      {showEarnings && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.7)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '20px',
-          zIndex: 1000
-        }}>
-          <div style={{
-            background: 'white',
-            borderRadius: '20px',
-            padding: '24px',
-            width: '100%',
-            maxWidth: '400px',
-            maxHeight: '80vh',
-            overflow: 'auto'
-          }}>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '24px'
-            }}>
-              <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#1f2937', margin: 0 }}>
-                Earnings Summary
-              </h3>
-              <button
-                onClick={() => setShowEarnings(false)}
-                style={{
-                  background: '#f3f4f6',
-                  border: 'none',
-                  borderRadius: '50%',
-                  width: '32px',
-                  height: '32px',
-                  fontSize: '18px',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#6b7280'
-                }}
-              >
-                ×
-              </button>
-            </div>
-
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr',
-              gap: '16px'
-            }}>
               <div style={{
-                padding: '20px',
-                backgroundColor: '#f0f9ff',
-                borderRadius: '12px',
-                textAlign: 'center'
+                textAlign: 'center',
+                marginTop: '20px',
+                fontSize: '14px',
+                color: '#6b7280'
               }}>
-                <div style={{ fontSize: '32px', fontWeight: '700', color: '#0284c7' }}>
-                  {formatCurrency(earnings.today)}
+                Forgot your password?{' '}
+                <button
+                  type="button"
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: '#3b82f6',
+                    textDecoration: 'underline',
+                    cursor: 'pointer'
+                  }}
+                  onClick={() => handlePasswordReset(authData.email)}
+                >
+                  Reset it here
+                </button>
+              </div>
+            </form>
+          )}
+
+          {currentView === 'signup' && (
+            <form onSubmit={handleSignUp}>
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: '16px',
+                marginBottom: '20px'
+              }}>
+                <div>
+                  <label style={{
+                    display: 'block',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    color: '#374151',
+                    marginBottom: '8px'
+                  }}>
+                    First Name
+                  </label>
+                  <div style={{ position: 'relative' }}>
+                    <User size={20} style={{
+                      position: 'absolute',
+                      left: '16px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      color: '#9ca3af'
+                    }} />
+                    <input
+                      type="text"
+                      value={authData.firstName}
+                      onChange={(e) => setAuthData({...authData, firstName: e.target.value})}
+                      style={{
+                        width: '100%',
+                        padding: '16px 16px 16px 48px',
+                        border: `2px solid ${errors.firstName ? '#ef4444' : '#e5e7eb'}`,
+                        borderRadius: '12px',
+                        fontSize: '16px',
+                        outline: 'none'
+                      }}
+                      placeholder="First name"
+                    />
+                  </div>
+                  {errors.firstName && (
+                    <p style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px' }}>
+                      {errors.firstName}
+                    </p>
+                  )}
                 </div>
-                <div style={{ color: '#6b7280' }}>Today's Earnings</div>
+
+                <div>
+                  <label style={{
+                    display: 'block',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    color: '#374151',
+                    marginBottom: '8px'
+                  }}>
+                    Last Name
+                  </label>
+                  <input
+                    type="text"
+                    value={authData.lastName}
+                    onChange={(e) => setAuthData({...authData, lastName: e.target.value})}
+                    style={{
+                      width: '100%',
+                      padding: '16px',
+                      border: `2px solid ${errors.lastName ? '#ef4444' : '#e5e7eb'}`,
+                      borderRadius: '12px',
+                      fontSize: '16px',
+                      outline: 'none'
+                    }}
+                    placeholder="Last name"
+                  />
+                  {errors.lastName && (
+                    <p style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px' }}>
+                      {errors.lastName}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div style={{ marginBottom: '20px' }}>
+                <label style={{
+                  display: 'block',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  color: '#374151',
+                  marginBottom: '8px'
+                }}>
+                  Email Address
+                </label>
+                <div style={{ position: 'relative' }}>
+                  <Mail size={20} style={{
+                    position: 'absolute',
+                    left: '16px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: '#9ca3af'
+                  }} />
+                  <input
+                    type="email"
+                    value={authData.email}
+                    onChange={(e) => setAuthData({...authData, email: e.target.value})}
+                    style={{
+                      width: '100%',
+                      padding: '16px 16px 16px 48px',
+                      border: `2px solid ${errors.email ? '#ef4444' : '#e5e7eb'}`,
+                      borderRadius: '12px',
+                      fontSize: '16px',
+                      outline: 'none'
+                    }}
+                    placeholder="Enter your email"
+                  />
+                </div>
+                {errors.email && (
+                  <p style={{ color: '#ef4444', fontSize: '14px', marginTop: '4px' }}>
+                    {errors.email}
+                  </p>
+                )}
+              </div>
+
+              <div style={{ marginBottom: '20px' }}>
+                <label style={{
+                  display: 'block',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  color: '#374151',
+                  marginBottom: '8px'
+                }}>
+                  Phone Number
+                </label>
+                <div style={{ position: 'relative' }}>
+                  <Smartphone size={20} style={{
+                    position: 'absolute',
+                    left: '16px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: '#9ca3af'
+                  }} />
+                  <input
+                    type="tel"
+                    value={authData.phone}
+                    onChange={(e) => setAuthData({...authData, phone: e.target.value})}
+                    style={{
+                      width: '100%',
+                      padding: '16px 16px 16px 48px',
+                      border: `2px solid ${errors.phone ? '#ef4444' : '#e5e7eb'}`,
+                      borderRadius: '12px',
+                      fontSize: '16px',
+                      outline: 'none'
+                    }}
+                    placeholder="+1 (555) 123-4567"
+                  />
+                </div>
+                {errors.phone && (
+                  <p style={{ color: '#ef4444', fontSize: '14px', marginTop: '4px' }}>
+                    {errors.phone}
+                  </p>
+                )}
+              </div>
+
+              <div style={{ marginBottom: '20px' }}>
+                <label style={{
+                  display: 'block',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  color: '#374151',
+                  marginBottom: '8px'
+                }}>
+                  Driver License Number
+                </label>
+                <div style={{ position: 'relative' }}>
+                  <Shield size={20} style={{
+                    position: 'absolute',
+                    left: '16px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: '#9ca3af'
+                  }} />
+                  <input
+                    type="text"
+                    value={authData.licenseNumber}
+                    onChange={(e) => setAuthData({...authData, licenseNumber: e.target.value})}
+                    style={{
+                      width: '100%',
+                      padding: '16px 16px 16px 48px',
+                      border: `2px solid ${errors.licenseNumber ? '#ef4444' : '#e5e7eb'}`,
+                      borderRadius: '12px',
+                      fontSize: '16px',
+                      outline: 'none'
+                    }}
+                    placeholder="Driver license number"
+                  />
+                </div>
+                {errors.licenseNumber && (
+                  <p style={{ color: '#ef4444', fontSize: '14px', marginTop: '4px' }}>
+                    {errors.licenseNumber}
+                  </p>
+                )}
               </div>
 
               <div style={{
                 display: 'grid',
                 gridTemplateColumns: '1fr 1fr',
-                gap: '12px'
+                gap: '16px',
+                marginBottom: '20px'
               }}>
-                <div style={{
-                  padding: '16px',
-                  backgroundColor: '#f0fdf4',
-                  borderRadius: '12px',
-                  textAlign: 'center'
-                }}>
-                  <div style={{ fontSize: '24px', fontWeight: '700', color: '#16a34a' }}>
-                    {formatCurrency(earnings.week)}
+                <div>
+                  <label style={{
+                    display: 'block',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    color: '#374151',
+                    marginBottom: '8px'
+                  }}>
+                    Vehicle Make
+                  </label>
+                  <div style={{ position: 'relative' }}>
+                    <Car size={20} style={{
+                      position: 'absolute',
+                      left: '16px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      color: '#9ca3af'
+                    }} />
+                    <input
+                      type="text"
+                      value={authData.vehicleMake}
+                      onChange={(e) => setAuthData({...authData, vehicleMake: e.target.value})}
+                      style={{
+                        width: '100%',
+                        padding: '16px 16px 16px 48px',
+                        border: `2px solid ${errors.vehicleMake ? '#ef4444' : '#e5e7eb'}`,
+                        borderRadius: '12px',
+                        fontSize: '16px',
+                        outline: 'none'
+                      }}
+                      placeholder="Toyota"
+                    />
                   </div>
-                  <div style={{ fontSize: '12px', color: '#6b7280' }}>This Week</div>
+                  {errors.vehicleMake && (
+                    <p style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px' }}>
+                      {errors.vehicleMake}
+                    </p>
+                  )}
                 </div>
-                <div style={{
-                  padding: '16px',
-                  backgroundColor: '#fef3c7',
-                  borderRadius: '12px',
-                  textAlign: 'center'
-                }}>
-                  <div style={{ fontSize: '24px', fontWeight: '700', color: '#d97706' }}>
-                    {formatCurrency(earnings.month)}
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#6b7280' }}>This Month</div>
+
+                <div>
+                  <label style={{
+                    display: 'block',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    color: '#374151',
+                    marginBottom: '8px'
+                  }}>
+                    Vehicle Model
+                  </label>
+                  <input
+                    type="text"
+                    value={authData.vehicleModel}
+                    onChange={(e) => setAuthData({...authData, vehicleModel: e.target.value})}
+                    style={{
+                      width: '100%',
+                      padding: '16px',
+                      border: `2px solid ${errors.vehicleModel ? '#ef4444' : '#e5e7eb'}`,
+                      borderRadius: '12px',
+                      fontSize: '16px',
+                      outline: 'none'
+                    }}
+                    placeholder="Camry"
+                  />
+                  {errors.vehicleModel && (
+                    <p style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px' }}>
+                      {errors.vehicleModel}
+                    </p>
+                  )}
                 </div>
               </div>
 
               <div style={{
                 display: 'grid',
-                gridTemplateColumns: '1fr 1fr 1fr 1fr',
-                gap: '12px'
+                gridTemplateColumns: '1fr 1fr',
+                gap: '16px',
+                marginBottom: '20px'
               }}>
-                <div style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937' }}>
-                    {earnings.trips}
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#6b7280' }}>Trips</div>
+                <div>
+                  <label style={{
+                    display: 'block',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    color: '#374151',
+                    marginBottom: '8px'
+                  }}>
+                    Vehicle Year
+                  </label>
+                  <input
+                    type="text"
+                    value={authData.vehicleYear}
+                    onChange={(e) => setAuthData({...authData, vehicleYear: e.target.value})}
+                    style={{
+                      width: '100%',
+                      padding: '16px',
+                      border: `2px solid ${errors.vehicleYear ? '#ef4444' : '#e5e7eb'}`,
+                      borderRadius: '12px',
+                      fontSize: '16px',
+                      outline: 'none'
+                    }}
+                    placeholder="2020"
+                  />
+                  {errors.vehicleYear && (
+                    <p style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px' }}>
+                      {errors.vehicleYear}
+                    </p>
+                  )}
                 </div>
-                <div style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937' }}>
-                    {earnings.hours}h
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#6b7280' }}>Online</div>
-                </div>
-                <div style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937' }}>
-                    {earnings.rating}
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#6b7280' }}>Rating</div>
-                </div>
-                <div style={{ textAlign: 'center' }}>
-                  <div style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937' }}>
-                    {formatCurrency(earnings.lastRide)}
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#6b7280' }}>Last Ride</div>
+
+                <div>
+                  <label style={{
+                    display: 'block',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    color: '#374151',
+                    marginBottom: '8px'
+                  }}>
+                    License Plate
+                  </label>
+                  <input
+                    type="text"
+                    value={authData.licensePlate}
+                    onChange={(e) => setAuthData({...authData, licensePlate: e.target.value})}
+                    style={{
+                      width: '100%',
+                      padding: '16px',
+                      border: `2px solid ${errors.licensePlate ? '#ef4444' : '#e5e7eb'}`,
+                      borderRadius: '12px',
+                      fontSize: '16px',
+                      outline: 'none'
+                    }}
+                    placeholder="ABC-123"
+                  />
+                  {errors.licensePlate && (
+                    <p style={{ color: '#ef4444', fontSize: '12px', marginTop: '4px' }}>
+                      {errors.licensePlate}
+                    </p>
+                  )}
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
 
-      {/* Settings Modal */}
-      {showSettings && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.5)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '20px',
-          zIndex: 1000
-        }}>
-          <div style={{
-            background: 'white',
-            borderRadius: '20px',
-            padding: '24px',
-            width: '100%',
-            maxWidth: '400px',
-            maxHeight: '85vh',
-            overflow: 'auto'
-          }}>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '24px'
-            }}>
-              <h3 style={{ fontSize: '20px', fontWeight: '700', color: '#1f2937', margin: 0 }}>
-                Settings
-              </h3>
+              <div style={{ marginBottom: '20px' }}>
+                <label style={{
+                  display: 'block',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  color: '#374151',
+                  marginBottom: '8px'
+                }}>
+                  Password
+                </label>
+                <div style={{ position: 'relative' }}>
+                  <Lock size={20} style={{
+                    position: 'absolute',
+                    left: '16px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: '#9ca3af'
+                  }} />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={authData.password}
+                    onChange={(e) => setAuthData({...authData, password: e.target.value})}
+                    style={{
+                      width: '100%',
+                      padding: '16px 48px 16px 48px',
+                      border: `2px solid ${errors.password ? '#ef4444' : '#e5e7eb'}`,
+                      borderRadius: '12px',
+                      fontSize: '16px',
+                      outline: 'none'
+                    }}
+                    placeholder="Create a strong password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    style={{
+                      position: 'absolute',
+                      right: '16px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      background: 'none',
+                      border: 'none',
+                      color: '#9ca3af',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                  </button>
+                </div>
+                {errors.password && (
+                  <p style={{ color: '#ef4444', fontSize: '14px', marginTop: '4px' }}>
+                    {errors.password}
+                  </p>
+                )}
+              </div>
+
+              <div style={{ marginBottom: '24px' }}>
+                <label style={{
+                  display: 'block',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  color: '#374151',
+                  marginBottom: '8px'
+                }}>
+                  Confirm Password
+                </label>
+                <div style={{ position: 'relative' }}>
+                  <Lock size={20} style={{
+                    position: 'absolute',
+                    left: '16px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: '#9ca3af'
+                  }} />
+                  <input
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    value={authData.confirmPassword}
+                    onChange={(e) => setAuthData({...authData, confirmPassword: e.target.value})}
+                    style={{
+                      width: '100%',
+                      padding: '16px 48px 16px 48px',
+                      border: `2px solid ${errors.confirmPassword ? '#ef4444' : '#e5e7eb'}`,
+                      borderRadius: '12px',
+                      fontSize: '16px',
+                      outline: 'none'
+                    }}
+                    placeholder="Confirm your password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    style={{
+                      position: 'absolute',
+                      right: '16px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      background: 'none',
+                      border: 'none',
+                      color: '#9ca3af',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {showConfirmPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                  </button>
+                </div>
+                {errors.confirmPassword && (
+                  <p style={{ color: '#ef4444', fontSize: '14px', marginTop: '4px' }}>
+                    {errors.confirmPassword}
+                  </p>
+                )}
+              </div>
+
+              {/* Required Agreements */}
+              <div style={{ marginBottom: '20px' }}>
+                <label style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '12px',
+                  cursor: 'pointer'
+                }}>
+                  <input
+                    type="checkbox"
+                    checked={authData.agreeToTerms}
+                    onChange={(e) => setAuthData({...authData, agreeToTerms: e.target.checked})}
+                    style={{
+                      width: '20px',
+                      height: '20px',
+                      marginTop: '2px',
+                      accentColor: '#3b82f6'
+                    }}
+                  />
+                  <span style={{ fontSize: '14px', color: '#374151', lineHeight: '1.5' }}>
+                    I agree to π's{' '}
+                    <a href="#" style={{ color: '#3b82f6', textDecoration: 'none' }}>
+                      Driver Terms of Service
+                    </a>{' '}
+                    and{' '}
+                    <a href="#" style={{ color: '#3b82f6', textDecoration: 'none' }}>
+                      Privacy Policy
+                    </a>
+                  </span>
+                </label>
+                {errors.terms && (
+                  <p style={{ color: '#ef4444', fontSize: '14px', marginTop: '4px' }}>
+                    {errors.terms}
+                  </p>
+                )}
+              </div>
+
+              <div style={{ marginBottom: '20px' }}>
+                <label style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '12px',
+                  cursor: 'pointer'
+                }}>
+                  <input
+                    type="checkbox"
+                    checked={authData.agreeToBackground}
+                    onChange={(e) => setAuthData({...authData, agreeToBackground: e.target.checked})}
+                    style={{
+                      width: '20px',
+                      height: '20px',
+                      marginTop: '2px',
+                      accentColor: '#3b82f6'
+                    }}
+                  />
+                  <span style={{ fontSize: '14px', color: '#374151', lineHeight: '1.5' }}>
+                    I consent to background check and document verification required for driver approval
+                  </span>
+                </label>
+                {errors.background && (
+                  <p style={{ color: '#ef4444', fontSize: '14px', marginTop: '4px' }}>
+                    {errors.background}
+                  </p>
+                )}
+              </div>
+
+              <div style={{ marginBottom: '24px' }}>
+                <label style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '12px',
+                  cursor: 'pointer'
+                }}>
+                  <input
+                    type="checkbox"
+                    checked={authData.agreeToMarketing}
+                    onChange={(e) => setAuthData({...authData, agreeToMarketing: e.target.checked})}
+                    style={{
+                      width: '20px',
+                      height: '20px',
+                      marginTop: '2px',
+                      accentColor: '#3b82f6'
+                    }}
+                  />
+                  <span style={{ fontSize: '14px', color: '#374151', lineHeight: '1.5' }}>
+                    I'd like to receive driver opportunities, earnings updates, and promotional offers (optional)
+                  </span>
+                </label>
+              </div>
+
+              {errors.general && (
+                <div style={{
+                  backgroundColor: '#fef2f2',
+                  border: '2px solid #fecaca',
+                  borderRadius: '8px',
+                  padding: '12px',
+                  marginBottom: '20px'
+                }}>
+                  <p style={{ color: '#dc2626', fontSize: '14px', margin: 0 }}>
+                    {errors.general}
+                  </p>
+                </div>
+              )}
+
               <button
-                onClick={() => setShowSettings(false)}
+                type="submit"
+                disabled={isLoading}
                 style={{
-                  background: 'none',
+                  width: '100%',
+                  background: isLoading ? '#d1d5db' : 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                  color: 'white',
                   border: 'none',
-                  fontSize: '24px',
-                  cursor: 'pointer',
-                  padding: '4px'
+                  borderRadius: '12px',
+                  padding: '16px',
+                  fontSize: '16px',
+                  fontWeight: '700',
+                  cursor: isLoading ? 'not-allowed' : 'pointer',
+                  transition: 'all 0.2s',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px'
                 }}
               >
-                ×
+                {isLoading ? (
+                  <>
+                    <div style={{
+                      width: '20px',
+                      height: '20px',
+                      border: '2px solid #ffffff40',
+                      borderTop: '2px solid white',
+                      borderRadius: '50%',
+                      animation: 'spin 1s linear infinite'
+                    }} />
+                    Creating Driver Account...
+                  </>
+                ) : (
+                  '🚗 Apply to Drive'
+                )}
               </button>
-            </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {/* Voice Guidance Settings */}
               <div style={{
-                padding: '20px',
-                backgroundColor: '#f0f9ff',
-                borderRadius: '12px',
-                border: '2px solid #e0f2fe'
+                backgroundColor: '#eff6ff',
+                border: '2px solid #bfdbfe',
+                borderRadius: '8px',
+                padding: '16px',
+                marginTop: '20px'
               }}>
-                <div style={{ 
-                  display: 'flex', 
-                  justifyContent: 'space-between', 
+                <p style={{ fontSize: '13px', color: '#1e40af', margin: 0, lineHeight: '1.4' }}>
+                  📋 <strong>Next Steps:</strong> After registration, you'll complete document upload, background check, and vehicle inspection before you can start driving.
+                </p>
+              </div>
+            </form>
+          )}
+        </div>
+
+        <style>
+          {`
+            @keyframes spin {
+              0% { transform: rotate(0deg); }
+              100% { transform: rotate(360deg); }
+            }
+          `}
+        </style>
+      </div>
+    );
+  }
+
+  // Authenticated Driver Views
+  if (currentView === 'profile') {
+    return (
+      <div style={{
+        maxWidth: '450px',
+        margin: '0 auto',
+        minHeight: '100vh',
+        backgroundColor: '#f8fafc',
+        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+      }}>
+        {/* Header */}
+        <div style={{
+          background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)',
+          color: 'white',
+          padding: '16px 20px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between'
+        }}>
+          <div>
+            <h1 style={{ fontSize: '20px', fontWeight: '700', margin: '0 0 4px 0' }}>
+              π Driver Profile
+            </h1>
+            <p style={{ fontSize: '14px', opacity: 0.8, margin: 0 }}>
+              Complete your verification
+            </p>
+          </div>
+          <button
+            onClick={handleSignOut}
+            style={{
+              background: 'rgba(255,255,255,0.1)',
+              border: '2px solid rgba(255,255,255,0.2)',
+              color: 'white',
+              borderRadius: '8px',
+              padding: '8px 12px',
+              fontSize: '12px',
+              fontWeight: '600',
+              cursor: 'pointer'
+            }}
+          >
+            Sign Out
+          </button>
+        </div>
+
+        {/* Navigation */}
+        <div style={{
+          display: 'flex',
+          backgroundColor: 'white',
+          borderBottom: '2px solid #e5e7eb'
+        }}>
+          <button
+            onClick={() => setCurrentView('profile')}
+            style={{
+              flex: 1,
+              padding: '16px',
+              backgroundColor: '#eff6ff',
+              color: '#3b82f6',
+              border: 'none',
+              borderBottom: '3px solid #3b82f6',
+              fontWeight: '600',
+              cursor: 'pointer'
+            }}
+          >
+            👤 Profile
+          </button>
+          <button
+            onClick={() => setCurrentView('dashboard')}
+            style={{
+              flex: 1,
+              padding: '16px',
+              backgroundColor: 'white',
+              color: '#6b7280',
+              border: 'none',
+              borderBottom: '3px solid transparent',
+              fontWeight: '600',
+              cursor: 'pointer'
+            }}
+          >
+            🚗 Drive
+          </button>
+        </div>
+
+        <div style={{ padding: '24px' }}>
+          {/* Verification Status */}
+          <div style={{
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            padding: '20px',
+            marginBottom: '24px',
+            boxShadow: '0 2px 10px rgba(0,0,0,0.08)'
+          }}>
+            <h3 style={{
+              fontSize: '18px',
+              fontWeight: '700',
+              color: '#1f2937',
+              marginBottom: '16px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}>
+              <Shield size={20} color="#3b82f6" />
+              Driver Verification
+            </h3>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {[
+                { key: 'email', icon: Mail, label: 'Email Verification' },
+                { key: 'phone', icon: Smartphone, label: 'Phone Verification' },
+                { key: 'identity', icon: User, label: 'Identity Verification' },
+                { key: 'background', icon: Shield, label: 'Background Check' },
+                { key: 'vehicle', icon: Car, label: 'Vehicle Inspection' }
+              ].map(({ key, icon: Icon, label }) => (
+                <div key={key} style={{
+                  display: 'flex',
                   alignItems: 'center',
-                  marginBottom: '12px' 
+                  justifyContent: 'space-between',
+                  padding: '12px',
+                  backgroundColor: profileData.verificationStatus[key as keyof typeof profileData.verificationStatus] ? '#f0fdf4' : '#fef3c7',
+                  borderRadius: '8px',
+                  border: `2px solid ${profileData.verificationStatus[key as keyof typeof profileData.verificationStatus] ? '#bbf7d0' : '#fde68a'}`
                 }}>
-                  <div>
-                    <div style={{ fontSize: '16px', fontWeight: '700', color: '#1f2937', marginBottom: '4px' }}>
-                      🔊 Voice Guidance
-                    </div>
-                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
-                      Turn-by-turn navigation announcements
-                    </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Icon size={16} />
+                    <span style={{ fontSize: '14px', fontWeight: '600' }}>{label}</span>
+                    {profileData.verificationStatus[key as keyof typeof profileData.verificationStatus] && <span style={{ color: '#059669' }}>✓</span>}
                   </div>
-                  <ToggleSwitch
-                    checked={driverSettings.voiceGuidance}
-                    onChange={(checked) => handleSettingChange('voiceGuidance', checked)}
-                  />
+                  {!profileData.verificationStatus[key as keyof typeof profileData.verificationStatus] && (key === 'email' || key === 'phone') && (
+                    <button
+                      onClick={key === 'email' ? sendVerificationEmail : sendVerificationSMS}
+                      style={{
+                        backgroundColor: '#f59e0b',
+                        color: 'white',
+                        border: 'none',
+                        borderRadius: '6px',
+                        padding: '6px 12px',
+                        fontSize: '12px',
+                        fontWeight: '600',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Verify
+                    </button>
+                  )}
                 </div>
-                <div style={{ 
-                  fontSize: '14px', 
-                  color: driverSettings.voiceGuidance ? '#059669' : '#6b7280',
-                  fontWeight: '600'
-                }}>
-                  {driverSettings.voiceGuidance ? '✅ Voice guidance is ON' : '❌ Voice guidance is OFF'}
-                </div>
-              </div>
-
-              {/* Accept Cash Payments */}
-              <div style={{
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                borderRadius: '12px',
-                border: '1px solid #e2e8f0'
-              }}>
-                <div style={{ 
-                  display: 'flex', 
-                  justifyContent: 'space-between', 
-                  alignItems: 'center' 
-                }}>
-                  <div>
-                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '4px' }}>
-                      💵 Accept Cash
-                    </div>
-                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
-                      Accept cash payments from riders
-                    </div>
-                  </div>
-                  <ToggleSwitch
-                    checked={driverSettings.acceptCash}
-                    onChange={(checked) => handleSettingChange('acceptCash', checked)}
-                  />
-                </div>
-              </div>
-
-              {/* Accept Long Trips */}
-              <div style={{
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                borderRadius: '12px',
-                border: '1px solid #e2e8f0'
-              }}>
-                <div style={{ 
-                  display: 'flex', 
-                  justifyContent: 'space-between', 
-                  alignItems: 'center' 
-                }}>
-                  <div>
-                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '4px' }}>
-                      🛣️ Long Trips
-                    </div>
-                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
-                      Accept rides over 45 minutes
-                    </div>
-                  </div>
-                  <ToggleSwitch
-                    checked={driverSettings.acceptLongTrips}
-                    onChange={(checked) => handleSettingChange('acceptLongTrips', checked)}
-                  />
-                </div>
-              </div>
-
-              {/* Accept Pool Rides */}
-              <div style={{
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                borderRadius: '12px',
-                border: '1px solid #e2e8f0'
-              }}>
-                <div style={{ 
-                  display: 'flex', 
-                  justifyContent: 'space-between', 
-                  alignItems: 'center' 
-                }}>
-                  <div>
-                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '4px' }}>
-                      👥 Pool Rides
-                    </div>
-                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
-                      Accept shared rides with multiple passengers
-                    </div>
-                  </div>
-                  <ToggleSwitch
-                    checked={driverSettings.acceptPoolRides}
-                    onChange={(checked) => handleSettingChange('acceptPoolRides', checked)}
-                  />
-                </div>
-              </div>
-
-              {/* Auto Accept Rides */}
-              <div style={{
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                borderRadius: '12px',
-                border: '1px solid #e2e8f0'
-              }}>
-                <div style={{ 
-                  display: 'flex', 
-                  justifyContent: 'space-between', 
-                  alignItems: 'center' 
-                }}>
-                  <div>
-                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '4px' }}>
-                      ⚡ Auto Accept
-                    </div>
-                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
-                      Automatically accept ride requests
-                    </div>
-                  </div>
-                  <ToggleSwitch
-                    checked={driverSettings.autoAccept}
-                    onChange={(checked) => handleSettingChange('autoAccept', checked)}
-                  />
-                </div>
-              </div>
-
-              {/* Accept Pets */}
-              <div style={{
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                borderRadius: '12px',
-                border: '1px solid #e2e8f0'
-              }}>
-                <div style={{ 
-                  display: 'flex', 
-                  justifyContent: 'space-between', 
-                  alignItems: 'center' 
-                }}>
-                  <div>
-                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '4px' }}>
-                      🐕 Accept Pets
-                    </div>
-                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
-                      Allow riders to bring pets on rides
-                    </div>
-                  </div>
-                  <ToggleSwitch
-                    checked={driverSettings.acceptPets}
-                    onChange={(checked) => handleSettingChange('acceptPets', checked)}
-                  />
-                </div>
-              </div>
-
-              {/* Accept Teens */}
-              <div style={{
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                borderRadius: '12px',
-                border: '1px solid #e2e8f0'
-              }}>
-                <div style={{ 
-                  display: 'flex', 
-                  justifyContent: 'space-between', 
-                  alignItems: 'center' 
-                }}>
-                  <div>
-                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '4px' }}>
-                      👦 Accept Teens
-                    </div>
-                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
-                      Allow unaccompanied minors (13-17) to book rides
-                    </div>
-                  </div>
-                  <ToggleSwitch
-                    checked={driverSettings.acceptTeens}
-                    onChange={(checked) => handleSettingChange('acceptTeens', checked)}
-                  />
-                </div>
-              </div>
-
-              {/* Notifications */}
-              <div style={{
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                borderRadius: '12px',
-                border: '1px solid #e2e8f0'
-              }}>
-                <div style={{ 
-                  display: 'flex', 
-                  justifyContent: 'space-between', 
-                  alignItems: 'center' 
-                }}>
-                  <div>
-                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '4px' }}>
-                      🔔 Notifications
-                    </div>
-                    <div style={{ fontSize: '12px', color: '#6b7280' }}>
-                      Push notifications and alerts
-                    </div>
-                  </div>
-                  <ToggleSwitch
-                    checked={driverSettings.notifications}
-                    onChange={(checked) => handleSettingChange('notifications', checked)}
-                  />
-                </div>
-              </div>
-
-              {/* Additional Settings */}
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                borderRadius: '12px',
-                border: '1px solid #e2e8f0'
-              }}>
-                <span style={{ fontWeight: '600', color: '#1f2937' }}>🚗 Vehicle Info</span>
-                <CarFront size={20} color="#6b7280" />
-              </div>
-
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                borderRadius: '12px',
-                border: '1px solid #e2e8f0'
-              }}>
-                <span style={{ fontWeight: '600', color: '#1f2937' }}>🛡️ Insurance</span>
-                <Shield size={20} color="#6b7280" />
-              </div>
+              ))}
             </div>
           </div>
+
+          {/* Profile Form */}
+          <form onSubmit={handleUpdateProfile}>
+            {/* Personal Information */}
+            <div style={{
+              backgroundColor: 'white',
+              borderRadius: '16px',
+              padding: '20px',
+              marginBottom: '24px',
+              boxShadow: '0 2px 10px rgba(0,0,0,0.08)'
+            }}>
+              <h3 style={{
+                fontSize: '18px',
+                fontWeight: '700',
+                color: '#1f2937',
+                marginBottom: '20px'
+              }}>
+                Personal Information
+              </h3>
+
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: '16px',
+                marginBottom: '20px'
+              }}>
+                <div>
+                  <label style={{
+                    display: 'block',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    color: '#374151',
+                    marginBottom: '8px'
+                  }}>
+                    First Name
+                  </label>
+                  <input
+                    type="text"
+                    value={profileData.firstName}
+                    onChange={(e) => setProfileData({...profileData, firstName: e.target.value})}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: `2px solid ${errors.firstName ? '#ef4444' : '#e5e7eb'}`,
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      outline: 'none'
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{
+                    display: 'block',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    color: '#374151',
+                    marginBottom: '8px'
+                  }}>
+                    Last Name
+                  </label>
+                  <input
+                    type="text"
+                    value={profileData.lastName}
+                    onChange={(e) => setProfileData({...profileData, lastName: e.target.value})}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: `2px solid ${errors.lastName ? '#ef4444' : '#e5e7eb'}`,
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      outline: 'none'
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ marginBottom: '20px' }}>
+                <label style={{
+                  display: 'block',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  color: '#374151',
+                  marginBottom: '8px'
+                }}>
+                  Date of Birth
+                </label>
+                <input
+                  type="date"
+                  value={profileData.dateOfBirth}
+                  onChange={(e) => setProfileData({...profileData, dateOfBirth: e.target.value})}
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    border: `2px solid ${errors.dateOfBirth ? '#ef4444' : '#e5e7eb'}`,
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    outline: 'none'
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Vehicle Information */}
+            <div style={{
+              backgroundColor: 'white',
+              borderRadius: '16px',
+              padding: '20px',
+              marginBottom: '24px',
+              boxShadow: '0 2px 10px rgba(0,0,0,0.08)'
+            }}>
+              <h3 style={{
+                fontSize: '18px',
+                fontWeight: '700',
+                color: '#1f2937',
+                marginBottom: '20px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px'
+              }}>
+                <Car size={20} color="#3b82f6" />
+                Vehicle Information
+              </h3>
+
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: '16px',
+                marginBottom: '16px'
+              }}>
+                <div>
+                  <label style={{
+                    display: 'block',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    color: '#374151',
+                    marginBottom: '8px'
+                  }}>
+                    Make
+                  </label>
+                  <input
+                    type="text"
+                    value={profileData.vehicleInfo.make}
+                    onChange={(e) => setProfileData({
+                      ...profileData,
+                      vehicleInfo: {...profileData.vehicleInfo, make: e.target.value}
+                    })}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: `2px solid ${errors.vehicleMake ? '#ef4444' : '#e5e7eb'}`,
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      outline: 'none'
+                    }}
+                    placeholder="Toyota"
+                  />
+                </div>
+
+                <div>
+                  <label style={{
+                    display: 'block',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    color: '#374151',
+                    marginBottom: '8px'
+                  }}>
+                    Model
+                  </label>
+                  <input
+                    type="text"
+                    value={profileData.vehicleInfo.model}
+                    onChange={(e) => setProfileData({
+                      ...profileData,
+                      vehicleInfo: {...profileData.vehicleInfo, model: e.target.value}
+                    })}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '2px solid #e5e7eb',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      outline: 'none'
+                    }}
+                    placeholder="Camry"
+                  />
+                </div>
+              </div>
+
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr 1fr',
+                gap: '12px',
+                marginBottom: '16px'
+              }}>
+                <div>
+                  <label style={{
+                    display: 'block',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    color: '#374151',
+                    marginBottom: '8px'
+                  }}>
+                    Year
+                  </label>
+                  <input
+                    type="text"
+                    value={profileData.vehicleInfo.year}
+                    onChange={(e) => setProfileData({
+                      ...profileData,
+                      vehicleInfo: {...profileData.vehicleInfo, year: e.target.value}
+                    })}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '2px solid #e5e7eb',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      outline: 'none'
+                    }}
+                    placeholder="2020"
+                  />
+                </div>
+
+                <div>
+                  <label style={{
+                    display: 'block',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    color: '#374151',
+                    marginBottom: '8px'
+                  }}>
+                    Color
+                  </label>
+                  <input
+                    type="text"
+                    value={profileData.vehicleInfo.color}
+                    onChange={(e) => setProfileData({
+                      ...profileData,
+                      vehicleInfo: {...profileData.vehicleInfo, color: e.target.value}
+                    })}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '2px solid #e5e7eb',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      outline: 'none'
+                    }}
+                    placeholder="Blue"
+                  />
+                </div>
+
+                <div>
+                  <label style={{
+                    display: 'block',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    color: '#374151',
+                    marginBottom: '8px'
+                  }}>
+                    License Plate
+                  </label>
+                  <input
+                    type="text"
+                    value={profileData.vehicleInfo.licensePlate}
+                    onChange={(e) => setProfileData({
+                      ...profileData,
+                      vehicleInfo: {...profileData.vehicleInfo, licensePlate: e.target.value}
+                    })}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '2px solid #e5e7eb',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      outline: 'none'
+                    }}
+                    placeholder="ABC-123"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Driver Preferences */}
+            <div style={{
+              backgroundColor: 'white',
+              borderRadius: '16px',
+              padding: '20px',
+              marginBottom: '24px',
+              boxShadow: '0 2px 10px rgba(0,0,0,0.08)'
+            }}>
+              <h3 style={{
+                fontSize: '18px',
+                fontWeight: '700',
+                color: '#1f2937',
+                marginBottom: '20px'
+              }}>
+                Driver Preferences
+              </h3>
+
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{
+                  display: 'block',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  color: '#374151',
+                  marginBottom: '8px'
+                }}>
+                  Maximum Ride Distance (miles)
+                </label>
+                <select
+                  value={profileData.preferences.maxRideDistance}
+                  onChange={(e) => setProfileData({
+                    ...profileData,
+                    preferences: {...profileData.preferences, maxRideDistance: parseInt(e.target.value)}
+                  })}
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    border: '2px solid #e5e7eb',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    outline: 'none',
+                    backgroundColor: 'white'
+                  }}
+                >
+                  <option value={10}>10 miles</option>
+                  <option value={15}>15 miles</option>
+                  <option value={25}>25 miles</option>
+                  <option value={50}>50 miles</option>
+                  <option value={100}>No limit</option>
+                </select>
+              </div>
+
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  cursor: 'pointer'
+                }}>
+                  <input
+                    type="checkbox"
+                    checked={profileData.preferences.acceptSharedRides}
+                    onChange={(e) => setProfileData({
+                      ...profileData,
+                      preferences: {...profileData.preferences, acceptSharedRides: e.target.checked}
+                    })}
+                    style={{
+                      width: '20px',
+                      height: '20px',
+                      accentColor: '#3b82f6'
+                    }}
+                  />
+                  <span style={{ fontSize: '14px', fontWeight: '600', color: '#374151' }}>
+                    Accept shared rides
+                  </span>
+                </label>
+              </div>
+
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  cursor: 'pointer'
+                }}>
+                  <input
+                    type="checkbox"
+                    checked={profileData.preferences.acceptPetRides}
+                    onChange={(e) => setProfileData({
+                      ...profileData,
+                      preferences: {...profileData.preferences, acceptPetRides: e.target.checked}
+                    })}
+                    style={{
+                      width: '20px',
+                      height: '20px',
+                      accentColor: '#3b82f6'
+                    }}
+                  />
+                  <span style={{ fontSize: '14px', fontWeight: '600', color: '#374151' }}>
+                    Accept rides with pets
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              style={{
+                width: '100%',
+                background: isLoading ? '#d1d5db' : 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
+                color: 'white',
+                border: 'none',
+                borderRadius: '12px',
+                padding: '16px',
+                fontSize: '16px',
+                fontWeight: '700',
+                cursor: isLoading ? 'not-allowed' : 'pointer',
+                transition: 'all 0.2s',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                marginBottom: '20px'
+              }}
+            >
+              {isLoading ? (
+                <>
+                  <div style={{
+                    width: '20px',
+                    height: '20px',
+                    border: '2px solid #ffffff40',
+                    borderTop: '2px solid white',
+                    borderRadius: '50%',
+                    animation: 'spin 1s linear infinite'
+                  }} />
+                  Saving...
+                </>
+              ) : (
+                '💾 Save Profile'
+              )}
+            </button>
+          </form>
+        </div>
+
+        <style>
+          {`
+            @keyframes spin {
+              0% { transform: rotate(0deg); }
+              100% { transform: rotate(360deg); }
+            }
+          `}
+        </style>
+      </div>
+    );
+  }
+
+  // Main Driver Dashboard
+  return (
+    <div style={{
+      maxWidth: '450px',
+      margin: '0 auto',
+      minHeight: '100vh',
+      backgroundColor: '#f8fafc',
+      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    }}>
+      {/* Header */}
+      <div style={{
+        background: isOnline 
+          ? 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
+          : 'linear-gradient(135deg, #6b7280 0%, #4b5563 100%)',
+        color: 'white',
+        padding: '20px',
+        position: 'relative'
+      }}>
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          marginBottom: '16px'
+        }}>
+          <div>
+            <h1 style={{ fontSize: '24px', fontWeight: '700', margin: '0 0 4px 0' }}>
+              π Driver
+            </h1>
+            <p style={{ fontSize: '14px', opacity: 0.9, margin: 0 }}>
+              {isOnline ? '🟢 Online & Available' : '⚫ Offline'}
+            </p>
+          </div>
+          <button
+            onClick={() => setCurrentView('profile')}
+            style={{
+              background: 'rgba(255,255,255,0.1)',
+              border: '2px solid rgba(255,255,255,0.2)',
+              color: 'white',
+              borderRadius: '8px',
+              padding: '8px',
+              cursor: 'pointer'
+            }}
+          >
+            <Settings size={20} />
+          </button>
+        </div>
+
+        {/* Online Toggle */}
+        <button
+          onClick={toggleOnlineStatus}
+          style={{
+            width: '100%',
+            background: isOnline ? 'rgba(255,255,255,0.2)' : '#3b82f6',
+            color: 'white',
+            border: 'none',
+            borderRadius: '12px',
+            padding: '16px',
+            fontSize: '16px',
+            fontWeight: '700',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px'
+          }}
+        >
+          <Power size={20} />
+          {isOnline ? 'Go Offline' : 'Go Online'}
+        </button>
+      </div>
+
+      {/* Today's Earnings */}
+      <div style={{
+        backgroundColor: 'white',
+        margin: '20px',
+        borderRadius: '16px',
+        padding: '20px',
+        boxShadow: '0 2px 10px rgba(0,0,0,0.08)'
+      }}>
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          marginBottom: '16px'
+        }}>
+          <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#1f2937', margin: 0 }}>
+            Today's Earnings
+          </h3>
+          <DollarSign size={20} color="#10b981" />
+        </div>
+
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(3, 1fr)',
+          gap: '16px'
+        }}>
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontSize: '24px', fontWeight: '700', color: '#10b981' }}>
+              ${earnings.today.toFixed(2)}
+            </div>
+            <div style={{ fontSize: '12px', color: '#6b7280' }}>Total</div>
+          </div>
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontSize: '24px', fontWeight: '700', color: '#3b82f6' }}>
+              {earnings.trips}
+            </div>
+            <div style={{ fontSize: '12px', color: '#6b7280' }}>Trips</div>
+          </div>
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontSize: '24px', fontWeight: '700', color: '#f59e0b' }}>
+              {earnings.rating}
+            </div>
+            <div style={{ fontSize: '12px', color: '#6b7280' }}>Rating</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Quick Actions */}
+      <div style={{
+        padding: '0 20px 20px'
+      }}>
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(2, 1fr)',
+          gap: '12px'
+        }}>
+          <button
+            onClick={() => setCurrentView('earnings')}
+            style={{
+              backgroundColor: 'white',
+              border: '2px solid #e5e7eb',
+              borderRadius: '12px',
+              padding: '20px',
+              cursor: 'pointer',
+              textAlign: 'center',
+              transition: 'all 0.2s',
+              boxShadow: '0 2px 10px rgba(0,0,0,0.08)'
+            }}
+          >
+            <BarChart3 size={24} color="#10b981" style={{ margin: '0 auto 8px' }} />
+            <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
+              Earnings
+            </div>
+          </button>
+
+          <button
+            style={{
+              backgroundColor: 'white',
+              border: '2px solid #e5e7eb',
+              borderRadius: '12px',
+              padding: '20px',
+              cursor: 'pointer',
+              textAlign: 'center',
+              transition: 'all 0.2s',
+              boxShadow: '0 2px 10px rgba(0,0,0,0.08)'
+            }}
+          >
+            <Target size={24} color="#3b82f6" style={{ margin: '0 auto 8px' }} />
+            <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
+              Airport Queue
+            </div>
+          </button>
+
+          <button
+            style={{
+              backgroundColor: 'white',
+              border: '2px solid #e5e7eb',
+              borderRadius: '12px',
+              padding: '20px',
+              cursor: 'pointer',
+              textAlign: 'center',
+              transition: 'all 0.2s',
+              boxShadow: '0 2px 10px rgba(0,0,0,0.08)'
+            }}
+          >
+            <Map size={24} color="#8b5cf6" style={{ margin: '0 auto 8px' }} />
+            <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
+              Surge Map
+            </div>
+          </button>
+
+          <button
+            onClick={handleSignOut}
+            style={{
+              backgroundColor: 'white',
+              border: '2px solid #e5e7eb',
+              borderRadius: '12px',
+              padding: '20px',
+              cursor: 'pointer',
+              textAlign: 'center',
+              transition: 'all 0.2s',
+              boxShadow: '0 2px 10px rgba(0,0,0,0.08)'
+            }}
+          >
+            <Power size={24} color="#ef4444" style={{ margin: '0 auto 8px' }} />
+            <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
+              Sign Out
+            </div>
+          </button>
+        </div>
+      </div>
+
+      {/* Location Status */}
+      {isOnline && (
+        <div style={{
+          backgroundColor: '#eff6ff',
+          margin: '0 20px 20px',
+          borderRadius: '12px',
+          padding: '16px',
+          border: '2px solid #bfdbfe'
+        }}>
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            marginBottom: '8px'
+          }}>
+            <Navigation size={16} color="#3b82f6" />
+            <span style={{ fontSize: '14px', fontWeight: '600', color: '#1e40af' }}>
+              Current Location
+            </span>
+          </div>
+          <p style={{ fontSize: '13px', color: '#3730a3', margin: 0 }}>
+            Northwest Arkansas • Bentonville Area
+          </p>
         </div>
       )}
+
+      <style>
+        {`
+          @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+          }
+        `}
+      </style>
     </div>
   );
-};
-
-export default DriverApp;
+}
