@@ -1,4 +1,3 @@
-
 const { Pool } = require('pg');
 
 // Database connection pool with Replit PostgreSQL integration
@@ -18,7 +17,7 @@ const pool = new Pool({
 // Database schema initialization
 const initializeDatabase = async () => {
   console.log('🔄 Initializing database connection...');
-  
+
   if (!process.env.DATABASE_URL) {
     console.log('⚠️  No DATABASE_URL found. Using development mode without database.');
     return;
@@ -28,7 +27,7 @@ const initializeDatabase = async () => {
   try {
     client = await pool.connect();
     console.log('✅ Database connection established successfully');
-    
+
     // Users table
     await client.query(`
       CREATE TABLE IF NOT EXISTS users (
@@ -234,13 +233,13 @@ const initializeDatabase = async () => {
         city VARCHAR(100),
         state VARCHAR(50),
         zip_code VARCHAR(20),
-        
+
         -- License Information
         license_number VARCHAR(50) NOT NULL,
         license_state VARCHAR(50),
         license_valid_until DATE NOT NULL,
         license_image_url TEXT,
-        
+
         -- Vehicle Information
         vehicle_make VARCHAR(50) NOT NULL,
         vehicle_model VARCHAR(50) NOT NULL,
@@ -248,54 +247,54 @@ const initializeDatabase = async () => {
         license_plate VARCHAR(20) NOT NULL,
         vehicle_color VARCHAR(30),
         vehicle_vin VARCHAR(17),
-        
+
         -- Insurance Information
         insurance_company VARCHAR(100) NOT NULL,
         policy_number VARCHAR(100) NOT NULL,
         insurance_expiry_date DATE NOT NULL,
         insurance_image_url TEXT,
-        
+
         -- Registration Information
         registration_expiry_date DATE NOT NULL,
         registration_image_url TEXT,
-        
+
         -- Banking Information (encrypted)
         bank_name VARCHAR(100) NOT NULL,
         routing_number_encrypted TEXT NOT NULL,
         account_number_encrypted TEXT NOT NULL,
         account_holder_name VARCHAR(100) NOT NULL,
-        
+
         -- Emergency Contact
         emergency_contact_name VARCHAR(100),
         emergency_contact_phone VARCHAR(20),
-        
+
         -- Application Status
         application_status VARCHAR(30) DEFAULT 'pending_review',
         background_check_status VARCHAR(30) DEFAULT 'pending',
         documents_status VARCHAR(30) DEFAULT 'pending',
         vehicle_inspection_status VARCHAR(30) DEFAULT 'pending',
-        
+
         -- Consents
         background_check_consent BOOLEAN NOT NULL DEFAULT false,
         data_processing_consent BOOLEAN NOT NULL DEFAULT false,
         terms_accepted BOOLEAN NOT NULL DEFAULT false,
-        
+
         -- Additional Documents
         profile_photo_url TEXT,
-        
+
         -- Timestamps
         submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         reviewed_at TIMESTAMP,
         approved_at TIMESTAMP,
         rejected_at TIMESTAMP,
-        
+
         -- Review Notes
         review_notes TEXT,
         rejection_reason TEXT,
-        
+
         -- Admin who reviewed
         reviewed_by UUID REFERENCES users(id),
-        
+
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
@@ -353,7 +352,7 @@ const initializeDatabase = async () => {
 const db = {
   query: (text, params) => pool.query(text, params),
   getClient: () => pool.connect(),
-  
+
   // User operations
   async createUser(userData) {
     const { email, password_hash, first_name, last_name, phone, user_type } = userData;
@@ -382,7 +381,7 @@ const db = {
       destination_address, destination_lat, destination_lng,
       ride_type, scheduled_time, estimated_fare, payment_method_id
     } = rideData;
-    
+
     const result = await pool.query(
       `INSERT INTO rides (rider_id, pickup_address, pickup_lat, pickup_lng, 
        destination_address, destination_lat, destination_lng, ride_type, 
@@ -426,7 +425,7 @@ const db = {
   // Driver location operations
   async updateDriverLocation(driverId, locationData) {
     const { latitude, longitude, heading, speed, is_available } = locationData;
-    
+
     const result = await pool.query(
       `INSERT INTO driver_locations (driver_id, latitude, longitude, heading, speed, is_available)
        VALUES ($1, $2, $3, $4, $5, $6)
@@ -459,7 +458,7 @@ const db = {
       driver_id, ride_id, base_fare, tip_amount, bonus_amount,
       platform_fee, surge_multiplier, total_earned
     } = earningData;
-    
+
     const result = await pool.query(
       `INSERT INTO driver_earnings (driver_id, ride_id, base_fare, tip_amount, 
        bonus_amount, platform_fee, surge_multiplier, total_earned) 
@@ -485,7 +484,7 @@ const db = {
   async getDriverEarningsSummary(driverId, period) {
     let dateFilter = '';
     const now = new Date();
-    
+
     switch (period) {
       case 'today':
         dateFilter = "AND DATE(de.earned_at) = CURRENT_DATE";
@@ -521,7 +520,7 @@ const db = {
     const {
       driver_id, amount, fee, net_amount, payout_method_id
     } = payoutData;
-    
+
     const result = await pool.query(
       `INSERT INTO driver_payouts (driver_id, amount, fee, net_amount, payout_method_id) 
        VALUES ($1, $2, $3, $4, $5) RETURNING *`,
@@ -557,7 +556,7 @@ const db = {
 
     const totalEarnings = parseFloat(earningsResult.rows[0].total_earnings);
     const totalPayouts = parseFloat(payoutsResult.rows[0].total_payouts);
-    
+
     return {
       totalEarnings,
       totalPayouts,
@@ -571,7 +570,7 @@ const db = {
       driver_id, method_type, account_name, account_number_masked,
       routing_number_masked, external_account_id
     } = methodData;
-    
+
     const result = await pool.query(
       `INSERT INTO driver_payout_methods (driver_id, method_type, account_name, 
        account_number_masked, routing_number_masked, external_account_id) 
@@ -595,7 +594,7 @@ const db = {
     const {
       stripe_pm_id, type, brand, last4, exp_month, exp_year, is_default
     } = paymentMethodData;
-    
+
     const result = await pool.query(
       `INSERT INTO payment_methods (user_id, stripe_pm_id, type, brand, last4, exp_month, exp_year, is_default)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
@@ -626,7 +625,7 @@ const db = {
       'UPDATE payment_methods SET is_default = false WHERE user_id = $1',
       [userId]
     );
-    
+
     // Then set the selected one as default
     const result = await pool.query(
       'UPDATE payment_methods SET is_default = true WHERE user_id = $1 AND stripe_pm_id = $2 RETURNING *',

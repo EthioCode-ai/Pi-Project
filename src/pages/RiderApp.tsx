@@ -598,12 +598,46 @@ export default function RiderApp() {
     return deg * (Math.PI / 180);
   };
 
+  const handleDestinationInput = (value: string) => {
+    setDestination(value);
+    
+    if (value.length > 2) {
+      fetchSuggestions(value);
+    } else {
+      setSuggestions([]);
+      setShowSuggestions(false);
+    }
+  };
+
+  const loadVehicleTypes = async () => {
+    try {
+      const response = await fetch('/api/settings/vehicle-types');
+      if (response.ok) {
+        const data = await response.json();
+        if (data.success && data.vehicleTypes) {
+          const formattedOptions = data.vehicleTypes.map(vt => ({
+            id: vt.id,
+            name: vt.name,
+            description: vt.description,
+            icon: vt.icon,
+            price: vt.baseFare,
+            eta: 5 + Math.floor(Math.random() * 10),
+            multiplier: vt.baseFare / 2.50
+          }));
+          setRideOptions(formattedOptions);
+        }
+      }
+    } catch (error) {
+      console.error('Error loading vehicle types:', error);
+    }
+  };
+
   const loadPaymentMethods = async () => {
     setIsLoadingPayments(true);
     try {
       const response = await fetch('/api/users/550e8400-e29b-41d4-a716-446655440000/payment-methods', {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo_token'}`
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
         }
       });
 
@@ -832,16 +866,44 @@ export default function RiderApp() {
     setIsProcessingPayment(true);
 
     try {
+      // First, request the ride with backend
+      const rideRequestResponse = await fetch('/api/rides/request', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+        },
+        body: JSON.stringify({
+          pickup: {
+            address: 'Current Location',
+            coordinates: pickupLocation
+          },
+          destination: {
+            address: destination,
+            coordinates: destinationLocation
+          },
+          rideType: selectedVehicle?.id || 'standard',
+          paymentMethodId: selectedPaymentMethod?.id,
+          scheduledTime: null
+        })
+      });
+
+      if (!rideRequestResponse.ok) {
+        const errorData = await rideRequestResponse.json();
+        throw new Error(errorData.message || 'Failed to request ride');
+      }
+
+      const rideData = await rideRequestResponse.json();
+
+      // Handle different payment methods for ride payment
       let paymentResult = null;
 
-      // Handle different payment methods
-      if (selectedPaymentType === 'apple_pay') {
-        paymentResult = await processApplePayPayment(fareEstimate.total);
-      } else if (selectedPaymentType === 'google_pay') {
-        paymentResult = await processGooglePayPayment(fareEstimate.total);
+      if (selectedPaymentMethod?.type === 'apple_pay') {
+        paymentResult = await processApplePayPayment(rideData.ride.estimatedFare);
+      } else if (selectedPaymentMethod?.type === 'google_pay') {
+        paymentResult = await processGooglePayPayment(rideData.ride.estimatedFare);
       } else {
         // Traditional card payment
-        // This would use Stripe Elements or similar
         console.log('Processing traditional card payment...');
         await new Promise(resolve => setTimeout(resolve, 1500));
         paymentResult = { success: true, paymentId: 'pm_' + Date.now() };
@@ -851,16 +913,13 @@ export default function RiderApp() {
         throw new Error('Payment failed');
       }
 
-      // Simulate ride booking API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
-
       const newRide = {
-        id: Date.now(),
+        id: rideData.ride.id,
         pickup: pickupLocation,
         destination: destinationLocation,
         vehicle: selectedVehicle,
-        fare: fareEstimate,
-        paymentMethod: selectedPaymentType,
+        fare: rideData.ride.estimatedFare,
+        paymentMethod: selectedPaymentMethod?.type || selectedPaymentType,
         paymentId: paymentResult.paymentId,
         status: 'requested',
         requestedAt: new Date()
@@ -869,10 +928,115 @@ export default function RiderApp() {
       setCurrentRide(newRide);
       setBookingStatus('matched');
       setActivePanel('tracking');
+      
+      showNotification('🚗 Ride requested successfully! Finding driver...', 'success');
     } catch (error) {
       console.error('Booking error:', error);
-      alert('Booking failed: ' + error.message);
+      showNotification('❌ Booking failed: ' + error.message, 'error');
       setBookingStatus('idle');
+    } finally {
+      setIsProcessingPayment(false);
+    }
+  };
+
+  const processTip = async (rideId, tipAmount, tipPercentage) => {
+    if (!selectedPaymentMethod) {
+      showNotification('❌ Please select a payment method', 'error');
+      return;
+    }
+
+    setIsProcessingPayment(true);
+
+    try {
+      const response = await fetch(`/api/rides/${rideId}/tip`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+        },
+        body: JSON.stringify({
+          tipAmount,
+          tipPercentage,
+          paymentMethodId: selectedPaymentMethod.id
+        })
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to process tip');
+      }
+
+      const tipData = await response.json();
+      showNotification(`✅ $${tipAmount.toFixed(2)} tip sent successfully!`, 'success');
+
+      // Update current ride with tip information
+      if (currentRide && currentRide.id === rideId) {
+        setCurrentRide(prev => ({
+          ...prev,
+          tip: {
+            amount: tipAmount,
+            percentage: tipPercentage,
+            processed: true
+          }
+        }));
+      }
+
+      return tipData;
+    } catch (error) {
+      console.error('Tip processing error:', error);
+      showNotification('❌ Tip failed: ' + error.message, 'error');
+      throw error;
+    } finally {
+      setIsProcessingPayment(false);
+    }
+  };
+
+  const cancelRide = async (rideId, reason = 'Rider cancelled') => {
+    setIsProcessingPayment(true);
+
+    try {
+      const response = await fetch(`/api/rides/${rideId}/cancel`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+        },
+        body: JSON.stringify({
+          reason,
+          userType: 'rider'
+        })
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to cancel ride');
+      }
+
+      const cancellationData = await response.json();
+      
+      // Show appropriate message based on refund amount
+      if (cancellationData.cancellation.refundAmount > 0) {
+        showNotification(
+          `✅ Ride cancelled. $${cancellationData.cancellation.refundAmount} refund processed.`,
+          'success'
+        );
+      } else {
+        showNotification(
+          `⚠️ Ride cancelled. Cancellation fee: $${cancellationData.cancellation.cancellationFee}`,
+          'warning'
+        );
+      }
+
+      // Reset ride state
+      setCurrentRide(null);
+      setBookingStatus('idle');
+      setActivePanel('none');
+
+      return cancellationData;
+    } catch (error) {
+      console.error('Cancellation error:', error);
+      showNotification('❌ Cancellation failed: ' + error.message, 'error');
+      throw error;
     } finally {
       setIsProcessingPayment(false);
     }
@@ -1472,7 +1636,7 @@ export default function RiderApp() {
                   color: option.hasSurge ? '#ef4444' : '#1f2937', 
                   fontSize: '16px' 
                 }}>
-                  {formatPrice(option.price)}
+                  ${option.price.toFixed(2)}
                 </div>
                 {option.hasSurge && option.surgeMultiplier && option.surgeMultiplier > 1 && (
                   <div style={{ 
@@ -3220,6 +3384,411 @@ export default function RiderApp() {
           </div>
         )}
 
+        {/* Trip Completion Panel with Tip Interface */}
+        {activePanel === 'trip-complete' && currentRide && (
+          <div style={{
+            position: 'fixed',
+            top: '70px',
+            left: '16px',
+            right: '16px',
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            padding: '20px',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
+            zIndex: 1000,
+            maxHeight: '70vh',
+            overflowY: 'auto'
+          }}>
+            <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+              <div style={{ fontSize: '48px', marginBottom: '12px' }}>🎉</div>
+              <h2 style={{ fontSize: '24px', fontWeight: '700', color: '#1f2937', margin: 0 }}>
+                Trip Completed!
+              </h2>
+              <p style={{ fontSize: '16px', color: '#6b7280', margin: '8px 0 0 0' }}>
+                Thank you for riding with us
+              </p>
+            </div>
+
+            {/* Trip Summary */}
+            <div style={{
+              padding: '16px',
+              backgroundColor: '#f8fafc',
+              borderRadius: '12px',
+              marginBottom: '20px',
+              border: '1px solid #e2e8f0'
+            }}>
+              <h3 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '12px', color: '#1f2937' }}>
+                Trip Summary
+              </h3>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                <span style={{ color: '#6b7280' }}>Distance:</span>
+                <span style={{ fontWeight: '600' }}>{currentRide.fare?.estimatedDistance?.toFixed(1) || '5.2'} miles</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                <span style={{ color: '#6b7280' }}>Duration:</span>
+                <span style={{ fontWeight: '600' }}>{currentRide.fare?.estimatedTravelTime || '18'} minutes</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                <span style={{ color: '#6b7280' }}>Vehicle:</span>
+                <span style={{ fontWeight: '600' }}>{currentRide.vehicle?.name} {currentRide.vehicle?.icon}</span>
+              </div>
+              <div style={{ 
+                borderTop: '1px solid #e5e7eb', 
+                paddingTop: '8px', 
+                display: 'flex', 
+                justifyContent: 'space-between', 
+                fontSize: '18px', 
+                fontWeight: '700' 
+              }}>
+                <span>Total Fare:</span>
+                <span style={{ color: '#10b981' }}>${currentRide.fare?.total?.toFixed(2) || '24.50'}</span>
+              </div>
+            </div>
+
+            {/* Driver Rating */}
+            <div style={{
+              padding: '16px',
+              backgroundColor: '#f8fafc',
+              borderRadius: '12px',
+              marginBottom: '20px',
+              border: '1px solid #e2e8f0'
+            }}>
+              <h3 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '12px', color: '#1f2937' }}>
+                Rate Your Driver
+              </h3>
+              <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginBottom: '12px' }}>
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <Star 
+                    key={star}
+                    size={32}
+                    fill="#fbbf24"
+                    color="#fbbf24"
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => {
+                      console.log(`Rated driver: ${star} stars`);
+                      showNotification('✅ Rating submitted!', 'success');
+                    }}
+                  />
+                ))}
+              </div>
+              <textarea
+                placeholder="Leave a comment for your driver (optional)"
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  border: '2px solid #e2e8f0',
+                  borderRadius: '8px',
+                  fontSize: '14px',
+                  resize: 'vertical',
+                  minHeight: '60px',
+                  boxSizing: 'border-box'
+                }}
+              />
+            </div>
+
+            {/* Tip Interface */}
+            <div style={{
+              padding: '16px',
+              backgroundColor: '#f8fafc',
+              borderRadius: '12px',
+              marginBottom: '20px',
+              border: '1px solid #e2e8f0'
+            }}>
+              <h3 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '12px', color: '#1f2937' }}>
+                Add Tip (Optional)
+              </h3>
+              
+              {/* Preset tip amounts */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '8px', marginBottom: '16px' }}>
+                {[
+                  { percentage: 15, amount: (currentRide.fare?.total || 24.50) * 0.15 },
+                  { percentage: 18, amount: (currentRide.fare?.total || 24.50) * 0.18 },
+                  { percentage: 20, amount: (currentRide.fare?.total || 24.50) * 0.20 },
+                  { percentage: 25, amount: (currentRide.fare?.total || 24.50) * 0.25 }
+                ].map((tip) => (
+                  <button
+                    key={tip.percentage}
+                    onClick={() => processTip(currentRide.id, tip.amount, tip.percentage)}
+                    disabled={isProcessingPayment}
+                    style={{
+                      padding: '12px 8px',
+                      backgroundColor: '#3b82f6',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '8px',
+                      fontSize: '12px',
+                      fontWeight: '600',
+                      cursor: isProcessingPayment ? 'not-allowed' : 'pointer',
+                      opacity: isProcessingPayment ? 0.6 : 1,
+                      textAlign: 'center'
+                    }}
+                  >
+                    {tip.percentage}%<br />
+                    ${tip.amount.toFixed(2)}
+                  </button>
+                ))}
+              </div>
+
+              {/* Custom tip amount */}
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <input
+                  type="number"
+                  placeholder="Custom amount"
+                  min="0"
+                  step="0.50"
+                  style={{
+                    flex: 1,
+                    padding: '12px',
+                    border: '2px solid #e2e8f0',
+                    borderRadius: '8px',
+                    fontSize: '14px'
+                  }}
+                  onKeyPress={(e) => {
+                    if (e.key === 'Enter') {
+                      const customAmount = parseFloat(e.target.value);
+                      if (customAmount > 0) {
+                        const percentage = Math.round((customAmount / (currentRide.fare?.total || 24.50)) * 100);
+                        processTip(currentRide.id, customAmount, percentage);
+                        e.target.value = '';
+                      }
+                    }
+                  }}
+                />
+                <button
+                  onClick={(e) => {
+                    const input = e.target.previousElementSibling;
+                    const customAmount = parseFloat(input.value);
+                    if (customAmount > 0) {
+                      const percentage = Math.round((customAmount / (currentRide.fare?.total || 24.50)) * 100);
+                      processTip(currentRide.id, customAmount, percentage);
+                      input.value = '';
+                    }
+                  }}
+                  disabled={isProcessingPayment}
+                  style={{
+                    padding: '12px 16px',
+                    backgroundColor: '#10b981',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    cursor: isProcessingPayment ? 'not-allowed' : 'pointer',
+                    opacity: isProcessingPayment ? 0.6 : 1
+                  }}
+                >
+                  {isProcessingPayment ? 'Processing...' : 'Add Tip'}
+                </button>
+              </div>
+
+              {/* No tip option */}
+              <button
+                onClick={() => {
+                  setActivePanel('none');
+                  setCurrentRide(null);
+                  setBookingStatus('idle');
+                  showNotification('✅ Thanks for your ride!', 'success');
+                }}
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  backgroundColor: '#f3f4f6',
+                  color: '#6b7280',
+                  border: 'none',
+                  borderRadius: '8px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  marginTop: '12px'
+                }}
+              >
+                No Tip - Finish
+              </button>
+            </div>
+
+            {/* Close button */}
+            <button
+              onClick={() => {
+                setActivePanel('none');
+                setCurrentRide(null);
+                setBookingStatus('idle');
+              }}
+              style={{
+                width: '100%',
+                padding: '16px',
+                backgroundColor: '#1f2937',
+                color: 'white',
+                border: 'none',
+                borderRadius: '12px',
+                fontSize: '16px',
+                fontWeight: '600',
+                cursor: 'pointer'
+              }}
+            >
+              Done
+            </button>
+          </div>
+        )}
+
+        {/* Ride Tracking Panel */}
+        {activePanel === 'tracking' && currentRide && (
+          <div style={{
+            position: 'fixed',
+            top: '70px',
+            left: '16px',
+            right: '16px',
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            padding: '20px',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
+            zIndex: 1000,
+            maxHeight: '70vh',
+            overflowY: 'auto'
+          }}>
+            <div style={{ textAlign: 'center', marginBottom: '20px' }}>
+              <h2 style={{ fontSize: '20px', fontWeight: '700', color: '#1f2937', margin: 0 }}>
+                Your Ride
+              </h2>
+              <p style={{ fontSize: '14px', color: '#6b7280', margin: '4px 0 0 0' }}>
+                {currentRide.vehicle?.name} • Ride ID: {currentRide.id}
+              </p>
+            </div>
+
+            {/* Driver Info */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              padding: '16px',
+              backgroundColor: '#f8fafc',
+              borderRadius: '12px',
+              marginBottom: '16px'
+            }}>
+              <div style={{
+                width: '50px',
+                height: '50px',
+                borderRadius: '50%',
+                backgroundColor: '#3b82f6',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'white',
+                fontSize: '18px',
+                fontWeight: '600'
+              }}>
+                DM
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '16px', fontWeight: '600' }}>Demo Driver</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '14px', color: '#6b7280' }}>
+                  <Star size={14} fill="#fbbf24" color="#fbbf24" />
+                  4.9 • Toyota Camry • ABC-123
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button style={{
+                  padding: '8px',
+                  backgroundColor: '#10b981',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '8px',
+                  cursor: 'pointer'
+                }}>
+                  <Phone size={16} />
+                </button>
+                <button style={{
+                  padding: '8px',
+                  backgroundColor: '#3b82f6',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '8px',
+                  cursor: 'pointer'
+                }}>
+                  <MessageCircle size={16} />
+                </button>
+              </div>
+            </div>
+
+            {/* Trip Status */}
+            <div style={{
+              padding: '16px',
+              backgroundColor: '#f0fdf4',
+              borderRadius: '12px',
+              marginBottom: '16px',
+              border: '1px solid #bbf7d0'
+            }}>
+              <div style={{ fontSize: '16px', fontWeight: '600', color: '#10b981', marginBottom: '8px' }}>
+                ✅ Trip in Progress
+              </div>
+              <div style={{ fontSize: '14px', color: '#6b7280' }}>
+                Estimated arrival: 5 minutes
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <button
+                onClick={() => {
+                  // Simulate trip completion
+                  setTimeout(() => {
+                    setActivePanel('trip-complete');
+                  }, 1000);
+                  showNotification('🏁 Trip completed!', 'success');
+                }}
+                style={{
+                  width: '100%',
+                  padding: '16px',
+                  backgroundColor: '#10b981',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '12px',
+                  fontSize: '16px',
+                  fontWeight: '600',
+                  cursor: 'pointer'
+                }}
+              >
+                🏁 Mark as Completed (Demo)
+              </button>
+
+              <button
+                onClick={() => cancelRide(currentRide.id, 'Rider cancelled')}
+                disabled={isProcessingPayment}
+                style={{
+                  width: '100%',
+                  padding: '16px',
+                  backgroundColor: '#ef4444',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '12px',
+                  fontSize: '16px',
+                  fontWeight: '600',
+                  cursor: isProcessingPayment ? 'not-allowed' : 'pointer',
+                  opacity: isProcessingPayment ? 0.6 : 1
+                }}
+              >
+                {isProcessingPayment ? 'Cancelling...' : '❌ Cancel Ride'}
+              </button>
+
+              <button
+                onClick={() => setActivePanel('none')}
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  backgroundColor: '#f3f4f6',
+                  color: '#6b7280',
+                  border: 'none',
+                  borderRadius: '8px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer'
+                }}
+              >
+                Hide Panel
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Book Ride Button */}
         <button
           onClick={bookRide}
@@ -3269,9 +3838,9 @@ export default function RiderApp() {
             </>
           ) : (
             <>
-              {selectedPaymentType === 'apple_pay' && '🍎'}
-              {selectedPaymentType === 'google_pay' && '🟢'}
-              {(selectedPaymentType === 'credit' || selectedPaymentType === 'debit') && '💳'}
+              {selectedPaymentMethod?.type === 'apple_pay' && '🍎'}
+              {selectedPaymentMethod?.type === 'google_pay' && '🟢'}
+              {(selectedPaymentMethod?.type === 'credit' || selectedPaymentMethod?.type === 'debit') && '💳'}
               {' '}Book {selectedVehicle?.name || 'Ride'}
             </>
           )}

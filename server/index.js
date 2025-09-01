@@ -633,6 +633,250 @@ app.post('/api/payments/tip', authenticateToken, async (req, res) => {
   }
 });
 
+// Enhanced tip processing endpoint
+app.post('/api/rides/:rideId/tip', authenticateToken, async (req, res) => {
+  try {
+    const { rideId } = req.params;
+    const { tipAmount, paymentMethodId, tipPercentage } = req.body;
+
+    const ride = await db.query('SELECT * FROM rides WHERE id = $1', [rideId]);
+    const rideData = ride.rows[0];
+
+    if (!rideData) {
+      return res.status(404).json({ error: 'Ride not found' });
+    }
+
+    if (rideData.status !== 'completed') {
+      return res.status(400).json({ error: 'Ride must be completed to add tip' });
+    }
+
+    const user = await db.getUserById(req.user.userId);
+    
+    // Process tip payment
+    const tipResult = await paymentService.processTip(
+      rideId,
+      rideData.driver_id,
+      user.stripe_customer_id,
+      paymentMethodId,
+      tipAmount
+    );
+
+    // Update ride with tip information
+    await db.query(
+      'UPDATE rides SET tip_amount = $1, tip_percentage = $2, tip_payment_intent_id = $3, updated_at = CURRENT_TIMESTAMP WHERE id = $4',
+      [tipAmount, tipPercentage, tipResult.paymentIntent.id, rideId]
+    );
+
+    // Record tip in driver earnings
+    await db.query(
+      `INSERT INTO driver_earnings (driver_id, ride_id, tip_amount, earning_type, created_at)
+       VALUES ($1, $2, $3, 'tip', CURRENT_TIMESTAMP)`,
+      [rideData.driver_id, rideId, tipAmount]
+    );
+
+    // Notify driver of tip
+    io.to(`user-${rideData.driver_id}`).emit('tip-received', {
+      rideId,
+      tipAmount,
+      tipPercentage,
+      riderName: `${user.first_name} ${user.last_name}`,
+      message: `You received a $${tipAmount.toFixed(2)} tip! 🎉`
+    });
+
+    res.json({
+      success: true,
+      message: 'Tip processed successfully',
+      tipAmount,
+      paymentIntentId: tipResult.paymentIntent.id
+    });
+  } catch (error) {
+    console.error('Process tip error:', error);
+    res.status(500).json({ error: 'Tip processing failed' });
+  }
+});
+
+// Comprehensive cancellation and refund system
+app.post('/api/rides/:rideId/cancel', authenticateToken, async (req, res) => {
+  try {
+    const { rideId } = req.params;
+    const { reason, userType } = req.body;
+
+    const ride = await db.query('SELECT * FROM rides WHERE id = $1', [rideId]);
+    const rideData = ride.rows[0];
+
+    if (!rideData) {
+      return res.status(404).json({ error: 'Ride not found' });
+    }
+
+    if (['completed', 'cancelled', 'refunded'].includes(rideData.status)) {
+      return res.status(400).json({ error: 'Ride cannot be cancelled' });
+    }
+
+    const cancellationTime = new Date();
+    const rideFare = parseFloat(rideData.estimated_fare) || 0;
+    let refundAmount = 0;
+    let driverCompensation = 0;
+    let cancellationFee = 0;
+    let refundPercentage = 0;
+
+    // Determine refund amount based on ride status and timing
+    switch (rideData.status) {
+      case 'requested':
+      case 'pending':
+        // Full refund for immediate cancellations
+        refundAmount = rideFare;
+        refundPercentage = 100;
+        break;
+
+      case 'accepted':
+        const acceptedAt = new Date(rideData.accepted_at);
+        const timeSinceAccepted = (cancellationTime.getTime() - acceptedAt.getTime()) / 1000; // seconds
+
+        if (timeSinceAccepted < 120) { // Less than 2 minutes since acceptance
+          refundAmount = rideFare * 0.95; // 95% refund
+          cancellationFee = rideFare * 0.05;
+          refundPercentage = 95;
+        } else {
+          refundAmount = rideFare * 0.85; // 85% refund
+          cancellationFee = rideFare * 0.15;
+          driverCompensation = rideFare * 0.10; // Compensate driver for time
+          refundPercentage = 85;
+        }
+        break;
+
+      case 'driver_arrived':
+        // Driver has arrived - apply cancellation policies
+        const hasWaitTime = rideData.wait_time_seconds > 0;
+        const isSurgeActive = fareEstimate?.surge?.isActive || false;
+
+        if (isSurgeActive) {
+          // 90% fare charged during surge when driver has arrived
+          refundAmount = rideFare * 0.10;
+          cancellationFee = rideFare * 0.90;
+          refundPercentage = 10;
+        } else {
+          // 75% fare charged when driver has arrived (normal pricing)
+          refundAmount = rideFare * 0.25;
+          cancellationFee = rideFare * 0.75;
+          refundPercentage = 25;
+        }
+
+        // Calculate driver compensation for travel to pickup
+        const pickupDistance = rideData.driver_travel_distance || 2; // Default 2 miles if not tracked
+        driverCompensation = Math.min(cancellationFee * 0.6, pickupDistance * pricingSettings.perMileFare * 1.5);
+        break;
+
+      case 'in_progress':
+        // No refund once ride has started
+        refundAmount = 0;
+        cancellationFee = rideFare;
+        refundPercentage = 0;
+        break;
+
+      default:
+        return res.status(400).json({ error: 'Invalid ride status for cancellation' });
+    }
+
+    // Process refund if applicable
+    let refundResult = null;
+    if (refundAmount > 0 && rideData.payment_intent_id) {
+      try {
+        refundResult = await paymentService.processRefund(
+          rideData.payment_intent_id,
+          refundAmount,
+          `Ride cancellation: ${reason}`
+        );
+      } catch (refundError) {
+        console.error('Refund processing failed:', refundError);
+        // Continue with cancellation even if refund fails
+      }
+    }
+
+    // Process driver compensation if applicable
+    if (driverCompensation > 0 && rideData.driver_id) {
+      await db.query(
+        `INSERT INTO driver_earnings (driver_id, ride_id, base_fare, earning_type, created_at, compensation_reason)
+         VALUES ($1, $2, $3, 'cancellation_compensation', CURRENT_TIMESTAMP, $4)`,
+        [rideData.driver_id, rideId, driverCompensation, `Pickup travel compensation: ${reason}`]
+      );
+
+      // Notify driver of compensation
+      io.to(`user-${rideData.driver_id}`).emit('cancellation-compensation', {
+        rideId,
+        amount: driverCompensation,
+        reason: 'Pickup travel compensation',
+        message: `You received $${driverCompensation.toFixed(2)} compensation for the cancelled ride.`
+      });
+    }
+
+    // Update ride status
+    await db.query(
+      `UPDATE rides SET 
+        status = 'cancelled', 
+        cancelled_at = CURRENT_TIMESTAMP, 
+        cancellation_reason = $1,
+        refund_amount = $2,
+        cancellation_fee = $3,
+        driver_compensation = $4,
+        refund_id = $5,
+        cancelled_by = $6
+       WHERE id = $7`,
+      [
+        reason,
+        refundAmount,
+        cancellationFee,
+        driverCompensation,
+        refundResult?.id || null,
+        userType,
+        rideId
+      ]
+    );
+
+    // Notify all parties
+    const cancellationData = {
+      rideId,
+      reason,
+      refundAmount: refundAmount.toFixed(2),
+      cancellationFee: cancellationFee.toFixed(2),
+      driverCompensation: driverCompensation.toFixed(2),
+      refundPercentage,
+      processedAt: cancellationTime
+    };
+
+    io.to(`user-${rideData.rider_id}`).emit('ride-cancelled', {
+      ...cancellationData,
+      message: refundAmount > 0 
+        ? `Ride cancelled. $${refundAmount.toFixed(2)} refund processed.`
+        : `Ride cancelled. Cancellation fee: $${cancellationFee.toFixed(2)}`
+    });
+
+    if (rideData.driver_id) {
+      io.to(`user-${rideData.driver_id}`).emit('ride-cancelled', {
+        ...cancellationData,
+        message: driverCompensation > 0
+          ? `Ride cancelled. You received $${driverCompensation.toFixed(2)} compensation.`
+          : 'Ride was cancelled by the rider.'
+      });
+
+      // Update driver availability
+      updateDriverAvailability(rideData.driver_id, {
+        isAvailable: true,
+        currentRideId: null
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'Ride cancelled successfully',
+      cancellation: cancellationData
+    });
+
+  } catch (error) {
+    console.error('Cancellation error:', error);
+    res.status(500).json({ error: 'Failed to cancel ride' });
+  }
+});
+
 app.post('/api/payments/refund', authenticateToken, async (req, res) => {
   try {
     const { rideId, reason, amount } = req.body;
@@ -1188,6 +1432,120 @@ app.post('/api/payments/test/validate-flow', authenticateToken, async (req, res)
   } catch (error) {
     console.error('Payment flow validation error:', error);
     res.status(500).json({ error: 'Payment flow validation failed' });
+  }
+});
+
+// Dynamic fare recalculation endpoint
+app.post('/api/rides/:rideId/recalculate-fare', authenticateToken, async (req, res) => {
+  try {
+    const { rideId } = req.params;
+    const { newDestination, additionalStops, waitTimeStart, waitTimeEnd, routeChanges } = req.body;
+
+    const ride = await db.query('SELECT * FROM rides WHERE id = $1', [rideId]);
+    if (!ride.rows[0]) {
+      return res.status(404).json({ error: 'Ride not found' });
+    }
+
+    const rideData = ride.rows[0];
+    let updatedFare = parseFloat(rideData.estimated_fare) || 0;
+    let fareAdjustments = [];
+
+    // Calculate wait time charges
+    if (waitTimeStart && waitTimeEnd) {
+      const startTime = new Date(waitTimeStart);
+      const endTime = new Date(waitTimeEnd);
+      const waitTimeSeconds = Math.floor((endTime.getTime() - startTime.getTime()) / 1000);
+
+      const gracePeriodSeconds = 120;
+      const chargeableSeconds = Math.max(0, waitTimeSeconds - gracePeriodSeconds);
+      const chargeableMinutes = chargeableSeconds / 60;
+      const waitRate = pricingSettings.perMinuteFare || 0.35;
+      const waitCharges = chargeableMinutes * waitRate;
+
+      if (waitCharges > 0) {
+        updatedFare += waitCharges;
+        fareAdjustments.push({
+          type: 'wait_time',
+          description: `Wait time: ${Math.floor(waitTimeSeconds)} seconds (${Math.floor(chargeableMinutes)} min charged)`,
+          amount: waitCharges
+        });
+      }
+    }
+
+    // Calculate destination change charges
+    if (newDestination) {
+      const originalDistance = calculateDistance(
+        rideData.pickup_lat, rideData.pickup_lng,
+        rideData.destination_lat, rideData.destination_lng
+      );
+      const newDistance = calculateDistance(
+        rideData.pickup_lat, rideData.pickup_lng,
+        newDestination.lat, newDestination.lng
+      );
+
+      const distanceDifference = Math.abs(newDistance - originalDistance) * 0.621371; // Convert to miles
+      const additionalFare = distanceDifference * pricingSettings.perMileFare;
+
+      if (additionalFare > 0.50) { // Only charge if significant difference
+        updatedFare += additionalFare;
+        fareAdjustments.push({
+          type: 'destination_change',
+          description: `Destination change: ${distanceDifference.toFixed(1)} additional miles`,
+          amount: additionalFare
+        });
+
+        // Update ride destination
+        await db.query(
+          'UPDATE rides SET destination_address = $1, destination_lat = $2, destination_lng = $3 WHERE id = $4',
+          [newDestination.address, newDestination.lat, newDestination.lng, rideId]
+        );
+      }
+    }
+
+    // Calculate additional stops charges
+    if (additionalStops && additionalStops.length > 0) {
+      const stopCharges = additionalStops.length * 2.50; // $2.50 per additional stop
+      const stopTimeCharges = additionalStops.length * 3 * pricingSettings.perMinuteFare; // 3 min per stop
+      const totalStopCharges = stopCharges + stopTimeCharges;
+
+      updatedFare += totalStopCharges;
+      fareAdjustments.push({
+        type: 'additional_stops',
+        description: `${additionalStops.length} additional stops`,
+        amount: totalStopCharges
+      });
+    }
+
+    // Calculate route deviation charges
+    if (routeChanges && routeChanges.extraDistance > 0) {
+      const deviationCharges = routeChanges.extraDistance * 0.621371 * pricingSettings.perMileFare;
+      if (deviationCharges > 1.00) {
+        updatedFare += deviationCharges;
+        fareAdjustments.push({
+          type: 'route_deviation',
+          description: `Route deviation: ${(routeChanges.extraDistance * 0.621371).toFixed(1)} extra miles`,
+          amount: deviationCharges
+        });
+      }
+    }
+
+    // Update ride with new fare
+    await db.query(
+      'UPDATE rides SET estimated_fare = $1, fare_adjustments = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $3',
+      [updatedFare, JSON.stringify(fareAdjustments), rideId]
+    );
+
+    res.json({
+      success: true,
+      originalFare: parseFloat(rideData.estimated_fare),
+      updatedFare: updatedFare.toFixed(2),
+      adjustments: fareAdjustments,
+      totalAdjustment: fareAdjustments.reduce((sum, adj) => sum + adj.amount, 0).toFixed(2)
+    });
+
+  } catch (error) {
+    console.error('Fare recalculation error:', error);
+    res.status(500).json({ error: 'Failed to recalculate fare' });
   }
 });
 
