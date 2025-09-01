@@ -292,7 +292,7 @@ const DriverApp: React.FC = () => {
       initializeMap();
     } else {
       const script = document.createElement('script');
-      script.src = `https://maps.googleapis.com/maps/api/js?key=AIzaSyCYJnVS_4EdeLrxACl4W5eTOCQiwgYTk28&libraries=places,geometry&callback=initDriverMap`;
+      script.src = `https://maps.googleapis.com/maps/api/js?key=YOUR_GOOGLE_MAPS_API_KEY&libraries=places,geometry&callback=initDriverMap`;
       script.async = true;
       window.initDriverMap = initializeMap;
       document.head.appendChild(script);

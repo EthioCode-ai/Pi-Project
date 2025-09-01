@@ -357,7 +357,7 @@ const Dashboard: React.FC = () => {
     }
 
     const script = document.createElement('script');
-    script.src = `https://maps.googleapis.com/maps/api/js?key=AIzaSyCYJnVS_4EdeLrxACl4W5eTOCQiwgYTk28&libraries=places,geometry,visualization&callback=initDashboardMap`;
+    script.src = `https://maps.googleapis.com/maps/api/js?key=YOUR_GOOGLE_MAPS_API_KEY&libraries=places,geometry,visualization&callback=initDashboardMap`;
     script.async = true;
     script.defer = true;
 
