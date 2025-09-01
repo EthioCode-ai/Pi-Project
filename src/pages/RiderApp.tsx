@@ -62,7 +62,7 @@ export default function RiderApp() {
   const [showPaymentMethods, setShowPaymentMethods] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
-  const [activePanel, setActivePanel] = useState<'none' | 'trips' | 'places' | 'payments' | 'help' | 'settings' | 'add-place' | 'add-payment' | 'edit-profile' | 'booking' | 'tracking' | 'add-card'>('none');
+  const [activePanel, setActivePanel] = useState<'none' | 'trips' | 'places' | 'payments' | 'help' | 'settings' | 'add-place' | 'add-payment' | 'edit-profile' | 'booking' | 'tracking' | 'add-card' | 'add-wallet'>('none');
   const [selectedPaymentType, setSelectedPaymentType] = useState('credit');
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [pickupLocation, setPickupLocation] = useState<Location | null>(null);
@@ -77,6 +77,14 @@ export default function RiderApp() {
     cvv: '',
     name: '',
     type: 'credit'
+  });
+
+  const [walletSetupForm, setWalletSetupForm] = useState({
+    appleId: '',
+    deviceName: '',
+    googleEmail: '',
+    phoneNumber: '',
+    makeDefault: false
   });
 
   // Form states for Add New Place
@@ -755,6 +763,12 @@ export default function RiderApp() {
   };
 
   const addDigitalWallet = async (walletType) => {
+    // Instead of immediately processing, open the setup form
+    setSelectedPaymentType(walletType);
+    setActivePanel('add-wallet');
+  };
+
+  const setupDigitalWallet = async (walletType, setupData) => {
     setIsLoadingPayments(true);
 
     try {
@@ -763,38 +777,61 @@ export default function RiderApp() {
       if (walletType === 'apple_pay') {
         walletName = 'Apple Pay';
         walletIcon = '🍎';
-        walletDetails = 'Touch ID / Face ID';
+        walletDetails = setupData.deviceName || 'Touch ID / Face ID';
+        
+        // Simulate Apple Pay setup verification
+        if (!setupData.appleId || !setupData.deviceName) {
+          throw new Error('Apple ID and device information required');
+        }
+        
+        console.log('🍎 Setting up Apple Pay with:', setupData);
       } else if (walletType === 'google_pay') {
         walletName = 'Google Pay';
         walletIcon = '🔵';
-        walletDetails = 'Gmail Account';
+        walletDetails = setupData.googleEmail || 'Gmail Account';
+        
+        // Simulate Google Pay setup verification
+        if (!setupData.googleEmail) {
+          throw new Error('Google account email required');
+        }
+        
+        console.log('🔵 Setting up Google Pay with:', setupData);
       }
 
       // Check if wallet already exists
       const existingWallet = paymentMethods.find(pm => pm.name === walletName);
       if (existingWallet) {
-        showNotification(`${walletName} is already added`, 'warning');
-        setIsLoadingPayments(false);
-        return;
+        throw new Error(`${walletName} is already added`);
       }
 
-      // Simulate wallet setup
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      // Simulate wallet setup process
+      await new Promise(resolve => setTimeout(resolve, 2000));
 
       const mockWallet = {
         id: `pm_${walletType}_${Date.now()}`,
         name: walletName,
         details: walletDetails,
         icon: walletIcon,
-        isDefault: false,
+        isDefault: setupData.makeDefault || paymentMethods.length === 0,
         type: walletType
       };
 
       setPaymentMethods(prev => [...prev, mockWallet]);
+      
+      // If this is set as default, update selected payment method
+      if (mockWallet.isDefault) {
+        setSelectedPaymentMethod(mockWallet);
+        // Update other methods to not be default
+        setPaymentMethods(prev => prev.map(pm => 
+          pm.id === mockWallet.id ? pm : { ...pm, isDefault: false }
+        ));
+      }
+
       showNotification(`${walletName} added successfully!`, 'success');
+      setActivePanel('payments');
     } catch (error) {
       console.error(`Error adding ${walletType}:`, error);
-      showNotification(`Failed to add ${walletType}. Please try again.`, 'error');
+      showNotification(`Failed to add ${walletType}: ${error.message}`, 'error');
     } finally {
       setIsLoadingPayments(false);
     }
@@ -2571,7 +2608,16 @@ export default function RiderApp() {
 
               <div style={{ display: 'flex', gap: '8px' }}>
                 <button 
-                  onClick={() => addDigitalWallet('apple_pay')}
+                  onClick={() => {
+                    setWalletSetupForm({
+                      appleId: '',
+                      deviceName: '',
+                      googleEmail: '',
+                      phoneNumber: '',
+                      makeDefault: paymentMethods.length === 0
+                    });
+                    addDigitalWallet('apple_pay');
+                  }}
                   style={{
                     flex: 1,
                     padding: '16px',
@@ -2592,7 +2638,16 @@ export default function RiderApp() {
                 </button>
 
                 <button 
-                  onClick={() => addDigitalWallet('google_pay')}
+                  onClick={() => {
+                    setWalletSetupForm({
+                      appleId: '',
+                      deviceName: '',
+                      googleEmail: '',
+                      phoneNumber: '',
+                      makeDefault: paymentMethods.length === 0
+                    });
+                    addDigitalWallet('google_pay');
+                  }}
                   style={{
                     flex: 1,
                     padding: '16px',
@@ -2613,6 +2668,302 @@ export default function RiderApp() {
                 </button>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* Add Wallet Setup Panel */}
+        {activePanel === 'add-wallet' && (
+          <div style={{
+            position: 'fixed',
+            top: '70px',
+            left: '16px',
+            right: '16px',
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            padding: '20px',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
+            zIndex: 1000,
+            maxHeight: '70vh',
+            overflowY: 'auto'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>
+                {selectedPaymentType === 'apple_pay' ? '🍎 Set up Apple Pay' : '🔵 Set up Google Pay'}
+              </h3>
+              <button onClick={() => setActivePanel('payments')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
+            </div>
+
+            {selectedPaymentType === 'apple_pay' && (
+              <form onSubmit={(e) => {
+                e.preventDefault();
+                setupDigitalWallet('apple_pay', walletSetupForm);
+              }} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{
+                  textAlign: 'center',
+                  padding: '20px',
+                  backgroundColor: '#f8fafc',
+                  borderRadius: '12px',
+                  marginBottom: '16px'
+                }}>
+                  <div style={{ fontSize: '48px', marginBottom: '12px' }}>🍎</div>
+                  <h4 style={{ fontSize: '18px', fontWeight: '600', margin: '0 0 8px 0' }}>Apple Pay Setup</h4>
+                  <p style={{ fontSize: '14px', color: '#6b7280', margin: 0 }}>
+                    Enter your Apple ID and device information to set up Apple Pay
+                  </p>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                    Apple ID Email
+                  </label>
+                  <input
+                    type="email"
+                    value={walletSetupForm.appleId}
+                    onChange={(e) => setWalletSetupForm(prev => ({ ...prev, appleId: e.target.value }))}
+                    placeholder="your.email@icloud.com"
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '2px solid #e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '16px',
+                      boxSizing: 'border-box'
+                    }}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                    Device Name
+                  </label>
+                  <select
+                    value={walletSetupForm.deviceName}
+                    onChange={(e) => setWalletSetupForm(prev => ({ ...prev, deviceName: e.target.value }))}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '2px solid #e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '16px',
+                      boxSizing: 'border-box'
+                    }}
+                    required
+                  >
+                    <option value="">Select your device</option>
+                    <option value="iPhone 15 Pro">iPhone 15 Pro</option>
+                    <option value="iPhone 15">iPhone 15</option>
+                    <option value="iPhone 14 Pro">iPhone 14 Pro</option>
+                    <option value="iPhone 14">iPhone 14</option>
+                    <option value="iPhone 13">iPhone 13</option>
+                    <option value="iPhone 12">iPhone 12</option>
+                    <option value="iPad Pro">iPad Pro</option>
+                    <option value="iPad Air">iPad Air</option>
+                    <option value="MacBook Pro">MacBook Pro</option>
+                    <option value="MacBook Air">MacBook Air</option>
+                    <option value="Apple Watch">Apple Watch</option>
+                  </select>
+                </div>
+
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '12px',
+                  backgroundColor: '#f0fdf4',
+                  borderRadius: '8px',
+                  border: '1px solid #bbf7d0'
+                }}>
+                  <input
+                    type="checkbox"
+                    id="applePayDefault"
+                    checked={walletSetupForm.makeDefault}
+                    onChange={(e) => setWalletSetupForm(prev => ({ ...prev, makeDefault: e.target.checked }))}
+                    style={{ width: '16px', height: '16px' }}
+                  />
+                  <label htmlFor="applePayDefault" style={{ fontSize: '14px', fontWeight: '500', color: '#374151', cursor: 'pointer' }}>
+                    Make this my default payment method
+                  </label>
+                </div>
+
+                <div style={{
+                  padding: '12px',
+                  backgroundColor: '#fef3c7',
+                  borderRadius: '8px',
+                  border: '1px solid #fbbf24'
+                }}>
+                  <p style={{ fontSize: '12px', color: '#92400e', margin: 0 }}>
+                    <strong>Note:</strong> You'll be redirected to authenticate with Touch ID, Face ID, or your device passcode to complete the setup.
+                  </p>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isLoadingPayments}
+                  style={{
+                    width: '100%',
+                    padding: '16px',
+                    backgroundColor: isLoadingPayments ? '#9ca3af' : '#1d1d1f',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '12px',
+                    fontSize: '16px',
+                    fontWeight: '600',
+                    cursor: isLoadingPayments ? 'not-allowed' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px'
+                  }}
+                >
+                  {isLoadingPayments ? (
+                    <>
+                      <div style={{
+                        width: '20px',
+                        height: '20px',
+                        border: '2px solid rgba(255,255,255,0.3)',
+                        borderTop: '2px solid white',
+                        borderRadius: '50%',
+                        animation: 'spin 1s linear infinite'
+                      }} />
+                      Setting up Apple Pay...
+                    </>
+                  ) : (
+                    <>🍎 Set up Apple Pay</>
+                  )}
+                </button>
+              </form>
+            )}
+
+            {selectedPaymentType === 'google_pay' && (
+              <form onSubmit={(e) => {
+                e.preventDefault();
+                setupDigitalWallet('google_pay', walletSetupForm);
+              }} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{
+                  textAlign: 'center',
+                  padding: '20px',
+                  backgroundColor: '#f8fafc',
+                  borderRadius: '12px',
+                  marginBottom: '16px'
+                }}>
+                  <div style={{ fontSize: '48px', marginBottom: '12px' }}>🔵</div>
+                  <h4 style={{ fontSize: '18px', fontWeight: '600', margin: '0 0 8px 0' }}>Google Pay Setup</h4>
+                  <p style={{ fontSize: '14px', color: '#6b7280', margin: 0 }}>
+                    Enter your Google account information to set up Google Pay
+                  </p>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                    Google Account Email
+                  </label>
+                  <input
+                    type="email"
+                    value={walletSetupForm.googleEmail}
+                    onChange={(e) => setWalletSetupForm(prev => ({ ...prev, googleEmail: e.target.value }))}
+                    placeholder="your.email@gmail.com"
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '2px solid #e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '16px',
+                      boxSizing: 'border-box'
+                    }}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                    Phone Number (for verification)
+                  </label>
+                  <input
+                    type="tel"
+                    value={walletSetupForm.phoneNumber}
+                    onChange={(e) => setWalletSetupForm(prev => ({ ...prev, phoneNumber: e.target.value }))}
+                    placeholder="+1 (555) 123-4567"
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '2px solid #e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '16px',
+                      boxSizing: 'border-box'
+                    }}
+                  />
+                </div>
+
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '12px',
+                  backgroundColor: '#f0fdf4',
+                  borderRadius: '8px',
+                  border: '1px solid #bbf7d0'
+                }}>
+                  <input
+                    type="checkbox"
+                    id="googlePayDefault"
+                    checked={walletSetupForm.makeDefault}
+                    onChange={(e) => setWalletSetupForm(prev => ({ ...prev, makeDefault: e.target.checked }))}
+                    style={{ width: '16px', height: '16px' }}
+                  />
+                  <label htmlFor="googlePayDefault" style={{ fontSize: '14px', fontWeight: '500', color: '#374151', cursor: 'pointer' }}>
+                    Make this my default payment method
+                  </label>
+                </div>
+
+                <div style={{
+                  padding: '12px',
+                  backgroundColor: '#fef3c7',
+                  borderRadius: '8px',
+                  border: '1px solid #fbbf24'
+                }}>
+                  <p style={{ fontSize: '12px', color: '#92400e', margin: 0 }}>
+                    <strong>Note:</strong> You'll be redirected to Google to authenticate and authorize payments for this app.
+                  </p>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isLoadingPayments}
+                  style={{
+                    width: '100%',
+                    padding: '16px',
+                    backgroundColor: isLoadingPayments ? '#9ca3af' : '#4285f4',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '12px',
+                    fontSize: '16px',
+                    fontWeight: '600',
+                    cursor: isLoadingPayments ? 'not-allowed' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px'
+                  }}
+                >
+                  {isLoadingPayments ? (
+                    <>
+                      <div style={{
+                        width: '20px',
+                        height: '20px',
+                        border: '2px solid rgba(255,255,255,0.3)',
+                        borderTop: '2px solid white',
+                        borderRadius: '50%',
+                        animation: 'spin 1s linear infinite'
+                      }} />
+                      Setting up Google Pay...
+                    </>
+                  ) : (
+                    <>🔵 Set up Google Pay</>
+                  )}
+                </button>
+              </form>
+            )}
           </div>
         )}
 
