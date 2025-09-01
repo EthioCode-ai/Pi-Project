@@ -7,6 +7,8 @@ declare global {
     initMap: () => void;
     SpeechRecognition: any;
     webkitSpeechRecognition: any;
+    ApplePaySession: any;
+    payments: any;
   }
 }
 
@@ -60,8 +62,15 @@ export default function RiderApp() {
   const [showPaymentMethods, setShowPaymentMethods] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
-  const [activePanel, setActivePanel] = useState<'none' | 'trips' | 'places' | 'payments' | 'help' | 'settings' | 'add-place' | 'add-payment' | 'edit-profile'>('none');
-  
+  const [activePanel, setActivePanel] = useState<'none' | 'trips' | 'places' | 'payments' | 'help' | 'settings' | 'add-place' | 'add-payment' | 'edit-profile' | 'booking' | 'tracking'>('none');
+  const [selectedPaymentType, setSelectedPaymentType] = useState('credit');
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [pickupLocation, setPickupLocation] = useState<Location | null>(null);
+  const [destinationLocation, setDestinationLocation] = useState<Location | null>(null);
+  const [selectedVehicle, setSelectedVehicle] = useState<RideOption | null>(null);
+  const [bookingStatus, setBookingStatus] = useState<'idle' | 'requesting' | 'matched' | 'booked' | 'cancelled'>('idle');
+  const [currentRide, setCurrentRide] = useState<any>(null); // Replace 'any' with a proper Ride interface if defined
+
   // Form states for Add New Place
   const [newPlace, setNewPlace] = useState({
     name: '',
@@ -107,7 +116,7 @@ export default function RiderApp() {
   const initializeGoogleMaps = () => {
     // Prevent duplicate script loading during hot reloads
     const existingScript = document.querySelector('script[src*="maps.googleapis.com"]');
-    
+
     if (window.google && window.google.maps && !existingScript) {
       console.log('🗺️ Google Maps API already loaded - reusing existing instance');
       initializeMap();
@@ -175,7 +184,7 @@ export default function RiderApp() {
   const getCurrentLocation = (mapInstance?: any) => {
     if (navigator.geolocation) {
       console.log('📍 Requesting high-accuracy location...');
-      
+
       const options = {
         enableHighAccuracy: true,  // Force GPS instead of network location
         timeout: 20000,           // Wait up to 20 seconds for GPS
@@ -188,13 +197,14 @@ export default function RiderApp() {
             lat: position.coords.latitude,
             lng: position.coords.longitude
           };
-          
+
           console.log('✅ REAL GPS Location obtained:', location);
           console.log('📐 GPS Accuracy:', position.coords.accuracy, 'meters');
           console.log('🕐 GPS Timestamp:', new Date(position.timestamp).toLocaleString());
           console.log('🌍 Lat/Lng:', `${location.lat}, ${location.lng}`);
-          
+
           setCurrentLocation(location);
+          setPickupLocation(location); // Set pickup location
 
           if (mapInstance) {
             mapInstance.setCenter(location);
@@ -232,7 +242,7 @@ export default function RiderApp() {
         (error) => {
           console.error('❌ Geolocation error:', error);
           let errorMessage = '';
-          
+
           switch(error.code) {
             case error.PERMISSION_DENIED:
               errorMessage = 'GPS access denied. Please enable location services and reload.';
@@ -252,6 +262,7 @@ export default function RiderApp() {
                     const location = { lat: position.coords.latitude, lng: position.coords.longitude };
                     console.log('📍 Network location fallback:', location);
                     setCurrentLocation(location);
+                    setPickupLocation(location); // Set pickup location
                     if (mapInstance) {
                       mapInstance.setCenter(location);
                       addCurrentLocationMarker(mapInstance, location);
@@ -262,6 +273,7 @@ export default function RiderApp() {
                     // Only use fallback if all GPS attempts fail
                     const fallbackLocation = { lat: 36.3729, lng: -94.2088 };
                     setCurrentLocation(fallbackLocation);
+                    setPickupLocation(fallbackLocation); // Set pickup location
                     if (mapInstance) {
                       mapInstance.setCenter(fallbackLocation);
                       addCurrentLocationMarker(mapInstance, fallbackLocation);
@@ -309,7 +321,8 @@ export default function RiderApp() {
             const fallbackLocation = { lat: 36.3729, lng: -94.2088 };
             console.log('📍 Using fallback location: Bentonville, AR');
             setCurrentLocation(fallbackLocation);
-            
+            setPickupLocation(fallbackLocation); // Set pickup location
+
             if (mapInstance) {
               mapInstance.setCenter(fallbackLocation);
               addCurrentLocationMarker(mapInstance, fallbackLocation);
@@ -322,6 +335,7 @@ export default function RiderApp() {
       console.error('❌ Geolocation not supported by this browser');
       const fallbackLocation = { lat: 36.3729, lng: -94.2088 };
       setCurrentLocation(fallbackLocation);
+      setPickupLocation(fallbackLocation); // Set pickup location
       if (mapInstance) {
         mapInstance.setCenter(fallbackLocation);
         addCurrentLocationMarker(mapInstance, fallbackLocation);
@@ -383,6 +397,8 @@ export default function RiderApp() {
       if (status === window.google.maps.places.PlacesServiceStatus.OK && place.geometry) {
         const location = { lat: place.geometry.location.lat(), lng: place.geometry.location.lng() };
         setDestinationCoords(location);
+        setDestinationLocation(location); // Set destination location
+
         if (map && currentLocation) {
           addDestinationMarker(map, location, place.name);
           calculateRoute(currentLocation, location);
@@ -634,50 +650,53 @@ export default function RiderApp() {
   };
 
   const bookRide = async () => {
-    if (!currentLocation || !destination.trim() || !destinationCoords || !selectedPaymentMethod) {
-      alert('Please complete all required fields');
-      return;
-    }
+    setBookingStatus('requesting');
+    setIsProcessingPayment(true);
 
     try {
-      console.log('🚗 Booking ride request...', {
-        pickup: currentLocation,
-        destination: destinationCoords,
-        rideType: selectedRide
-      });
+      let paymentResult = null;
 
-      const response = await fetch('/api/rides/request', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer demo-rider-token' // Mock auth for demo
-        },
-        body: JSON.stringify({
-          pickup: {
-            address: 'Current Location',
-            coordinates: currentLocation
-          },
-          destination: {
-            address: destination,
-            coordinates: destinationCoords
-          },
-          rideType: selectedRide,
-          paymentMethodId: selectedPaymentMethod.id
-        })
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        console.log('✅ Ride request successful:', data);
-        alert(`🚗 Ride booked successfully!\nRide ID: ${data.ride?.id}\nEstimated fare: ${data.fareBreakdown ? '$' + data.fareBreakdown.total : 'N/A'}`);
+      // Handle different payment methods
+      if (selectedPaymentType === 'apple_pay') {
+        paymentResult = await processApplePayPayment(fareEstimate.total);
+      } else if (selectedPaymentType === 'google_pay') {
+        paymentResult = await processGooglePayPayment(fareEstimate.total);
       } else {
-        console.error('❌ Ride request failed:', data);
-        alert(`Failed to book ride: ${data.error || 'Unknown error'}`);
+        // Traditional card payment
+        // This would use Stripe Elements or similar
+        console.log('Processing traditional card payment...');
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        paymentResult = { success: true, paymentId: 'pm_' + Date.now() };
       }
+
+      if (!paymentResult || !paymentResult.success) {
+        throw new Error('Payment failed');
+      }
+
+      // Simulate ride booking API call
+      await new Promise(resolve => setTimeout(resolve, 1000));
+
+      const newRide = {
+        id: Date.now(),
+        pickup: pickupLocation,
+        destination: destinationLocation,
+        vehicle: selectedVehicle,
+        fare: fareEstimate,
+        paymentMethod: selectedPaymentType,
+        paymentId: paymentResult.paymentId,
+        status: 'requested',
+        requestedAt: new Date()
+      };
+
+      setCurrentRide(newRide);
+      setBookingStatus('matched');
+      setActivePanel('tracking');
     } catch (error) {
-      console.error('❌ Network error during ride booking:', error);
-      alert('Network error. Please check your connection and try again.');
+      console.error('Booking error:', error);
+      alert('Booking failed: ' + error.message);
+      setBookingStatus('idle');
+    } finally {
+      setIsProcessingPayment(false);
     }
   };
 
@@ -767,6 +786,206 @@ export default function RiderApp() {
         setDestination(destinationText);
         handleDestinationInput(destinationText);
       }
+    }
+  };
+
+  // Payment method handlers
+  const handlePaymentTypeSelect = (type) => {
+    setSelectedPaymentType(type);
+
+    if (type === 'apple_pay') {
+      initializeApplePay();
+    } else if (type === 'google_pay') {
+      initializeGooglePay();
+    }
+  };
+
+  const initializeApplePay = async () => {
+    try {
+      // Check if Apple Pay is available
+      if (window.ApplePaySession && ApplePaySession.canMakePayments()) {
+        console.log('Apple Pay is available');
+
+        // Check if user has cards set up
+        const canMakePaymentsWithActiveCard = await ApplePaySession.canMakePaymentsWithActiveCard('merchant.your-app-id');
+
+        if (canMakePaymentsWithActiveCard) {
+          console.log('Apple Pay can make payments with active card');
+          // Apple Pay is ready to use
+          setActivePanel('booking');
+        } else {
+          // Prompt user to set up Apple Pay
+          alert('Please set up Apple Pay in your device settings to use this payment method.');
+        }
+      } else {
+        alert('Apple Pay is not supported on this device/browser.');
+      }
+    } catch (error) {
+      console.error('Apple Pay initialization error:', error);
+      alert('Apple Pay is not available. Please choose another payment method.');
+    }
+  };
+
+  const initializeGooglePay = async () => {
+    try {
+      // Check if Google Pay is available
+      if (window.google && window.google.payments) {
+        const paymentsClient = new google.payments.api.PaymentsClient({
+          environment: 'TEST' // Change to 'PRODUCTION' for live
+        });
+
+        const isReadyToPayRequest = {
+          apiVersion: 2,
+          apiVersionMinor: 0,
+          allowedPaymentMethods: [{
+            type: 'CARD',
+            parameters: {
+              allowedAuthMethods: ['PAN_ONLY', 'CRYPTOGRAM_3DS'],
+              allowedCardNetworks: ['VISA', 'MASTERCARD', 'AMEX']
+            }
+          }]
+        };
+
+        const isReadyToPay = await paymentsClient.isReadyToPay(isReadyToPayRequest);
+
+        if (isReadyToPay.result) {
+          console.log('Google Pay is available');
+          setActivePanel('booking');
+        } else {
+          alert('Google Pay is not available on this device.');
+        }
+      } else {
+        alert('Google Pay is not supported on this browser.');
+      }
+    } catch (error) {
+      console.error('Google Pay initialization error:', error);
+      alert('Google Pay is not available. Please choose another payment method.');
+    }
+  };
+
+  const processApplePayPayment = async (amount) => {
+    if (!window.ApplePaySession) {
+      throw new Error('Apple Pay not available');
+    }
+
+    const paymentRequest = {
+      countryCode: 'US',
+      currencyCode: 'USD',
+      supportedNetworks: ['visa', 'masterCard', 'amex'],
+      merchantCapabilities: ['supports3DS'],
+      total: {
+        label: 'Ride Payment',
+        amount: amount.toString()
+      }
+    };
+
+    const session = new ApplePaySession(3, paymentRequest);
+
+    return new Promise((resolve, reject) => {
+      session.onvalidatemerchant = async (event) => {
+        try {
+          // In production, validate with your server
+          const merchantSession = await fetch('/api/payments/apple-pay/validate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ validationURL: event.validationURL })
+          }).then(res => res.json());
+
+          session.completeMerchantValidation(merchantSession);
+        } catch (error) {
+          session.abort();
+          reject(error);
+        }
+      };
+
+      session.onpaymentauthorized = async (event) => {
+        try {
+          // Process payment with your backend
+          const result = await fetch('/api/payments/apple-pay/process', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              payment: event.payment,
+              amount: amount
+            })
+          }).then(res => res.json());
+
+          if (result.success) {
+            session.completePayment(ApplePaySession.STATUS_SUCCESS);
+            resolve(result);
+          } else {
+            session.completePayment(ApplePaySession.STATUS_FAILURE);
+            reject(new Error('Payment failed'));
+          }
+        } catch (error) {
+          session.completePayment(ApplePaySession.STATUS_FAILURE);
+          reject(error);
+        }
+      };
+
+      session.oncancel = () => {
+        reject(new Error('Payment cancelled'));
+      };
+
+      session.begin();
+    });
+  };
+
+  const processGooglePayPayment = async (amount) => {
+    if (!window.google || !window.google.payments) {
+      throw new Error('Google Pay not available');
+    }
+
+    const paymentsClient = new google.payments.api.PaymentsClient({
+      environment: 'TEST' // Change to 'PRODUCTION' for live
+    });
+
+    const paymentDataRequest = {
+      apiVersion: 2,
+      apiVersionMinor: 0,
+      allowedPaymentMethods: [{
+        type: 'CARD',
+        parameters: {
+          allowedAuthMethods: ['PAN_ONLY', 'CRYPTOGRAM_3DS'],
+          allowedCardNetworks: ['VISA', 'MASTERCARD', 'AMEX']
+        },
+        tokenizationSpecification: {
+          type: 'PAYMENT_GATEWAY',
+          parameters: {
+            gateway: 'stripe',
+            'stripe:version': '2020-08-27',
+            'stripe:publishableKey': 'pk_test_your_stripe_key_here'
+          }
+        }
+      }],
+      merchantInfo: {
+        merchantId: 'your-merchant-id',
+        merchantName: 'Your Ride App'
+      },
+      transactionInfo: {
+        totalPriceStatus: 'FINAL',
+        totalPrice: amount.toString(),
+        currencyCode: 'USD'
+      }
+    };
+
+    try {
+      const paymentData = await paymentsClient.loadPaymentData(paymentDataRequest);
+
+      // Process with your backend
+      const result = await fetch('/api/payments/google-pay/process', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          paymentData: paymentData,
+          amount: amount
+        })
+      }).then(res => res.json());
+
+      return result;
+    } catch (error) {
+      console.error('Google Pay payment error:', error);
+      throw error;
     }
   };
 
@@ -1017,6 +1236,7 @@ export default function RiderApp() {
               key={option.id} 
               onClick={() => {
                 setSelectedRide(option.id);
+                setSelectedVehicle(option); // Set selected vehicle
                 if (currentLocation && destinationCoords) {
                   calculateFareEstimate(currentLocation, destinationCoords, option.id);
                 }
@@ -1270,16 +1490,24 @@ export default function RiderApp() {
 
         {/* Payment Method */}
         {selectedPaymentMethod && (
-          <div style={{ 
-            backgroundColor: 'white', 
-            padding: '16px', 
-            borderRadius: '16px', 
-            marginBottom: '16px',
-            boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px'
-          }}>
+          <div 
+            style={{ 
+              backgroundColor: 'white', 
+              padding: '16px', 
+              borderRadius: '16px', 
+              marginBottom: '16px',
+              boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              cursor: 'pointer'
+            }}
+            onClick={() => {
+              setActivePanel('payments');
+              setShowMenu(false);
+              setShowProfile(false);
+            }}
+          >
             <span style={{ fontSize: '24px' }}>{selectedPaymentMethod.icon}</span>
             <div>
               <div style={{ fontWeight: '600' }}>{selectedPaymentMethod.name}</div>
@@ -1305,7 +1533,7 @@ export default function RiderApp() {
               <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Menu</h3>
               <button onClick={() => setShowMenu(false)} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
             </div>
-            
+
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <button 
                 onClick={() => {
@@ -1428,7 +1656,7 @@ export default function RiderApp() {
               <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Profile</h3>
               <button onClick={() => setShowProfile(false)} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
             </div>
-            
+
             {/* Profile Header */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px', padding: '12px', backgroundColor: '#f8fafc', borderRadius: '12px' }}>
               <div style={{
@@ -1469,7 +1697,7 @@ export default function RiderApp() {
                 <div style={{ fontSize: '12px', color: '#6b7280' }}>Member</div>
               </div>
             </div>
-            
+
             {/* Profile Actions */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <button 
@@ -1543,7 +1771,7 @@ export default function RiderApp() {
               <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Recent Trips</h3>
               <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
             </div>
-            
+
             {[
               { id: '1', date: 'Today 2:30 PM', from: 'Home', to: 'Downtown Mall', fare: '$18.50', status: 'completed' },
               { id: '2', date: 'Yesterday 9:15 AM', from: 'Coffee Shop', to: 'Office', fare: '$12.75', status: 'completed' },
@@ -1604,7 +1832,7 @@ export default function RiderApp() {
               <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Saved Places</h3>
               <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
             </div>
-            
+
             {savedPlaces.map((place) => (
               <div key={place.id} style={{
                 padding: '16px',
@@ -1674,7 +1902,7 @@ export default function RiderApp() {
                 </div>
               </div>
             ))}
-            
+
             <button 
               onClick={() => setActivePanel('add-place')}
               style={{
@@ -1834,9 +2062,9 @@ export default function RiderApp() {
                         icon: newPlace.icon,
                         type: 'custom'
                       };
-                      
+
                       setSavedPlaces(prev => [...prev, newPlaceWithId]);
-                      
+
                       // Show success message
                       const successMsg = document.createElement('div');
                       successMsg.innerHTML = `
@@ -1863,7 +2091,7 @@ export default function RiderApp() {
                           document.body.removeChild(successMsg);
                         }
                       }, 3000);
-                      
+
                       // Reset form and go back to places
                       setNewPlace({ name: '', address: '', icon: '🏠' });
                       setActivePanel('places');
@@ -1909,7 +2137,7 @@ export default function RiderApp() {
               <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Payment Methods</h3>
               <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
             </div>
-            
+
             {paymentMethods.map((method) => (
               <div key={method.id} style={{
                 padding: '16px',
@@ -1946,7 +2174,7 @@ export default function RiderApp() {
                 </div>
               </div>
             ))}
-            
+
             <button 
               onClick={() => setActivePanel('add-payment')}
               style={{
@@ -2001,11 +2229,12 @@ export default function RiderApp() {
                   ].map((paymentType) => (
                     <button
                       key={paymentType.type}
+                      onClick={() => setSelectedPaymentType(paymentType.type)}
                       style={{
                         flex: 1,
                         padding: '12px',
-                        backgroundColor: '#f8fafc',
-                        border: '2px solid #e2e8f0',
+                        backgroundColor: selectedPaymentType === paymentType.type ? '#eff6ff' : '#f8fafc',
+                        border: `2px solid ${selectedPaymentType === paymentType.type ? '#3b82f6' : '#e2e8f0'}`,
                         borderRadius: '8px',
                         fontSize: '14px',
                         fontWeight: '600',
@@ -2022,131 +2251,178 @@ export default function RiderApp() {
                       {paymentType.label}
                     </button>
                   ))}
-                </div>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                  Card Number
-                </label>
-                <input
-                  type="text"
-                  placeholder="1234 5678 9012 3456"
-                  maxLength={19}
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    border: '2px solid #e5e7eb',
-                    borderRadius: '8px',
-                    fontSize: '14px',
-                    outline: 'none'
-                  }}
-                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
-                  onChange={(e) => {
-                    // Format card number with spaces
-                    let value = e.target.value.replace(/\D/g, '');
-                    value = value.replace(/(\d{4})(?=\d)/g, '$1 ');
-                    e.target.value = value;
-                  }}
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                    Expiry Date
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="MM/YY"
-                    maxLength={5}
+                  {/* Digital Wallets */}
+                  <button
+                    onClick={() => handlePaymentTypeSelect('apple_pay')}
                     style={{
-                      width: '100%',
+                      flex: 1,
                       padding: '12px',
-                      border: '2px solid #e5e7eb',
+                      backgroundColor: selectedPaymentType === 'apple_pay' ? '#eff6ff' : '#f8fafc',
+                      border: `2px solid ${selectedPaymentType === 'apple_pay' ? '#3b82f6' : '#e2e8f0'}`,
                       borderRadius: '8px',
                       fontSize: '14px',
-                      outline: 'none'
+                      fontWeight: '600',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px'
                     }}
-                    onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                    onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
-                    onChange={(e) => {
-                      // Format expiry date
-                      let value = e.target.value.replace(/\D/g, '');
-                      if (value.length >= 2) {
-                        value = value.substring(0, 2) + '/' + value.substring(2, 4);
-                      }
-                      e.target.value = value;
-                    }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                    CVV
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="123"
-                    maxLength={4}
+                    onMouseEnter={(e) => e.target.style.borderColor = '#3b82f6'}
+                    onMouseLeave={(e) => e.target.style.borderColor = '#e2e8f0'}
+                  >
+                    <span>🍎</span> Apple Pay
+                  </button>
+                  <button
+                    onClick={() => handlePaymentTypeSelect('google_pay')}
                     style={{
-                      width: '100%',
+                      flex: 1,
                       padding: '12px',
-                      border: '2px solid #e5e7eb',
+                      backgroundColor: selectedPaymentType === 'google_pay' ? '#eff6ff' : '#f8fafc',
+                      border: `2px solid ${selectedPaymentType === 'google_pay' ? '#3b82f6' : '#e2e8f0'}`,
                       borderRadius: '8px',
                       fontSize: '14px',
-                      outline: 'none'
+                      fontWeight: '600',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px'
                     }}
-                    onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                    onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
-                    onChange={(e) => {
-                      // Only allow numbers
-                      e.target.value = e.target.value.replace(/\D/g, '');
-                    }}
-                  />
+                    onMouseEnter={(e) => e.target.style.borderColor = '#3b82f6'}
+                    onMouseLeave={(e) => e.target.style.borderColor = '#e2e8f0'}
+                  >
+                    <span>🔵</span> Google Pay
+                  </button>
                 </div>
               </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                  Cardholder Name
-                </label>
-                <input
-                  type="text"
-                  placeholder="John Doe"
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    border: '2px solid #e5e7eb',
-                    borderRadius: '8px',
-                    fontSize: '14px',
-                    outline: 'none'
-                  }}
-                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
-                />
-              </div>
+              {(selectedPaymentType === 'credit' || selectedPaymentType === 'debit') && (
+                <>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                      Card Number
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="1234 5678 9012 3456"
+                      maxLength={19}
+                      style={{
+                        width: '100%',
+                        padding: '12px',
+                        border: '2px solid #e5e7eb',
+                        borderRadius: '8px',
+                        fontSize: '14px',
+                        outline: 'none'
+                      }}
+                      onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                      onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                      onChange={(e) => {
+                        // Format card number with spaces
+                        let value = e.target.value.replace(/\D/g, '');
+                        value = value.replace(/(\d{4})(?=\d)/g, '$1 ');
+                        e.target.value = value;
+                      }}
+                    />
+                  </div>
 
-              <div>
-                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                  Billing Address
-                </label>
-                <input
-                  type="text"
-                  placeholder="123 Main St, City, State 12345"
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    border: '2px solid #e5e7eb',
-                    borderRadius: '8px',
-                    fontSize: '14px',
-                    outline: 'none'
-                  }}
-                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
-                />
-              </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                        Expiry Date
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="MM/YY"
+                        maxLength={5}
+                        style={{
+                          width: '100%',
+                          padding: '12px',
+                          border: '2px solid #e5e7eb',
+                          borderRadius: '8px',
+                          fontSize: '14px',
+                          outline: 'none'
+                        }}
+                        onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                        onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                        onChange={(e) => {
+                          // Format expiry date
+                          let value = e.target.value.replace(/\D/g, '');
+                          if (value.length >= 2) {
+                            value = value.substring(0, 2) + '/' + value.substring(2, 4);
+                          }
+                          e.target.value = value;
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                        CVV
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="123"
+                        maxLength={4}
+                        style={{
+                          width: '100%',
+                          padding: '12px',
+                          border: '2px solid #e5e7eb',
+                          borderRadius: '8px',
+                          fontSize: '14px',
+                          outline: 'none'
+                        }}
+                        onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                        onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                        onChange={(e) => {
+                          // Only allow numbers
+                          e.target.value = e.target.value.replace(/\D/g, '');
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                      Cardholder Name
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="John Doe"
+                      style={{
+                        width: '100%',
+                        padding: '12px',
+                        border: '2px solid #e5e7eb',
+                        borderRadius: '8px',
+                        fontSize: '14px',
+                        outline: 'none'
+                      }}
+                      onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                      onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                      Billing Address
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="123 Main St, City, State 12345"
+                      style={{
+                        width: '100%',
+                        padding: '12px',
+                        border: '2px solid #e5e7eb',
+                        borderRadius: '8px',
+                        fontSize: '14px',
+                        outline: 'none'
+                      }}
+                      onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                      onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                    />
+                  </div>
+                </>
+              )}
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <input type="checkbox" id="setDefault" style={{ accentColor: '#3b82f6' }} />
@@ -2185,8 +2461,19 @@ export default function RiderApp() {
                 </button>
                 <button
                   onClick={() => {
-                    // Here you would validate and save the payment method
+                    // Save the payment method (here you would typically save to backend)
                     alert('Payment method added successfully!');
+                    // Update paymentMethods state if needed, e.g., with a new ID
+                    const newMethod: PaymentMethod = {
+                      id: `payment_${Date.now()}`,
+                      type: selectedPaymentType === 'credit' || selectedPaymentType === 'debit' ? selectedPaymentType : 'credit', // Default to credit if not specified
+                      name: selectedPaymentType === 'apple_pay' ? 'Apple Pay' : selectedPaymentType === 'google_pay' ? 'Google Pay' : 'Card',
+                      details: selectedPaymentType === 'credit' || selectedPaymentType === 'debit' ? '**** **** **** 1234' : selectedPaymentType, // Placeholder details
+                      icon: selectedPaymentType === 'apple_pay' ? '🍎' : selectedPaymentType === 'google_pay' ? '🔵' : '💳',
+                      isDefault: document.getElementById('setDefault')?.checked || false
+                    };
+                    setPaymentMethods(prev => [...prev, newMethod]);
+                    setSelectedPaymentMethod(newMethod.isDefault ? newMethod : selectedPaymentMethod); // Set as default if checked
                     setActivePanel('payments');
                   }}
                   style={{
@@ -2227,7 +2514,7 @@ export default function RiderApp() {
               <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Help & Support</h3>
               <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
             </div>
-            
+
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <button style={{
                 display: 'flex',
@@ -2243,7 +2530,7 @@ export default function RiderApp() {
               }}>
                 🚨 Emergency Support
               </button>
-              
+
               <button style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -2258,7 +2545,7 @@ export default function RiderApp() {
               }}>
                 💬 Live Chat
               </button>
-              
+
               <button style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -2273,7 +2560,7 @@ export default function RiderApp() {
               }}>
                 📞 Call Support
               </button>
-              
+
               <button style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -2288,7 +2575,7 @@ export default function RiderApp() {
               }}>
                 📧 Report Issue
               </button>
-              
+
               <button style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -2326,7 +2613,7 @@ export default function RiderApp() {
               <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Settings</h3>
               <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
             </div>
-            
+
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div style={{
                 padding: '16px',
@@ -2355,7 +2642,7 @@ export default function RiderApp() {
                   </label>
                 </div>
               </div>
-              
+
               <div style={{
                 padding: '16px',
                 backgroundColor: '#f8fafc',
@@ -2383,7 +2670,7 @@ export default function RiderApp() {
                   </label>
                 </div>
               </div>
-              
+
               <button style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -2399,7 +2686,7 @@ export default function RiderApp() {
               }}>
                 🔐 Privacy Settings
               </button>
-              
+
               <button style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -2415,7 +2702,7 @@ export default function RiderApp() {
               }}>
                 📍 Location Services
               </button>
-              
+
               <button style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -2431,7 +2718,7 @@ export default function RiderApp() {
               }}>
                 📱 App Preferences
               </button>
-              
+
               <button style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -2681,7 +2968,7 @@ export default function RiderApp() {
                 <h4 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '12px', color: '#1f2937' }}>
                   Ride Preferences
                 </h4>
-                
+
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
@@ -2722,7 +3009,7 @@ export default function RiderApp() {
                       }}></span>
                     </label>
                   </div>
-                  
+
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
                       <div style={{ fontSize: '14px', fontWeight: '500', color: '#1f2937' }}>Conversation</div>
@@ -2814,22 +3101,58 @@ export default function RiderApp() {
         {/* Book Ride Button */}
         <button
           onClick={bookRide}
-          disabled={!destination.trim() || !currentLocation}
+          disabled={bookingStatus === 'requesting' || isProcessingPayment || !destination.trim() || !currentLocation || !selectedVehicle || !fareEstimate}
           style={{
             width: '100%',
-            background: (destination.trim() && currentLocation) 
+            background: (destination.trim() && currentLocation && selectedVehicle && fareEstimate) 
               ? 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)' 
               : '#d1d5db',
             color: 'white',
             border: 'none',
             borderRadius: '16px',
-            padding: '16px',
-            fontSize: '16px',
+            padding: '18px', // Increased padding for better appearance
+            fontSize: '18px',
             fontWeight: '700',
-            cursor: (destination.trim() && currentLocation) ? 'pointer' : 'not-allowed'
+            cursor: (destination.trim() && currentLocation && selectedVehicle && fareEstimate) ? 'pointer' : 'not-allowed',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+            marginTop: '16px' // Add some margin top
           }}
         >
-          🚀 Book Ride
+          {isProcessingPayment ? (
+            <>
+              <div style={{
+                width: '20px',
+                height: '20px',
+                border: '2px solid rgba(255,255,255,0.3)',
+                borderTop: '2px solid white',
+                borderRadius: '50%',
+                animation: 'spin 1s linear infinite'
+              }} />
+              Processing Payment...
+            </>
+          ) : bookingStatus === 'requesting' ? (
+            <>
+              <div style={{
+                width: '20px',
+                height: '20px',
+                border: '2px solid rgba(255,255,255,0.3)',
+                borderTop: '2px solid white',
+                borderRadius: '50%',
+                animation: 'spin 1s linear infinite'
+              }} />
+              Finding Driver...
+            </>
+          ) : (
+            <>
+              {selectedPaymentType === 'apple_pay' && '🍎'}
+              {selectedPaymentType === 'google_pay' && '🟢'}
+              {(selectedPaymentType === 'credit' || selectedPaymentType === 'debit') && '💳'}
+              {' '}Book {selectedVehicle?.name || 'Ride'}
+            </>
+          )}
         </button>
       </div>
     </div>

@@ -666,6 +666,89 @@ app.post('/api/payments/refund', authenticateToken, async (req, res) => {
   }
 });
 
+// Apple Pay endpoints
+app.post('/api/payments/apple-pay/validate', authenticateToken, async (req, res) => {
+  try {
+    const { validationURL } = req.body;
+    
+    // In production, you would validate the merchant with Apple Pay
+    // This is a mock response for development
+    const mockMerchantSession = {
+      epochTimestamp: Date.now(),
+      expiresAt: Date.now() + 3600000, // 1 hour
+      merchantSessionIdentifier: 'mock_session_' + Date.now(),
+      nonce: 'mock_nonce_' + Math.random().toString(36).substr(2, 9),
+      merchantIdentifier: 'merchant.your-app-id',
+      domainName: 'your-domain.com',
+      displayName: 'Your Ride App',
+      signature: 'mock_signature'
+    };
+
+    console.log('🍎 Apple Pay merchant validation requested');
+    res.json(mockMerchantSession);
+  } catch (error) {
+    console.error('Apple Pay validation error:', error);
+    res.status(500).json({ error: 'Apple Pay validation failed' });
+  }
+});
+
+app.post('/api/payments/apple-pay/process', authenticateToken, async (req, res) => {
+  try {
+    const { payment, amount } = req.body;
+    
+    console.log('🍎 Processing Apple Pay payment:', { amount });
+    
+    // In production, you would:
+    // 1. Validate the payment token with Apple Pay
+    // 2. Process with your payment processor (Stripe, etc.)
+    // 3. Store transaction in database
+    
+    // Mock successful payment
+    const paymentResult = {
+      success: true,
+      paymentId: 'applepay_' + Date.now(),
+      transactionId: 'txn_' + Date.now(),
+      amount: parseFloat(amount),
+      currency: 'USD',
+      timestamp: new Date().toISOString()
+    };
+
+    res.json(paymentResult);
+  } catch (error) {
+    console.error('Apple Pay processing error:', error);
+    res.status(500).json({ error: 'Apple Pay processing failed' });
+  }
+});
+
+// Google Pay endpoints
+app.post('/api/payments/google-pay/process', authenticateToken, async (req, res) => {
+  try {
+    const { paymentData, amount } = req.body;
+    
+    console.log('🟢 Processing Google Pay payment:', { amount });
+    
+    // In production, you would:
+    // 1. Extract payment token from paymentData
+    // 2. Process with your payment processor (Stripe, etc.)
+    // 3. Store transaction in database
+    
+    // Mock successful payment
+    const paymentResult = {
+      success: true,
+      paymentId: 'googlepay_' + Date.now(),
+      transactionId: 'txn_' + Date.now(),
+      amount: parseFloat(amount),
+      currency: 'USD',
+      timestamp: new Date().toISOString()
+    };
+
+    res.json(paymentResult);
+  } catch (error) {
+    console.error('Google Pay processing error:', error);
+    res.status(500).json({ error: 'Google Pay processing failed' });
+  }
+});
+
 // Payment flow testing endpoints
 app.post('/api/payments/test/simulate-payment', authenticateToken, async (req, res) => {
   try {
