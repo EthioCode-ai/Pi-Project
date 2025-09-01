@@ -588,6 +588,51 @@ const db = {
       [driverId]
     );
     return result.rows;
+  },
+
+  // Payment method operations
+  async addPaymentMethod(userId, paymentMethodData) {
+    const {
+      stripe_pm_id, type, brand, last4, exp_month, exp_year, is_default
+    } = paymentMethodData;
+    
+    const result = await pool.query(
+      `INSERT INTO payment_methods (user_id, stripe_pm_id, type, brand, last4, exp_month, exp_year, is_default)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      [userId, stripe_pm_id, type, brand, last4, exp_month, exp_year, is_default]
+    );
+    return result.rows[0];
+  },
+
+  async getPaymentMethods(userId) {
+    const result = await pool.query(
+      'SELECT * FROM payment_methods WHERE user_id = $1 ORDER BY is_default DESC, created_at DESC',
+      [userId]
+    );
+    return result.rows;
+  },
+
+  async deletePaymentMethod(userId, stripePaymentMethodId) {
+    const result = await pool.query(
+      'DELETE FROM payment_methods WHERE user_id = $1 AND stripe_pm_id = $2 RETURNING *',
+      [userId, stripePaymentMethodId]
+    );
+    return result.rows[0];
+  },
+
+  async setDefaultPaymentMethod(userId, stripePaymentMethodId) {
+    // First, set all methods to non-default
+    await pool.query(
+      'UPDATE payment_methods SET is_default = false WHERE user_id = $1',
+      [userId]
+    );
+    
+    // Then set the selected one as default
+    const result = await pool.query(
+      'UPDATE payment_methods SET is_default = true WHERE user_id = $1 AND stripe_pm_id = $2 RETURNING *',
+      [userId, stripePaymentMethodId]
+    );
+    return result.rows[0];
   }
 };
 

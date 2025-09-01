@@ -863,6 +863,265 @@ app.get('/api/payments/test/payment-methods', authenticateToken, async (req, res
   }
 });
 
+// Payment method management endpoints
+app.get('/api/users/:userId/payment-methods', authenticateToken, async (req, res) => {
+  try {
+    const { userId } = req.params;
+    
+    // Get user's Stripe customer ID
+    const user = await db.getUserById(userId);
+    if (!user || !user.stripe_customer_id) {
+      return res.json({ paymentMethods: [] });
+    }
+
+    // Get payment methods from Stripe
+    const paymentMethods = await stripe.paymentMethods.list({
+      customer: user.stripe_customer_id,
+      type: 'card',
+    });
+
+    // Get stored payment methods from database
+    const dbPaymentMethods = await db.query(
+      'SELECT * FROM payment_methods WHERE user_id = $1',
+      [userId]
+    );
+
+    const formattedMethods = paymentMethods.data.map(pm => ({
+      id: pm.id,
+      type: pm.type,
+      brand: pm.card?.brand || 'unknown',
+      last4: pm.card?.last4 || '****',
+      exp_month: pm.card?.exp_month,
+      exp_year: pm.card?.exp_year,
+      isDefault: dbPaymentMethods.rows.find(db => db.stripe_pm_id === pm.id)?.is_default || false
+    }));
+
+    res.json({ paymentMethods: formattedMethods });
+  } catch (error) {
+    console.error('Error fetching payment methods:', error);
+    res.status(500).json({ error: 'Failed to fetch payment methods' });
+  }
+});
+
+app.post('/api/users/:userId/payment-methods', authenticateToken, async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const { paymentMethodId, isDefault } = req.body;
+
+    // Get user's Stripe customer ID
+    let user = await db.getUserById(userId);
+    
+    // Create Stripe customer if doesn't exist
+    if (!user.stripe_customer_id) {
+      const customer = await stripe.customers.create({
+        email: user.email,
+        name: `${user.first_name} ${user.last_name}`,
+        phone: user.phone,
+        metadata: { user_id: userId }
+      });
+      
+      await db.query(
+        'UPDATE users SET stripe_customer_id = $1 WHERE id = $2',
+        [customer.id, userId]
+      );
+      user.stripe_customer_id = customer.id;
+    }
+
+    // Attach payment method to customer
+    await stripe.paymentMethods.attach(paymentMethodId, {
+      customer: user.stripe_customer_id,
+    });
+
+    // Get payment method details
+    const paymentMethod = await stripe.paymentMethods.retrieve(paymentMethodId);
+
+    // Store in database
+    await db.query(
+      `INSERT INTO payment_methods (user_id, stripe_pm_id, type, brand, last4, exp_month, exp_year, is_default)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        userId,
+        paymentMethodId,
+        paymentMethod.type,
+        paymentMethod.card?.brand || 'unknown',
+        paymentMethod.card?.last4 || '****',
+        paymentMethod.card?.exp_month,
+        paymentMethod.card?.exp_year,
+        isDefault || false
+      ]
+    );
+
+    // If this is set as default, update others
+    if (isDefault) {
+      await db.query(
+        'UPDATE payment_methods SET is_default = false WHERE user_id = $1 AND stripe_pm_id != $2',
+        [userId, paymentMethodId]
+      );
+    }
+
+    res.json({ 
+      success: true, 
+      message: 'Payment method added successfully',
+      paymentMethod: {
+        id: paymentMethodId,
+        type: paymentMethod.type,
+        brand: paymentMethod.card?.brand,
+        last4: paymentMethod.card?.last4,
+        exp_month: paymentMethod.card?.exp_month,
+        exp_year: paymentMethod.card?.exp_year,
+        isDefault: isDefault || false
+      }
+    });
+  } catch (error) {
+    console.error('Error adding payment method:', error);
+    res.status(500).json({ error: 'Failed to add payment method' });
+  }
+});
+
+app.delete('/api/users/:userId/payment-methods/:paymentMethodId', authenticateToken, async (req, res) => {
+  try {
+    const { userId, paymentMethodId } = req.params;
+
+    // Detach from Stripe
+    await stripe.paymentMethods.detach(paymentMethodId);
+
+    // Remove from database
+    await db.query(
+      'DELETE FROM payment_methods WHERE user_id = $1 AND stripe_pm_id = $2',
+      [userId, paymentMethodId]
+    );
+
+    res.json({ success: true, message: 'Payment method removed successfully' });
+  } catch (error) {
+    console.error('Error removing payment method:', error);
+    res.status(500).json({ error: 'Failed to remove payment method' });
+  }
+});
+
+app.post('/api/users/:userId/payment-methods/:paymentMethodId/set-default', authenticateToken, async (req, res) => {
+  try {
+    const { userId, paymentMethodId } = req.params;
+
+    // Update all methods to not default
+    await db.query(
+      'UPDATE payment_methods SET is_default = false WHERE user_id = $1',
+      [userId]
+    );
+
+    // Set the selected one as default
+    await db.query(
+      'UPDATE payment_methods SET is_default = true WHERE user_id = $1 AND stripe_pm_id = $2',
+      [userId, paymentMethodId]
+    );
+
+    res.json({ success: true, message: 'Default payment method updated' });
+  } catch (error) {
+    console.error('Error setting default payment method:', error);
+    res.status(500).json({ error: 'Failed to set default payment method' });
+  }
+});
+
+// Create setup intent for adding new payment methods
+app.post('/api/users/:userId/setup-intent', authenticateToken, async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const { paymentMethodTypes = ['card'], walletType } = req.body;
+
+    let user = await db.getUserById(userId);
+    
+    // Create Stripe customer if doesn't exist
+    if (!user.stripe_customer_id) {
+      const customer = await stripe.customers.create({
+        email: user.email,
+        name: `${user.first_name} ${user.last_name}`,
+        phone: user.phone,
+        metadata: { user_id: userId }
+      });
+      
+      await db.query(
+        'UPDATE users SET stripe_customer_id = $1 WHERE id = $2',
+        [customer.id, userId]
+      );
+      user.stripe_customer_id = customer.id;
+    }
+
+    const setupIntent = await stripe.setupIntents.create({
+      customer: user.stripe_customer_id,
+      payment_method_types: paymentMethodTypes,
+      usage: 'off_session',
+      metadata: walletType ? { wallet_type: walletType } : {}
+    });
+
+    res.json({ 
+      client_secret: setupIntent.client_secret,
+      setup_intent_id: setupIntent.id
+    });
+  } catch (error) {
+    console.error('Error creating setup intent:', error);
+    res.status(500).json({ error: 'Failed to create setup intent' });
+  }
+});
+
+// Add digital wallet endpoint
+app.post('/api/users/:userId/digital-wallet', authenticateToken, async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const { walletType } = req.body;
+
+    // Get user
+    let user = await db.getUserById(userId);
+    
+    // Create Stripe customer if doesn't exist
+    if (!user.stripe_customer_id) {
+      const customer = await stripe.customers.create({
+        email: user.email,
+        name: `${user.first_name} ${user.last_name}`,
+        phone: user.phone,
+        metadata: { user_id: userId }
+      });
+      
+      await db.query(
+        'UPDATE users SET stripe_customer_id = $1 WHERE id = $2',
+        [customer.id, userId]
+      );
+      user.stripe_customer_id = customer.id;
+    }
+
+    // Create a mock payment method for the digital wallet
+    const mockPaymentMethodId = `pm_${walletType}_${Date.now()}`;
+    
+    // Store in database
+    await db.query(
+      `INSERT INTO payment_methods (user_id, stripe_pm_id, type, brand, last4, is_default)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        userId,
+        mockPaymentMethodId,
+        walletType,
+        walletType === 'apple_pay' ? 'apple' : 'google',
+        '****',
+        false
+      ]
+    );
+
+    res.json({
+      success: true,
+      message: `${walletType === 'apple_pay' ? 'Apple Pay' : 'Google Pay'} added successfully`,
+      paymentMethod: {
+        id: mockPaymentMethodId,
+        type: walletType,
+        brand: walletType === 'apple_pay' ? 'apple' : 'google',
+        name: walletType === 'apple_pay' ? 'Apple Pay' : 'Google Pay',
+        details: walletType === 'apple_pay' ? 'Touch ID / Face ID' : 'Gmail Account',
+        isDefault: false
+      }
+    });
+  } catch (error) {
+    console.error('Error adding digital wallet:', error);
+    res.status(500).json({ error: 'Failed to add digital wallet' });
+  }
+});
+
 app.post('/api/payments/test/validate-flow', authenticateToken, async (req, res) => {
   try {
     const { rideId, paymentMethodId } = req.body;

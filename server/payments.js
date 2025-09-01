@@ -12,11 +12,33 @@ const paymentService = {
     });
   },
 
-  async createSetupIntent(customerId) {
+  async createSetupIntent(customerId, paymentMethodTypes = ['card']) {
     return await stripe.setupIntents.create({
       customer: customerId,
-      payment_method_types: ['card'],
+      payment_method_types: paymentMethodTypes,
       usage: 'off_session'
+    });
+  },
+
+  async createSetupIntentForWallet(customerId, walletType) {
+    const paymentMethodTypes = [];
+    
+    switch (walletType) {
+      case 'apple_pay':
+        paymentMethodTypes.push('card'); // Apple Pay uses card tokens
+        break;
+      case 'google_pay':
+        paymentMethodTypes.push('card'); // Google Pay uses card tokens
+        break;
+      default:
+        paymentMethodTypes.push('card');
+    }
+
+    return await stripe.setupIntents.create({
+      customer: customerId,
+      payment_method_types: paymentMethodTypes,
+      usage: 'off_session',
+      metadata: { wallet_type: walletType }
     });
   },
 
