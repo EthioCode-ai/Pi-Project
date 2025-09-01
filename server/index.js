@@ -209,8 +209,8 @@ app.post('/api/auth/reset-password', async (req, res) => {
       }
     }
 
-    res.json({ 
-      message: method === 'email' 
+    res.json({
+      message: method === 'email'
         ? 'If an account with this email exists, you will receive a reset link.'
         : 'If an account with this phone number exists, you will receive a reset code.',
       method
@@ -228,18 +228,18 @@ async function sendPasswordResetEmail(email, userName, resetLink, resetToken) {
 
   const emailContent = `
     Hello ${userName},
-    
+
     You requested a password reset for your π account.
-    
+
     Click the link below to reset your password:
     ${resetLink}
-    
+
     Or use this reset code: ${resetToken.slice(-8)}
-    
+
     This link will expire in 1 hour.
-    
+
     If you didn't request this reset, please ignore this email.
-    
+
     Best regards,
     π Team
   `;
@@ -252,7 +252,7 @@ async function sendPasswordResetEmail(email, userName, resetLink, resetToken) {
   // Uncomment and configure for production email sending:
   /*
   const nodemailer = require('nodemailer');
-  
+
   const transporter = nodemailer.createTransporter({
     host: process.env.SMTP_HOST,
     port: process.env.SMTP_PORT,
@@ -319,7 +319,7 @@ app.post('/api/auth/reset-password-confirm', async (req, res) => {
 
     // Verify reset token
     const decoded = jwt.verify(token, JWT_SECRET);
-    
+
     if (decoded.type !== 'password_reset') {
       return res.status(400).json({ error: 'Invalid reset token' });
     }
@@ -372,11 +372,11 @@ app.put('/api/users/profile', authenticateToken, async (req, res) => {
     const { firstName, lastName, phone } = req.body;
 
     const result = await db.query(
-      `UPDATE users SET 
-        first_name = $1, 
-        last_name = $2, 
-        phone = $3, 
-        updated_at = CURRENT_TIMESTAMP 
+      `UPDATE users SET
+        first_name = $1,
+        last_name = $2,
+        phone = $3,
+        updated_at = CURRENT_TIMESTAMP
        WHERE id = $4 RETURNING *`,
       [firstName, lastName, phone, req.user.userId]
     );
@@ -421,7 +421,7 @@ app.post('/api/auth/send-verification', authenticateToken, async (req, res) => {
     // In production, send verification email here
     console.log(`Email verification token for ${user.email}: ${verificationToken}`);
 
-    res.json({ 
+    res.json({
       message: 'Verification email sent',
       verificationToken // Remove this in production
     });
@@ -437,7 +437,7 @@ app.post('/api/auth/verify-email', async (req, res) => {
 
     // Verify token
     const decoded = jwt.verify(token, JWT_SECRET);
-    
+
     if (decoded.type !== 'email_verification') {
       return res.status(400).json({ error: 'Invalid verification token' });
     }
@@ -597,8 +597,8 @@ app.post('/api/rides/request', authenticateToken, async (req, res) => {
           rating: 4.8,
           phone: '+1234567890'
         },
-        pickup: pickup,
-        destination: destination,
+        pickup,
+        destination,
         estimatedFare,
         autoAssigned: true
       });
@@ -953,7 +953,7 @@ app.post('/api/rides/:rideId/tip', authenticateToken, async (req, res) => {
     }
 
     const user = await db.getUserById(req.user.userId);
-    
+
     // Process tip payment
     const tipResult = await paymentService.processTip(
       rideId,
@@ -1063,7 +1063,7 @@ app.post('/api/rides/:rideId/cancel', authenticateToken, async (req, res) => {
           refundPercentage = 25;
         }
 
-        // Calculate driver compensation for travel to pickup
+        // Calculate driver compensation for pickup
         const pickupDistance = rideData.driver_travel_distance || 2; // Default 2 miles if not tracked
         driverCompensation = Math.min(cancellationFee * 0.6, pickupDistance * pricingSettings.perMileFare * 1.5);
         break;
@@ -1113,9 +1113,9 @@ app.post('/api/rides/:rideId/cancel', authenticateToken, async (req, res) => {
 
     // Update ride status
     await db.query(
-      `UPDATE rides SET 
-        status = 'cancelled', 
-        cancelled_at = CURRENT_TIMESTAMP, 
+      `UPDATE rides SET
+        status = 'cancelled',
+        cancelled_at = CURRENT_TIMESTAMP,
         cancellation_reason = $1,
         refund_amount = $2,
         cancellation_fee = $3,
@@ -1147,7 +1147,7 @@ app.post('/api/rides/:rideId/cancel', authenticateToken, async (req, res) => {
 
     io.to(`user-${rideData.rider_id}`).emit('ride-cancelled', {
       ...cancellationData,
-      message: refundAmount > 0 
+      message: refundAmount > 0
         ? `Ride cancelled. $${refundAmount.toFixed(2)} refund processed.`
         : `Ride cancelled. Cancellation fee: $${cancellationFee.toFixed(2)}`
     });
@@ -1413,7 +1413,7 @@ app.get('/api/payments/test/payment-methods', authenticateToken, async (req, res
 app.get('/api/users/:userId/payment-methods', authenticateToken, async (req, res) => {
   try {
     const { userId } = req.params;
-    
+
     // Get user's Stripe customer ID
     const user = await db.getUserById(userId);
     if (!user || !user.stripe_customer_id) {
@@ -1456,7 +1456,7 @@ app.post('/api/users/:userId/payment-methods', authenticateToken, async (req, re
 
     // Get user's Stripe customer ID
     let user = await db.getUserById(userId);
-    
+
     // Create Stripe customer if doesn't exist
     if (!user.stripe_customer_id) {
       const customer = await stripe.customers.create({
@@ -1465,7 +1465,7 @@ app.post('/api/users/:userId/payment-methods', authenticateToken, async (req, re
         phone: user.phone,
         metadata: { user_id: userId }
       });
-      
+
       await db.query(
         'UPDATE users SET stripe_customer_id = $1 WHERE id = $2',
         [customer.id, userId]
@@ -1505,8 +1505,8 @@ app.post('/api/users/:userId/payment-methods', authenticateToken, async (req, re
       );
     }
 
-    res.json({ 
-      success: true, 
+    res.json({
+      success: true,
       message: 'Payment method added successfully',
       paymentMethod: {
         id: paymentMethodId,
@@ -1574,7 +1574,7 @@ app.post('/api/users/:userId/setup-intent', authenticateToken, async (req, res) 
     const { paymentMethodTypes = ['card'], walletType } = req.body;
 
     let user = await db.getUserById(userId);
-    
+
     // Create Stripe customer if doesn't exist
     if (!user.stripe_customer_id) {
       const customer = await stripe.customers.create({
@@ -1583,7 +1583,7 @@ app.post('/api/users/:userId/setup-intent', authenticateToken, async (req, res) 
         phone: user.phone,
         metadata: { user_id: userId }
       });
-      
+
       await db.query(
         'UPDATE users SET stripe_customer_id = $1 WHERE id = $2',
         [customer.id, userId]
@@ -1598,7 +1598,7 @@ app.post('/api/users/:userId/setup-intent', authenticateToken, async (req, res) 
       metadata: walletType ? { wallet_type: walletType } : {}
     });
 
-    res.json({ 
+    res.json({
       client_secret: setupIntent.client_secret,
       setup_intent_id: setupIntent.id
     });
@@ -1616,7 +1616,7 @@ app.post('/api/users/:userId/digital-wallet', authenticateToken, async (req, res
 
     // Get user
     let user = await db.getUserById(userId);
-    
+
     // Create Stripe customer if doesn't exist
     if (!user.stripe_customer_id) {
       const customer = await stripe.customers.create({
@@ -1625,7 +1625,7 @@ app.post('/api/users/:userId/digital-wallet', authenticateToken, async (req, res
         phone: user.phone,
         metadata: { user_id: userId }
       });
-      
+
       await db.query(
         'UPDATE users SET stripe_customer_id = $1 WHERE id = $2',
         [customer.id, userId]
@@ -1635,7 +1635,7 @@ app.post('/api/users/:userId/digital-wallet', authenticateToken, async (req, res
 
     // Create a mock payment method for the digital wallet
     const mockPaymentMethodId = `pm_${walletType}_${Date.now()}`;
-    
+
     // Store in database
     await db.query(
       `INSERT INTO payment_methods (user_id, stripe_pm_id, type, brand, last4, is_default)
@@ -1979,7 +1979,7 @@ app.post('/api/drivers/apply', authenticateToken, async (req, res) => {
   try {
     const applicationData = req.body;
     const result = await DriverVerificationService.submitApplication(
-      req.user.userId, 
+      req.user.userId,
       applicationData
     );
 
@@ -2580,10 +2580,10 @@ app.put('/api/settings/pricing', (req, res) => {
     });
   } catch (error) {
     console.error('❌ Update pricing settings error:', error);
-    return res.status(500).json({ 
+    return res.status(500).json({
       success: false,
       error: 'Failed to update pricing settings',
-      details: error.message 
+      details: error.message
     });
   }
 });
@@ -2780,9 +2780,9 @@ class RealTimeMatchingEngine {
 
     // Find top-tier drivers within 3km
     const nearbyDrivers = await this.findOptimalDrivers(pickup, 3, rideType);
-    const premiumDrivers = nearbyDrivers.filter(d => 
-      d.score >= 85 && 
-      d.distance <= 2 && 
+    const premiumDrivers = nearbyDrivers.filter(d =>
+      d.score >= 85 &&
+      d.distance <= 2 &&
       d.driverData.acceptanceRate >= 0.9 &&
       !matchingProcess.triedDrivers.has(d.id)
     );
@@ -2807,9 +2807,9 @@ class RealTimeMatchingEngine {
 
     // Expand search radius and include more drivers
     const expandedDrivers = await this.findOptimalDrivers(pickup, 8, rideType);
-    const qualifiedDrivers = expandedDrivers.filter(d => 
-      d.score >= 60 && 
-      d.distance <= 6 && 
+    const qualifiedDrivers = expandedDrivers.filter(d =>
+      d.score >= 60 &&
+      d.distance <= 6 &&
       d.driverData.acceptanceRate >= 0.75 &&
       !matchingProcess.triedDrivers.has(d.id) &&
       !matchingProcess.rejectedDrivers.has(d.id)
@@ -2824,9 +2824,9 @@ class RealTimeMatchingEngine {
 
     // Sequential assignment with smart timing
     const assignmentResult = await this.sequentialDriverAssignment(
-      optimizedDrivers, 
-      rideRequest, 
-      matchingProcess, 
+      optimizedDrivers,
+      rideRequest,
+      matchingProcess,
       20000 // 20 seconds per driver
     );
 
@@ -2851,8 +2851,8 @@ class RealTimeMatchingEngine {
 
     // Find all available drivers within extended radius
     const allDrivers = await this.findOptimalDrivers(pickup, 15, rideType);
-    const availableDrivers = allDrivers.filter(d => 
-      d.driverData.isAvailable && 
+    const availableDrivers = allDrivers.filter(d =>
+      d.driverData.isAvailable &&
       !matchingProcess.triedDrivers.has(d.id)
     );
 
@@ -2862,9 +2862,9 @@ class RealTimeMatchingEngine {
 
     // Offer to multiple drivers with surge incentive
     const assignmentResult = await this.surgeParallelAssignment(
-      availableDrivers, 
-      rideRequest, 
-      matchingProcess, 
+      availableDrivers,
+      rideRequest,
+      matchingProcess,
       30000 // 30 seconds with surge
     );
 
@@ -2924,7 +2924,7 @@ class RealTimeMatchingEngine {
         }
 
         // Location-based adjustment
-        const nearPreferredArea = locationPattern.some(area => 
+        const nearPreferredArea = locationPattern.some(area =>
           calculateDistance(pickup.lat, pickup.lng, area.lat, area.lng) < 2
         );
         if (nearPreferredArea) {
@@ -2986,7 +2986,7 @@ class RealTimeMatchingEngine {
     try {
       // Wait for first successful response or all to complete
       const results = await Promise.allSettled(assignmentPromises);
-      const successfulResult = results.find(result => 
+      const successfulResult = results.find(result =>
         result.status === 'fulfilled' && result.value.success
       );
 
@@ -3038,7 +3038,7 @@ class RealTimeMatchingEngine {
     // Update metrics
     this.matchingMetrics.totalMatches++;
     this.matchingMetrics.successfulMatches++;
-    this.matchingMetrics.averageMatchTime = 
+    this.matchingMetrics.averageMatchTime =
       (this.matchingMetrics.averageMatchTime + matchTime) / 2;
 
     // Update driver response history
@@ -3311,7 +3311,7 @@ const AIRPORT_LOCATIONS = [
   { name: 'SAN - San Diego International', lat: 32.7336, lng: -117.1897, radius: 2.4 },
   { name: 'TPA - Tampa International', lat: 27.9755, lng: -82.5332, radius: 2.6 },
 
-  // Tier 5: Secondary Markets & Regional Airports
+  // Tier 5: Secondary Markets & Regional
   { name: 'PDX - Portland International', lat: 45.5898, lng: -122.5951, radius: 2.3 },
   { name: 'AUS - Austin-Bergstrom International', lat: 30.1975, lng: -97.6664, radius: 2.5 },
   { name: 'MSY - Louis Armstrong New Orleans International', lat: 29.9934, lng: -90.2580, radius: 2.2 },
@@ -3331,7 +3331,7 @@ const AIRPORT_LOCATIONS = [
   { name: 'BUF - Buffalo Niagara International', lat: 42.9405, lng: -78.7322, radius: 1.8 },
   { name: 'RNO - Reno-Tahoe International', lat: 39.4991, lng: -119.7681, radius: 1.7 },
 
-  // Arkansas & Regional (Including your local airports)
+  // Arkansas & Regional
   { name: 'XNA - Northwest Arkansas Regional', lat: 36.2818, lng: -94.3068, radius: 2.2 },
   { name: 'LIT - Bill and Hillary Clinton National/Adams Field', lat: 34.7293,lng: -92.2241, radius: 2.0 },
 
@@ -3640,31 +3640,55 @@ io.on('connection', (socket) => {
   });
 
   // Real-time driver location updates
-  socket.on('driver-location', async (data) => {
+  socket.on('driver-location-update', async (data) => {
     try {
-      const { latitude, longitude, heading, speed, isAvailable } = data;
+      const { driverId, location, heading, speed, timestamp } = data;
 
       // Update driver location in database
-      await db.updateDriverLocation(socket.userId, {
-        latitude,
-        longitude,
+      await db.updateDriverLocation(driverId, {
+        latitude: location.lat,
+        longitude: location.lng,
         heading,
         speed,
-        is_available: isAvailable
+        is_available: data.status === 'online', // Assuming status is sent here too
+        lastLocationUpdate: timestamp
       });
 
       // Broadcast to riders tracking this driver
       socket.broadcast.emit('driver-location-update', {
-        driverId: socket.userId,
-        location: { lat: latitude, lng: longitude },
+        driverId: driverId,
+        location,
         heading,
         speed,
-        timestamp: new Date()
+        timestamp
       });
 
     } catch (error) {
       console.error('Driver location update error:', error);
     }
+  });
+
+  // Driver connection event with status and preferences
+  socket.on('driver-connect', (data) => {
+    const { driverId, status, location, vehicle, preferences } = data;
+    socket.userId = driverId;
+    socket.userType = 'driver';
+    socket.join(`user-${driverId}`);
+    socket.join('drivers');
+    console.log(`🚗 Driver ${driverId} connected. Status: ${status}`);
+
+    // Update driver availability and location
+    updateDriverAvailability(driverId, {
+      isAvailable: status === 'online',
+      lat: location?.lat,
+      lng: location?.lng,
+      heading: location?.heading,
+      speed: location?.speed,
+      vehicleType: vehicle?.type,
+      licensePlate: vehicle?.license,
+      vehicleColor: vehicle?.color,
+      preferences: preferences || {}
+    });
   });
 
   // In-ride messaging
@@ -4195,7 +4219,7 @@ app.put('/api/admin/drivers/:driverId', authenticateToken, async (req, res) => {
     const { firstName, lastName, email, phone } = req.body;
 
     const result = await db.query(`
-      UPDATE users 
+      UPDATE users
       SET first_name = $1, last_name = $2, email = $3, phone = $4, updated_at = CURRENT_TIMESTAMP
       WHERE id = $5 AND user_type = 'driver'
       RETURNING *
@@ -4222,7 +4246,7 @@ app.put('/api/admin/drivers/:driverId/status', authenticateToken, async (req, re
 
     // Update driver status in database
     const result = await db.query(`
-      UPDATE users 
+      UPDATE users
       SET is_verified = $1, updated_at = CURRENT_TIMESTAMP
       WHERE id = $2 AND user_type = 'driver'
       RETURNING *
@@ -4504,8 +4528,6 @@ app.post('/api/drivers/enroll', async (req, res) => {
       routingNumber,
       accountNumber,
       accountHolderName,
-      emergencyContactName,
-      emergencyContactPhone,
       applicationStatus: 'pending_review',
       backgroundCheckStatus: 'pending',
       documentsStatus: 'pending',

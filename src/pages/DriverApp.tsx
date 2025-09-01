@@ -119,6 +119,127 @@ const DriverApp: React.FC = () => {
   console.log('🚗 DriverApp component is loading...');
   console.log('🔄 Driver route matched!');
 
+  // Push notification state
+  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>('default');
+  const [messages, setMessages] = useState<any[]>([]);
+  const [showChat, setShowChat] = useState(false);
+  const [newMessage, setNewMessage] = useState('');
+
+  // Request notification permission on component mount
+  useEffect(() => {
+    if ('Notification' in window) {
+      setNotificationPermission(Notification.permission);
+      
+      if (Notification.permission === 'default') {
+        Notification.requestPermission().then(permission => {
+          setNotificationPermission(permission);
+          if (permission === 'granted') {
+            console.log('🔔 Push notifications enabled');
+            showNotification('✅ Notifications Enabled', 'You\'ll receive ride requests and updates', 'success');
+          }
+        });
+      }
+    }
+  }, []);
+
+  // Send push notification helper
+  const sendPushNotification = (title: string, body: string, options: any = {}) => {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      const notification = new Notification(title, {
+        body,
+        icon: '/pi-driver-logo.png',
+        badge: '/pi-driver-logo.png',
+        tag: options.tag || 'driver-update',
+        requireInteraction: options.requireInteraction || false,
+        vibrate: options.vibrate || [200, 100, 200],
+        ...options
+      });
+
+      notification.onclick = () => {
+        window.focus();
+        notification.close();
+        if (options.onClick) options.onClick();
+      };
+
+      // Auto close after 5 seconds unless requireInteraction is true
+      if (!options.requireInteraction) {
+        setTimeout(() => notification.close(), 5000);
+      }
+
+      return notification;
+    }
+  };
+
+  const showNotification = (title: string, message: string, type: 'success' | 'error' | 'warning' | 'info' = 'info') => {
+    const colors = {
+      success: '#10b981',
+      error: '#ef4444', 
+      warning: '#f59e0b',
+      info: '#3b82f6'
+    };
+
+    const notification = document.createElement('div');
+    notification.style.cssText = `
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: ${colors[type]};
+      color: white;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 14px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+      z-index: 10000;
+      max-width: 300px;
+      animation: slideIn 0.3s ease-out;
+    `;
+
+    notification.innerHTML = `
+      <div style="font-weight: 700; margin-bottom: 4px;">${title}</div>
+      <div style="font-size: 12px; opacity: 0.9;">${message}</div>
+    `;
+
+    document.body.appendChild(notification);
+
+    setTimeout(() => {
+      if (document.body.contains(notification)) {
+        notification.style.animation = 'slideOut 0.3s ease-out';
+        setTimeout(() => {
+          if (document.body.contains(notification)) {
+            document.body.removeChild(notification);
+          }
+        }, 300);
+      }
+    }, 4000);
+  };
+
+  // Enhanced message handling
+  const sendMessage = (message: string, rideId?: string) => {
+    if (!message.trim()) return;
+
+    const messageData = {
+      id: `msg_${Date.now()}`,
+      rideId: rideId || currentTrip?.id,
+      senderId: 'demo-driver-456',
+      senderType: 'driver',
+      message: message.trim(),
+      timestamp: new Date().toISOString(),
+      delivered: false
+    };
+
+    // Send via WebSocket if available
+    if (socketRef.current) {
+      socketRef.current.emit('send-message', messageData);
+    }
+
+    // Add to local messages
+    setMessages(prev => [...prev, { ...messageData, delivered: true }]);
+    setNewMessage('');
+
+    console.log('💬 Message sent:', messageData);
+  };
+
   const mapRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<any>(null);
   const [driverStatus, setDriverStatus] = useState<'offline' | 'online' | 'busy'>('offline');
@@ -1719,6 +1840,217 @@ const DriverApp: React.FC = () => {
         </div>
       )}
 
+      {/* Chat Interface */}
+      {showChat && currentTrip && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.7)',
+          display: 'flex',
+          flexDirection: 'column',
+          zIndex: 2000
+        }}>
+          <div style={{
+            backgroundColor: 'white',
+            flex: 1,
+            margin: '20px',
+            borderRadius: '16px',
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden'
+          }}>
+            {/* Chat Header */}
+            <div style={{
+              padding: '16px',
+              borderBottom: '1px solid #e5e7eb',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              backgroundColor: '#f8fafc'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div style={{
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '50%',
+                  backgroundColor: '#3b82f6',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'white',
+                  fontWeight: '600'
+                }}>
+                  {currentTrip.rider.name.charAt(0)}
+                </div>
+                <div>
+                  <div style={{ fontWeight: '600', fontSize: '16px' }}>
+                    {currentTrip.rider.name}
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                    💬 Live Chat
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowChat(false)}
+                style={{
+                  background: '#f3f4f6',
+                  border: 'none',
+                  borderRadius: '50%',
+                  width: '32px',
+                  height: '32px',
+                  fontSize: '16px',
+                  cursor: 'pointer'
+                }}
+              >
+                ×
+              </button>
+            </div>
+
+            {/* Chat Messages */}
+            <div style={{
+              flex: 1,
+              padding: '16px',
+              overflowY: 'auto',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px'
+            }}>
+              {messages.length === 0 ? (
+                <div style={{
+                  textAlign: 'center',
+                  color: '#6b7280',
+                  padding: '20px',
+                  fontStyle: 'italic'
+                }}>
+                  💬 Start a conversation with your rider
+                </div>
+              ) : (
+                messages.map((msg) => (
+                  <div
+                    key={msg.id}
+                    style={{
+                      alignSelf: msg.senderType === 'driver' ? 'flex-end' : 'flex-start',
+                      maxWidth: '80%'
+                    }}
+                  >
+                    <div style={{
+                      padding: '12px 16px',
+                      borderRadius: '18px',
+                      backgroundColor: msg.senderType === 'driver' ? '#3b82f6' : '#f3f4f6',
+                      color: msg.senderType === 'driver' ? 'white' : '#1f2937',
+                      fontSize: '14px',
+                      lineHeight: '1.4'
+                    }}>
+                      {msg.message}
+                    </div>
+                    <div style={{
+                      fontSize: '11px',
+                      color: '#9ca3af',
+                      margin: '4px 8px',
+                      textAlign: msg.senderType === 'driver' ? 'right' : 'left'
+                    }}>
+                      {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {msg.senderType === 'driver' && (
+                        <span style={{ marginLeft: '4px' }}>
+                          {msg.delivered ? '✓' : '⏰'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Chat Input */}
+            <div style={{
+              padding: '16px',
+              borderTop: '1px solid #e5e7eb',
+              display: 'flex',
+              gap: '12px',
+              alignItems: 'center'
+            }}>
+              <input
+                type="text"
+                value={newMessage}
+                onChange={(e) => setNewMessage(e.target.value)}
+                placeholder="Type a message..."
+                style={{
+                  flex: 1,
+                  padding: '12px 16px',
+                  border: '2px solid #e5e7eb',
+                  borderRadius: '24px',
+                  fontSize: '14px',
+                  outline: 'none'
+                }}
+                onKeyPress={(e) => {
+                  if (e.key === 'Enter') {
+                    sendMessage(newMessage);
+                  }
+                }}
+                onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+              />
+              <button
+                onClick={() => sendMessage(newMessage)}
+                disabled={!newMessage.trim()}
+                style={{
+                  width: '44px',
+                  height: '44px',
+                  borderRadius: '50%',
+                  border: 'none',
+                  backgroundColor: newMessage.trim() ? '#3b82f6' : '#e5e7eb',
+                  color: 'white',
+                  cursor: newMessage.trim() ? 'pointer' : 'not-allowed',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '18px'
+                }}
+              >
+                ➤
+              </button>
+            </div>
+
+            {/* Quick Responses */}
+            <div style={{
+              padding: '12px 16px',
+              borderTop: '1px solid #f3f4f6',
+              display: 'flex',
+              gap: '8px',
+              flexWrap: 'wrap'
+            }}>
+              {[
+                "I'm on my way!",
+                "I'll be there in 5 minutes",
+                "I'm here",
+                "Running a bit late",
+                "Safe travels!"
+              ].map((quickMsg) => (
+                <button
+                  key={quickMsg}
+                  onClick={() => sendMessage(quickMsg)}
+                  style={{
+                    padding: '6px 12px',
+                    backgroundColor: '#f3f4f6',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: '16px',
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                    color: '#374151'
+                  }}
+                >
+                  {quickMsg}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Current Trip Modal */}
       {currentTrip && (
         <div style={{
@@ -1817,25 +2149,94 @@ const DriverApp: React.FC = () => {
               </div>
             </div>
             <div style={{ display: 'flex', gap: '8px' }}>
-              <button style={{
-                background: '#10b981',
-                color: 'white',
-                border: 'none',
-                borderRadius: '8px',
-                padding: '10px',
-                cursor: 'pointer'
-              }}>
+              <button 
+                onClick={() => {
+                  if (currentTrip?.rider?.phone) {
+                    window.open(`tel:${currentTrip.rider.phone}`, '_self');
+                  }
+                }}
+                style={{
+                  background: '#10b981',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '8px',
+                  padding: '10px',
+                  cursor: 'pointer',
+                  position: 'relative'
+                }}
+                title="Call Rider"
+              >
                 <Phone size={16} />
               </button>
-              <button style={{
-                background: '#3b82f6',
-                color: 'white',
-                border: 'none',
-                borderRadius: '8px',
-                padding: '10px',
-                cursor: 'pointer'
-              }}>
+              <button 
+                onClick={() => setShowChat(true)}
+                style={{
+                  background: '#3b82f6',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '8px',
+                  padding: '10px',
+                  cursor: 'pointer',
+                  position: 'relative'
+                }}
+                title="Chat with Rider"
+              >
                 <MessageCircle size={16} />
+                {messages.filter(m => m.senderType === 'rider' && !m.read).length > 0 && (
+                  <div style={{
+                    position: 'absolute',
+                    top: '-4px',
+                    right: '-4px',
+                    width: '12px',
+                    height: '12px',
+                    backgroundColor: '#ef4444',
+                    borderRadius: '50%',
+                    fontSize: '8px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: 'white',
+                    fontWeight: '600'
+                  }}>
+                    !
+                  </div>
+                )}
+              </button>
+              <button 
+                onClick={() => {
+                  if (confirm('🚨 Are you sure you want to send an emergency alert?')) {
+                    // Send emergency alert
+                    if (socketRef.current) {
+                      socketRef.current.emit('emergency-alert', {
+                        userId: 'demo-driver-456',
+                        userType: 'driver',
+                        location: currentLocation,
+                        message: 'Emergency assistance needed',
+                        rideId: currentTrip?.id
+                      });
+                    }
+                    
+                    sendPushNotification(
+                      '🚨 Emergency Alert Sent',
+                      'Emergency services and nearby drivers have been notified',
+                      { 
+                        requireInteraction: true,
+                        tag: 'emergency'
+                      }
+                    );
+                  }
+                }}
+                style={{
+                  background: '#ef4444',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '8px',
+                  padding: '10px',
+                  cursor: 'pointer'
+                }}
+                title="Emergency Alert"
+              >
+                🚨
               </button>
             </div>
           </div>
