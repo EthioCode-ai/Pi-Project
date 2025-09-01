@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { User, Mail, Phone, Lock, Eye, EyeOff, MapPin, Calendar, Shield, CreditCard, Apple, Smartphone } from 'lucide-react';
 
@@ -124,7 +123,7 @@ export default function RiderAuth() {
     // Check if user is already authenticated
     const savedAuth = localStorage.getItem('rideflow_auth');
     const savedProfile = localStorage.getItem('rideflow_profile');
-    
+
     if (savedAuth && savedProfile) {
       setIsAuthenticated(true);
       setProfileData(JSON.parse(savedProfile));
@@ -268,13 +267,13 @@ export default function RiderAuth() {
       const userWithPassword = { ...newUser, password: authData.password };
       existingUsers.push(userWithPassword);
       localStorage.setItem('rideflow_users', JSON.stringify(existingUsers));
-      
+
       localStorage.setItem('rideflow_auth', JSON.stringify({ 
         token: 'mock-jwt-token', 
         userId: newUser.id 
       }));
       localStorage.setItem('rideflow_profile', JSON.stringify(newUser));
-      
+
       setProfileData(newUser);
       setIsAuthenticated(true);
       setCurrentView('profile');
@@ -320,14 +319,14 @@ export default function RiderAuth() {
     // Simulate API call
     setTimeout(() => {
       localStorage.setItem('rideflow_profile', JSON.stringify(profileData));
-      
+
       // Update user in users list
       const existingUsers = JSON.parse(localStorage.getItem('rideflow_users') || '[]');
       const updatedUsers = existingUsers.map((user: any) => 
         user.id === profileData.id ? { ...user, ...profileData } : user
       );
       localStorage.setItem('rideflow_users', JSON.stringify(updatedUsers));
-      
+
       showNotification('✅ Profile updated successfully!', 'success');
       setIsLoading(false);
     }, 1000);
@@ -385,7 +384,7 @@ export default function RiderAuth() {
 
       setProfileData(updatedProfile);
       localStorage.setItem('rideflow_profile', JSON.stringify(updatedProfile));
-      
+
       // Reset form
       setPaymentForm({
         type: 'credit',
@@ -467,7 +466,7 @@ export default function RiderAuth() {
       max-width: 90%;
       text-align: center;
     `;
-    
+
     notification.textContent = message;
     document.body.appendChild(notification);
 
@@ -498,11 +497,11 @@ export default function RiderAuth() {
     const matches = v.match(/\d{4,16}/g);
     const match = matches && matches[0] || '';
     const parts = [];
-    
+
     for (let i = 0, len = match.length; i < len; i += 4) {
       parts.push(match.substring(i, i + 4));
     }
-    
+
     if (parts.length) {
       return parts.join(' ');
     } else {
@@ -517,6 +516,13 @@ export default function RiderAuth() {
       return v.substring(0, 2) + '/' + v.substring(2, 4);
     }
     return v;
+  };
+
+  // Placeholder for password reset functionality
+  const handlePasswordReset = (email: string) => {
+    // In a real app, you would send a request to your backend API to initiate the password reset process
+    console.log(`Password reset requested for email: ${email}`);
+    showNotification(`📧 Password reset link sent to ${email}!`, 'info');
   };
 
   if (!isAuthenticated) {
@@ -747,18 +753,18 @@ export default function RiderAuth() {
               }}>
                 Forgot your password?{' '}
                 <button
-                  type="button"
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: '#3b82f6',
-                    textDecoration: 'underline',
-                    cursor: 'pointer'
-                  }}
-                  onClick={() => showNotification('📧 Password reset link sent to your email!', 'info')}
-                >
-                  Reset it here
-                </button>
+                    type="button"
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: '#3b82f6',
+                      textDecoration: 'underline',
+                      cursor: 'pointer'
+                    }}
+                    onClick={() => handlePasswordReset(authData.email)}
+                  >
+                    Reset it here
+                  </button>
               </div>
             </form>
           )}

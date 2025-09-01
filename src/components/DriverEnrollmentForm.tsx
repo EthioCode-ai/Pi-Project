@@ -151,10 +151,92 @@ const DriverEnrollmentForm: React.FC<DriverEnrollmentFormProps> = ({ isOpen, onC
     setCurrentStep(prev => Math.max(prev - 1, 1));
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (validateStep(5)) {
-      onSubmit(formData);
-      onClose();
+      setIsLoading(true);
+      
+      try {
+        // Get auth token
+        const auth = JSON.parse(localStorage.getItem('rideflow_auth') || '{}');
+        if (!auth.token) {
+          throw new Error('Authentication required');
+        }
+
+        // Submit application
+        const response = await fetch('/api/drivers/apply', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${auth.token}`
+          },
+          body: JSON.stringify(formData)
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          // Upload documents if any
+          if (formData.licenseImage || formData.insuranceImage || formData.registrationImage || formData.profilePhoto) {
+            const formDataUpload = new FormData();
+            
+            if (formData.licenseImage) formDataUpload.append('licenseImage', formData.licenseImage);
+            if (formData.insuranceImage) formDataUpload.append('insuranceImage', formData.insuranceImage);
+            if (formData.registrationImage) formDataUpload.append('registrationImage', formData.registrationImage);
+            if (formData.profilePhoto) formDataUpload.append('profilePhoto', formData.profilePhoto);
+
+            const uploadResponse = await fetch('/api/drivers/documents', {
+              method: 'POST',
+              headers: {
+                'Authorization': `Bearer ${auth.token}`
+              },
+              body: formDataUpload
+            });
+
+            if (!uploadResponse.ok) {
+              console.warn('Document upload failed, but application was submitted');
+            }
+          }
+
+          onSubmit({
+            ...formData,
+            applicationId: data.applicationId,
+            status: data.status,
+            backgroundCheckId: data.backgroundCheckId
+          });
+          onClose();
+          
+          // Show success notification
+          const notification = document.createElement('div');
+          notification.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #10b981;
+            color: white;
+            padding: 16px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 14px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            z-index: 10000;
+            max-width: 300px;
+          `;
+          notification.innerHTML = `
+            <div style="margin-bottom: 8px;">🎉 Driver Application Submitted!</div>
+            <div style="font-size: 12px; opacity: 0.9;">Background check initiated. You'll receive updates via email.</div>
+          `;
+          document.body.appendChild(notification);
+          setTimeout(() => document.body.removeChild(notification), 5000);
+          
+        } else {
+          throw new Error(data.error || 'Application submission failed');
+        }
+      } catch (error) {
+        console.error('Application submission error:', error);
+        setErrors({ general: error.message });
+      } finally {
+        setIsLoading(false);
+      }
     }
   };
 

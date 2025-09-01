@@ -148,11 +148,198 @@ app.post('/api/auth/login', async (req, res) => {
         email: user.email,
         firstName: user.first_name,
         lastName: user.last_name,
-        userType: user.user_type
+        userType: user.user_type,
+        phone: user.phone
       }
     });
   } catch (error) {
     console.error('Login error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Password reset request
+app.post('/api/auth/reset-password', async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    // Check if user exists
+    const user = await db.getUserByEmail(email);
+    if (!user) {
+      // Don't reveal if email exists or not for security
+      return res.json({ message: 'If an account with this email exists, you will receive a reset link.' });
+    }
+
+    // Generate reset token
+    const resetToken = jwt.sign(
+      { userId: user.id, email: user.email, type: 'password_reset' },
+      JWT_SECRET,
+      { expiresIn: '1h' }
+    );
+
+    // Store reset token with expiry (in production, store in database)
+    const resetTokens = new Map();
+    resetTokens.set(user.id, {
+      token: resetToken,
+      expires: new Date(Date.now() + 3600000), // 1 hour
+      used: false
+    });
+
+    // In production, send email here
+    console.log(`Password reset token for ${email}: ${resetToken}`);
+
+    res.json({ 
+      message: 'If an account with this email exists, you will receive a reset link.',
+      resetToken // Remove this in production
+    });
+  } catch (error) {
+    console.error('Password reset error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Password reset confirmation
+app.post('/api/auth/reset-password-confirm', async (req, res) => {
+  try {
+    const { token, newPassword } = req.body;
+
+    // Verify reset token
+    const decoded = jwt.verify(token, JWT_SECRET);
+    
+    if (decoded.type !== 'password_reset') {
+      return res.status(400).json({ error: 'Invalid reset token' });
+    }
+
+    // Hash new password
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    // Update user password
+    await db.query(
+      'UPDATE users SET password_hash = $1 WHERE id = $2',
+      [hashedPassword, decoded.userId]
+    );
+
+    res.json({ message: 'Password reset successful' });
+  } catch (error) {
+    if (error.name === 'TokenExpiredError') {
+      return res.status(400).json({ error: 'Reset token has expired' });
+    }
+    console.error('Password reset confirm error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Profile management
+app.get('/api/users/profile', authenticateToken, async (req, res) => {
+  try {
+    const user = await db.getUserById(req.user.userId);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    res.json({
+      id: user.id,
+      email: user.email,
+      firstName: user.first_name,
+      lastName: user.last_name,
+      phone: user.phone,
+      userType: user.user_type,
+      createdAt: user.created_at,
+      updatedAt: user.updated_at
+    });
+  } catch (error) {
+    console.error('Get profile error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.put('/api/users/profile', authenticateToken, async (req, res) => {
+  try {
+    const { firstName, lastName, phone } = req.body;
+
+    const result = await db.query(
+      `UPDATE users SET 
+        first_name = $1, 
+        last_name = $2, 
+        phone = $3, 
+        updated_at = CURRENT_TIMESTAMP 
+       WHERE id = $4 RETURNING *`,
+      [firstName, lastName, phone, req.user.userId]
+    );
+
+    const user = result.rows[0];
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    res.json({
+      message: 'Profile updated successfully',
+      user: {
+        id: user.id,
+        email: user.email,
+        firstName: user.first_name,
+        lastName: user.last_name,
+        phone: user.phone,
+        userType: user.user_type
+      }
+    });
+  } catch (error) {
+    console.error('Update profile error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Email verification
+app.post('/api/auth/send-verification', authenticateToken, async (req, res) => {
+  try {
+    const user = await db.getUserById(req.user.userId);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    // Generate verification token
+    const verificationToken = jwt.sign(
+      { userId: user.id, email: user.email, type: 'email_verification' },
+      JWT_SECRET,
+      { expiresIn: '24h' }
+    );
+
+    // In production, send verification email here
+    console.log(`Email verification token for ${user.email}: ${verificationToken}`);
+
+    res.json({ 
+      message: 'Verification email sent',
+      verificationToken // Remove this in production
+    });
+  } catch (error) {
+    console.error('Send verification error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.post('/api/auth/verify-email', async (req, res) => {
+  try {
+    const { token } = req.body;
+
+    // Verify token
+    const decoded = jwt.verify(token, JWT_SECRET);
+    
+    if (decoded.type !== 'email_verification') {
+      return res.status(400).json({ error: 'Invalid verification token' });
+    }
+
+    // Update user email verification status
+    await db.query(
+      'UPDATE users SET email_verified = true WHERE id = $1',
+      [decoded.userId]
+    );
+
+    res.json({ message: 'Email verified successfully' });
+  } catch (error) {
+    if (error.name === 'TokenExpiredError') {
+      return res.status(400).json({ error: 'Verification token has expired' });
+    }
+    console.error('Email verification error:', error);
     res.status(500).json({ error: 'Server error' });
   }
 });
@@ -466,6 +653,7 @@ app.post('/api/drivers/location', authenticateToken, (req, res) => {
 });
 
 const paymentService = require('./payments');
+const { DriverVerificationService, upload, VERIFICATION_STATUS } = require('./driver-verification');
 
 // Payment Routes
 app.post('/api/payments/setup-intent', authenticateToken, async (req, res) => {
@@ -1667,6 +1855,170 @@ app.post('/api/payments/webhook', express.raw({type: 'application/json'}), async
   } catch (error) {
     console.error('Webhook handling failed:', error);
     res.status(500).json({error: 'Webhook processing failed'});
+  }
+});
+
+// Driver Verification Routes
+
+// Submit driver application
+app.post('/api/drivers/apply', authenticateToken, async (req, res) => {
+  try {
+    const applicationData = req.body;
+    const result = await DriverVerificationService.submitApplication(
+      req.user.userId, 
+      applicationData
+    );
+
+    // Initiate background check
+    const backgroundCheck = await DriverVerificationService.initiateBackgroundCheck(req.user.userId);
+
+    res.status(201).json({
+      message: 'Driver application submitted successfully',
+      applicationId: result.applicationId,
+      status: result.status,
+      backgroundCheckId: backgroundCheck.checkId,
+      nextSteps: [
+        'Upload required documents',
+        'Complete background check',
+        'Schedule vehicle inspection',
+        'Wait for approval'
+      ]
+    });
+  } catch (error) {
+    console.error('Driver application error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Upload driver documents
+app.post('/api/drivers/documents', authenticateToken, upload.fields([
+  { name: 'licenseImage', maxCount: 1 },
+  { name: 'insuranceImage', maxCount: 1 },
+  { name: 'registrationImage', maxCount: 1 },
+  { name: 'profilePhoto', maxCount: 1 }
+]), async (req, res) => {
+  try {
+    const uploadedDocs = [];
+
+    if (req.files) {
+      for (const [fieldName, files] of Object.entries(req.files)) {
+        if (files && files.length > 0) {
+          const file = files[0];
+          const documentId = await DriverVerificationService.uploadDocument(
+            req.user.userId,
+            fieldName,
+            file.path
+          );
+          uploadedDocs.push({
+            documentType: fieldName,
+            documentId,
+            fileName: file.originalname
+          });
+        }
+      }
+    }
+
+    res.json({
+      message: 'Documents uploaded successfully',
+      documents: uploadedDocs
+    });
+  } catch (error) {
+    console.error('Document upload error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get driver verification status
+app.get('/api/drivers/verification-status', authenticateToken, async (req, res) => {
+  try {
+    const status = await DriverVerificationService.getVerificationStatus(req.user.userId);
+    res.json(status);
+  } catch (error) {
+    console.error('Get verification status error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Schedule vehicle inspection
+app.post('/api/drivers/schedule-inspection', authenticateToken, async (req, res) => {
+  try {
+    const { preferredDate, preferredTime } = req.body;
+    const result = await DriverVerificationService.scheduleInspection(
+      req.user.userId,
+      preferredDate,
+      preferredTime
+    );
+
+    res.json({
+      message: 'Vehicle inspection scheduled successfully',
+      inspectionId: result.inspectionId,
+      status: result.status
+    });
+  } catch (error) {
+    console.error('Schedule inspection error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Admin: Update verification status
+app.put('/api/admin/drivers/:userId/verification', authenticateToken, async (req, res) => {
+  try {
+    // Add admin role check here
+    const { status, reason } = req.body;
+    const { userId } = req.params;
+
+    const result = await DriverVerificationService.updateVerificationStatus(
+      userId,
+      status,
+      reason
+    );
+
+    res.json({
+      message: 'Verification status updated successfully',
+      status: result.status,
+      reason: result.reason
+    });
+  } catch (error) {
+    console.error('Update verification status error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get all driver applications (admin)
+app.get('/api/admin/drivers/applications', authenticateToken, async (req, res) => {
+  try {
+    // Add admin role check here
+    const { status, page = 1, limit = 20 } = req.query;
+    const offset = (page - 1) * limit;
+
+    let query = `
+      SELECT da.*, u.email, u.created_at as user_created_at
+      FROM driver_applications da
+      JOIN users u ON da.user_id = u.id
+    `;
+    const queryParams = [];
+
+    if (status) {
+      query += ' WHERE da.status = $1';
+      queryParams.push(status);
+    }
+
+    query += ` ORDER BY da.submitted_at DESC LIMIT $${queryParams.length + 1} OFFSET $${queryParams.length + 2}`;
+    queryParams.push(limit, offset);
+
+    const result = await db.query(query, queryParams);
+
+    res.json({
+      applications: result.rows,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        total: result.rows.length
+      }
+    });
+  } catch (error) {
+    console.error('Get driver applications error:', error);
+    res.status(500).json({ error: error.message });
   }
 });
 
