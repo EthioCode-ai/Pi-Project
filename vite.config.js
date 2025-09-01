@@ -5,8 +5,8 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   define: {
-    'process.env.GMaps_Key': JSON.stringify(process.env.GMaps_Key),
-    'import.meta.env.VITE_GMAPS_KEY': JSON.stringify(process.env.GMaps_Key)
+    'process.env.GMAPS_KEY': JSON.stringify(process.env.GMAPS_KEY),
+    'import.meta.env.VITE_GMAPS_KEY': JSON.stringify(process.env.GMAPS_KEY)
   },
   server: {
     host: '0.0.0.0',
