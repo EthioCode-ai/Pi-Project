@@ -165,29 +165,63 @@ export default function RiderAuth() {
       return;
     }
 
-    // Simulate API call
-    setTimeout(() => {
-      // Check if user exists in localStorage (mock authentication)
-      const existingUsers = JSON.parse(localStorage.getItem('rideflow_users') || '[]');
-      const user = existingUsers.find((u: any) => 
-        u.email === authData.email && u.password === authData.password
-      );
+    try {
+      // Real API call to backend
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: authData.email,
+          password: authData.password
+        })
+      });
 
-      if (user) {
+      const data = await response.json();
+
+      if (response.ok) {
+        // Store authentication data
         localStorage.setItem('rideflow_auth', JSON.stringify({ 
-          token: 'mock-jwt-token', 
-          userId: user.id 
+          token: data.token, 
+          userId: data.user.id 
         }));
-        localStorage.setItem('rideflow_profile', JSON.stringify(user));
-        setProfileData(user);
+        localStorage.setItem('rideflow_profile', JSON.stringify(data.user));
+        
+        setProfileData({
+          id: data.user.id,
+          firstName: data.user.firstName,
+          lastName: data.user.lastName,
+          email: data.user.email,
+          phone: data.user.phone,
+          dateOfBirth: '',
+          address: { street: '', city: '', state: '', zipCode: '' },
+          emergencyContact: { name: '', phone: '', relationship: '' },
+          paymentMethods: [],
+          preferences: {
+            defaultTipPercentage: 18,
+            communicationPreference: 'all',
+            ridePreferences: {
+              temperature: 'no-preference',
+              music: false,
+              conversation: 'no-preference'
+            }
+          },
+          verificationStatus: { email: false, phone: false, identity: false }
+        });
+        
         setIsAuthenticated(true);
         setCurrentView('profile');
         showNotification('✅ Welcome back! Signed in successfully.', 'success');
       } else {
-        setErrors({ general: 'Invalid email or password' });
+        setErrors({ general: data.error || 'Invalid email or password' });
       }
-      setIsLoading(false);
-    }, 1500);
+    } catch (error) {
+      console.error('Sign in error:', error);
+      setErrors({ general: 'Network error. Please try again.' });
+    }
+    
+    setIsLoading(false);
   };
 
   const handleSignUp = async (e: React.FormEvent) => {
@@ -225,61 +259,68 @@ export default function RiderAuth() {
       return;
     }
 
-    // Simulate API call
-    setTimeout(() => {
-      const newUser: UserProfile = {
-        id: 'user_' + Date.now(),
-        firstName: authData.firstName,
-        lastName: authData.lastName,
-        email: authData.email,
-        phone: authData.phone,
-        dateOfBirth: '',
-        address: {
-          street: '',
-          city: '',
-          state: '',
-          zipCode: ''
+    try {
+      // Real API call to backend
+      const response = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
         },
-        emergencyContact: {
-          name: '',
-          phone: '',
-          relationship: ''
-        },
-        paymentMethods: [],
-        preferences: {
-          defaultTipPercentage: 18,
-          communicationPreference: 'all',
-          ridePreferences: {
-            temperature: 'no-preference',
-            music: false,
-            conversation: 'no-preference'
-          }
-        },
-        verificationStatus: {
-          email: false,
-          phone: false,
-          identity: false
-        }
-      };
+        body: JSON.stringify({
+          email: authData.email,
+          password: authData.password,
+          firstName: authData.firstName,
+          lastName: authData.lastName,
+          phone: authData.phone,
+          userType: 'rider'
+        })
+      });
 
-      // Save to localStorage (mock database)
-      const existingUsers = JSON.parse(localStorage.getItem('rideflow_users') || '[]');
-      const userWithPassword = { ...newUser, password: authData.password };
-      existingUsers.push(userWithPassword);
-      localStorage.setItem('rideflow_users', JSON.stringify(existingUsers));
+      const data = await response.json();
 
-      localStorage.setItem('rideflow_auth', JSON.stringify({ 
-        token: 'mock-jwt-token', 
-        userId: newUser.id 
-      }));
-      localStorage.setItem('rideflow_profile', JSON.stringify(newUser));
+      if (response.ok) {
+        // Store authentication data
+        localStorage.setItem('rideflow_auth', JSON.stringify({ 
+          token: data.token, 
+          userId: data.user.id 
+        }));
+        localStorage.setItem('rideflow_profile', JSON.stringify(data.user));
 
-      setProfileData(newUser);
-      setIsAuthenticated(true);
-      setCurrentView('profile');
-      showNotification('🎉 Account created successfully! Please complete your profile.', 'success');
-      setIsLoading(false);
-    }, 2000);
+        const newUser: UserProfile = {
+          id: data.user.id,
+          firstName: data.user.firstName,
+          lastName: data.user.lastName,
+          email: data.user.email,
+          phone: data.user.phone,
+          dateOfBirth: '',
+          address: { street: '', city: '', state: '', zipCode: '' },
+          emergencyContact: { name: '', phone: '', relationship: '' },
+          paymentMethods: [],
+          preferences: {
+            defaultTipPercentage: 18,
+            communicationPreference: 'all',
+            ridePreferences: {
+              temperature: 'no-preference',
+              music: false,
+              conversation: 'no-preference'
+            }
+          },
+          verificationStatus: { email: false, phone: false, identity: false }
+        };
+
+        setProfileData(newUser);
+        setIsAuthenticated(true);
+        setCurrentView('profile');
+        showNotification('🎉 Account created successfully! Please complete your profile.', 'success');
+      } else {
+        setErrors({ general: data.error || 'Registration failed' });
+      }
+    } catch (error) {
+      console.error('Sign up error:', error);
+      setErrors({ general: 'Network error. Please try again.' });
+    }
+    
+    setIsLoading(false);
   };
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
@@ -518,11 +559,37 @@ export default function RiderAuth() {
     return v;
   };
 
-  // Placeholder for password reset functionality
-  const handlePasswordReset = (email: string) => {
-    // In a real app, you would send a request to your backend API to initiate the password reset process
-    console.log(`Password reset requested for email: ${email}`);
-    showNotification(`📧 Password reset link sent to ${email}!`, 'info');
+  // Real password reset functionality
+  const handlePasswordReset = async (email: string) => {
+    if (!email || !validateEmail(email)) {
+      showNotification('❌ Please enter a valid email address first', 'error');
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+          email: email,
+          method: 'email' // Can be 'email' or 'sms'
+        })
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        showNotification(`📧 Password reset instructions sent to ${email}!`, 'success');
+        console.log('Password reset response:', data);
+      } else {
+        showNotification(`❌ ${data.error || 'Failed to send reset link'}`, 'error');
+      }
+    } catch (error) {
+      console.error('Password reset error:', error);
+      showNotification('❌ Network error. Please try again.', 'error');
+    }
   };
 
   if (!isAuthenticated) {

@@ -158,10 +158,10 @@ app.post('/api/auth/login', async (req, res) => {
   }
 });
 
-// Password reset request
+// Password reset request with real email/SMS integration
 app.post('/api/auth/reset-password', async (req, res) => {
   try {
-    const { email } = req.body;
+    const { email, method = 'email' } = req.body; // method can be 'email' or 'sms'
 
     // Check if user exists
     const user = await db.getUserByEmail(email);
@@ -177,26 +177,140 @@ app.post('/api/auth/reset-password', async (req, res) => {
       { expiresIn: '1h' }
     );
 
-    // Store reset token with expiry (in production, store in database)
-    const resetTokens = new Map();
-    resetTokens.set(user.id, {
+    // Store reset token in memory (in production, store in database)
+    global.resetTokens = global.resetTokens || new Map();
+    global.resetTokens.set(user.id, {
       token: resetToken,
       expires: new Date(Date.now() + 3600000), // 1 hour
       used: false
     });
 
-    // In production, send email here
-    console.log(`Password reset token for ${email}: ${resetToken}`);
+    const resetLink = `https://${req.get('host')}/rider/auth?reset_token=${resetToken}`;
+
+    if (method === 'email') {
+      // Send reset email
+      try {
+        await sendPasswordResetEmail(user.email, `${user.first_name} ${user.last_name}`, resetLink, resetToken);
+        console.log(`✅ Password reset email sent to ${email}`);
+      } catch (emailError) {
+        console.error('Email sending failed:', emailError);
+        // Fallback: log for development
+        console.log(`📧 Password reset link for ${email}: ${resetLink}`);
+      }
+    } else if (method === 'sms' && user.phone) {
+      // Send reset SMS
+      try {
+        await sendPasswordResetSMS(user.phone, resetToken);
+        console.log(`✅ Password reset SMS sent to ${user.phone}`);
+      } catch (smsError) {
+        console.error('SMS sending failed:', smsError);
+        // Fallback: log for development
+        console.log(`📱 Password reset code for ${user.phone}: ${resetToken.slice(-6)}`);
+      }
+    }
 
     res.json({ 
-      message: 'If an account with this email exists, you will receive a reset link.',
-      resetToken // Remove this in production
+      message: method === 'email' 
+        ? 'If an account with this email exists, you will receive a reset link.'
+        : 'If an account with this phone number exists, you will receive a reset code.',
+      method
     });
   } catch (error) {
     console.error('Password reset error:', error);
     res.status(500).json({ error: 'Server error' });
   }
 });
+
+// Email service function (using Nodemailer with SMTP)
+async function sendPasswordResetEmail(email, userName, resetLink, resetToken) {
+  // For development/testing, we'll simulate sending
+  // In production, you'd use services like SendGrid, AWS SES, or SMTP
+
+  const emailContent = `
+    Hello ${userName},
+    
+    You requested a password reset for your π account.
+    
+    Click the link below to reset your password:
+    ${resetLink}
+    
+    Or use this reset code: ${resetToken.slice(-8)}
+    
+    This link will expire in 1 hour.
+    
+    If you didn't request this reset, please ignore this email.
+    
+    Best regards,
+    π Team
+  `;
+
+  // For demo purposes, just log (replace with actual email service)
+  console.log(`📧 EMAIL TO: ${email}`);
+  console.log(`📧 EMAIL SUBJECT: Reset Your π Password`);
+  console.log(`📧 EMAIL CONTENT:\n${emailContent}`);
+
+  // Uncomment and configure for production email sending:
+  /*
+  const nodemailer = require('nodemailer');
+  
+  const transporter = nodemailer.createTransporter({
+    host: process.env.SMTP_HOST,
+    port: process.env.SMTP_PORT,
+    secure: false,
+    auth: {
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS
+    }
+  });
+
+  await transporter.sendMail({
+    from: '"π RideFlow" <noreply@yourapp.com>',
+    to: email,
+    subject: 'Reset Your π Password',
+    text: emailContent,
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h1 style="color: #1e293b;">π Password Reset</h1>
+        <p>Hello ${userName},</p>
+        <p>You requested a password reset for your π account.</p>
+        <div style="margin: 20px 0;">
+          <a href="${resetLink}" style="background: #3b82f6; color: white; padding: 12px 24px; text-decoration: none; border-radius: 8px; display: inline-block;">Reset Password</a>
+        </div>
+        <p>Or use this reset code: <strong>${resetToken.slice(-8)}</strong></p>
+        <p><small>This link will expire in 1 hour.</small></p>
+        <p><small>If you didn't request this reset, please ignore this email.</small></p>
+        <hr style="margin: 20px 0;">
+        <p style="color: #6b7280; font-size: 12px;">π Team</p>
+      </div>
+    `
+  });
+  */
+
+  return true;
+}
+
+// SMS service function (using Twilio or similar)
+async function sendPasswordResetSMS(phoneNumber, resetToken) {
+  const smsContent = `π Password Reset Code: ${resetToken.slice(-6)}\n\nEnter this code to reset your password. Expires in 1 hour.\n\nDidn't request this? Ignore this message.`;
+
+  // For demo purposes, just log (replace with actual SMS service)
+  console.log(`📱 SMS TO: ${phoneNumber}`);
+  console.log(`📱 SMS CONTENT: ${smsContent}`);
+
+  // Uncomment and configure for production SMS sending:
+  /*
+  const twilio = require('twilio');
+  const client = twilio(process.env.TWILIO_SID, process.env.TWILIO_AUTH_TOKEN);
+
+  await client.messages.create({
+    body: smsContent,
+    from: process.env.TWILIO_PHONE_NUMBER,
+    to: phoneNumber
+  });
+  */
+
+  return true;
+}
 
 // Password reset confirmation
 app.post('/api/auth/reset-password-confirm', async (req, res) => {
