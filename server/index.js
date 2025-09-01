@@ -1,4 +1,32 @@
 require('dotenv').config();
+
+// Validate required environment variables for production
+const requiredEnvVars = [
+  'DATABASE_URL',
+  'JWT_SECRET',
+  'STRIPE_SECRET_KEY',
+  // Background check service
+  'CHECKR_API_KEY',
+  // Document verification
+  'GOOGLE_VISION_API_KEY',
+  // Banking verification
+  'PLAID_CLIENT_ID',
+  'PLAID_SECRET',
+  // Email/SMS
+  'SMTP_HOST',
+  'SMTP_USER',
+  'SMTP_PASS',
+  'TWILIO_SID',
+  'TWILIO_AUTH_TOKEN'
+];
+
+if (process.env.NODE_ENV === 'production') {
+  const missingVars = requiredEnvVars.filter(varName => !process.env[varName]);
+  if (missingVars.length > 0) {
+    console.error('❌ Missing required environment variables:', missingVars);
+    process.exit(1);
+  }
+}
 const express = require('express');
 const http = require('http');
 const socketIo = require('socket.io');
