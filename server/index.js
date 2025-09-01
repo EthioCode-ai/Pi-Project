@@ -27,6 +27,34 @@ const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-producti
 // Initialize database
 initializeDatabase().catch(console.error);
 
+// Create test driver account with proper password hash
+async function createTestDriverAccount() {
+  try {
+    // Hash the password "Driver1234"
+    const hashedPassword = await bcrypt.hash('Driver1234', 10);
+    
+    // Insert test driver account
+    await db.query(`
+      INSERT INTO users (id, email, password_hash, first_name, last_name, phone, user_type, is_verified)
+      VALUES ('550e8400-e29b-41d4-a716-446655440002', 'abiyselassie@gmail.com', $1, 'Abiy', 'Selassie', '+1555123456', 'driver', true)
+      ON CONFLICT (email) DO UPDATE SET 
+        password_hash = $1,
+        first_name = 'Abiy',
+        last_name = 'Selassie',
+        phone = '+1555123456',
+        user_type = 'driver',
+        is_verified = true
+    `, [hashedPassword]);
+    
+    console.log('✅ Test driver account created: abiyselassie@gmail.com / Driver1234');
+  } catch (error) {
+    console.error('❌ Failed to create test driver account:', error);
+  }
+}
+
+// Create test account after server starts
+setTimeout(createTestDriverAccount, 2000);
+
 // Make Google Maps API key available to frontend
 process.env.VITE_GMAPS_KEY = process.env.GMaps_Key;
 
