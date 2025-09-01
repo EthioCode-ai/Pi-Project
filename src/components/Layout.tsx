@@ -11,7 +11,9 @@ import {
   User, 
   Mail,
   Menu,
-  X
+  X,
+  Globe,
+  AlertTriangle
 } from 'lucide-react';
 
 export default function Layout() {
@@ -25,6 +27,8 @@ export default function Layout() {
     { icon: Car, label: 'Rides', path: '/rides' },
     { icon: BarChart3, label: 'Analytics', path: '/analytics' },
     { icon: MapPin, label: 'Dispatch', path: '/dispatch' },
+    { icon: Globe, label: 'Markets', path: '/markets' },
+    { icon: AlertTriangle, label: 'Disputes', path: '/disputes' },
     { icon: Settings, label: 'Settings', path: '/settings' },
     { icon: CreditCard, label: 'Payment', path: '/payment' },
     { icon: User, label: 'Profile', path: '/profile' },
@@ -172,7 +176,7 @@ export default function Layout() {
           .sidebar.open > nav > a > span {
             display: none;
           }
-          
+
           .sidebar.open > div > div > div:nth-child(2) {
             display: none;
           }
@@ -180,7 +184,7 @@ export default function Layout() {
           .sidebar.open > div > div {
             padding: 20px 15px !important;
           }
-          
+
           .sidebar.open > nav > a {
             justify-content: center;
           }
@@ -207,7 +211,7 @@ export default function Layout() {
             align-items: center;
             justify-content: space-between;
           }
-          
+
           .content {
             padding: 32px;
           }

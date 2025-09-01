@@ -24,6 +24,8 @@ declare global {
 interface Market {
   id: string;
   name: string;
+  city: string;
+  state: string;
   center: { lat: number; lng: number };
   zoom: number;
   radius: number;
@@ -44,6 +46,8 @@ const Dashboard: React.FC = () => {
   const [selectedMarket, setSelectedMarket] = useState<Market>({
     id: 'bentonville',
     name: 'Bentonville, AR',
+    city: 'Bentonville',
+    state: 'AR',
     center: { lat: 36.3729, lng: -94.2088 },
     zoom: 13,
     radius: 15,
@@ -60,6 +64,8 @@ const Dashboard: React.FC = () => {
     {
       id: 'bentonville',
       name: 'Bentonville, AR',
+      city: 'Bentonville',
+      state: 'AR',
       center: { lat: 36.3729, lng: -94.2088 },
       zoom: 13,
       radius: 15,
@@ -69,6 +75,8 @@ const Dashboard: React.FC = () => {
     {
       id: 'fayetteville',
       name: 'Fayetteville, AR',
+      city: 'Fayetteville',
+      state: 'AR',
       center: { lat: 36.0625, lng: -94.1574 },
       zoom: 13,
       radius: 20,
@@ -78,6 +86,8 @@ const Dashboard: React.FC = () => {
     {
       id: 'springdale',
       name: 'Springdale, AR',
+      city: 'Springdale',
+      state: 'AR',
       center: { lat: 36.1867, lng: -94.1288 },
       zoom: 13,
       radius: 12,
@@ -87,6 +97,8 @@ const Dashboard: React.FC = () => {
     {
       id: 'rogers',
       name: 'Rogers, AR',
+      city: 'Rogers',
+      state: 'AR',
       center: { lat: 36.3320, lng: -94.1185 },
       zoom: 13,
       radius: 18,
@@ -96,6 +108,8 @@ const Dashboard: React.FC = () => {
     {
       id: 'tulsa',
       name: 'Tulsa, OK',
+      city: 'Tulsa',
+      state: 'OK',
       center: { lat: 36.1539, lng: -95.9928 },
       zoom: 12,
       radius: 25,
@@ -236,7 +250,7 @@ const Dashboard: React.FC = () => {
   useEffect(() => {
     console.log('🗺️ Dashboard Google Maps initializing (auto-refresh paused)');
     initializeGoogleMaps();
-    
+
     // Cleanup function to prevent memory leaks
     return () => {
       if (adminMarker) {
@@ -260,12 +274,12 @@ const Dashboard: React.FC = () => {
             lng: position.coords.longitude
           };
           setAdminLocation(location);
-          
+
           // Add admin location marker
           if (adminMarker) {
             adminMarker.setMap(null);
           }
-          
+
           const marker = new window.google.maps.Marker({
             position: location,
             map: map,
@@ -366,7 +380,7 @@ const Dashboard: React.FC = () => {
     }
 
     const apiKey = process.env.GMAPS_KEY || import.meta.env.VITE_GMAPS_KEY;
-    
+
     if (!apiKey || apiKey === 'YOUR_GOOGLE_MAPS_API_KEY') {
       console.error('❌ Google Maps API key not found. Please check your Replit Secrets.');
       setIsMapLoaded(false);
@@ -643,7 +657,7 @@ const Dashboard: React.FC = () => {
             >
               {availableMarkets.map(market => (
                 <option key={market.id} value={market.id}>
-                  {market.name}
+                  {market.city}, {market.state}
                 </option>
               ))}
             </select>

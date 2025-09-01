@@ -16,32 +16,9 @@ import {
   CheckCircle,
   Clock
 } from 'lucide-react';
+import { marketService, Market } from '../utils/marketService';
 
-interface Market {
-  id: string;
-  name: string;
-  city: string;
-  state: string;
-  country: string;
-  center: { lat: number; lng: number };
-  radius: number;
-  timezone: string;
-  currency: string;
-  status: 'active' | 'inactive' | 'pending';
-  launchedAt: string;
-  totalDrivers: number;
-  totalRiders: number;
-  monthlyRides: number;
-  monthlyRevenue: number;
-  config: {
-    baseFare: number;
-    perMileFare: number;
-    perMinuteFare: number;
-    maxSurgeMultiplier: number;
-    airportFee: number;
-    cancellationFee: number;
-  };
-}
+
 
 const MarketManagement: React.FC = () => {
   const [markets, setMarkets] = useState<Market[]>([]);
@@ -55,85 +32,9 @@ const MarketManagement: React.FC = () => {
   }, []);
 
   const loadMarkets = () => {
-    // Mock data - in production, fetch from API
-    const mockMarkets: Market[] = [
-      {
-        id: 'bentonville',
-        name: 'Bentonville Metro',
-        city: 'Bentonville',
-        state: 'Arkansas',
-        country: 'USA',
-        center: { lat: 36.3729, lng: -94.2088 },
-        radius: 25,
-        timezone: 'America/Chicago',
-        currency: 'USD',
-        status: 'active',
-        launchedAt: '2023-01-15',
-        totalDrivers: 234,
-        totalRiders: 1847,
-        monthlyRides: 12450,
-        monthlyRevenue: 287650,
-        config: {
-          baseFare: 2.50,
-          perMileFare: 1.25,
-          perMinuteFare: 0.35,
-          maxSurgeMultiplier: 2.5,
-          airportFee: 3.50,
-          cancellationFee: 5.00
-        }
-      },
-      {
-        id: 'fayetteville',
-        name: 'Fayetteville',
-        city: 'Fayetteville',
-        state: 'Arkansas',
-        country: 'USA',
-        center: { lat: 36.0822, lng: -94.1719 },
-        radius: 20,
-        timezone: 'America/Chicago',
-        currency: 'USD',
-        status: 'active',
-        launchedAt: '2023-03-20',
-        totalDrivers: 156,
-        totalRiders: 1203,
-        monthlyRides: 8765,
-        monthlyRevenue: 198450,
-        config: {
-          baseFare: 2.25,
-          perMileFare: 1.15,
-          perMinuteFare: 0.30,
-          maxSurgeMultiplier: 2.0,
-          airportFee: 2.50,
-          cancellationFee: 4.00
-        }
-      },
-      {
-        id: 'tulsa',
-        name: 'Tulsa Metro',
-        city: 'Tulsa',
-        state: 'Oklahoma',
-        country: 'USA',
-        center: { lat: 36.1540, lng: -95.9928 },
-        radius: 35,
-        timezone: 'America/Chicago',
-        currency: 'USD',
-        status: 'pending',
-        launchedAt: '2024-02-01',
-        totalDrivers: 45,
-        totalRiders: 234,
-        monthlyRides: 1250,
-        monthlyRevenue: 28450,
-        config: {
-          baseFare: 2.75,
-          perMileFare: 1.35,
-          perMinuteFare: 0.40,
-          maxSurgeMultiplier: 3.0,
-          airportFee: 4.00,
-          cancellationFee: 5.50
-        }
-      }
-    ];
-    setMarkets(mockMarkets);
+    // Load markets from shared service
+    const allMarkets = marketService.getAllMarkets();
+    setMarkets(allMarkets);
   };
 
   const getStatusColor = (status: string) => {
@@ -163,6 +64,7 @@ const MarketManagement: React.FC = () => {
       country: marketData.country,
       center: { lat: parseFloat(marketData.lat), lng: parseFloat(marketData.lng) },
       radius: parseInt(marketData.radius),
+      zoom: 13, // Default zoom level
       timezone: marketData.timezone,
       currency: marketData.currency,
       status: 'pending',
@@ -181,7 +83,8 @@ const MarketManagement: React.FC = () => {
       }
     };
 
-    setMarkets([...markets, newMarket]);
+    marketService.addMarket(newMarket);
+    loadMarkets(); // Reload from service
     setShowAddMarket(false);
     alert(`Market "${newMarket.name}" added successfully!`);
   };
@@ -189,16 +92,19 @@ const MarketManagement: React.FC = () => {
   const handleEditMarket = (marketData: any) => {
     if (!selectedMarket) return;
 
-    const updatedMarkets = markets.map(market => 
-      market.id === selectedMarket.id 
-        ? { ...market, ...marketData }
-        : market
-    );
-
-    setMarkets(updatedMarkets);
+    marketService.updateMarket(selectedMarket.id, marketData);
+    loadMarkets(); // Reload from service
     setShowEditMarket(false);
     setSelectedMarket(null);
     alert('Market updated successfully!');
+  };
+
+  const handleDeleteMarket = (marketId: string, marketName: string) => {
+    if (confirm(`Are you sure you want to delete ${marketName}?`)) {
+      marketService.deleteMarket(marketId);
+      loadMarkets(); // Reload from service
+      alert('Market deleted successfully!');
+    }
   };
 
   return (
@@ -428,12 +334,7 @@ const MarketManagement: React.FC = () => {
                         <Edit3 size={14} color="#374151" />
                       </button>
                       <button
-                        onClick={() => {
-                          if (confirm(`Are you sure you want to delete ${market.name}?`)) {
-                            setMarkets(markets.filter(m => m.id !== market.id));
-                            alert('Market deleted successfully!');
-                          }
-                        }}
+                        onClick={() => handleDeleteMarket(market.id, market.name)}
                         style={{
                           padding: '6px',
                           backgroundColor: '#fef2f2',

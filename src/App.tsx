@@ -18,6 +18,8 @@ import Inbox from './pages/Inbox';
 import DriverEarnings from './pages/DriverEarnings';
 import AirportQueue from './pages/AirportQueue';
 import SurgeMap from './pages/SurgeMap';
+import MarketManagement from './pages/MarketManagement';
+import DisputeResolution from './pages/DisputeResolution';
 
 export default function App() {
   return (
@@ -45,6 +47,8 @@ export default function App() {
           <Route path="payment" element={<Payment />} />
           <Route path="profile" element={<Profile />} />
           <Route path="inbox" element={<Inbox />} />
+          <Route path="markets" element={<MarketManagement />} />
+          <Route path="disputes" element={<DisputeResolution />} />
         </Route>
       </Routes>
     </Router>
