@@ -38,6 +38,7 @@ const { db, initializeDatabase } = require('./database');
 const rateLimit = require('express-rate-limit');
 const helmet = require('helmet');
 const slowDown = require('express-slow-down');
+const googleAuthRoutes = require('./google-auth'); // Added for Google OAuth routes
 
 const app = express();
 const server = http.createServer(app);
@@ -79,8 +80,8 @@ const createLimiter = (windowMs, max, message) => rateLimit({
   skip: (req) => {
     // Skip rate limiting for localhost in development
     return process.env.NODE_ENV === 'development' && (
-      req.ip === '127.0.0.1' || 
-      req.ip === '::1' || 
+      req.ip === '127.0.0.1' ||
+      req.ip === '::1' ||
       req.ip.startsWith('192.168.') ||
       req.ip.startsWith('10.')
     );
@@ -123,8 +124,8 @@ const speedLimiter = slowDown({
   maxDelayMs: 10000, // maximum delay of 10 seconds
   skip: (req) => {
     return process.env.NODE_ENV === 'development' && (
-      req.ip === '127.0.0.1' || 
-      req.ip === '::1' || 
+      req.ip === '127.0.0.1' ||
+      req.ip === '::1' ||
       req.ip.startsWith('192.168.') ||
       req.ip.startsWith('10.')
     );
@@ -137,7 +138,7 @@ app.use('/api', speedLimiter);
 
 // Middleware
 app.use(cors({
-  origin: process.env.NODE_ENV === 'production' 
+  origin: process.env.NODE_ENV === 'production'
     ? ['https://yourdomain.com'] // Replace with your actual domain
     : true,
   credentials: true
@@ -169,9 +170,9 @@ const auditLog = {
     try {
       // Store in database audit_logs table (implement as needed)
       await db.query(
-        `INSERT INTO audit_logs (timestamp, action, user_id, user_agent, ip_address, endpoint, method, details) 
+        `INSERT INTO audit_logs (timestamp, action, user_id, user_agent, ip_address, endpoint, method, details)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [logEntry.timestamp, action, userId, logEntry.userAgent, logEntry.ip, 
+        [logEntry.timestamp, action, userId, logEntry.userAgent, logEntry.ip,
          logEntry.endpoint, logEntry.method, JSON.stringify(logEntry.details)]
       ).catch(() => {}); // Fail silently to not break main flow
     } catch (error) {
@@ -192,17 +193,17 @@ const ipAccessControl = {
   blacklist: new Set([
     // Add blocked IPs here
   ]),
-  
+
   isAllowed: (ip) => {
     if (ipAccessControl.blacklist.has(ip)) {
       return false;
     }
-    
+
     // If whitelist is empty, allow all IPs (except blacklisted)
     if (ipAccessControl.whitelist.size === 0) {
       return true;
     }
-    
+
     return ipAccessControl.whitelist.has(ip);
   },
 
@@ -221,23 +222,23 @@ const ipAccessControl = {
 const apiKeyManager = {
   // In production, store these in database
   keys: new Map([
-    ['admin_key_12345', { 
-      name: 'Admin Dashboard', 
-      permissions: ['read', 'write', 'admin'], 
+    ['admin_key_12345', {
+      name: 'Admin Dashboard',
+      permissions: ['read', 'write', 'admin'],
       rateLimit: 1000,
       createdAt: '2024-01-01',
       lastUsed: null
     }],
-    ['mobile_app_67890', { 
-      name: 'Mobile App', 
-      permissions: ['read', 'write'], 
+    ['mobile_app_67890', {
+      name: 'Mobile App',
+      permissions: ['read', 'write'],
       rateLimit: 500,
       createdAt: '2024-01-01',
       lastUsed: null
     }],
-    ['public_api_11111', { 
-      name: 'Public API', 
-      permissions: ['read'], 
+    ['public_api_11111', {
+      name: 'Public API',
+      permissions: ['read'],
       rateLimit: 100,
       createdAt: '2024-01-01',
       lastUsed: null
@@ -259,10 +260,10 @@ const apiKeyManager = {
   validate: (apiKey) => {
     const keyData = apiKeyManager.keys.get(apiKey);
     if (!keyData) return null;
-    
+
     // Update last used timestamp
     keyData.lastUsed = new Date().toISOString();
-    
+
     return keyData;
   },
 
@@ -281,15 +282,15 @@ const apiKeyManager = {
 // Security middleware for IP checking
 const ipSecurityMiddleware = (req, res, next) => {
   const clientIp = req.ip || req.connection.remoteAddress;
-  
+
   if (!ipAccessControl.isAllowed(clientIp)) {
     auditLog.log('BLOCKED_IP_ACCESS', null, { blockedIp: clientIp }, req);
-    return res.status(403).json({ 
+    return res.status(403).json({
       error: 'Access denied',
       message: 'Your IP address is not authorized to access this service'
     });
   }
-  
+
   next();
 };
 
@@ -297,9 +298,9 @@ const ipSecurityMiddleware = (req, res, next) => {
 const apiKeyMiddleware = (requiredPermissions = []) => {
   return (req, res, next) => {
     const apiKey = req.headers['x-api-key'] || req.query.apiKey;
-    
+
     if (!apiKey) {
-      return res.status(401).json({ 
+      return res.status(401).json({
         error: 'API key required',
         message: 'Please provide a valid API key in the X-API-Key header'
       });
@@ -308,24 +309,24 @@ const apiKeyMiddleware = (requiredPermissions = []) => {
     const keyData = apiKeyManager.validate(apiKey);
     if (!keyData) {
       auditLog.log('INVALID_API_KEY', null, { apiKey: apiKey.substring(0, 8) + '...' }, req);
-      return res.status(401).json({ 
+      return res.status(401).json({
         error: 'Invalid API key',
         message: 'The provided API key is not valid'
       });
     }
 
     // Check permissions
-    const hasRequiredPermissions = requiredPermissions.every(permission => 
+    const hasRequiredPermissions = requiredPermissions.every(permission =>
       keyData.permissions.includes(permission) || keyData.permissions.includes('admin')
     );
 
     if (!hasRequiredPermissions) {
-      auditLog.log('INSUFFICIENT_API_PERMISSIONS', null, { 
+      auditLog.log('INSUFFICIENT_API_PERMISSIONS', null, {
         apiKey: apiKey.substring(0, 8) + '...',
         required: requiredPermissions,
         available: keyData.permissions
       }, req);
-      return res.status(403).json({ 
+      return res.status(403).json({
         error: 'Insufficient permissions',
         message: 'Your API key does not have the required permissions for this endpoint'
       });
@@ -339,7 +340,7 @@ const apiKeyMiddleware = (requiredPermissions = []) => {
 // Request logging middleware
 const requestLogger = (req, res, next) => {
   const start = Date.now();
-  
+
   res.on('finish', () => {
     const duration = Date.now() - start;
     const logData = {
@@ -356,7 +357,7 @@ const requestLogger = (req, res, next) => {
       console.log('⚠️  SLOW/ERROR REQUEST:', JSON.stringify(logData));
     }
   });
-  
+
   next();
 };
 
@@ -1388,7 +1389,10 @@ app.post('/api/rides/:rideId/cancel', authenticateToken, async (req, res) => {
 
       case 'driver_arrived':
         // Driver has arrived - apply cancellation policies
-        const hasWaitTime = rideData.wait_time_seconds > 0;
+        const acceptedAtDriverArrived = new Date(rideData.accepted_at);
+        const timeSinceAcceptedDriverArrived = (cancellationTime.getTime() - acceptedAtDriverArrived.getTime()) / 1000; // seconds
+
+        const waitTimeSeconds = rideData.wait_time_seconds || 0;
         const isSurgeActive = fareEstimate?.surge?.isActive || false;
 
         if (isSurgeActive) {
@@ -2630,7 +2634,7 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
       isAirportZone = true;
 
       // Airport queue bonus (simulated queue length effect)
-      const queueLength = Math.floor(Math.random() * 50) + 10; // 10-60 drivers
+      const queueLength = airportDriverQueues.get(airport.name)?.length || 0;
       if (queueLength > 30) {
         baseMultiplier += airport.queueBonus;
         surgeFactors.push(`${airport.code} Long Queue`);
@@ -4217,14 +4221,14 @@ io.on('connection', (socket) => {
     try {
       const { airportName } = data;
       const queue = airportDriverQueues.get(airportName) || [];
-      const driverPosition = queue.findIndex(driver => driver.driverId === socket.userId);
+      const position = queue.findIndex(driver => driver.driverId === socket.userId);
 
       socket.emit('airport-queue-status', {
         airport: airportName,
         queueLength: queue.length,
-        position: driverPosition !== -1 ? driverPosition + 1 : null,
-        isInQueue: driverPosition !== -1,
-        estimatedWaitTime: driverPosition !== -1 ? Math.max(5, (driverPosition + 1) * 8) : null
+        position: position !== -1 ? position + 1 : null,
+        isInQueue: position !== -1,
+        estimatedWaitTime: position !== -1 ? Math.max(5, (position + 1) * 8) : null
       });
     } catch (error) {
       console.error('Get airport queue status error:', error);
