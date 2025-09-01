@@ -7,6 +7,9 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
 const { db, initializeDatabase } = require('./database');
+const rateLimit = require('express-rate-limit');
+const helmet = require('helmet');
+const slowDown = require('express-slow-down');
 
 const app = express();
 const server = http.createServer(app);
@@ -17,12 +20,321 @@ const io = socketIo(server, {
   }
 });
 
+// Security middleware
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+      fontSrc: ["'self'", "https://fonts.gstatic.com"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "https://maps.googleapis.com", "https://maps.gstatic.com"],
+      imgSrc: ["'self'", "data:", "https:"],
+      connectSrc: ["'self'", "ws:", "wss:"],
+      frameSrc: ["'none'"],
+      objectSrc: ["'none'"]
+    }
+  },
+  hsts: {
+    maxAge: 31536000,
+    includeSubDomains: true,
+    preload: true
+  }
+}));
+
+// Rate limiting configurations
+const createLimiter = (windowMs, max, message) => rateLimit({
+  windowMs,
+  max,
+  message: { error: message },
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) => {
+    // Skip rate limiting for localhost in development
+    return process.env.NODE_ENV === 'development' && (
+      req.ip === '127.0.0.1' || 
+      req.ip === '::1' || 
+      req.ip.startsWith('192.168.') ||
+      req.ip.startsWith('10.')
+    );
+  }
+});
+
+// General API rate limiting
+const generalLimiter = createLimiter(
+  15 * 60 * 1000, // 15 minutes
+  100, // limit each IP to 100 requests per windowMs
+  'Too many requests from this IP, please try again later'
+);
+
+// Strict rate limiting for authentication endpoints
+const authLimiter = createLimiter(
+  15 * 60 * 1000, // 15 minutes
+  5, // limit each IP to 5 requests per windowMs
+  'Too many authentication attempts, please try again later'
+);
+
+// Ride request rate limiting
+const rideLimiter = createLimiter(
+  1 * 60 * 1000, // 1 minute
+  10, // limit each IP to 10 ride requests per minute
+  'Too many ride requests, please slow down'
+);
+
+// Payment rate limiting
+const paymentLimiter = createLimiter(
+  5 * 60 * 1000, // 5 minutes
+  3, // limit each IP to 3 payment attempts per 5 minutes
+  'Too many payment attempts, please try again later'
+);
+
+// Speed limiting middleware (slows down requests instead of blocking)
+const speedLimiter = slowDown({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  delayAfter: 50, // allow 50 requests per windowMs without delay
+  delayMs: 500, // add 500ms delay per request after delayAfter
+  maxDelayMs: 10000, // maximum delay of 10 seconds
+  skip: (req) => {
+    return process.env.NODE_ENV === 'development' && (
+      req.ip === '127.0.0.1' || 
+      req.ip === '::1' || 
+      req.ip.startsWith('192.168.') ||
+      req.ip.startsWith('10.')
+    );
+  }
+});
+
+// Apply rate limiting
+app.use('/api', generalLimiter);
+app.use('/api', speedLimiter);
+
 // Middleware
-app.use(cors());
-app.use(express.json());
+app.use(cors({
+  origin: process.env.NODE_ENV === 'production' 
+    ? ['https://yourdomain.com'] // Replace with your actual domain
+    : true,
+  credentials: true
+}));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // JWT Secret (in production, use environment variable)
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
+
+// Audit logging system
+const auditLog = {
+  log: async (action, userId, details, req) => {
+    const logEntry = {
+      timestamp: new Date().toISOString(),
+      action,
+      userId: userId || 'anonymous',
+      userAgent: req?.get('User-Agent') || 'unknown',
+      ip: req?.ip || 'unknown',
+      endpoint: req?.originalUrl || 'unknown',
+      method: req?.method || 'unknown',
+      details: details || {},
+      sessionId: req?.sessionID || null
+    };
+
+    // In production, you would store this in a database or logging service
+    console.log('🔍 AUDIT LOG:', JSON.stringify(logEntry, null, 2));
+
+    try {
+      // Store in database audit_logs table (implement as needed)
+      await db.query(
+        `INSERT INTO audit_logs (timestamp, action, user_id, user_agent, ip_address, endpoint, method, details) 
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [logEntry.timestamp, action, userId, logEntry.userAgent, logEntry.ip, 
+         logEntry.endpoint, logEntry.method, JSON.stringify(logEntry.details)]
+      ).catch(() => {}); // Fail silently to not break main flow
+    } catch (error) {
+      // Fail silently for audit logging
+    }
+
+    return logEntry;
+  }
+};
+
+// IP Whitelist/Blacklist management
+const ipAccessControl = {
+  whitelist: new Set([
+    '127.0.0.1',
+    '::1',
+    // Add your trusted IPs here
+  ]),
+  blacklist: new Set([
+    // Add blocked IPs here
+  ]),
+  
+  isAllowed: (ip) => {
+    if (ipAccessControl.blacklist.has(ip)) {
+      return false;
+    }
+    
+    // If whitelist is empty, allow all IPs (except blacklisted)
+    if (ipAccessControl.whitelist.size === 0) {
+      return true;
+    }
+    
+    return ipAccessControl.whitelist.has(ip);
+  },
+
+  addToBlacklist: (ip) => {
+    ipAccessControl.blacklist.add(ip);
+    console.log(`🚫 IP ${ip} added to blacklist`);
+  },
+
+  removeFromBlacklist: (ip) => {
+    ipAccessControl.blacklist.delete(ip);
+    console.log(`✅ IP ${ip} removed from blacklist`);
+  }
+};
+
+// API Key management
+const apiKeyManager = {
+  // In production, store these in database
+  keys: new Map([
+    ['admin_key_12345', { 
+      name: 'Admin Dashboard', 
+      permissions: ['read', 'write', 'admin'], 
+      rateLimit: 1000,
+      createdAt: '2024-01-01',
+      lastUsed: null
+    }],
+    ['mobile_app_67890', { 
+      name: 'Mobile App', 
+      permissions: ['read', 'write'], 
+      rateLimit: 500,
+      createdAt: '2024-01-01',
+      lastUsed: null
+    }],
+    ['public_api_11111', { 
+      name: 'Public API', 
+      permissions: ['read'], 
+      rateLimit: 100,
+      createdAt: '2024-01-01',
+      lastUsed: null
+    }]
+  ]),
+
+  generate: (name, permissions = ['read'], rateLimit = 100) => {
+    const key = `api_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    apiKeyManager.keys.set(key, {
+      name,
+      permissions,
+      rateLimit,
+      createdAt: new Date().toISOString(),
+      lastUsed: null
+    });
+    return key;
+  },
+
+  validate: (apiKey) => {
+    const keyData = apiKeyManager.keys.get(apiKey);
+    if (!keyData) return null;
+    
+    // Update last used timestamp
+    keyData.lastUsed = new Date().toISOString();
+    
+    return keyData;
+  },
+
+  revoke: (apiKey) => {
+    return apiKeyManager.keys.delete(apiKey);
+  },
+
+  list: () => {
+    return Array.from(apiKeyManager.keys.entries()).map(([key, data]) => ({
+      key: key.substring(0, 8) + '...',
+      ...data
+    }));
+  }
+};
+
+// Security middleware for IP checking
+const ipSecurityMiddleware = (req, res, next) => {
+  const clientIp = req.ip || req.connection.remoteAddress;
+  
+  if (!ipAccessControl.isAllowed(clientIp)) {
+    auditLog.log('BLOCKED_IP_ACCESS', null, { blockedIp: clientIp }, req);
+    return res.status(403).json({ 
+      error: 'Access denied',
+      message: 'Your IP address is not authorized to access this service'
+    });
+  }
+  
+  next();
+};
+
+// API Key validation middleware
+const apiKeyMiddleware = (requiredPermissions = []) => {
+  return (req, res, next) => {
+    const apiKey = req.headers['x-api-key'] || req.query.apiKey;
+    
+    if (!apiKey) {
+      return res.status(401).json({ 
+        error: 'API key required',
+        message: 'Please provide a valid API key in the X-API-Key header'
+      });
+    }
+
+    const keyData = apiKeyManager.validate(apiKey);
+    if (!keyData) {
+      auditLog.log('INVALID_API_KEY', null, { apiKey: apiKey.substring(0, 8) + '...' }, req);
+      return res.status(401).json({ 
+        error: 'Invalid API key',
+        message: 'The provided API key is not valid'
+      });
+    }
+
+    // Check permissions
+    const hasRequiredPermissions = requiredPermissions.every(permission => 
+      keyData.permissions.includes(permission) || keyData.permissions.includes('admin')
+    );
+
+    if (!hasRequiredPermissions) {
+      auditLog.log('INSUFFICIENT_API_PERMISSIONS', null, { 
+        apiKey: apiKey.substring(0, 8) + '...',
+        required: requiredPermissions,
+        available: keyData.permissions
+      }, req);
+      return res.status(403).json({ 
+        error: 'Insufficient permissions',
+        message: 'Your API key does not have the required permissions for this endpoint'
+      });
+    }
+
+    req.apiKey = keyData;
+    next();
+  };
+};
+
+// Request logging middleware
+const requestLogger = (req, res, next) => {
+  const start = Date.now();
+  
+  res.on('finish', () => {
+    const duration = Date.now() - start;
+    const logData = {
+      method: req.method,
+      url: req.originalUrl,
+      status: res.statusCode,
+      duration: `${duration}ms`,
+      ip: req.ip,
+      userAgent: req.get('User-Agent')?.substring(0, 100) || 'unknown'
+    };
+
+    // Log requests that take longer than 5 seconds or have error status
+    if (duration > 5000 || res.statusCode >= 400) {
+      console.log('⚠️  SLOW/ERROR REQUEST:', JSON.stringify(logData));
+    }
+  });
+  
+  next();
+};
+
+// Apply security middleware
+app.use(ipSecurityMiddleware);
+app.use(requestLogger);
 
 // Initialize database
 initializeDatabase().catch(console.error);
@@ -69,8 +381,8 @@ const authenticateToken = (req, res, next) => {
   });
 };
 
-// Auth Routes
-app.post('/api/auth/register', async (req, res) => {
+// Auth Routes with rate limiting
+app.post('/api/auth/register', authLimiter, async (req, res) => {
   try {
     const { email, password, firstName, lastName, phone, userType } = req.body;
 
@@ -117,7 +429,7 @@ app.post('/api/auth/register', async (req, res) => {
   }
 });
 
-app.post('/api/auth/login', async (req, res) => {
+app.post('/api/auth/login', authLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
 
@@ -159,7 +471,7 @@ app.post('/api/auth/login', async (req, res) => {
 });
 
 // Password reset request with real email/SMS integration
-app.post('/api/auth/reset-password', async (req, res) => {
+app.post('/api/auth/reset-password', authLimiter, async (req, res) => {
   try {
     const { email, method = 'email' } = req.body; // method can be 'email' or 'sms'
 
@@ -459,7 +771,7 @@ app.post('/api/auth/verify-email', async (req, res) => {
 });
 
 // Ride Routes
-app.post('/api/rides/request', authenticateToken, async (req, res) => {
+app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) => {
   try {
     const { pickup, destination, rideType, scheduledTime, paymentMethodId } = req.body;
 
