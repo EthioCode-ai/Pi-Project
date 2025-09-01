@@ -27,34 +27,6 @@ const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-producti
 // Initialize database
 initializeDatabase().catch(console.error);
 
-// Create test driver account with proper password hash
-async function createTestDriverAccount() {
-  try {
-    // Hash the password "Driver1234"
-    const hashedPassword = await bcrypt.hash('Driver1234', 10);
-    
-    // Insert test driver account
-    await db.query(`
-      INSERT INTO users (id, email, password_hash, first_name, last_name, phone, user_type, is_verified)
-      VALUES ('550e8400-e29b-41d4-a716-446655440002', 'abiyselassie@gmail.com', $1, 'Abiy', 'Selassie', '+1555123456', 'driver', true)
-      ON CONFLICT (email) DO UPDATE SET 
-        password_hash = $1,
-        first_name = 'Abiy',
-        last_name = 'Selassie',
-        phone = '+1555123456',
-        user_type = 'driver',
-        is_verified = true
-    `, [hashedPassword]);
-    
-    console.log('✅ Test driver account created: abiyselassie@gmail.com / Driver1234');
-  } catch (error) {
-    console.error('❌ Failed to create test driver account:', error);
-  }
-}
-
-// Create test account after server starts
-setTimeout(createTestDriverAccount, 2000);
-
 // Make Google Maps API key available to frontend
 process.env.VITE_GMAPS_KEY = process.env.GMaps_Key;
 
@@ -273,14 +245,9 @@ async function sendPasswordResetEmail(email, userName, resetLink, resetToken) {
   `;
 
   // For demo purposes, just log (replace with actual email service)
-  console.log(`\n🔐 PASSWORD RESET REQUEST`);
   console.log(`📧 EMAIL TO: ${email}`);
-  console.log(`👤 USER: ${userName}`);
-  console.log(`🔗 RESET LINK: ${resetLink}`);
-  console.log(`🔑 RESET CODE: ${resetToken.slice(-8)}`);
-  console.log(`⏰ EXPIRES: In 1 hour`);
+  console.log(`📧 EMAIL SUBJECT: Reset Your π Password`);
   console.log(`📧 EMAIL CONTENT:\n${emailContent}`);
-  console.log(`\n✅ In development mode - Check the console above for reset link!`);
 
   // Uncomment and configure for production email sending:
   /*
@@ -327,11 +294,8 @@ async function sendPasswordResetSMS(phoneNumber, resetToken) {
   const smsContent = `π Password Reset Code: ${resetToken.slice(-6)}\n\nEnter this code to reset your password. Expires in 1 hour.\n\nDidn't request this? Ignore this message.`;
 
   // For demo purposes, just log (replace with actual SMS service)
-  console.log(`\n📱 PASSWORD RESET SMS`);
   console.log(`📱 SMS TO: ${phoneNumber}`);
-  console.log(`🔑 RESET CODE: ${resetToken.slice(-6)}`);
   console.log(`📱 SMS CONTENT: ${smsContent}`);
-  console.log(`✅ In development mode - Check the console above for reset code!`);
 
   // Uncomment and configure for production SMS sending:
   /*

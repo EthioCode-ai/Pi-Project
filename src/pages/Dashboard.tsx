@@ -961,17 +961,9 @@ const Dashboard: React.FC = () => {
                 color: '#1e293b',
                 marginBottom: '12px'
               }}>
-                🚗 Driver App (Dev)
+                🚗 Driver App
               </h4>
-              <QRCodeGenerator url={`${window.location.origin}/driver/dev`} size={150} />
-              <p style={{
-                fontSize: '10px',
-                color: '#64748b',
-                marginTop: '8px',
-                fontStyle: 'italic'
-              }}>
-                Bypasses authentication for development
-              </p>
+              <QRCodeGenerator url={`${window.location.origin}/driver`} size={150} />
             </div>
             <div style={{ textAlign: 'center' }}>
               <h4 style={{
