@@ -245,9 +245,14 @@ async function sendPasswordResetEmail(email, userName, resetLink, resetToken) {
   `;
 
   // For demo purposes, just log (replace with actual email service)
+  console.log(`\n🔐 PASSWORD RESET REQUEST`);
   console.log(`📧 EMAIL TO: ${email}`);
-  console.log(`📧 EMAIL SUBJECT: Reset Your π Password`);
+  console.log(`👤 USER: ${userName}`);
+  console.log(`🔗 RESET LINK: ${resetLink}`);
+  console.log(`🔑 RESET CODE: ${resetToken.slice(-8)}`);
+  console.log(`⏰ EXPIRES: In 1 hour`);
   console.log(`📧 EMAIL CONTENT:\n${emailContent}`);
+  console.log(`\n✅ In development mode - Check the console above for reset link!`);
 
   // Uncomment and configure for production email sending:
   /*
@@ -294,8 +299,11 @@ async function sendPasswordResetSMS(phoneNumber, resetToken) {
   const smsContent = `π Password Reset Code: ${resetToken.slice(-6)}\n\nEnter this code to reset your password. Expires in 1 hour.\n\nDidn't request this? Ignore this message.`;
 
   // For demo purposes, just log (replace with actual SMS service)
+  console.log(`\n📱 PASSWORD RESET SMS`);
   console.log(`📱 SMS TO: ${phoneNumber}`);
+  console.log(`🔑 RESET CODE: ${resetToken.slice(-6)}`);
   console.log(`📱 SMS CONTENT: ${smsContent}`);
+  console.log(`✅ In development mode - Check the console above for reset code!`);
 
   // Uncomment and configure for production SMS sending:
   /*
