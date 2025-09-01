@@ -27,6 +27,9 @@ const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-producti
 // Initialize database
 initializeDatabase().catch(console.error);
 
+// Make Google Maps API key available to frontend
+process.env.VITE_GMAPS_KEY = process.env.GMaps_Key;
+
 // Authentication middleware with demo mode
 const authenticateToken = (req, res, next) => {
   const authHeader = req.headers['authorization'];
@@ -188,7 +191,7 @@ app.post('/api/rides/request', authenticateToken, async (req, res) => {
 
     // Use enhanced real-time matching algorithm
     console.log(`🚀 Initiating real-time matching for ride ${ride.id}`);
-    
+
     const matchingRequest = {
       id: ride.id,
       pickup: pickup.coordinates,
@@ -210,7 +213,7 @@ app.post('/api/rides/request', authenticateToken, async (req, res) => {
       if (!matchingResult.success) {
         // Remove ride request from active requests
         activeRideRequests.delete(ride.id);
-        
+
         const errorMessages = {
           timeout: 'Unable to find an available driver within the time limit. Please try again.',
           no_drivers_available: 'No drivers found in your area. Please try again in a few minutes.',
@@ -303,10 +306,10 @@ app.post('/api/rides/request', authenticateToken, async (req, res) => {
 
     } catch (error) {
       console.error('Real-time matching error:', error);
-      
+
       // Fallback to traditional matching
       console.log('🔄 Falling back to traditional matching...');
-      
+
       const matchedDrivers = await findBestDriverFallback({
         pickup: pickup.coordinates,
         destination: destination.coordinates,
@@ -670,7 +673,7 @@ app.post('/api/payments/refund', authenticateToken, async (req, res) => {
 app.post('/api/payments/apple-pay/validate', authenticateToken, async (req, res) => {
   try {
     const { validationURL } = req.body;
-    
+
     // In production, you would validate the merchant with Apple Pay
     // This is a mock response for development
     const mockMerchantSession = {
@@ -695,14 +698,14 @@ app.post('/api/payments/apple-pay/validate', authenticateToken, async (req, res)
 app.post('/api/payments/apple-pay/process', authenticateToken, async (req, res) => {
   try {
     const { payment, amount } = req.body;
-    
+
     console.log('🍎 Processing Apple Pay payment:', { amount });
-    
+
     // In production, you would:
     // 1. Validate the payment token with Apple Pay
     // 2. Process with your payment processor (Stripe, etc.)
     // 3. Store transaction in database
-    
+
     // Mock successful payment
     const paymentResult = {
       success: true,
@@ -724,14 +727,14 @@ app.post('/api/payments/apple-pay/process', authenticateToken, async (req, res) 
 app.post('/api/payments/google-pay/process', authenticateToken, async (req, res) => {
   try {
     const { paymentData, amount } = req.body;
-    
+
     console.log('🟢 Processing Google Pay payment:', { amount });
-    
+
     // In production, you would:
     // 1. Extract payment token from paymentData
     // 2. Process with your payment processor (Stripe, etc.)
     // 3. Store transaction in database
-    
+
     // Mock successful payment
     const paymentResult = {
       success: true,
@@ -941,12 +944,12 @@ app.post('/api/rides/calculate-wait-time', authenticateToken, async (req, res) =
     const startTime = new Date(waitTimeStart);
     const endTime = new Date(waitTimeEnd);
     const waitTimeSeconds = Math.floor((endTime.getTime() - startTime.getTime()) / 1000);
-    
+
     // Grace period of 2 minutes
     const gracePeriodSeconds = 120;
     const chargeableSeconds = Math.max(0, waitTimeSeconds - gracePeriodSeconds);
     const chargeableMinutes = chargeableSeconds / 60;
-    
+
     // Get current pricing settings for wait time rate
     const waitRate = pricingSettings.perMinuteFare || 0.35;
     const waitCharges = chargeableMinutes * waitRate;
@@ -1129,7 +1132,7 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
     { lat: 40.6895, lng: -74.1745, radius: 2.8, name: 'EWR', code: 'EWR', multiplier: 0.6, queueBonus: 0.3 },
     { lat: 47.4502, lng: -122.3088, radius: 3.4, name: 'SEA', code: 'SEA', multiplier: 0.5, queueBonus: 0.25 },
 
-    // Tier 3: Regional Major Airports
+    // Tier 3: Major Regional Airports
     { lat: 25.7959, lng: -80.2870, radius: 3.0, name: 'MIA', code: 'MIA', multiplier: 0.6, queueBonus: 0.3 },
     { lat: 33.4342, lng: -112.0080, radius: 3.2, name: 'PHX', code: 'PHX', multiplier: 0.3, queueBonus: 0.2 },
     { lat: 29.9844, lng: -95.3414, radius: 3.5, name: 'IAH', code: 'IAH', multiplier: 0.4, queueBonus: 0.25 },
@@ -1168,7 +1171,7 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
     { lat: 42.9405, lng: -78.7322, radius: 1.8, name: 'BUF', code: 'BUF', multiplier: 0.0, queueBonus: 0.05 },
     { lat: 39.4991, lng: -119.7681, radius: 1.7, name: 'RNO', code: 'RNO', multiplier: 0.0, queueBonus: 0.05 },
 
-    // Arkansas & Regional (Your local markets)
+    // Arkansas & Regional
     { lat: 36.2818, lng: -94.3068, radius: 2.2, name: 'XNA', code: 'XNA', multiplier: 0.2, queueBonus: 0.15 },
     { lat: 34.7293,lng: -92.2241, radius: 2.0, name: 'LIT', code: 'LIT', multiplier: 0.1, queueBonus: 0.1 },
 
@@ -1333,13 +1336,13 @@ app.get('/api/settings/vehicle-types', (req, res) => {
 app.post('/api/settings/vehicle-types', (req, res) => {
   try {
     const { name, description, icon, baseFare, capacity, enabled } = req.body;
-    
+
     if (!name || !description) {
       return res.status(400).json({ error: 'Name and description are required' });
     }
 
     const id = name.toLowerCase().replace(/\s+/g, '');
-    
+
     // Check if vehicle type already exists
     if (vehicleTypes.some(v => v.id === id)) {
       return res.status(400).json({ error: 'Vehicle type with this name already exists' });
@@ -1356,7 +1359,7 @@ app.post('/api/settings/vehicle-types', (req, res) => {
     };
 
     vehicleTypes.push(newVehicleType);
-    
+
     console.log('✅ Added new vehicle type:', newVehicleType);
 
     res.status(201).json({
@@ -1374,7 +1377,7 @@ app.put('/api/settings/vehicle-types/:id', (req, res) => {
   try {
     const { id } = req.params;
     const updates = req.body;
-    
+
     const vehicleIndex = vehicleTypes.findIndex(v => v.id === id);
     if (vehicleIndex === -1) {
       return res.status(404).json({ error: 'Vehicle type not found' });
@@ -1382,7 +1385,7 @@ app.put('/api/settings/vehicle-types/:id', (req, res) => {
 
     // Update vehicle type
     vehicleTypes[vehicleIndex] = { ...vehicleTypes[vehicleIndex], ...updates };
-    
+
     console.log('✅ Updated vehicle type:', vehicleTypes[vehicleIndex]);
 
     res.json({
@@ -1399,10 +1402,10 @@ app.put('/api/settings/vehicle-types/:id', (req, res) => {
 app.delete('/api/settings/vehicle-types/:id', (req, res) => {
   try {
     const { id } = req.params;
-    
+
     const initialLength = vehicleTypes.length;
     vehicleTypes = vehicleTypes.filter(v => v.id !== id);
-    
+
     if (vehicleTypes.length === initialLength) {
       return res.status(404).json({ error: 'Vehicle type not found' });
     }
@@ -1542,7 +1545,7 @@ function calculateFare(pickup, destination, rideType) {
   // Calculate fare using the formula: Fare = Vehicle Type Base Rate + (Distance * Per Mile Rate) + (Wait Minutes * Per Minute Rate)
   const baseFareAmount = baseFare;
   const distanceFare = distanceInMiles * perMile;
-  
+
   // Estimated time includes driving time (wait time will be calculated separately during actual ride)
   const estimatedTravelTime = Math.max(5, Math.round(distanceInMiles / 0.4 + 2)); // More realistic city speed
   const timeFare = estimatedTravelTime * perMinute;
@@ -1705,7 +1708,7 @@ class RealTimeMatchingEngine {
       // Try top 2 premium drivers simultaneously
       const topDrivers = premiumDrivers.slice(0, 2);
       const assignmentResult = await this.parallelDriverAssignment(topDrivers, rideRequest, matchingProcess, 15000);
-      
+
       if (assignmentResult.success) {
         return { success: true, driver: assignmentResult.driver, phase: 1, matchType: 'premium_immediate' };
       }
@@ -1799,7 +1802,7 @@ class RealTimeMatchingEngine {
 
       // Enhanced scoring algorithm
       let score = this.calculateDriverScore(driver, driverData, distance, pickup, rideType);
-      
+
       // Real-time adjustments
       score = this.applyRealTimeAdjustments(score, driver, driverData);
 
@@ -1865,7 +1868,7 @@ class RealTimeMatchingEngine {
 
     const assignmentPromises = drivers.map(async (driver) => {
       matchingProcess.triedDrivers.add(driver.id);
-      
+
       return new Promise((resolve) => {
         const requestData = {
           ...rideRequest,
@@ -1944,7 +1947,7 @@ class RealTimeMatchingEngine {
   // Complete successful match
   completeMatch(matchingProcess, matchResult) {
     const matchTime = Date.now() - matchingProcess.startTime;
-    
+
     console.log(`✅ Match completed: ${matchingProcess.id} in ${matchTime}ms`);
     console.log(`🚗 Assigned driver: ${matchResult.driver.first_name} ${matchResult.driver.last_name}`);
     console.log(`📊 Match type: ${matchResult.matchType}, Phase: ${matchResult.phase}`);
@@ -1977,7 +1980,7 @@ class RealTimeMatchingEngine {
   // Fail match with analytics
   failMatch(matchingProcess, reason) {
     const matchTime = Date.now() - matchingProcess.startTime;
-    
+
     console.log(`❌ Match failed: ${matchingProcess.id} after ${matchTime}ms - ${reason}`);
 
     // Update metrics
@@ -2023,7 +2026,7 @@ class RealTimeMatchingEngine {
   // Additional utility methods for the matching engine
   calculateDriverScore(driver, driverData, distance, pickup, rideType) {
     let score = 0;
-    
+
     // Distance factor (40% weight)
     const maxDistance = 10; // km
     const distanceScore = Math.max(0, (maxDistance - distance) / maxDistance);
@@ -2047,7 +2050,7 @@ class RealTimeMatchingEngine {
   calculateActivityScore(driverData) {
     const lastUpdate = new Date(driverData.lastLocationUpdate);
     const minutesSinceUpdate = (Date.now() - lastUpdate.getTime()) / 60000;
-    
+
     if (minutesSinceUpdate < 1) return 1.0;
     if (minutesSinceUpdate < 5) return 0.8;
     if (minutesSinceUpdate < 15) return 0.6;
@@ -2101,10 +2104,10 @@ const matchingEngine = new RealTimeMatchingEngine();
 // Enhanced smart driver matching algorithm with real-time processing
 async function findBestDriver(rideRequest) {
   console.log(`🎯 Real-time matching initiated for ride: ${rideRequest.id}`);
-  
+
   try {
     const result = await matchingEngine.findAndAssignBestDriver(rideRequest);
-    
+
     if (result.success) {
       console.log(`✅ Driver matched: ${result.driver.first_name} ${result.driver.last_name}`);
       console.log(`📊 Match stats: ${result.matchTime}ms, ${result.matchType}, Phase ${result.phase}`);
@@ -2136,7 +2139,7 @@ async function findBestDriverFallback(rideRequest) {
     const scoredDrivers = nearbyDrivers.map(driver => {
       const distance = calculateDistance(pickup.lat, pickup.lng, driver.latitude, driver.longitude);
       const driverData = driverAvailability.get(driver.id) || matchingEngine.getDefaultDriverData(driver);
-      
+
       const score = matchingEngine.calculateDriverScore(driver, driverData, distance, pickup, rideType);
 
       return {
@@ -2206,7 +2209,7 @@ const AIRPORT_LOCATIONS = [
   { name: 'EWR - Newark Liberty International', lat: 40.6895, lng: -74.1745, radius: 2.8 },
   { name: 'SEA - Seattle-Tacoma International', lat: 47.4502, lng: -122.3088, radius: 3.4 },
 
-  // Tier 3: Regional Major Airports
+  // Tier 3: Major Regional Airports
   { name: 'MIA - Miami International Airport', lat: 25.7959, lng: -80.2870, radius: 3.0 },
   { name: 'PHX - Phoenix Sky Harbor International', lat: 33.4342, lng: -112.0080, radius: 3.2 },
   { name: 'IAH - George Bush Intercontinental Houston', lat: 29.9844, lng: -95.3414, radius: 3.5 },
@@ -2614,7 +2617,7 @@ io.on('connection', (socket) => {
   socket.on('driver-arrived', async (data) => {
     try {
       const { rideId, driverId, arrivalTime } = data;
-      
+
       // Update ride status to driver arrived
       const updatedRide = await db.updateRideStatus(rideId, 'driver_arrived', {
         driver_arrived_at: arrivalTime || new Date()
@@ -2827,7 +2830,7 @@ io.on('connection', (socket) => {
       } else if (status === 'started') {
         updateFields.status = 'in_progress';
         updateFields.started_at = new Date();
-        
+
         // Calculate wait time charges if provided
         if (waitTimeStart && waitTimeEnd) {
           const waitTimeSeconds = (new Date(waitTimeEnd).getTime() - new Date(waitTimeStart).getTime()) / 1000;
@@ -2836,10 +2839,10 @@ io.on('connection', (socket) => {
           const chargeableMinutes = chargeableSeconds / 60;
           const waitRate = pricingSettings.perMinuteFare || 0.35;
           const waitCharges = chargeableMinutes * waitRate;
-          
+
           updateFields.wait_time_seconds = Math.floor(waitTimeSeconds);
           updateFields.wait_time_charges = waitCharges;
-          
+
           console.log(`⏱️ Wait time calculated: ${Math.floor(waitTimeSeconds)}s, charges: $${waitCharges.toFixed(2)}`);
         }
       } else if (status === 'completed') {
@@ -3037,17 +3040,17 @@ app.get('/api/driver/payout-methods', authenticateToken, async (req, res) => {
 app.get('/api/admin/drivers', authenticateToken, async (req, res) => {
   try {
     const { status, search, page = 1, limit = 20 } = req.query;
-    
+
     let query = `
       SELECT u.*, dl.latitude, dl.longitude, dl.is_available, dl.updated_at as last_seen
       FROM users u
       LEFT JOIN driver_locations dl ON u.id = dl.driver_id
       WHERE u.user_type = 'driver'
     `;
-    
+
     const queryParams = [];
     let paramIndex = 1;
-    
+
     if (status && status !== 'all') {
       if (status === 'online') {
         query += ` AND dl.is_available = true`;
@@ -3055,18 +3058,18 @@ app.get('/api/admin/drivers', authenticateToken, async (req, res) => {
         query += ` AND (dl.is_available = false OR dl.is_available IS NULL)`;
       }
     }
-    
+
     if (search) {
       query += ` AND (u.first_name ILIKE $${paramIndex} OR u.last_name ILIKE $${paramIndex} OR u.email ILIKE $${paramIndex})`;
       queryParams.push(`%${search}%`);
       paramIndex++;
     }
-    
+
     query += ` ORDER BY u.created_at DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
     queryParams.push(limit, (page - 1) * limit);
-    
+
     const result = await db.query(query, queryParams);
-    
+
     res.json({
       drivers: result.rows,
       pagination: {
@@ -3084,18 +3087,18 @@ app.get('/api/admin/drivers', authenticateToken, async (req, res) => {
 app.get('/api/admin/drivers/:driverId', authenticateToken, async (req, res) => {
   try {
     const { driverId } = req.params;
-    
+
     const result = await db.query(`
       SELECT u.*, dl.latitude, dl.longitude, dl.is_available, dl.updated_at as last_seen
       FROM users u
       LEFT JOIN driver_locations dl ON u.id = dl.driver_id
       WHERE u.id = $1 AND u.user_type = 'driver'
     `, [driverId]);
-    
+
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Driver not found' });
     }
-    
+
     res.json({ driver: result.rows[0] });
   } catch (error) {
     console.error('Get driver error:', error);
@@ -3107,18 +3110,18 @@ app.put('/api/admin/drivers/:driverId', authenticateToken, async (req, res) => {
   try {
     const { driverId } = req.params;
     const { firstName, lastName, email, phone } = req.body;
-    
+
     const result = await db.query(`
       UPDATE users 
       SET first_name = $1, last_name = $2, email = $3, phone = $4, updated_at = CURRENT_TIMESTAMP
       WHERE id = $5 AND user_type = 'driver'
       RETURNING *
     `, [firstName, lastName, email, phone, driverId]);
-    
+
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Driver not found' });
     }
-    
+
     res.json({
       message: 'Driver updated successfully',
       driver: result.rows[0]
@@ -3133,7 +3136,7 @@ app.put('/api/admin/drivers/:driverId/status', authenticateToken, async (req, re
   try {
     const { driverId } = req.params;
     const { status, reason } = req.body; // status: 'active', 'suspended', 'deactivated'
-    
+
     // Update driver status in database
     const result = await db.query(`
       UPDATE users 
@@ -3141,14 +3144,14 @@ app.put('/api/admin/drivers/:driverId/status', authenticateToken, async (req, re
       WHERE id = $2 AND user_type = 'driver'
       RETURNING *
     `, [status === 'active', driverId]);
-    
+
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Driver not found' });
     }
-    
+
     // Log the status change
     console.log(`Driver ${driverId} status changed to ${status}. Reason: ${reason || 'None provided'}`);
-    
+
     res.json({
       message: `Driver ${status} successfully`,
       driver: result.rows[0]
@@ -3163,34 +3166,34 @@ app.get('/api/admin/drivers/:driverId/trips', authenticateToken, async (req, res
   try {
     const { driverId } = req.params;
     const { startDate, endDate, page = 1, limit = 20 } = req.query;
-    
+
     let query = `
       SELECT r.*, u.first_name as rider_first_name, u.last_name as rider_last_name
       FROM rides r
       LEFT JOIN users u ON r.rider_id = u.id
       WHERE r.driver_id = $1
     `;
-    
+
     const queryParams = [driverId];
     let paramIndex = 2;
-    
+
     if (startDate) {
       query += ` AND r.created_at >= $${paramIndex}`;
       queryParams.push(startDate);
       paramIndex++;
     }
-    
+
     if (endDate) {
       query += ` AND r.created_at <= $${paramIndex}`;
       queryParams.push(endDate);
       paramIndex++;
     }
-    
+
     query += ` ORDER BY r.created_at DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
     queryParams.push(limit, (page - 1) * limit);
-    
+
     const result = await db.query(query, queryParams);
-    
+
     res.json({
       trips: result.rows,
       pagination: {
@@ -3209,14 +3212,14 @@ app.get('/api/admin/drivers/:driverId/earnings', authenticateToken, async (req, 
   try {
     const { driverId } = req.params;
     const { period = 'month' } = req.query;
-    
+
     const earnings = await db.getDriverEarningsSummary(driverId, period);
     const detailedEarnings = await db.getDriverEarnings(
       driverId,
       new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
       new Date()
     );
-    
+
     res.json({
       summary: earnings,
       detailed: detailedEarnings
@@ -3231,15 +3234,15 @@ app.post('/api/admin/drivers/:driverId/message', authenticateToken, async (req, 
   try {
     const { driverId } = req.params;
     const { subject, message } = req.body;
-    
+
     // In a real application, you would:
     // 1. Save message to database
     // 2. Send push notification
     // 3. Send email notification
     // 4. Log the communication
-    
+
     console.log(`Message sent to driver ${driverId}:`, { subject, message });
-    
+
     // Mock sending message
     setTimeout(() => {
       // Simulate real-time notification
@@ -3250,7 +3253,7 @@ app.post('/api/admin/drivers/:driverId/message', authenticateToken, async (req, 
         sender: 'Admin'
       });
     }, 100);
-    
+
     res.json({
       message: 'Message sent successfully',
       timestamp: new Date()
@@ -3264,22 +3267,22 @@ app.post('/api/admin/drivers/:driverId/message', authenticateToken, async (req, 
 app.post('/api/admin/drivers/:driverId/reset-password', authenticateToken, async (req, res) => {
   try {
     const { driverId } = req.params;
-    
+
     const driver = await db.getUserById(driverId);
     if (!driver) {
       return res.status(404).json({ error: 'Driver not found' });
     }
-    
+
     // In a real application, you would:
     // 1. Generate secure reset token
     // 2. Save token to database with expiration
     // 3. Send reset email
-    
+
     const resetToken = `reset_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    
+
     console.log(`Password reset initiated for driver ${driverId} (${driver.email})`);
     console.log(`Reset token: ${resetToken}`);
-    
+
     res.json({
       message: 'Password reset email sent successfully',
       email: driver.email
@@ -3294,7 +3297,7 @@ app.get('/api/admin/drivers/:driverId/analytics', authenticateToken, async (req,
   try {
     const { driverId } = req.params;
     const { period = 'week' } = req.query;
-    
+
     // Mock analytics data - in real app, calculate from database
     const analytics = {
       performance: {
@@ -3321,7 +3324,7 @@ app.get('/api/admin/drivers/:driverId/analytics', authenticateToken, async (req,
         earningsTrend: (Math.random() - 0.3) * 30
       }
     };
-    
+
     res.json({ analytics });
   } catch (error) {
     console.error('Get driver analytics error:', error);
@@ -3617,13 +3620,13 @@ server.listen(PORT, '0.0.0.0', (err) => {
     console.error('❌ Server startup error:', err);
     process.exit(1);
   }
-  
+
   console.log(`🚀 Production Server running on http://0.0.0.0:${PORT}`);
   console.log(`📱 WebSocket server ready for real-time connections`);
   console.log(`🔗 API endpoints available at /api/*`);
   console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`💾 Database: ${process.env.DATABASE_URL ? 'Connected' : 'Not configured'}`);
-  
+
   // Initialize database after server starts
   initializeDatabase().catch(error => {
     console.error('❌ Database initialization failed:', error.message);

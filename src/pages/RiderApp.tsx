@@ -133,7 +133,7 @@ export default function RiderApp() {
 
     console.log('🗺️ Loading Google Maps API (manual refresh only)');
     const script = document.createElement('script');
-    script.src = `https://maps.googleapis.com/maps/api/js?key=YOUR_GOOGLE_MAPS_API_KEY&libraries=places,geometry&callback=initMap`;
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${process.env.GMaps_Key || 'YOUR_GOOGLE_MAPS_API_KEY'}&libraries=places,geometry&callback=initMap`;
     script.async = true;
     script.defer = true;
 
