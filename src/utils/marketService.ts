@@ -235,6 +235,58 @@ let marketsData: Market[] = [
       airportFee: 4.50,
       cancellationFee: 6.00
     }
+  },
+  {
+    id: 'dallas',
+    name: 'Dallas-Fort Worth Metro',
+    city: 'Dallas',
+    state: 'Texas',
+    country: 'USA',
+    center: { lat: 32.7767, lng: -96.7970 },
+    radius: 50,
+    zoom: 10,
+    timezone: 'America/Chicago',
+    currency: 'USD',
+    status: 'pending',
+    launchedAt: '2024-05-01',
+    totalDrivers: 156,
+    totalRiders: 892,
+    monthlyRides: 4567,
+    monthlyRevenue: 98760,
+    config: {
+      baseFare: 3.25,
+      perMileFare: 1.65,
+      perMinuteFare: 0.50,
+      maxSurgeMultiplier: 4.0,
+      airportFee: 5.00,
+      cancellationFee: 6.50
+    }
+  },
+  {
+    id: 'washington-dc',
+    name: 'Metropolitan Washington D.C.',
+    city: 'Washington',
+    state: 'District of Columbia',
+    country: 'USA',
+    center: { lat: 38.9072, lng: -77.0369 },
+    radius: 45,
+    zoom: 10,
+    timezone: 'America/New_York',
+    currency: 'USD',
+    status: 'pending',
+    launchedAt: '2024-06-01',
+    totalDrivers: 189,
+    totalRiders: 1234,
+    monthlyRides: 6789,
+    monthlyRevenue: 145670,
+    config: {
+      baseFare: 3.50,
+      perMileFare: 1.85,
+      perMinuteFare: 0.55,
+      maxSurgeMultiplier: 4.5,
+      airportFee: 5.50,
+      cancellationFee: 7.00
+    }
   }
 ];
 

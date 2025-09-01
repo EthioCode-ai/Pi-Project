@@ -13,24 +13,13 @@ import {
 } from 'lucide-react';
 import QRCodeGenerator from '../components/QRCodeGenerator';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { marketService, Market } from '../utils/marketService';
 
 declare global {
   interface Window {
     google: any;
     initDashboardMap: () => void;
   }
-}
-
-interface Market {
-  id: string;
-  name: string;
-  city: string;
-  state: string;
-  center: { lat: number; lng: number };
-  zoom: number;
-  radius: number;
-  timezone: string;
-  currency: string;
 }
 
 const Dashboard: React.FC = () => {
@@ -43,80 +32,22 @@ const Dashboard: React.FC = () => {
   const [activeRides, setActiveRides] = useState<any[]>([]);
   const [driverMarkers, setDriverMarkers] = useState<any[]>([]);
   const [riderMarkers, setRiderMarkers] = useState<any[]>([]);
-  const [selectedMarket, setSelectedMarket] = useState<Market>({
-    id: 'bentonville',
-    name: 'Bentonville, AR',
-    city: 'Bentonville',
-    state: 'AR',
-    center: { lat: 36.3729, lng: -94.2088 },
-    zoom: 13,
-    radius: 15,
-    timezone: 'America/Chicago',
-    currency: 'USD'
-  });
+  const [availableMarkets, setAvailableMarkets] = useState<Market[]>([]);
+  const [selectedMarket, setSelectedMarket] = useState<Market | null>(null);
   const [marketRadius, setMarketRadius] = useState(15);
   const [radiusCircle, setRadiusCircle] = useState<any>(null);
   const [adminLocation, setAdminLocation] = useState<{lat: number, lng: number} | null>(null);
   const [adminMarker, setAdminMarker] = useState<any>(null);
+  const [autoRefresh, setAutoRefresh] = useState(true);
 
-  // Available markets
-  const availableMarkets: Market[] = [
-    {
-      id: 'bentonville',
-      name: 'Bentonville, AR',
-      city: 'Bentonville',
-      state: 'AR',
-      center: { lat: 36.3729, lng: -94.2088 },
-      zoom: 13,
-      radius: 15,
-      timezone: 'America/Chicago',
-      currency: 'USD'
-    },
-    {
-      id: 'fayetteville',
-      name: 'Fayetteville, AR',
-      city: 'Fayetteville',
-      state: 'AR',
-      center: { lat: 36.0625, lng: -94.1574 },
-      zoom: 13,
-      radius: 20,
-      timezone: 'America/Chicago',
-      currency: 'USD'
-    },
-    {
-      id: 'springdale',
-      name: 'Springdale, AR',
-      city: 'Springdale',
-      state: 'AR',
-      center: { lat: 36.1867, lng: -94.1288 },
-      zoom: 13,
-      radius: 12,
-      timezone: 'America/Chicago',
-      currency: 'USD'
-    },
-    {
-      id: 'rogers',
-      name: 'Rogers, AR',
-      city: 'Rogers',
-      state: 'AR',
-      center: { lat: 36.3320, lng: -94.1185 },
-      zoom: 13,
-      radius: 18,
-      timezone: 'America/Chicago',
-      currency: 'USD'
-    },
-    {
-      id: 'tulsa',
-      name: 'Tulsa, OK',
-      city: 'Tulsa',
-      state: 'OK',
-      center: { lat: 36.1539, lng: -95.9928 },
-      zoom: 12,
-      radius: 25,
-      timezone: 'America/Chicago',
-      currency: 'USD'
+  useEffect(() => {
+    // Load markets from shared service
+    const markets = marketService.getAllMarkets();
+    setAvailableMarkets(markets);
+    if (markets.length > 0) {
+      setSelectedMarket(markets[0]);
     }
-  ];
+  }, []);
 
   // Mock real-time data - in real app this would come from WebSocket/API
   // Generate mock data based on selected market
@@ -166,13 +97,15 @@ const Dashboard: React.FC = () => {
       fayetteville: ['University of Arkansas', 'Dickson Street', 'Devil\'s Den State Park', 'Fayetteville Square'],
       springdale: ['Northwest Arkansas Mall', 'Lake Atalanta', 'Jones Park', 'Downtown Springdale'],
       rogers: ['Pinnacle Hills Promenade', 'Lake Atalanta', 'Rogers Historical Museum', 'War Eagle Cavern'],
-      tulsa: ['Gathering Place', 'Golden Driller', 'Tulsa Zoo', 'BOK Center']
+      tulsa: ['Gathering Place', 'Golden Driller', 'Tulsa Zoo', 'BOK Center'],
+      dallas: ['Reunion Tower', 'The Sixth Floor Museum', 'Dallas Arboretum', 'Perot Museum'],
+      washington_dc: ['National Mall', 'Lincoln Memorial', 'White House', 'Smithsonian National Museum of Natural History']
     };
     const marketDestinations = destinations[marketId] || destinations.bentonville;
     return marketDestinations[Math.floor(Math.random() * marketDestinations.length)];
   };
 
-  const { drivers: mockDrivers, riders: mockRiders } = generateMockData(selectedMarket);
+  const { drivers: mockDrivers, riders: mockRiders } = selectedMarket ? generateMockData(selectedMarket) : { drivers: [], riders: [] };
 
   // Pricing-aware statistics - in real app this would come from API with actual pricing settings
   const pricingSettings = {
@@ -336,7 +269,7 @@ const Dashboard: React.FC = () => {
 
   // Update map when market changes
   useEffect(() => {
-    if (map && isMapLoaded) {
+    if (selectedMarket && map && isMapLoaded) {
       updateMapForMarket();
     }
   }, [selectedMarket, map, isMapLoaded]);
@@ -415,8 +348,8 @@ const Dashboard: React.FC = () => {
 
     try {
       const mapInstance = new window.google.maps.Map(mapRef.current, {
-        center: selectedMarket.center,
-        zoom: selectedMarket.zoom,
+        center: selectedMarket ? selectedMarket.center : { lat: 37.0902, lng: -95.7129 }, // Default to center of US if no market selected
+        zoom: selectedMarket ? selectedMarket.zoom : 4,
         mapTypeId: 'roadmap',
         styles: [
           {
@@ -463,8 +396,9 @@ const Dashboard: React.FC = () => {
     const newRiderMarkers: any[] = [];
 
     // Add driver markers
-    if (showDrivers) {
-      mockDrivers.forEach(driver => {
+    if (showDrivers && selectedMarket) {
+      const { drivers } = generateMockData(selectedMarket);
+      drivers.forEach(driver => {
         const color = driver.status === 'available' ? '#10b981' :
                      driver.status === 'busy' ? '#f59e0b' : '#6b7280';
 
@@ -512,8 +446,9 @@ const Dashboard: React.FC = () => {
     }
 
     // Add rider markers
-    if (showRiders) {
-      mockRiders.forEach(rider => {
+    if (showRiders && selectedMarket) {
+      const { riders } = generateMockData(selectedMarket);
+      riders.forEach(rider => {
         const color = rider.status === 'waiting' ? '#ef4444' :
                      rider.status === 'matched' ? '#f59e0b' : '#3b82f6';
 
@@ -564,7 +499,7 @@ const Dashboard: React.FC = () => {
   };
 
   const updateMapForMarket = () => {
-    if (!map || !window.google) return;
+    if (!map || !window.google || !selectedMarket) return;
 
     // Update map center and zoom
     map.setCenter(selectedMarket.center);
@@ -579,7 +514,7 @@ const Dashboard: React.FC = () => {
   };
 
   const updateRadiusCircle = () => {
-    if (!map || !window.google) return;
+    if (!map || !window.google || !selectedMarket) return;
 
     // Remove existing circle
     if (radiusCircle) {
@@ -610,7 +545,7 @@ const Dashboard: React.FC = () => {
 
   const handleRadiusChange = (radius: number) => {
     setMarketRadius(radius);
-    setSelectedMarket(prev => ({ ...prev, radius }));
+    setSelectedMarket(prev => prev ? { ...prev, radius } : null);
   };
 
   return (
@@ -641,8 +576,11 @@ const Dashboard: React.FC = () => {
               Select Market
             </label>
             <select
-              value={selectedMarket.id}
-              onChange={(e) => handleMarketChange(e.target.value)}
+              value={selectedMarket?.id || ''}
+              onChange={(e) => {
+                const market = availableMarkets.find(m => m.id === e.target.value);
+                if (market) setSelectedMarket(market);
+              }}
               style={{
                 width: '100%',
                 padding: '12px 16px',
@@ -712,7 +650,7 @@ const Dashboard: React.FC = () => {
               {(Math.PI * marketRadius * marketRadius).toFixed(0)} mi²
             </div>
             <div style={{ fontSize: '11px', color: '#6b7280' }}>
-              {selectedMarket.timezone}
+              {selectedMarket?.timezone || 'N/A'}
             </div>
           </div>
         </div>
