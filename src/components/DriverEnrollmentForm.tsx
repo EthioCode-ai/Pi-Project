@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { 
   User, 
@@ -34,13 +33,13 @@ const DriverEnrollmentForm: React.FC<DriverEnrollmentFormProps> = ({ isOpen, onC
     city: '',
     state: '',
     zipCode: '',
-    
+
     // Driver's License
     licenseNumber: '',
     licenseState: '',
     licenseValidUntil: '',
     licenseImage: null as File | null,
-    
+
     // Vehicle Information
     vehicleMake: '',
     vehicleModel: '',
@@ -48,35 +47,36 @@ const DriverEnrollmentForm: React.FC<DriverEnrollmentFormProps> = ({ isOpen, onC
     licensePlate: '',
     vehicleColor: '',
     vehicleVin: '',
-    
+
     // Insurance Information
     insuranceCompany: '',
     policyNumber: '',
     insuranceExpiryDate: '',
     insuranceImage: null as File | null,
-    
+
     // Registration Information
     registrationExpiryDate: '',
     registrationImage: null as File | null,
-    
+
     // Banking Information
     bankName: '',
     routingNumber: '',
     accountNumber: '',
     accountHolderName: '',
-    
+
     // Additional Documents
     backgroundCheckConsent: false,
     profilePhoto: null as File | null,
     emergencyContactName: '',
     emergencyContactPhone: '',
-    
+
     // Agreement
     termsAccepted: false,
     dataProcessingConsent: false
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [isLoading, setIsLoading] = useState(false);
 
   const steps = [
     { number: 1, title: 'Personal Info', icon: User },
@@ -154,7 +154,7 @@ const DriverEnrollmentForm: React.FC<DriverEnrollmentFormProps> = ({ isOpen, onC
   const handleSubmit = async () => {
     if (validateStep(5)) {
       setIsLoading(true);
-      
+
       try {
         // Get auth token
         const auth = JSON.parse(localStorage.getItem('rideflow_auth') || '{}');
@@ -178,7 +178,7 @@ const DriverEnrollmentForm: React.FC<DriverEnrollmentFormProps> = ({ isOpen, onC
           // Upload documents if any
           if (formData.licenseImage || formData.insuranceImage || formData.registrationImage || formData.profilePhoto) {
             const formDataUpload = new FormData();
-            
+
             if (formData.licenseImage) formDataUpload.append('licenseImage', formData.licenseImage);
             if (formData.insuranceImage) formDataUpload.append('insuranceImage', formData.insuranceImage);
             if (formData.registrationImage) formDataUpload.append('registrationImage', formData.registrationImage);
@@ -204,7 +204,7 @@ const DriverEnrollmentForm: React.FC<DriverEnrollmentFormProps> = ({ isOpen, onC
             backgroundCheckId: data.backgroundCheckId
           });
           onClose();
-          
+
           // Show success notification
           const notification = document.createElement('div');
           notification.style.cssText = `
@@ -227,7 +227,7 @@ const DriverEnrollmentForm: React.FC<DriverEnrollmentFormProps> = ({ isOpen, onC
           `;
           document.body.appendChild(notification);
           setTimeout(() => document.body.removeChild(notification), 5000);
-          
+
         } else {
           throw new Error(data.error || 'Application submission failed');
         }
@@ -354,6 +354,28 @@ const DriverEnrollmentForm: React.FC<DriverEnrollmentFormProps> = ({ isOpen, onC
 
         {/* Form Content */}
         <div style={{ padding: '24px', overflow: 'auto', flex: 1 }}>
+          {/* Header section - modified to include Pi symbol and larger font size for the title */}
+          <div style={{
+            textAlign: 'center',
+            marginBottom: '32px'
+          }}>
+            <h1 style={{
+              fontSize: '64px',
+              fontWeight: '800',
+              color: '#1e293b',
+              margin: '0 0 8px 0'
+            }}>
+              π Driver
+            </h1>
+            <p style={{
+              color: '#64748b',
+              fontSize: '16px',
+              margin: 0
+            }}>
+              Complete your driver application
+            </p>
+          </div>
+
           {/* Step 1: Personal Information */}
           {currentStep === 1 && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
@@ -1140,18 +1162,19 @@ const DriverEnrollmentForm: React.FC<DriverEnrollmentFormProps> = ({ isOpen, onC
             {currentStep === 5 && (
               <button
                 onClick={handleSubmit}
+                disabled={isLoading}
                 style={{
                   padding: '12px 24px',
-                  backgroundColor: '#10b981',
+                  backgroundColor: isLoading ? '#a7f3d0' : '#10b981',
                   color: 'white',
                   border: 'none',
                   borderRadius: '8px',
-                  cursor: 'pointer',
+                  cursor: isLoading ? 'not-allowed' : 'pointer',
                   fontSize: '14px',
                   fontWeight: '600'
                 }}
               >
-                Submit Application
+                {isLoading ? 'Submitting...' : 'Submit Application'}
               </button>
             )}
           </div>

@@ -233,7 +233,6 @@ export default function RiderApp() {
 
           console.log('✅ REAL GPS Location obtained:', location);
           console.log('📐 GPS Accuracy:', position.coords.accuracy, 'meters');
-          console.log('🕐 GPS Timestamp:', new Date(position.timestamp).toLocaleString());
           console.log('🌍 Lat/Lng:', `${location.lat}, ${location.lng}`);
 
           setCurrentLocation(location);
@@ -608,7 +607,7 @@ export default function RiderApp() {
 
   const handleDestinationInput = (value: string) => {
     setDestination(value);
-    
+
     if (value.length > 2) {
       fetchSuggestions(value);
     } else {
@@ -778,23 +777,23 @@ export default function RiderApp() {
         walletName = 'Apple Pay';
         walletIcon = '🍎';
         walletDetails = setupData.deviceName || 'Touch ID / Face ID';
-        
+
         // Simulate Apple Pay setup verification
         if (!setupData.appleId || !setupData.deviceName) {
           throw new Error('Apple ID and device information required');
         }
-        
+
         console.log('🍎 Setting up Apple Pay with:', setupData);
       } else if (walletType === 'google_pay') {
         walletName = 'Google Pay';
         walletIcon = '🔵';
         walletDetails = setupData.googleEmail || 'Gmail Account';
-        
+
         // Simulate Google Pay setup verification
         if (!setupData.googleEmail) {
           throw new Error('Google account email required');
         }
-        
+
         console.log('🔵 Setting up Google Pay with:', setupData);
       }
 
@@ -817,7 +816,7 @@ export default function RiderApp() {
       };
 
       setPaymentMethods(prev => [...prev, mockWallet]);
-      
+
       // If this is set as default, update selected payment method
       if (mockWallet.isDefault) {
         setSelectedPaymentMethod(mockWallet);
@@ -965,7 +964,7 @@ export default function RiderApp() {
       setCurrentRide(newRide);
       setBookingStatus('matched');
       setActivePanel('tracking');
-      
+
       showNotification('🚗 Ride requested successfully! Finding driver...', 'success');
     } catch (error) {
       console.error('Booking error:', error);
@@ -1050,7 +1049,7 @@ export default function RiderApp() {
       }
 
       const cancellationData = await response.json();
-      
+
       // Show appropriate message based on refund amount
       if (cancellationData.cancellation.refundAmount > 0) {
         showNotification(
@@ -3069,10 +3068,12 @@ export default function RiderApp() {
                     padding: '12px',
                     border: '2px solid #e2e8f0',
                     borderRadius: '8px',
-                    fontSize: '16px',
-                    boxSizing: 'border-box'
+                    fontSize: '14px',
+                    outline: 'none'
                   }}
-                  required
+                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                  onClick={(e) => e.stopPropagation()}
                 />
               </div>
 
@@ -3848,7 +3849,7 @@ export default function RiderApp() {
               <h3 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '12px', color: '#1f2937' }}>
                 Add Tip (Optional)
               </h3>
-              
+
               {/* Preset tip amounts */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '8px', marginBottom: '16px' }}>
                 {[

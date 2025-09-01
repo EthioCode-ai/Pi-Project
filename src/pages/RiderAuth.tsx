@@ -542,7 +542,7 @@ export default function RiderAuth() {
           textAlign: 'center'
         }}>
           <h1 style={{ fontSize: '28px', fontWeight: '700', margin: '0 0 8px 0' }}>
-            🚗 RideFlow
+            {currentView === 'signin' ? 'π' : 'π'}
           </h1>
           <p style={{ fontSize: '16px', opacity: 0.9, margin: 0 }}>
             {currentView === 'signin' ? 'Welcome back!' : 'Join the ride revolution'}
