@@ -89,8 +89,13 @@ interface DriverProfile {
 }
 
 export default function DriverApp() {
-  const [currentView, setCurrentView] = useState<'signin' | 'signup' | 'profile' | 'earnings' | 'dashboard'>('signin');
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  // Check if this is the development route
+  const isDevelopmentMode = window.location.pathname === '/driver/dev';
+  
+  const [currentView, setCurrentView] = useState<'signin' | 'signup' | 'profile' | 'earnings' | 'dashboard'>(
+    isDevelopmentMode ? 'dashboard' : 'signin'
+  );
+  const [isAuthenticated, setIsAuthenticated] = useState(isDevelopmentMode);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
