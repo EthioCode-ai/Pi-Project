@@ -28,7 +28,7 @@ localPort = 5173
 externalPort = 5173
 
 [workflows]
-runButton = "Simple Development"
+runButton = "Clean Start"
 
 [[workflows.workflow]]
 name = "Development Server"
@@ -181,6 +181,19 @@ mode = "parallel"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "cd server && node index.js"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "npm run dev"
+
+[[workflows.workflow]]
+name = "Clean Start"
+author = 46760603
+mode = "sequential"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "cd server && node index.js &"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
