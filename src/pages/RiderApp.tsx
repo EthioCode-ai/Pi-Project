@@ -116,10 +116,10 @@ export default function RiderApp() {
   });
 
   const [rideOptions, setRideOptions] = useState<RideOption[]>([
-    { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0 },
-    { id: 'standard', name: 'Standard', description: 'Mid-size sedans • Comfortable', icon: '🚙', price: 18.75, eta: 5, multiplier: 1.2 },
-    { id: 'xl', name: 'XL', description: 'SUVs & minivans • Up to 6 passengers', icon: '🚐', price: 24.60, eta: 10, multiplier: 1.5 },
-    { id: 'premium', name: 'Premium', description: 'Luxury vehicles • Premium experience', icon: '🏎️', price: 28.90, eta: 7, multiplier: 1.8 }
+    { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0, hasSurge: false, surgeMultiplier: 1.0 },
+    { id: 'standard', name: 'Standard', description: 'Mid-size sedans • Comfortable', icon: '🚙', price: 14.50, eta: 5, multiplier: 1.2, hasSurge: false, surgeMultiplier: 1.0 },
+    { id: 'xl', name: 'XL', description: 'SUVs & minivans • Up to 6 passengers', icon: '🚐', price: 18.75, eta: 10, multiplier: 1.5, hasSurge: false, surgeMultiplier: 1.0 },
+    { id: 'premium', name: 'Premium', description: 'Luxury vehicles • Premium experience', icon: '🏎️', price: 22.90, eta: 7, multiplier: 1.8, hasSurge: false, surgeMultiplier: 1.0 }
   ]);
 
   // Initialize Google Maps and load data (auto-refresh paused)
@@ -553,7 +553,7 @@ export default function RiderApp() {
 
       if (data.success) {
         setFareEstimate(data.fareEstimate);
-        // Update all ride options with calculated fares
+        // Update all ride options with calculated fares ONCE
         updateRideOptionPrices(pickup, destination);
       } else {
         // Fallback calculation
@@ -578,57 +578,94 @@ export default function RiderApp() {
   };
 
   const updateRideOptionPrices = async (pickup: Location, destination: Location) => {
-    const updatedOptions = await Promise.all(
-      rideOptions.map(async (option) => {
-        try {
-          const response = await fetch('/api/rides/estimate', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              pickup,
-              destination,
-              rideType: option.id
-            }),
-          });
+    // Calculate base pricing once for consistency
+    const distance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
+    const distanceMiles = distance * 0.621371;
+    const estimatedMinutes = Math.max(5, Math.round(distanceMiles / 0.5 + 3));
 
-          const data = await response.json();
+    // Base fare hierarchy (always maintained)
+    const baseFaresByType: { [key: string]: number } = {
+      economy: 2.10,
+      standard: 2.50,
+      xl: 3.50,
+      premium: 4.50
+    };
 
-          if (data.success) {
-            return {
-              ...option,
-              price: data.fareEstimate.total || option.price,
-              hasSurge: data.fareEstimate.surge?.isActive || false,
-              surgeMultiplier: data.fareEstimate.surge?.multiplier || 1.0,
-              eta: data.fareEstimate.estimatedPickupTime || option.eta
-            };
-          }
-        } catch (error) {
-          console.error('Price update error for', option.id, ':', error);
-        }
+    // Per-mile and per-minute rates that maintain hierarchy
+    const perMileRates: { [key: string]: number } = {
+      economy: 1.15,
+      standard: 1.25,
+      xl: 1.65,
+      premium: 1.85
+    };
 
-        // Fallback calculation if API fails
-        const distance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
-        const distanceMiles = distance * 0.621371;
-        const estimatedMinutes = Math.max(5, Math.round(distanceMiles / 0.5 + 3));
-        const baseFaresByType: { [key: string]: number } = {
-          economy: 2.10,
-          standard: 2.50,
-          xl: 3.50,
-          premium: 4.50
-        };
-        const total = baseFaresByType[option.id] || 2.50 + (distanceMiles * 1.25) + (estimatedMinutes * 0.35);
+    const perMinuteRates: { [key: string]: number } = {
+      economy: 0.30,
+      standard: 0.35,
+      xl: 0.45,
+      premium: 0.55
+    };
 
-        return {
-          ...option,
-          price: total,
-          hasSurge: false,
-          surgeMultiplier: 1.0,
-          eta: Math.max(5, Math.round(estimatedMinutes))
-        };
-      })
-    );
+    // Get surge information once (same for all vehicle types in the area)
+    let globalSurgeMultiplier = 1.0;
+    let hasSurge = false;
+
+    try {
+      const response = await fetch('/api/rides/estimate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          pickup,
+          destination,
+          rideType: 'standard' // Use standard as baseline for surge calculation
+        }),
+      });
+
+      const data = await response.json();
+      if (data.success && data.fareEstimate.surge) {
+        globalSurgeMultiplier = data.fareEstimate.surge.multiplier || 1.0;
+        hasSurge = data.fareEstimate.surge.isActive || false;
+      }
+    } catch (error) {
+      console.error('Surge calculation error:', error);
+    }
+
+    // Calculate prices for all vehicle types maintaining hierarchy
+    const updatedOptions = rideOptions.map((option) => {
+      const baseFare = baseFaresByType[option.id] || baseFaresByType.standard;
+      const perMile = perMileRates[option.id] || perMileRates.standard;
+      const perMinute = perMinuteRates[option.id] || perMinuteRates.standard;
+
+      // Calculate base price
+      const basePrice = baseFare + (distanceMiles * perMile) + (estimatedMinutes * perMinute);
+      
+      // Apply surge consistently across all vehicle types
+      const finalPrice = basePrice * globalSurgeMultiplier;
+
+      return {
+        ...option,
+        price: Number(finalPrice.toFixed(2)),
+        hasSurge: hasSurge,
+        surgeMultiplier: globalSurgeMultiplier,
+        eta: Math.max(3, Math.round(estimatedMinutes + (Math.random() * 2))) // Small random variation for ETA
+      };
+    });
+
+    // Ensure price hierarchy is maintained (Economy < Standard < XL < Premium)
+    updatedOptions.sort((a, b) => {
+      const order = { economy: 1, standard: 2, xl: 3, premium: 4 };
+      return (order[a.id] || 5) - (order[b.id] || 5);
+    });
+
+    // Final verification: if any vehicle type has a higher price than the next tier, adjust
+    for (let i = 1; i < updatedOptions.length; i++) {
+      if (updatedOptions[i].price <= updatedOptions[i - 1].price) {
+        // Ensure minimum 15% price increase between tiers
+        updatedOptions[i].price = Number((updatedOptions[i - 1].price * 1.15).toFixed(2));
+      }
+    }
 
     setRideOptions(updatedOptions);
   };
@@ -1744,9 +1781,7 @@ export default function RiderApp() {
               onClick={() => {
                 setSelectedRide(option.id);
                 setSelectedVehicle(option); // Set selected vehicle
-                if (currentLocation && destinationCoords) {
-                  calculateFareEstimate(currentLocation, destinationCoords, option.id);
-                }
+                // Prices are already calculated and consistent - no need to recalculate
               }}
               style={{ 
                 display: 'flex', 
