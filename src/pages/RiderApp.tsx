@@ -1,989 +1,319 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MapPin, Navigation, Clock, Phone, MessageCircle, Star, User, CreditCard, Menu, Search, Mic } from 'lucide-react';
-
-declare global {
-  interface Window {
-    google: any;
-    initMap: () => void;
-    SpeechRecognition: any;
-    webkitSpeechRecognition: any;
-    ApplePaySession: any;
-    payments: any;
-  }
-}
-
-interface RideOption {
-  id: string;
-  name: string;
-  description: string;
-  icon: string;
-  price: number;
-  eta: number;
-  multiplier: number;
-  hasSurge?: boolean;
-  surgeMultiplier?: number;
-}
-
-interface PaymentMethod {
-  id: string;
-  type: 'credit' | 'apple_pay' | 'google_pay' | 'paypal';
-  name: string;
-  details: string;
-  icon: string;
-  isDefault?: boolean;
-}
+import {
+  MapPin,
+  Navigation,
+  Clock,
+  User,
+  Phone,
+  MessageCircle,
+  Star,
+  CreditCard,
+  Settings,
+  Menu,
+  X,
+  ChevronDown,
+  Search,
+  Plus,
+  Home,
+  Briefcase,
+  Heart,
+  AlertTriangle,
+  Shield,
+  DollarSign
+} from 'lucide-react';
 
 interface Location {
   lat: number;
   lng: number;
+  address?: string;
 }
 
-interface LocationSuggestion {
-  place_id: string;
-  description: string;
-  main_text: string;
-  secondary_text: string;
+interface Driver {
+  id: string;
+  name: string;
+  rating: number;
+  vehicleType: string;
+  licensePlate: string;
+  estimatedArrival: number;
+  location: Location;
+  photo?: string;
 }
 
-export default function RiderApp() {
-  const mapRef = useRef<HTMLDivElement>(null);
-  const [map, setMap] = useState<any>(null);
-  const [currentLocation, setCurrentLocation] = useState<Location | null>(null);
-  const [destination, setDestination] = useState<string>('');
-  const [destinationCoords, setDestinationCoords] = useState<Location | null>(null);
-  const [selectedRide, setSelectedRide] = useState<string>('standard');
-  const [fareEstimate, setFareEstimate] = useState<any>(null);
-  const [pickupMarker, setPickupMarker] = useState<any>(null);
-  const [isMapLoaded, setIsMapLoaded] = useState(false);
-  const [suggestions, setSuggestions] = useState<LocationSuggestion[]>([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
-  const [autocompleteService, setAutocompleteService] = useState<any>(null);
-  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod | null>(null);
-  const [showPaymentMethods, setShowPaymentMethods] = useState(false);
-  const [showMenu, setShowMenu] = useState(false);
-  const [showProfile, setShowProfile] = useState(false);
-  const [activePanel, setActivePanel] = useState<'none' | 'trips' | 'places' | 'payments' | 'help' | 'settings' | 'add-place' | 'add-payment' | 'edit-profile' | 'booking' | 'tracking' | 'add-card' | 'add-wallet' | 'trip-complete'>('none');
-  const [selectedPaymentType, setSelectedPaymentType] = useState('credit');
-  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
-  const [pickupLocation, setPickupLocation] = useState<Location | null>(null);
-  const [destinationLocation, setDestinationLocation] = useState<Location | null>(null);
-  const [selectedVehicle, setSelectedVehicle] = useState<RideOption | null>(null);
-  const [bookingStatus, setBookingStatus] = useState<'idle' | 'requesting' | 'matched' | 'booked' | 'cancelled'>('idle');
-  const [currentRide, setCurrentRide] = useState<any>(null); // Replace 'any' with a proper Ride interface if defined
-  const [isLoadingPayments, setIsLoadingPayments] = useState(false);
-  const [newPaymentForm, setNewPaymentForm] = useState({
-    cardNumber: '',
-    expiryDate: '',
-    cvv: '',
-    name: '',
-    type: 'credit'
-  });
+interface RideRequest {
+  id: string;
+  pickupLocation: Location;
+  destination: Location;
+  rideType: string;
+  estimatedFare: number;
+  estimatedTime: number;
+}
 
-  const [walletSetupForm, setWalletSetupForm] = useState({
-    appleId: '',
-    deviceName: '',
-    googleEmail: '',
-    phoneNumber: '',
-    makeDefault: false
-  });
-
-  // Form states for Add New Place
-  const [newPlace, setNewPlace] = useState({
-    name: '',
-    address: '',
-    icon: '🏠'
-  });
-
-  // Saved places data
-  const [savedPlaces, setSavedPlaces] = useState([
-    { id: '1', name: 'Home', address: '123 Main St, Springfield', icon: '🏠', type: 'home' },
-    { id: '2', name: 'Work', address: '456 Corporate Blvd, Downtown', icon: '🏢', type: 'work' },
-    { id: '3', name: 'Gym', address: '789 Fitness Ave, Midtown', icon: '🏋️', type: 'custom' },
-    { id: '4', name: 'Mom\'s House', address: '321 Family Dr, Suburb', icon: '❤️', type: 'custom' }
-  ]);
-
-  // Form states for Edit Profile
-  const [editProfile, setEditProfile] = useState({
-    firstName: 'John',
-    lastName: 'Doe',
-    email: 'john.doe@example.com',
+const RiderApp: React.FC = () => {
+  // Authentication & User State
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [userToken, setUserToken] = useState<string>('');
+  const [userProfile, setUserProfile] = useState({
+    id: '550e8400-e29b-41d4-a716-446655440002',
+    name: 'Test Rider',
+    email: 'test@rider.com',
     phone: '+1 (555) 123-4567',
-    dateOfBirth: '1990-01-15',
-    emergencyContact: 'Jane Doe - +1 (555) 987-6543',
-    music: true,
-    conversation: false
+    rating: 4.8,
+    completedRides: 47
   });
 
-  const [rideOptions, setRideOptions] = useState<RideOption[]>([
-    { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0, hasSurge: false, surgeMultiplier: 1.0 },
-    { id: 'standard', name: 'Standard', description: 'Mid-size sedans • Comfortable', icon: '🚙', price: 14.50, eta: 5, multiplier: 1.2, hasSurge: false, surgeMultiplier: 1.0 },
-    { id: 'xl', name: 'XL', description: 'SUVs & minivans • Up to 6 passengers', icon: '🚐', price: 18.75, eta: 10, multiplier: 1.5, hasSurge: false, surgeMultiplier: 1.0 },
-    { id: 'premium', name: 'Premium', description: 'Luxury vehicles • Premium experience', icon: '🏎️', price: 22.90, eta: 7, multiplier: 1.8, hasSurge: false, surgeMultiplier: 1.0 }
+  // Location & Map State
+  const [currentLocation, setCurrentLocation] = useState<Location | null>(null);
+  const [pickupLocation, setPickupLocation] = useState<Location | null>(null);
+  const [destination, setDestination] = useState<Location | null>(null);
+  const [pickupAddress, setPickupAddress] = useState('');
+  const [destinationAddress, setDestinationAddress] = useState('');
+
+  // Ride State
+  const [rideStatus, setRideStatus] = useState<'idle' | 'requesting' | 'matched' | 'pickup' | 'inRide' | 'completed'>('idle');
+  const [currentRide, setCurrentRide] = useState<RideRequest | null>(null);
+  const [assignedDriver, setAssignedDriver] = useState<Driver | null>(null);
+  const [rideType, setRideType] = useState('standard');
+  const [estimatedFare, setEstimatedFare] = useState(0);
+  const [estimatedTime, setEstimatedTime] = useState(0);
+
+  // UI State
+  const [showMenu, setShowMenu] = useState(false);
+  const [showRideOptions, setShowRideOptions] = useState(false);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('card');
+  const [savedLocations, setSavedLocations] = useState([
+    { id: '1', name: 'Home', address: '123 Main St, Bentonville, AR', type: 'home' },
+    { id: '2', name: 'Work', address: '702 SW 8th St, Bentonville, AR', type: 'work' },
+    { id: '3', name: 'XNA Airport', address: 'Northwest Arkansas Regional Airport, Bentonville, AR', type: 'airport' }
   ]);
 
-  // Initialize Google Maps and load data (auto-refresh paused)
+  // WebSocket for real-time updates
+  const wsRef = useRef<WebSocket | null>(null);
+
   useEffect(() => {
-    console.log('🗺️ RiderApp Google Maps initializing (auto-refresh paused)');
-    initializeGoogleMaps();
-    loadPaymentMethods();
-    loadVehicleTypes();
+    // Auto-authenticate with test token
+    const token = 'test-rider-token';
+    setUserToken(token);
+    setIsAuthenticated(true);
+
+    // Get current location
+    getCurrentLocation();
+
+    // Connect to WebSocket
+    connectWebSocket();
+
+    return () => {
+      if (wsRef.current) {
+        wsRef.current.close();
+      }
+    };
   }, []);
 
-  // Set initial selected vehicle when ride options are available
-  useEffect(() => {
-    if (rideOptions.length > 0 && !selectedVehicle) {
-      const defaultVehicle = rideOptions.find(option => option.id === selectedRide);
-      if (defaultVehicle) {
-        setSelectedVehicle(defaultVehicle);
-        console.log('Initial vehicle selected:', defaultVehicle);
-      }
-    }
-  }, [rideOptions, selectedRide, selectedVehicle]);
-
-  const initializeGoogleMaps = () => {
-    // Prevent duplicate script loading during hot reloads
-    if (window.google && window.google.maps) {
-      console.log('🗺️ Google Maps API already loaded - reusing existing instance');
-      initializeMap();
-      return;
-    }
-
-    // Remove any existing broken scripts first
-    const existingScripts = document.querySelectorAll('script[src*="maps.googleapis.com"]');
-    existingScripts.forEach(script => {
-      if (script.src.includes('%VITE_GMAPS_KEY%') || script.src.includes('YOUR_GOOGLE_MAPS_API_KEY')) {
-        console.log('🗺️ Removing broken Google Maps script from RiderApp');
-        script.remove();
-      }
-    });
-
-    // Check if a valid script already exists
-    const validScript = document.querySelector('script[src*="maps.googleapis.com"][src*="AIza"]');
-    if (validScript) {
-      console.log('🗺️ Valid Google Maps script already exists - waiting for load');
-      if (window.google && window.google.maps) {
-        initializeMap();
-      }
-      return;
-    }
-
-    const apiKey = process.env.GMAPS_KEY || import.meta.env.VITE_GMAPS_KEY;
-
-    if (!apiKey || apiKey === 'YOUR_GOOGLE_MAPS_API_KEY') {
-      console.error('❌ Google Maps API key not found in RiderApp. Please check your Replit Secrets.');
-      setIsMapLoaded(false);
-      return;
-    }
-
-    console.log('🗺️ Loading Google Maps API for RiderApp with key:', apiKey.substring(0, 10) + '...');
-    const script = document.createElement('script');
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places,geometry&callback=initMap&loading=async`;
-    script.async = true;
-    script.defer = true;
-
-    window.initMap = () => {
-      console.log('✅ Google Maps API loaded successfully for RiderApp');
-      initializeMap();
-    };
-
-    script.onerror = (error) => {
-      console.error('❌ Failed to load Google Maps API in RiderApp:', error);
-      setIsMapLoaded(false);
-    };
-
-    document.head.appendChild(script);
-  };
-
-  const initializeMap = () => {
-    if (!mapRef.current || !window.google || !window.google.maps) {
-      console.error('Map container or Google Maps API not available');
-      return;
-    }
-
-    try {
-      const mapInstance = new window.google.maps.Map(mapRef.current, {
-        center: { lat: 0, lng: 0 }, // Will be updated when GPS location is obtained
-        zoom: 2, // Start zoomed out, will zoom in when location is found
-        mapTypeId: 'roadmap',
-        disableDefaultUI: true,
-        zoomControl: true,
-        gestureHandling: 'cooperative',
-      });
-
-      setMap(mapInstance);
-      setIsMapLoaded(true);
-      console.log('Map initialized');
-
-      const autoCompleteService = new window.google.maps.places.AutocompleteService();
-      setAutocompleteService(autoCompleteService);
-
-      getCurrentLocation(mapInstance);
-
-    } catch (error) {
-      console.error('Error initializing map:', error);
-      setIsMapLoaded(false);
-    }
-  };
-
-  const getCurrentLocation = (mapInstance?: any) => {
+  const getCurrentLocation = () => {
     if (navigator.geolocation) {
-      console.log('📍 Requesting high-accuracy location...');
-
-      const options = {
-        enableHighAccuracy: true,  // Force GPS instead of network location
-        timeout: 20000,           // Wait up to 20 seconds for GPS
-        maximumAge: 0             // Don't accept cached location - force fresh GPS reading
-      };
-
       navigator.geolocation.getCurrentPosition(
         (position) => {
           const location = {
             lat: position.coords.latitude,
             lng: position.coords.longitude
           };
-
-          console.log('✅ REAL GPS Location obtained:', location);
-          console.log('📐 GPS Accuracy:', position.coords.accuracy, 'meters');
-          console.log('🌍 Lat/Lng:', `${location.lat}, ${location.lng}`);
-
           setCurrentLocation(location);
-          setPickupLocation(location); // Set pickup location
-
-          if (mapInstance) {
-            mapInstance.setCenter(location);
-            mapInstance.setZoom(16); // Zoom in to show precise location
-            addCurrentLocationMarker(mapInstance, location);
-          }
-
-          // Show detailed success message to user
-          const locationDiv = document.createElement('div');
-          locationDiv.innerHTML = `
-            <div style="
-              position: fixed; 
-              top: 80px; 
-              left: 50%; 
-              transform: translateX(-50%); 
-              background: #10b981; 
-              color: white; 
-              padding: 12px 20px; 
-              border-radius: 8px; 
-              font-size: 14px; 
-              font-weight: 600; 
-              z-index: 1000;
-              box-shadow: 0 4px 12px rgba(0,0,0,0.2);
-            ">
-              📍 LIVE GPS: ${position.coords.accuracy < 50 ? 'High precision' : position.coords.accuracy < 100 ? 'Good accuracy' : 'Approximate'} (±${Math.round(position.coords.accuracy)}m)
-            </div>
-          `;
-          document.body.appendChild(locationDiv);
-          setTimeout(() => {
-            if (document.body.contains(locationDiv)) {
-              document.body.removeChild(locationDiv);
-            }
-          }, 4000);
+          setPickupLocation(location);
+          reverseGeocode(location, setPickupAddress);
         },
         (error) => {
-          console.error('❌ Geolocation error:', error);
-          let errorMessage = '';
-
-          switch(error.code) {
-            case error.PERMISSION_DENIED:
-              errorMessage = 'GPS access denied. Please enable location services and reload.';
-              console.log('🚫 User denied GPS permission');
-              break;
-            case error.POSITION_UNAVAILABLE:
-              errorMessage = 'GPS unavailable. Check device settings and try again.';
-              console.log('📡 GPS/Location services unavailable');
-              break;
-            case error.TIMEOUT:
-              errorMessage = 'GPS timeout. Trying again with network location...';
-              console.log('⏰ GPS request timeout - will retry');
-              // Retry with less strict settings
-              setTimeout(() => {
-                navigator.geolocation.getCurrentPosition(
-                  (position) => {
-                    const location = { lat: position.coords.latitude, lng: position.coords.longitude };
-                    console.log('📍 Network location fallback:', location);
-                    setCurrentLocation(location);
-                    setPickupLocation(location); // Set pickup location
-                    if (mapInstance) {
-                      mapInstance.setCenter(location);
-                      addCurrentLocationMarker(mapInstance, location);
-                    }
-                  },
-                  () => {
-                    console.log('📍 All location attempts failed - using default');
-                    // Only use fallback if all GPS attempts fail
-                    const fallbackLocation = { lat: 36.3729, lng: -94.2088 };
-                    setCurrentLocation(fallbackLocation);
-                    setPickupLocation(fallbackLocation); // Set pickup location
-                    if (mapInstance) {
-                      mapInstance.setCenter(fallbackLocation);
-                      addCurrentLocationMarker(mapInstance, fallbackLocation);
-                    }
-                  },
-                  { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
-                );
-              }, 1000);
-              break;
-            default:
-              errorMessage = 'GPS error. Using approximate location.';
-              console.log('❓ Unknown geolocation error');
-              break;
-          }
-
-          // Show error message to user
-          const errorDiv = document.createElement('div');
-          errorDiv.innerHTML = `
-            <div style="
-              position: fixed; 
-              top: 80px; 
-              left: 50%; 
-              transform: translateX(-50%); 
-              background: #ef4444; 
-              color: white; 
-              padding: 12px 20px; 
-              border-radius: 8px; 
-              font-size: 14px; 
-              font-weight: 600; 
-              z-index: 1000;
-              box-shadow: 0 4px 12px rgba(0,0,0,0.2);
-            ">
-              ⚠️ ${errorMessage}
-            </div>
-          `;
-          document.body.appendChild(errorDiv);
-          setTimeout(() => {
-            if (document.body.contains(errorDiv)) {
-              document.body.removeChild(errorDiv);
-            }
-          }, 5000);
-
-          // Only use fallback for non-timeout errors
-          if (error.code !== error.TIMEOUT) {
-            const fallbackLocation = { lat: 36.3729, lng: -94.2088 };
-            console.log('📍 Using fallback location: Bentonville, AR');
-            setCurrentLocation(fallbackLocation);
-            setPickupLocation(fallbackLocation); // Set pickup location
-
-            if (mapInstance) {
-              mapInstance.setCenter(fallbackLocation);
-              addCurrentLocationMarker(mapInstance, fallbackLocation);
-            }
-          }
-        },
-        options
+          console.error('Location error:', error);
+          // Default to Bentonville, AR
+          const defaultLocation = { lat: 36.3729, lng: -94.2088 };
+          setCurrentLocation(defaultLocation);
+          setPickupLocation(defaultLocation);
+          setPickupAddress('Bentonville, AR');
+        }
       );
-    } else {
-      console.error('❌ Geolocation not supported by this browser');
-      const fallbackLocation = { lat: 36.3729, lng: -94.2088 };
-      setCurrentLocation(fallbackLocation);
-      setPickupLocation(fallbackLocation); // Set pickup location
-      if (mapInstance) {
-        mapInstance.setCenter(fallbackLocation);
-        addCurrentLocationMarker(mapInstance, fallbackLocation);
-      }
     }
   };
 
-  const addCurrentLocationMarker = (mapInstance: any, location: Location) => {
-    if (!window.google || !window.google.maps) return;
+  const connectWebSocket = () => {
+    try {
+      const wsUrl = `ws://${window.location.hostname}:3001`;
+      wsRef.current = new WebSocket(wsUrl);
 
-    // Remove existing pickup marker if it exists
-    if (pickupMarker) {
-      pickupMarker.setMap(null);
-    }
-
-    const marker = new window.google.maps.Marker({
-      position: location,
-      map: mapInstance,
-      draggable: true,
-      title: 'Drag to adjust pickup location',
-      icon: {
-        url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-          <svg width="20" height="24" viewBox="0 0 20 24" xmlns="http://www.w3.org/2000/svg">
-            <path d="M10 0C4.477 0 0 4.477 0 10c0 10 10 14 10 14s10-4 10-14C20 4.477 15.523 0 10 0z" fill="#ef4444"/>
-            <circle cx="10" cy="10" r="4" fill="white"/>
-            <circle cx="10" cy="10" r="2" fill="#ef4444"/>
-          </svg>
-        `),
-        scaledSize: new window.google.maps.Size(20, 24),
-        anchor: new window.google.maps.Point(10, 24)
-      }
-    });
-
-    // Add drag event listeners
-    marker.addListener('dragstart', () => {
-      console.log('📍 Adjusting pickup location...');
-      showNotification('📍 Drag the pin to adjust pickup location', 'info');
-    });
-
-    marker.addListener('dragend', (event: any) => {
-      const newLocation = {
-        lat: event.latLng.lat(),
-        lng: event.latLng.lng()
+      wsRef.current.onopen = () => {
+        console.log('Rider WebSocket connected');
+        // Register as rider
+        wsRef.current?.send(JSON.stringify({
+          type: 'register',
+          userType: 'rider',
+          userId: userProfile.id,
+          token: 'test-rider-token'
+        }));
       };
 
-      console.log('📍 New pickup location:', newLocation);
-      setPickupLocation(newLocation);
-      setCurrentLocation(newLocation);
-
-      // Reverse geocode to get address
-      const geocoder = new window.google.maps.Geocoder();
-      geocoder.geocode({ location: newLocation }, (results: any, status: any) => {
-        if (status === 'OK' && results[0]) {
-          const address = results[0].formatted_address;
-          console.log('📍 Pickup address updated:', address);
-          showNotification(`📍 Pickup set to: ${address}`, 'success');
+      wsRef.current.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          handleWebSocketMessage(data);
+        } catch (error) {
+          console.error('WebSocket message error:', error);
         }
-      });
+      };
 
-      // Recalculate route and fare if destination is set
-      if (destinationCoords) {
-        calculateRoute(newLocation, destinationCoords);
-        calculateFareEstimate(newLocation, destinationCoords, selectedRide);
-      }
-    });
+      wsRef.current.onclose = () => {
+        console.log('Rider WebSocket disconnected');
+        // Reconnect after 3 seconds
+        setTimeout(connectWebSocket, 3000);
+      };
 
-    // Store marker reference for cleanup
-    setPickupMarker(marker);
+      wsRef.current.onerror = (error) => {
+        console.error('WebSocket error:', error);
+      };
+    } catch (error) {
+      console.error('WebSocket connection error:', error);
+    }
   };
 
-  const fetchSuggestions = (input: string) => {
-    if (!autocompleteService) return;
-
-    const request = {
-      input: input,
-      componentRestrictions: { country: 'us' },
-      types: ['geocode', 'establishment']
-    };
-
-    autocompleteService.getPlacePredictions(request, (predictions: any[], status: any) => {
-      if (status === window.google.maps.places.PlacesServiceStatus.OK && predictions) {
-        const formattedSuggestions = predictions.map((prediction: any) => ({
-          place_id: prediction.place_id,
-          description: prediction.description,
-          main_text: prediction.structured_formatting.main_text,
-          secondary_text: prediction.structured_formatting.secondary_text || ''
-        }));
-        setSuggestions(formattedSuggestions);
-        setShowSuggestions(true);
-      } else {
-        setSuggestions([]);
-        setShowSuggestions(false);
-      }
-    });
-  };
-
-  const selectSuggestion = (suggestion: LocationSuggestion) => {
-    setDestination(suggestion.description);
-    setShowSuggestions(false);
-
-    const placesService = new window.google.maps.places.PlacesService(map);
-    placesService.getDetails({ placeId: suggestion.place_id, fields: ['geometry', 'name', 'formatted_address'] }, (place: any, status: any) => {
-      if (status === window.google.maps.places.PlacesServiceStatus.OK && place.geometry) {
-        const location = { lat: place.geometry.location.lat(), lng: place.geometry.location.lng() };
-        setDestinationCoords(location);
-        setDestinationLocation(location); // Set destination location
-
-        if (map && currentLocation) {
-          addDestinationMarker(map, location, place.name);
-          calculateRoute(currentLocation, location);
-          calculateFareEstimate(currentLocation, location, selectedRide);
+  const handleWebSocketMessage = (data: any) => {
+    switch (data.type) {
+      case 'driver_matched':
+        setAssignedDriver(data.driver);
+        setRideStatus('matched');
+        showNotification('🚗 Driver found! ' + data.driver.name + ' is on the way');
+        break;
+      case 'driver_arrived':
+        setRideStatus('pickup');
+        showNotification('🎯 Your driver has arrived!');
+        break;
+      case 'ride_started':
+        setRideStatus('inRide');
+        showNotification('🚀 Your ride has started');
+        break;
+      case 'ride_completed':
+        setRideStatus('completed');
+        showNotification('✅ Ride completed! Thank you for using RideFlow');
+        break;
+      case 'driver_location_update':
+        if (assignedDriver) {
+          setAssignedDriver(prev => prev ? { ...prev, location: data.location } : null);
         }
-      }
-    });
+        break;
+    }
   };
 
-  const addDestinationMarker = (mapInstance: any, location: Location, title: string) => {
-    if (!window.google || !window.google.maps) return;
-
-    new window.google.maps.Marker({
-      position: location,
-      map: mapInstance,
-      title: title,
-      icon: {
-        url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-          <svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
-            <rect x="2" y="2" width="12" height="12" fill="#1f2937" stroke="white" stroke-width="2"/>
-          </svg>
-        `),
-        scaledSize: new window.google.maps.Size(16, 16),
-        anchor: new window.google.maps.Point(8, 8)
-      }
-    });
+  const reverseGeocode = async (location: Location, setAddress: (address: string) => void) => {
+    try {
+      // Use a simple geocoding service or mock it
+      const mockAddresses = [
+        'Downtown Bentonville, AR',
+        'Walmart Headquarters, Bentonville, AR',
+        'Crystal Bridges Museum, Bentonville, AR',
+        'Main Street, Bentonville, AR',
+        'Northwest Arkansas Regional Airport'
+      ];
+      const randomAddress = mockAddresses[Math.floor(Math.random() * mockAddresses.length)];
+      setAddress(randomAddress);
+    } catch (error) {
+      setAddress('Unknown Location');
+    }
   };
 
-  const calculateRoute = (origin: Location | null, destination: Location) => {
-    if (!origin || !map || !window.google || !window.google.maps) return;
+  const calculateFare = (pickup: Location, dest: Location, rideType: string) => {
+    // Simple distance calculation
+    const distance = Math.sqrt(
+      Math.pow(dest.lat - pickup.lat, 2) + Math.pow(dest.lng - pickup.lng, 2)
+    ) * 69; // Rough miles conversion
 
-    const directionsService = new window.google.maps.DirectionsService();
-    const directionsRenderer = new window.google.maps.DirectionsRenderer({
-      suppressMarkers: true,
-      polylineOptions: {
-        strokeColor: '#3b82f6',
-        strokeWeight: 4,
-        strokeOpacity: 0.8
-      }
-    });
-    directionsRenderer.setMap(map);
+    const baseFare = 2.50;
+    const perMileRate = rideType === 'premium' ? 2.50 : rideType === 'xl' ? 2.20 : 1.85;
+    const bookingFee = 1.50;
 
-    directionsService.route({
-      origin: origin,
-      destination: destination,
-      travelMode: window.google.maps.TravelMode.DRIVING,
-    }, (result: any, status: any) => {
-      if (status === 'OK') {
-        directionsRenderer.setDirections(result);
-        const bounds = new window.google.maps.LatLngBounds();
-        bounds.extend(origin);
-        bounds.extend(destination);
-        map.fitBounds(bounds, { padding: 80 });
-      }
-    });
+    return Math.round((baseFare + (distance * perMileRate) + bookingFee) * 100) / 100;
   };
 
-  const calculateFareEstimate = async (pickup: Location | null, destination: Location, rideType: string) => {
-    if (!pickup) return;
+  const requestRide = async () => {
+    if (!pickupLocation || !destination) {
+      showNotification('❌ Please set both pickup and destination', 'error');
+      return;
+    }
+
+    setRideStatus('requesting');
+    showNotification('🔍 Finding nearby drivers...');
+
+    const fare = calculateFare(pickupLocation, destination, rideType);
+    const time = Math.round(Math.random() * 15 + 5); // 5-20 minutes
+
+    setEstimatedFare(fare);
+    setEstimatedTime(time);
 
     try {
-      const response = await fetch('/api/rides/estimate', {
+      const response = await fetch('/api/rides/request', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Authorization': `Bearer ${userToken}`
         },
         body: JSON.stringify({
-          pickup,
+          pickupLocation,
           destination,
-          rideType
-        }),
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        // Set fare estimate for the SELECTED vehicle type
-        setFareEstimate(data.fareEstimate);
-        // Update all ride options with calculated fares ONCE
-        updateRideOptionPrices(pickup, destination);
-      } else {
-        // Fallback calculation for selected vehicle type
-        const distance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
-        const distanceMiles = distance * 0.621371;
-        const estimatedMinutes = Math.max(5, Math.round(distanceMiles / 0.5 + 3));
-
-        // Use selected vehicle's pricing for fallback
-        const selectedOption = rideOptions.find(option => option.id === rideType);
-        const baseFare = selectedOption?.multiplier ? 2.50 * selectedOption.multiplier : 2.50;
-
-        const fallbackEstimate = {
-          baseFare: baseFare,
-          distanceFare: distanceMiles * 1.25,
-          timeFare: estimatedMinutes * 0.35,
-          total: baseFare + (distanceMiles * 1.25) + (estimatedMinutes * 0.35),
-          estimatedMinutes,
-          distanceMiles
-        };
-
-        setFareEstimate(fallbackEstimate);
-        updateRideOptionPrices(pickup, destination);
-      }
-    } catch (error) {
-      console.error('Fare calculation error:', error);
-      updateRideOptionPrices(pickup, destination);
-    }
-  };
-
-  const updateRideOptionPrices = async (pickup: Location, destination: Location) => {
-    // Calculate base pricing once for consistency
-    const distance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
-    const distanceMiles = distance * 0.621371;
-    const estimatedMinutes = Math.max(5, Math.round(distanceMiles / 0.5 + 3));
-
-    // Base fare hierarchy (always maintained)
-    const baseFaresByType: { [key: string]: number } = {
-      economy: 2.10,
-      standard: 2.50,
-      xl: 3.50,
-      premium: 4.50
-    };
-
-    // Per-mile and per-minute rates that maintain hierarchy
-    const perMileRates: { [key: string]: number } = {
-      economy: 1.15,
-      standard: 1.25,
-      xl: 1.65,
-      premium: 1.85
-    };
-
-    const perMinuteRates: { [key: string]: number } = {
-      economy: 0.30,
-      standard: 0.35,
-      xl: 0.45,
-      premium: 0.55
-    };
-
-    // Get surge information once (same for all vehicle types in the area)
-    let globalSurgeMultiplier = 1.0;
-    let hasSurge = false;
-
-    try {
-      const response = await fetch('/api/rides/estimate', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          pickup,
-          destination,
-          rideType: 'standard' // Use standard as baseline for surge calculation
-        }),
-      });
-
-      const data = await response.json();
-      if (data.success && data.fareEstimate.surge) {
-        globalSurgeMultiplier = data.fareEstimate.surge.multiplier || 1.0;
-        hasSurge = data.fareEstimate.surge.isActive || false;
-      }
-    } catch (error) {
-      console.error('Surge calculation error:', error);
-    }
-
-    // Calculate prices for all vehicle types maintaining hierarchy
-    const updatedOptions = rideOptions.map((option) => {
-      const baseFare = baseFaresByType[option.id] || baseFaresByType.standard;
-      const perMile = perMileRates[option.id] || perMileRates.standard;
-      const perMinute = perMinuteRates[option.id] || perMinuteRates.standard;
-
-      // Calculate base price
-      const basePrice = baseFare + (distanceMiles * perMile) + (estimatedMinutes * perMinute);
-      
-      // Apply surge consistently across all vehicle types
-      const finalPrice = basePrice * globalSurgeMultiplier;
-
-      return {
-        ...option,
-        price: Number(finalPrice.toFixed(2)),
-        hasSurge: hasSurge,
-        surgeMultiplier: globalSurgeMultiplier,
-        eta: Math.max(3, Math.round(estimatedMinutes + (Math.random() * 2))) // Small random variation for ETA
-      };
-    });
-
-    // Ensure price hierarchy is maintained (Economy < Standard < XL < Premium)
-    updatedOptions.sort((a, b) => {
-      const order = { economy: 1, standard: 2, xl: 3, premium: 4 };
-      return (order[a.id] || 5) - (order[b.id] || 5);
-    });
-
-    // Final verification: if any vehicle type has a higher price than the next tier, adjust
-    for (let i = 1; i < updatedOptions.length; i++) {
-      if (updatedOptions[i].price <= updatedOptions[i - 1].price) {
-        // Ensure minimum 15% price increase between tiers
-        updatedOptions[i].price = Number((updatedOptions[i - 1].price * 1.15).toFixed(2));
-      }
-    }
-
-    setRideOptions(updatedOptions);
-  };
-
-  const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
-    const R = 6371;
-    const dLat = deg2rad(lat2 - lat1);
-    const dLon = deg2rad(lon2 - lon1);
-    const a =
-      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) *
-      Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return R * c;
-  };
-
-  const deg2rad = (deg: number) => {
-    return deg * (Math.PI / 180);
-  };
-
-  const handleDestinationInput = (value: string) => {
-    setDestination(value);
-
-    if (value.length > 2) {
-      fetchSuggestions(value);
-    } else {
-      setSuggestions([]);
-      setShowSuggestions(false);
-    }
-  };
-
-  const loadVehicleTypes = async () => {
-    try {
-      const response = await fetch('/api/settings/vehicle-types');
-      if (response.ok) {
-        const data = await response.json();
-        if (data.success && data.vehicleTypes) {
-          const formattedOptions = data.vehicleTypes.map(vt => ({
-            id: vt.id,
-            name: vt.name,
-            description: vt.description,
-            icon: vt.icon,
-            price: vt.baseFare,
-            eta: 5 + Math.floor(Math.random() * 10),
-            multiplier: vt.baseFare / 2.50
-          }));
-          setRideOptions(formattedOptions);
-        }
-      }
-    } catch (error) {
-      console.error('Error loading vehicle types:', error);
-    }
-  };
-
-  const loadPaymentMethods = async () => {
-    setIsLoadingPayments(true);
-    try {
-      const response = await fetch('/api/users/550e8400-e29b-41d4-a716-446655440000/payment-methods', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
-        }
+          rideType,
+          riderId: userProfile.id,
+          estimatedFare: fare
+        })
       });
 
       if (response.ok) {
-        const data = await response.json();
-        const formattedMethods = data.paymentMethods.map(pm => ({
-          id: pm.id,
-          name: `${pm.brand.toUpperCase()} ****${pm.last4}`,
-          details: `Expires ${pm.exp_month}/${pm.exp_year}`,
-          icon: getPaymentIcon(pm.brand),
-          isDefault: pm.isDefault,
-          type: pm.type
+        const rideData = await response.json();
+        setCurrentRide(rideData);
+
+        // Send WebSocket message
+        wsRef.current?.send(JSON.stringify({
+          type: 'ride_request',
+          rideId: rideData.id,
+          pickupLocation,
+          destination,
+          rideType,
+          riderId: userProfile.id
         }));
-        setPaymentMethods(formattedMethods);
-
-        // Set default payment method
-        const defaultMethod = formattedMethods.find(m => m.isDefault);
-        if (defaultMethod) {
-          setSelectedPaymentMethod(defaultMethod);
-        }
+      } else {
+        setRideStatus('idle');
+        showNotification('❌ Failed to request ride', 'error');
       }
     } catch (error) {
-      console.error('Error loading payment methods:', error);
-      // Fallback to demo data
-      setPaymentMethods([
-        { id: 'demo_1', name: 'Visa ****1234', details: 'Expires 12/25', icon: '💳', isDefault: true, type: 'credit' },
-        { id: 'demo_2', name: 'Apple Pay', details: 'iPhone 15 Pro', icon: '🍎', isDefault: false, type: 'apple_pay' },
-        { id: 'demo_3', name: 'Google Pay', details: 'Gmail Account', icon: '🔵', isDefault: false, type: 'google_pay' }
-      ]);
-    } finally {
-      setIsLoadingPayments(false);
+      console.error('Ride request error:', error);
+      setRideStatus('idle');
+      showNotification('❌ Network error. Please try again.', 'error');
     }
   };
 
-  const getPaymentIcon = (brand) => {
-    switch (brand?.toLowerCase()) {
-      case 'visa': return '💳';
-      case 'mastercard': return '💳';
-      case 'amex': return '💳';
-      case 'discover': return '💳';
-      case 'apple_pay': return '🍎';
-      case 'google_pay': return '🔵';
-      default: return '💳';
+  const cancelRide = () => {
+    if (currentRide) {
+      wsRef.current?.send(JSON.stringify({
+        type: 'cancel_ride',
+        rideId: currentRide.id,
+        riderId: userProfile.id
+      }));
     }
+
+    setRideStatus('idle');
+    setCurrentRide(null);
+    setAssignedDriver(null);
+    showNotification('🚫 Ride cancelled');
   };
 
-  const formatCardNumber = (value) => {
-    const v = value.replace(/\s+/g, '').replace(/[^0-9]/gi, '');
-    const matches = v.match(/\d{4,16}/g);
-    const match = matches && matches[0] || '';
-    const parts = [];
-    for (let i = 0, len = match.length; i < len; i += 4) {
-      parts.push(match.substring(i, i + 4));
-    }
-    if (parts.length) {
-      return parts.join(' ');
-    } else {
-      return v;
-    }
-  };
-
-  const formatExpiryDate = (value) => {
-    const v = value.replace(/\s+/g, '').replace(/[^0-9]/gi, '');
-    if (v.length >= 2) {
-      return v.substring(0, 2) + '/' + v.substring(2, 4);
-    }
-    return v;
-  };
-
-  const handleAddCard = async (e) => {
-    e.preventDefault();
-    setIsLoadingPayments(true);
-
-    try {
-      // Simulate adding card via Stripe Elements (in real implementation)
-      // For demo purposes, we'll add a mock card
-      const mockPaymentMethod = {
-        id: `pm_${Date.now()}`,
-        name: `${getCardBrand(newPaymentForm.cardNumber)} ****${newPaymentForm.cardNumber.slice(-4)}`,
-        details: `Expires ${newPaymentForm.expiryDate}`,
-        icon: getPaymentIcon(getCardBrand(newPaymentForm.cardNumber)),
-        isDefault: paymentMethods.length === 0,
-        type: newPaymentForm.type
-      };
-
-      // Add to state
-      setPaymentMethods(prev => [...prev, mockPaymentMethod]);
-
-      // Reset form
-      setNewPaymentForm({
-        cardNumber: '',
-        expiryDate: '',
-        cvv: '',
-        name: '',
-        type: 'credit'
-      });
-
-      setActivePanel('payments');
-      showNotification('💳 Card added successfully!', 'success');
-    } catch (error) {
-      console.error('Error adding card:', error);
-      showNotification('❌ Failed to add card. Please try again.', 'error');
-    } finally {
-      setIsLoadingPayments(false);
-    }
-  };
-
-  const getCardBrand = (cardNumber) => {
-    const number = cardNumber.replace(/\s/g, '');
-    if (number.startsWith('4')) return 'visa';
-    if (number.startsWith('5') || number.startsWith('2')) return 'mastercard';
-    if (number.startsWith('3')) return 'amex';
-    if (number.startsWith('6')) return 'discover';
-    return 'unknown';
-  };
-
-  const addDigitalWallet = async (walletType) => {
-    // Instead of immediately processing, open the setup form
-    setSelectedPaymentType(walletType);
-    setActivePanel('add-wallet');
-  };
-
-  const setupDigitalWallet = async (walletType, setupData) => {
-    setIsLoadingPayments(true);
-
-    try {
-      let walletName, walletIcon, walletDetails;
-
-      if (walletType === 'apple_pay') {
-        walletName = 'Apple Pay';
-        walletIcon = '🍎';
-        walletDetails = setupData.deviceName || 'Touch ID / Face ID';
-
-        // Simulate Apple Pay setup verification
-        if (!setupData.appleId || !setupData.deviceName) {
-          throw new Error('Apple ID and device information required');
-        }
-
-        console.log('🍎 Setting up Apple Pay with:', setupData);
-      } else if (walletType === 'google_pay') {
-        walletName = 'Google Pay';
-        walletIcon = '🔵';
-        walletDetails = setupData.googleEmail || 'Gmail Account';
-
-        // Simulate Google Pay setup verification
-        if (!setupData.googleEmail) {
-          throw new Error('Google account email required');
-        }
-
-        console.log('🔵 Setting up Google Pay with:', setupData);
-      }
-
-      // Check if wallet already exists
-      const existingWallet = paymentMethods.find(pm => pm.name === walletName);
-      if (existingWallet) {
-        throw new Error(`${walletName} is already added`);
-      }
-
-      // Simulate wallet setup process
-      await new Promise(resolve => setTimeout(resolve, 2000));
-
-      const mockWallet = {
-        id: `pm_${walletType}_${Date.now()}`,
-        name: walletName,
-        details: walletDetails,
-        icon: walletIcon,
-        isDefault: setupData.makeDefault || paymentMethods.length === 0,
-        type: walletType
-      };
-
-      setPaymentMethods(prev => [...prev, mockWallet]);
-
-      // If this is set as default, update selected payment method
-      if (mockWallet.isDefault) {
-        setSelectedPaymentMethod(mockWallet);
-        // Update other methods to not be default
-        setPaymentMethods(prev => prev.map(pm => 
-          pm.id === mockWallet.id ? pm : { ...pm, isDefault: false }
-        ));
-      }
-
-      showNotification(`${walletName} added successfully!`, 'success');
-      setActivePanel('payments');
-    } catch (error) {
-      console.error(`Error adding ${walletType}:`, error);
-      showNotification(`Failed to add ${walletType}: ${error.message}`, 'error');
-    } finally {
-      setIsLoadingPayments(false);
-    }
-  };
-
-  const deletePaymentMethod = async (methodId) => {
-    if (!confirm('Are you sure you want to delete this payment method?')) return;
-
-    setIsLoadingPayments(true);
-
-    try {
-      // In real implementation, call API to delete from Stripe and database
-      // For demo, we'll just remove from state
-      const methodToDelete = paymentMethods.find(m => m.id === methodId);
-      setPaymentMethods(prev => prev.filter(m => m.id !== methodId));
-
-      // If deleted method was selected, select another one
-      if (selectedPaymentMethod?.id === methodId) {
-        const remainingMethods = paymentMethods.filter(m => m.id !== methodId);
-        setSelectedPaymentMethod(remainingMethods[0] || null);
-      }
-
-      showNotification(`${methodToDelete?.name || 'Payment method'} deleted successfully`, 'success');
-    } catch (error) {
-      console.error('Error deleting payment method:', error);
-      showNotification('Failed to delete payment method. Please try again.', 'error');
-    } finally {
-      setIsLoadingPayments(false);
-    }
-  };
-
-  const showNotification = (message, type = 'info') => {
-    const colors = {
-      success: '#10b981',
-      error: '#ef4444',
-      warning: '#f59e0b',
-      info: '#3b82f6'
-    };
-
+  const showNotification = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
     const notification = document.createElement('div');
     notification.style.cssText = `
       position: fixed;
       top: 20px;
-      right: 20px;
-      background: ${colors[type]};
+      left: 50%;
+      transform: translateX(-50%);
+      background: ${type === 'success' ? '#10b981' : type === 'error' ? '#ef4444' : '#3b82f6'};
       color: white;
-      padding: 12px 20px;
-      border-radius: 8px;
+      padding: 12px 24px;
+      border-radius: 25px;
       font-weight: 600;
       font-size: 14px;
       box-shadow: 0 4px 20px rgba(0,0,0,0.3);
       z-index: 10000;
-      animation: slideIn 0.3s ease-out;
-      max-width: 300px;
+      animation: slideDown 0.3s ease-out;
     `;
 
     notification.textContent = message;
@@ -996,3489 +326,828 @@ export default function RiderApp() {
     }, 4000);
   };
 
-  const bookRide = async () => {
-    setBookingStatus('requesting');
-    setIsProcessingPayment(true);
+  const setQuickDestination = (location: any) => {
+    const coords = location.type === 'airport'
+      ? { lat: 36.2819, lng: -94.3069 }
+      : location.type === 'work'
+      ? { lat: 36.3653, lng: -94.2108 }
+      : { lat: 36.3729, lng: -94.2088 };
 
-    try {
-      // Validate required data before making request
-      if (!pickupLocation || !destinationLocation || !destination.trim()) {
-        throw new Error('Please set both pickup and destination locations');
-      }
-
-      if (!selectedVehicle) {
-        throw new Error('Please select a vehicle type');
-      }
-
-      console.log('🚗 Booking ride with data:', {
-        pickup: pickupLocation,
-        destination: destinationLocation,
-        rideType: selectedVehicle.id,
-        paymentMethod: selectedPaymentMethod?.id
-      });
-
-      // First, request the ride with backend
-      const rideRequestResponse = await fetch('/api/rides/request', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
-        },
-        body: JSON.stringify({
-          pickup: {
-            address: 'Current Location',
-            coordinates: pickupLocation
-          },
-          destination: {
-            address: destination,
-            coordinates: destinationLocation
-          },
-          rideType: selectedVehicle.id,
-          paymentMethodId: selectedPaymentMethod?.id,
-          scheduledTime: null
-        })
-      });
-
-      console.log('📡 Ride request response status:', rideRequestResponse.status);
-
-      // Check if response has content
-      const responseText = await rideRequestResponse.text();
-      console.log('📡 Raw response:', responseText);
-
-      if (!rideRequestResponse.ok) {
-        let errorMessage = 'Failed to request ride';
-        try {
-          const errorData = JSON.parse(responseText);
-          errorMessage = errorData.message || errorMessage;
-        } catch (parseError) {
-          console.error('Failed to parse error response:', parseError);
-          errorMessage = `Server error (${rideRequestResponse.status})`;
-        }
-        throw new Error(errorMessage);
-      }
-
-      // Parse the response
-      let rideData;
-      try {
-        rideData = JSON.parse(responseText);
-      } catch (parseError) {
-        console.error('Failed to parse successful response:', parseError);
-        throw new Error('Invalid response from server');
-      }
-
-      // Handle different payment methods for ride payment
-      let paymentResult = null;
-
-      if (selectedPaymentMethod?.type === 'apple_pay') {
-        paymentResult = await processApplePayPayment(rideData.ride.estimatedFare);
-      } else if (selectedPaymentMethod?.type === 'google_pay') {
-        paymentResult = await processGooglePayPayment(rideData.ride.estimatedFare);
-      } else {
-        // Traditional card payment
-        console.log('Processing traditional card payment...');
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        paymentResult = { success: true, paymentId: 'pm_' + Date.now() };
-      }
-
-      if (!paymentResult || !paymentResult.success) {
-        throw new Error('Payment failed');
-      }
-
-      const newRide = {
-        id: rideData.ride.id,
-        pickup: pickupLocation,
-        destination: destinationLocation,
-        vehicle: selectedVehicle,
-        fare: rideData.ride.estimatedFare,
-        paymentMethod: selectedPaymentMethod?.type || selectedPaymentType,
-        paymentId: paymentResult.paymentId,
-        status: 'requested',
-        requestedAt: new Date()
-      };
-
-      setCurrentRide(newRide);
-      setBookingStatus('matched');
-      setActivePanel('tracking');
-
-      showNotification('🚗 Ride requested successfully! Finding driver...', 'success');
-    } catch (error) {
-      console.error('Booking error:', error);
-      
-      // Provide more specific error messages
-      let errorMessage = error.message;
-      if (errorMessage.includes('Failed to fetch')) {
-        errorMessage = 'Cannot connect to server. Please check your connection.';
-      } else if (errorMessage.includes('JSON')) {
-        errorMessage = 'Server communication error. Please try again.';
-      }
-      
-      showNotification('❌ Booking failed: ' + errorMessage, 'error');
-      setBookingStatus('idle');
-      
-      // For demo purposes, if backend is not available, simulate booking
-      if (error.message.includes('Failed to fetch') || error.message.includes('Server error')) {
-        console.log('🔄 Simulating ride booking for demo...');
-        setTimeout(() => {
-          const simulatedRide = {
-            id: `ride_${Date.now()}`,
-            pickup: pickupLocation,
-            destination: destinationLocation,
-            vehicle: selectedVehicle,
-            fare: selectedVehicle?.price || 15.50,
-            paymentMethod: selectedPaymentMethod?.type || 'credit',
-            paymentId: `sim_${Date.now()}`,
-            status: 'requested',
-            requestedAt: new Date()
-          };
-
-          setCurrentRide(simulatedRide);
-          setBookingStatus('matched');
-          setActivePanel('tracking');
-          showNotification('🚗 Demo ride booked! (Backend not available)', 'success');
-        }, 2000);
-      }
-    } finally {
-      setIsProcessingPayment(false);
-    }
+    setDestination(coords);
+    setDestinationAddress(location.address);
+    setShowRideOptions(true);
   };
 
-  const processTip = async (rideId, tipAmount, tipPercentage) => {
-    if (!selectedPaymentMethod) {
-      showNotification('❌ Please select a payment method', 'error');
-      return;
-    }
+  const rideTypes = [
+    { id: 'economy', name: 'Economy', description: 'Affordable rides', multiplier: 0.8, eta: '2-5 min' },
+    { id: 'standard', name: 'Standard', description: 'Reliable rides', multiplier: 1.0, eta: '3-7 min' },
+    { id: 'xl', name: 'XL', description: 'Extra space for groups', multiplier: 1.4, eta: '5-10 min' },
+    { id: 'premium', name: 'Premium', description: 'Luxury vehicles', multiplier: 1.8, eta: '3-8 min' }
+  ];
 
-    setIsProcessingPayment(true);
+  const paymentMethods = [
+    { id: 'card', name: 'Credit Card', icon: '💳', details: '•••• •••• •••• 1234' },
+    { id: 'apple_pay', name: 'Apple Pay', icon: '🍎', details: 'iPhone' },
+    { id: 'google_pay', name: 'Google Pay', icon: '🟢', details: 'Android' },
+    { id: 'cash', name: 'Cash', icon: '💵', details: 'Pay driver directly' }
+  ];
 
-    try {
-      const response = await fetch(`/api/rides/${rideId}/tip`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
-        },
-        body: JSON.stringify({
-          tipAmount,
-          tipPercentage,
-          paymentMethodId: selectedPaymentMethod.id
-        })
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to process tip');
-      }
-
-      const tipData = await response.json();
-      showNotification(`✅ $${tipAmount.toFixed(2)} tip sent successfully!`, 'success');
-
-      // Update current ride with tip information
-      if (currentRide && currentRide.id === rideId) {
-        setCurrentRide(prev => ({
-          ...prev,
-          tip: {
-            amount: tipAmount,
-            percentage: tipPercentage,
-            processed: true
-          }
-        }));
-      }
-
-      return tipData;
-    } catch (error) {
-      console.error('Tip processing error:', error);
-      showNotification('❌ Tip failed: ' + error.message, 'error');
-      throw error;
-    } finally {
-      setIsProcessingPayment(false);
-    }
-  };
-
-  const cancelRide = async (rideId, reason = 'Rider cancelled') => {
-    setIsProcessingPayment(true);
-
-    try {
-      const response = await fetch(`/api/rides/${rideId}/cancel`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
-        },
-        body: JSON.stringify({
-          reason,
-          userType: 'rider'
-        })
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to cancel ride');
-      }
-
-      const cancellationData = await response.json();
-
-      // Show appropriate message based on refund amount
-      if (cancellationData.cancellation.refundAmount > 0) {
-        showNotification(
-          `✅ Ride cancelled. $${cancellationData.cancellation.refundAmount} refund processed.`,
-          'success'
-        );
-      } else {
-        showNotification(
-          `⚠️ Ride cancelled. Cancellation fee: $${cancellationData.cancellation.cancellationFee}`,
-          'warning'
-        );
-      }
-
-      // Reset ride state
-      setCurrentRide(null);
-      setBookingStatus('idle');
-      setActivePanel('none');
-
-      return cancellationData;
-    } catch (error) {
-      console.error('Cancellation error:', error);
-      showNotification('❌ Cancellation failed: ' + error.message, 'error');
-      throw error;
-    } finally {
-      setIsProcessingPayment(false);
-    }
-  };
-
-  const startVoiceRecognition = () => {
-    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-      alert('Voice recognition not supported in this browser');
-      return;
-    }
-
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const recognition = new SpeechRecognition();
-
-    recognition.continuous = false;
-    recognition.interimResults = false;
-    recognition.lang = 'en-US';
-
-    recognition.onstart = () => {
-      console.log('🎤 Hey Pi listening...');
-      // Visual feedback that Pi is listening
-      const micIcon = document.querySelector('[title="Hey Pi - Voice Command"]') as HTMLElement;
-      if (micIcon) {
-        micIcon.style.color = '#ef4444';
-        micIcon.style.animation = 'pulse 1s infinite';
-      }
-    };
-
-    recognition.onresult = (event) => {
-      const transcript = event.results[0][0].transcript.toLowerCase().trim();
-      console.log('🗣️ Voice command:', transcript);
-
-      // Hey Pi command processing
-      if (transcript.includes('hey pi') || transcript.includes('hey pie')) {
-        processVoiceCommand(transcript);
-      } else {
-        // Treat as destination search
-        setDestination(transcript);
-        handleDestinationInput(transcript);
-      }
-    };
-
-    recognition.onerror = (event) => {
-      console.error('Voice recognition error:', event.error);
-      resetMicIcon();
-    };
-
-    recognition.onend = () => {
-      console.log('🎤 Voice recognition ended');
-      resetMicIcon();
-    };
-
-    recognition.start();
-  };
-
-  const resetMicIcon = () => {
-    const micIcon = document.querySelector('[title="Hey Pi - Voice Command"]') as HTMLElement;
-    if (micIcon) {
-      micIcon.style.color = '#3b82f6';
-      micIcon.style.animation = 'none';
-    }
-  };
-
-  const processVoiceCommand = (command: string) => {
-    console.log('🤖 Hey Pi processing:', command);
-
-    // Pi voice commands
-    if (command.includes('take me home')) {
-      setDestination('Home');
-      handleDestinationInput('Home');
-    } else if (command.includes('take me to work')) {
-      setDestination('Work');
-      handleDestinationInput('Work');
-    } else if (command.includes('airport')) {
-      setDestination('Airport');
-      handleDestinationInput('Airport');
-    } else if (command.includes('book a ride')) {
-      if (destination.trim() && currentLocation) {
-        bookRide();
-      } else {
-        alert('Please set a destination first');
-      }
-    } else if (command.includes('show me nearby')) {
-      getCurrentLocation(map);
-    } else {
-      // Extract destination from command
-      const destinationText = command.replace(/hey pi,?\s*/i, '').replace(/take me to\s*/i, '');
-      if (destinationText) {
-        setDestination(destinationText);
-        handleDestinationInput(destinationText);
-      }
-    }
-  };
-
-  // Payment method handlers
-  const handlePaymentTypeSelect = (type) => {
-    setSelectedPaymentType(type);
-
-    if (type === 'apple_pay') {
-      initializeApplePay();
-    } else if (type === 'google_pay') {
-      initializeGooglePay();
-    }
-  };
-
-  const initializeApplePay = async () => {
-    try {
-      // Check if Apple Pay is available
-      if (window.ApplePaySession && ApplePaySession.canMakePayments()) {
-        console.log('Apple Pay is available');
-
-        // Check if user has cards set up
-        const canMakePaymentsWithActiveCard = await ApplePaySession.canMakePaymentsWithActiveCard('merchant.your-app-id');
-
-        if (canMakePaymentsWithActiveCard) {
-          console.log('Apple Pay can make payments with active card');
-          // Apple Pay is ready to use
-          setActivePanel('booking');
-        } else {
-          // Prompt user to set up Apple Pay
-          alert('Please set up Apple Pay in your device settings to use this payment method.');
-        }
-      } else {
-        alert('Apple Pay is not supported on this device/browser.');
-      }
-    } catch (error) {
-      console.error('Apple Pay initialization error:', error);
-      alert('Apple Pay is not available. Please choose another payment method.');
-    }
-  };
-
-  const initializeGooglePay = async () => {
-    try {
-      // Check if Google Pay is available
-      if (window.google && window.google.payments) {
-        const paymentsClient = new google.payments.api.PaymentsClient({
-          environment: 'TEST' // Change to 'PRODUCTION' for live
-        });
-
-        const isReadyToPayRequest = {
-          apiVersion: 2,
-          apiVersionMinor: 0,
-          allowedPaymentMethods: [{
-            type: 'CARD',
-            parameters: {
-              allowedAuthMethods: ['PAN_ONLY', 'CRYPTOGRAM_3DS'],
-              allowedCardNetworks: ['VISA', 'MASTERCARD', 'AMEX']
-            }
-          }]
-        };
-
-        const isReadyToPay = await paymentsClient.isReadyToPay(isReadyToPayRequest);
-
-        if (isReadyToPay.result) {
-          console.log('Google Pay is available');
-          setActivePanel('booking');
-        } else {
-          alert('Google Pay is not available on this device.');
-        }
-      } else {
-        alert('Google Pay is not supported on this browser.');
-      }
-    } catch (error) {
-      console.error('Google Pay initialization error:', error);
-      alert('Google Pay is not available. Please choose another payment method.');
-    }
-  };
-
-  const processApplePayPayment = async (amount) => {
-    if (!window.ApplePaySession) {
-      throw new Error('Apple Pay not available');
-    }
-
-    const paymentRequest = {
-      countryCode: 'US',
-      currencyCode: 'USD',
-      supportedNetworks: ['visa', 'masterCard', 'amex'],
-      merchantCapabilities: ['supports3DS'],
-      total: {
-        label: 'Ride Payment',
-        amount: amount.toString()
-      }
-    };
-
-    const session = new ApplePaySession(3, paymentRequest);
-
-    return new Promise((resolve, reject) => {
-      session.onvalidatemerchant = async (event) => {
-        try {
-          // In production, validate with your server
-          const merchantSession = await fetch('/api/payments/apple-pay/validate', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ validationURL: event.validationURL })
-          }).then(res => res.json());
-
-          session.completeMerchantValidation(merchantSession);
-        } catch (error) {
-          session.abort();
-          reject(error);
-        }
-      };
-
-      session.onpaymentauthorized = async (event) => {
-        try {
-          // Process payment with your backend
-          const result = await fetch('/api/payments/apple-pay/process', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              payment: event.payment,
-              amount: amount
-            })
-          }).then(res => res.json());
-
-          if (result.success) {
-            session.completePayment(ApplePaySession.STATUS_SUCCESS);
-            resolve(result);
-          } else {
-            session.completePayment(ApplePaySession.STATUS_FAILURE);
-            reject(new Error('Payment failed'));
-          }
-        } catch (error) {
-          session.completePayment(ApplePaySession.STATUS_FAILURE);
-          reject(error);
-        }
-      };
-
-      session.oncancel = () => {
-        reject(new Error('Payment cancelled'));
-      };
-
-      session.begin();
-    });
-  };
-
-  const processGooglePayPayment = async (amount) => {
-    if (!window.google || !window.google.payments) {
-      throw new Error('Google Pay not available');
-    }
-
-    const paymentsClient = new google.payments.api.PaymentsClient({
-      environment: 'TEST' // Change to 'PRODUCTION' for live
-    });
-
-    const paymentDataRequest = {
-      apiVersion: 2,
-      apiVersionMinor: 0,
-      allowedPaymentMethods: [{
-        type: 'CARD',
-        parameters: {
-          allowedAuthMethods: ['PAN_ONLY', 'CRYPTOGRAM_3DS'],
-          allowedCardNetworks: ['VISA', 'MASTERCARD', 'AMEX']
-        },
-        tokenizationSpecification: {
-          type: 'PAYMENT_GATEWAY',
-          parameters: {
-            gateway: 'stripe',
-            'stripe:version': '2020-08-27',
-            'stripe:publishableKey': 'pk_test_your_stripe_key_here'
-          }
-        }
-      }],
-      merchantInfo: {
-        merchantId: 'your-merchant-id',
-        merchantName: 'Your Ride App'
-      },
-      transactionInfo: {
-        totalPriceStatus: 'FINAL',
-        totalPrice: amount.toString(),
-        currencyCode: 'USD'
-      }
-    };
-
-    try {
-      const paymentData = await paymentsClient.loadPaymentData(paymentDataRequest);
-
-      // Process with your backend
-      const result = await fetch('/api/payments/google-pay/process', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          paymentData: paymentData,
-          amount: amount
-        })
-      }).then(res => res.json());
-
-      return result;
-    } catch (error) {
-      console.error('Google Pay payment error:', error);
-      throw error;
-    }
-  };
-
-  return (
-    <div style={{ 
-      maxWidth: '450px', 
-      margin: '0 auto', 
-      height: '100vh', 
-      backgroundColor: '#f8fafc', 
-      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-      display: 'flex',
-      flexDirection: 'column'
-    }}>
-      {/* Header */}
-      <div style={{ 
-        background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)', 
-        color: 'white', 
-        padding: '16px', 
-        display: 'flex', 
-        alignItems: 'center', 
-        justifyContent: 'space-between',
-        flexShrink: 0
+  if (!isAuthenticated) {
+    return (
+      <div style={{
+        minHeight: '100vh',
+        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontFamily: 'system-ui, -apple-system, sans-serif'
       }}>
-        <button 
-          onClick={() => setShowMenu(!showMenu)}
-          style={{ 
-            background: 'rgba(255,255,255,0.1)', 
-            border: 'none', 
-            borderRadius: '8px', 
-            padding: '8px', 
-            color: 'white', 
-            cursor: 'pointer',
-            transition: 'all 0.2s ease'
-          }}
-          onMouseEnter={(e) => e.target.style.background = 'rgba(255,255,255,0.2)'}
-          onMouseLeave={(e) => e.target.style.background = 'rgba(255,255,255,0.1)'}
-        >
-          <Menu size={20} />
-        </button>
-        <div style={{ textAlign: 'center' }}>
-          <h1 style={{ fontSize: '24px', fontWeight: '700', margin: 0 }}>π</h1>
-          <p style={{ fontSize: '12px', opacity: 0.8, margin: 0, color: '#3b82f6' }}>Your VIP Ride</p>
-        </div>
-        <button 
-          onClick={() => setShowProfile(!showProfile)}
-          style={{ 
-            width: '32px', 
-            height: '32px', 
-            borderRadius: '50%', 
-            background: 'rgba(255,255,255,0.1)', 
-            border: 'none',
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'center',
-            color: 'white',
-            cursor: 'pointer',
-            transition: 'all 0.2s ease'
-          }}
-          onMouseEnter={(e) => e.target.style.background = 'rgba(255,255,255,0.2)'}
-          onMouseLeave={(e) => e.target.style.background = 'rgba(255,255,255,0.1)'}
-        >
-          <User size={18} />
-        </button>
-      </div>
-
-      {/* Content */}
-      <div 
-        style={{ flex: 1, padding: '16px', overflow: 'auto' }}
-        onClick={(e) => {
-          // Only close panels if clicking directly on content, not on form elements
-          if (e.target === e.currentTarget) {
-            if (showMenu) setShowMenu(false);
-            if (showProfile) setShowProfile(false);
-            if (activePanel !== 'none') setActivePanel('none');
-          }
-        }}
-      >
-        {/* Where to Section */}
-        <div style={{ 
-          backgroundColor: 'white', 
-          padding: '20px', 
-          borderRadius: '16px', 
-          marginBottom: '16px',
-          boxShadow: '0 2px 10px rgba(0,0,0,0.1)'
+        <div style={{
+          backgroundColor: 'white',
+          borderRadius: '20px',
+          padding: '40px',
+          textAlign: 'center',
+          boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
+          maxWidth: '400px',
+          width: '90%'
         }}>
-          <h2 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '16px' }}>Where to?</h2>
-          <div style={{ position: 'relative' }}>
-            <Search size={20} style={{ 
-              position: 'absolute', 
-              left: '12px', 
-              top: '50%', 
-              transform: 'translateY(-50%)', 
-              color: '#9ca3af' 
-            }} />
-            <input
-              type="text"
-              value={destination}
-              onChange={(e) => handleDestinationInput(e.target.value)}
-              placeholder="Tell me where you'd like to go..."
-              style={{
-                width: '100%',
-                padding: '12px 50px 12px 44px',
-                border: '2px solid #e5e7eb',
-                borderRadius: '12px',
-                fontSize: '16px',
-                outline: 'none'
-              }}
-              onFocus={(e) => { 
-                e.target.style.borderColor = '#3b82f6';
-                // Clear the destination when user taps to enter new location
-                setDestination('');
-                // Clear destination coordinates and related state
-                setDestinationCoords(null);
-                setDestinationLocation(null);
-                setFareEstimate(null);
-                // Hide suggestions initially
-                setShowSuggestions(false);
-              }}
-              onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-            />
-            {/* Map Controls */}
-            <div style={{ 
-              position: 'absolute', 
-              right: '12px', 
-              top: '50%', 
-              transform: 'translateY(-50%)', 
-              display: 'flex',
-              gap: '8px'
-            }}>
-              <div 
-                style={{ 
-                  color: '#ef4444',
-                  cursor: 'pointer',
-                  transition: 'color 0.2s ease',
-                  fontSize: '20px'
-                }} 
-                onClick={() => {
-                  console.log('🗺️ Manual Google Maps refresh activated');
-                  initializeGoogleMaps();
-                }}
-                title="Manual Map Refresh (Currently Paused)"
-              >
-                🔄
-              </div>
-              <Navigation 
-                size={20} 
-                style={{ 
-                  color: '#10b981',
-                  cursor: 'pointer',
-                  transition: 'color 0.2s ease'
-                }} 
-                onClick={() => getCurrentLocation(map)}
-                title="Refresh My Location"
-              />
-              <Mic 
-                size={20} 
-                style={{ 
-                  color: '#3b82f6',
-                  cursor: 'pointer',
-                  transition: 'color 0.2s ease'
-                }} 
-                onClick={() => startVoiceRecognition()}
-                title="Hey Pi - Voice Command"
-              />
-            </div>
-
-            {/* Suggestions */}
-            {showSuggestions && suggestions.length > 0 && (
-              <div style={{ 
-                position: 'absolute', 
-                top: '100%', 
-                left: '0', 
-                right: '0', 
-                backgroundColor: 'white', 
-                border: '2px solid #e5e7eb', 
-                borderTop: 'none',
-                borderRadius: '0 0 12px 12px', 
-                boxShadow: '0 4px 12px rgba(0,0,0,0.15)', 
-                zIndex: 10,
-                maxHeight: '200px',
-                overflowY: 'auto'
-              }}>
-                {suggestions.map((suggestion) => (
-                  <div 
-                    key={suggestion.place_id} 
-                    onClick={() => selectSuggestion(suggestion)} 
-                    style={{ 
-                      padding: '12px', 
-                      cursor: 'pointer', 
-                      borderBottom: '1px solid #f3f4f6',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '12px'
-                    }}
-                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f8fafc'}
-                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'white'}
-                  >
-                    <MapPin size={16} color="#6b7280" />
-                    <div>
-                      <div style={{ fontWeight: '600', color: '#1f2937' }}>{suggestion.main_text}</div>
-                      {suggestion.secondary_text && (
-                        <div style={{ fontSize: '12px', color: '#6b7280' }}>{suggestion.secondary_text}</div>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Map */}
-        <div style={{ 
-          height: '300px', 
-          backgroundColor: '#e5e7eb', 
-          borderRadius: '16px', 
-          marginBottom: '16px',
-          overflow: 'hidden',
-          position: 'relative'
-        }}>
-          <div ref={mapRef} style={{ width: '100%', height: '100%' }} />
-
-          {/* Map instruction overlay */}
-          {isMapLoaded && pickupMarker && (
-            <div style={{
-              position: 'absolute',
-              top: '12px',
-              left: '12px',
-              right: '12px',
-              backgroundColor: 'rgba(255, 255, 255, 0.95)',
-              padding: '8px 12px',
-              borderRadius: '8px',
-              fontSize: '12px',
+          <h1 style={{ fontSize: '28px', fontWeight: '700', color: '#1e293b', marginBottom: '16px' }}>
+            Welcome to RideFlow
+          </h1>
+          <p style={{ fontSize: '16px', color: '#64748b', marginBottom: '32px' }}>
+            Your reliable ride-sharing companion
+          </p>
+          <button
+            onClick={() => {
+              setUserToken('test-rider-token');
+              setIsAuthenticated(true);
+            }}
+            style={{
+              width: '100%',
+              backgroundColor: '#3b82f6',
+              color: 'white',
+              border: 'none',
+              padding: '16px',
+              borderRadius: '12px',
+              fontSize: '16px',
               fontWeight: '600',
-              color: '#374151',
-              textAlign: 'center',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
-              border: '1px solid #e5e7eb',
-              zIndex: 10
-            }}>
-              📍 Drag the red pin to adjust your pickup location
-            </div>
-          )}
-
-          {!isMapLoaded && (
-            <div style={{ 
-              position: 'absolute', 
-              top: 0, 
-              left: 0, 
-              right: 0, 
-              bottom: 0, 
-              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: 'center', 
-              color: 'white', 
-              textAlign: 'center' 
-            }}>
-              <div>
-                <div style={{ fontSize: '48px', marginBottom: '16px' }}>🗺️</div>
-                <div>Loading Map...</div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Pickup Location Adjustment */}
-        {currentLocation && (
-          <div style={{ 
-            backgroundColor: 'white', 
-            padding: '16px', 
-            borderRadius: '16px', 
-            marginBottom: '16px',
-            boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
-            border: '2px solid #f3f4f6'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-              <h3 style={{ fontSize: '16px', fontWeight: '600', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span>📍</span> Pickup Location
-              </h3>
-              <button
-                onClick={() => getCurrentLocation(map)}
-                style={{
-                  padding: '6px 12px',
-                  backgroundColor: '#3b82f6',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px'
-                }}
-              >
-                📍 Use My Location
-              </button>
-            </div>
-
-            <div style={{ 
-              padding: '12px', 
-              backgroundColor: '#f8fafc', 
-              borderRadius: '8px',
-              fontSize: '14px',
-              color: '#6b7280',
-              textAlign: 'center'
-            }}>
-              <div style={{ fontWeight: '600', color: '#374151', marginBottom: '4px' }}>
-                Current Pickup Location
-              </div>
-              <div style={{ fontSize: '12px' }}>
-                Lat: {currentLocation.lat.toFixed(6)}, Lng: {currentLocation.lng.toFixed(6)}
-              </div>
-              <div style={{ fontSize: '12px', marginTop: '8px', fontStyle: 'italic' }}>
-                💡 Tip: Drag the red pin on the map to adjust your exact pickup spot
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Ride Options */}
-        <div style={{ 
-          backgroundColor: 'white', 
-          padding: '20px', 
-          borderRadius: '16px', 
-          marginBottom: '16px',
-          boxShadow: '0 2px 10px rgba(0,0,0,0.1)'
-        }}>
-          <h3 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '16px' }}>Choose your ride</h3>
-          {rideOptions.map((option) => (
-            <div 
-              key={option.id} 
-              onClick={() => {
-                setSelectedRide(option.id);
-                setSelectedVehicle(option); // Set selected vehicle
-                console.log('Vehicle selected:', option); // Debug log
-                
-                // Recalculate fare estimate for the selected vehicle type
-                if (pickupLocation && destinationCoords) {
-                  calculateFareEstimate(pickupLocation, destinationCoords, option.id);
-                }
-              }}
-              style={{ 
-                display: 'flex', 
-                alignItems: 'center', 
-                justifyContent: 'space-between', 
-                padding: '16px', 
-                border: `2px solid ${selectedRide === option.id ? '#3b82f6' : '#e5e7eb'}`, 
-                borderRadius: '12px', 
-                marginBottom: '12px', 
-                cursor: 'pointer',
-                backgroundColor: selectedRide === option.id ? '#eff6ff' : 'white',
-                position: 'relative'
-              }}
-            >
-              {option.hasSurge && (
-                <div style={{
-                  position: 'absolute',
-                  top: '8px',
-                  right: '8px',
-                  backgroundColor: '#ef4444',
-                  color: 'white',
-                  fontSize: '10px',
-                  padding: '2px 6px',
-                  borderRadius: '4px',
-                  fontWeight: '600'
-                }}>
-                  🔥 {option.surgeMultiplier?.toFixed(1)}x
-                </div>
-              )}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <div style={{ fontSize: '24px' }}>{option.icon}</div>
-                <div>
-                  <div style={{ 
-                    fontWeight: '600', 
-                    color: '#1f2937',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px'
-                  }}>
-                    {option.name}
-                    {option.hasSurge && (
-                      <span style={{ fontSize: '12px', color: '#ef4444' }}>⚡</span>
-                    )}
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#6b7280' }}>{option.description}</div>
-                  <div style={{ fontSize: '12px', color: '#6b7280' }}>{option.eta} min away</div>
-                </div>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ 
-                  fontWeight: '700', 
-                  color: option.hasSurge ? '#ef4444' : '#1f2937', 
-                  fontSize: '16px' 
-                }}>
-                  ${option.price.toFixed(2)}
-                </div>
-                {option.hasSurge && option.surgeMultiplier && option.surgeMultiplier > 1 && (
-                  <div style={{ 
-                    fontSize: '10px', 
-                    color: '#ef4444', 
-                    fontWeight: '500' 
-                  }}>
-                    High demand
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Surge Information Box - Always visible when ride selected */}
-        {selectedRide && (
-          <div style={{ 
-            backgroundColor: 'white', 
-            padding: '20px', 
-            borderRadius: '16px', 
-            marginBottom: '16px',
-            boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
-            border: '2px solid #f3f4f6'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-              <h3 style={{ fontSize: '16px', fontWeight: '600', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span>🔥</span> Surge Pricing Info
-              </h3>
-              <div style={{ 
-                padding: '4px 8px', 
-                backgroundColor: '#eff6ff', 
-                borderRadius: '8px', 
-                fontSize: '12px', 
-                fontWeight: '600', 
-                color: '#1d4ed8' 
-              }}>
-                Live
-              </div>
-            </div>
-
-            {/* Current surge status */}
-            <div style={{ 
-              padding: '12px', 
-              backgroundColor: '#f8fafc', 
-              borderRadius: '12px', 
-              marginBottom: '16px',
-              border: '1px solid #e2e8f0'
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
-                    Current Surge Level
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#6b7280' }}>
-                    {rideOptions.find(r => r.id === selectedRide)?.name} vehicle type
-                  </div>
-                </div>
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ 
-                    fontSize: '18px', 
-                    fontWeight: '700', 
-                    color: rideOptions.find(r => r.id === selectedRide)?.hasSurge ? '#ef4444' : '#10b981' 
-                  }}>
-                    {rideOptions.find(r => r.id === selectedRide)?.hasSurge 
-                      ? `${rideOptions.find(r => r.id === selectedRide)?.surgeMultiplier?.toFixed(1)}x` 
-                      : '1.0x'}
-                  </div>
-                  <div style={{ 
-                    fontSize: '12px', 
-                    color: rideOptions.find(r => r.id === selectedRide)?.hasSurge ? '#ef4444' : '#10b981',
-                    fontWeight: '600'
-                  }}>
-                    {rideOptions.find(r => r.id === selectedRide)?.hasSurge ? 'High Demand' : 'Normal'}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Surge factors */}
-            {rideOptions.find(r => r.id === selectedRide)?.hasSurge && (
-              <div style={{ marginBottom: '16px' }}>
-                <div style={{ fontSize: '12px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
-                  Surge Factors:
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  <span style={{ 
-                    padding: '4px 8px', 
-                    backgroundColor: '#fef2f2', 
-                    color: '#dc2626', 
-                    borderRadius: '6px', 
-                    fontSize: '11px',
-                    fontWeight: '500'
-                  }}>
-                    🕐 Peak Hours
-                  </span>
-                  <span style={{ 
-                    padding: '4px 8px', 
-                    backgroundColor: '#fef2f2', 
-                    color: '#dc2626', 
-                    borderRadius: '6px', 
-                    fontSize: '11px',
-                    fontWeight: '500'
-                  }}>
-                    🌧️ Weather
-                  </span>
-                  <span style={{ 
-                    padding: '4px 8px', 
-                    backgroundColor: '#fef2f2', 
-                    color: '#dc2626', 
-                    borderRadius: '6px', 
-                    fontSize: '11px',
-                    fontWeight: '500'
-                  }}>
-                    📍 High Demand Area
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* Fare breakdown */}
-            {fareEstimate ? (
-              <div style={{ fontSize: '14px', marginBottom: '8px' }}>
-                <div style={{ fontWeight: '600', marginBottom: '8px', color: '#374151' }}>Fare Breakdown:</div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                  <span>Base Rate ({rideOptions.find(r => r.id === selectedRide)?.name}):</span>
-                  <span>${fareEstimate.baseFare?.toFixed(2)}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                  <span>Distance ({fareEstimate.estimatedDistance?.toFixed(1)} mi):</span>
-                  <span>${fareEstimate.distanceFare?.toFixed(2)}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                  <span>Time ({fareEstimate.estimatedTravelTime} min):</span>
-                  <span>${fareEstimate.timeFare?.toFixed(2)}</span>
-                </div>
-                {fareEstimate.surge?.isActive && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px', color: '#ef4444' }}>
-                    <span>Surge Premium ({fareEstimate.surge.multiplier.toFixed(1)}x):</span>
-                    <span>+${fareEstimate.surge.amount?.toFixed(2)}</span>
-                  </div>
-                )}
-                <div style={{ 
-                  borderTop: '1px solid #e5e7eb', 
-                  paddingTop: '8px', 
-                  display: 'flex', 
-                  justifyContent: 'space-between', 
-                  fontSize: '16px', 
-                  fontWeight: '700' 
-                }}>
-                  <span>Total Estimated Fare:</span>
-                  <span>${rideOptions.find(r => r.id === selectedRide)?.price?.toFixed(2) || fareEstimate.total?.toFixed(2)}</span>
-                </div>
-              </div>
-            ) : (
-              <div style={{ 
-                padding: '12px', 
-                backgroundColor: '#f9fafb', 
-                borderRadius: '8px', 
-                textAlign: 'center',
-                color: '#6b7280',
-                fontSize: '14px'
-              }}>
-                Select a destination to see fare estimate
-              </div>
-            )}
-
-            {/* Surge alert */}
-            {rideOptions.find(r => r.id === selectedRide)?.hasSurge && (
-              <div style={{ 
-                fontSize: '12px', 
-                color: '#ef4444', 
-                backgroundColor: '#fef2f2', 
-                padding: '12px', 
-                borderRadius: '8px', 
-                marginTop: '12px',
-                border: '1px solid #fecaca',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px'
-              }}>
-                <span style={{ fontSize: '16px' }}>🔥</span>
-                <div>
-                  <div style={{ fontWeight: '600' }}>High demand in your area!</div>
-                  <div style={{ fontSize: '11px', opacity: 0.8 }}>
-                    Prices are higher than usual due to increased demand
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Payment Method */}
-        {selectedPaymentMethod && (
-          <div 
-            style={{ 
-              backgroundColor: 'white', 
-              padding: '16px', 
-              borderRadius: '16px', 
-              marginBottom: '16px',
-              boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '12px',
               cursor: 'pointer'
             }}
-            onClick={() => {
-              setActivePanel('payments');
-              setShowMenu(false);
-              setShowProfile(false);
-            }}
           >
-            <span style={{ fontSize: '24px' }}>{selectedPaymentMethod.icon}</span>
-            <div>
-              <div style={{ fontWeight: '600' }}>{selectedPaymentMethod.name}</div>
-              <div style={{ fontSize: '14px', color: '#6b7280' }}>{selectedPaymentMethod.details}</div>
-            </div>
-          </div>
-        )}
+            Sign In as Test Rider
+          </button>
+        </div>
+      </div>
+    );
+  }
 
-        {/* Menu Panel */}
-        {showMenu && (
+  return (
+    <div style={{
+      minHeight: '100vh',
+      backgroundColor: '#f8fafc',
+      fontFamily: 'system-ui, -apple-system, sans-serif',
+      position: 'relative'
+    }}>
+      {/* Header */}
+      <div style={{
+        backgroundColor: 'white',
+        borderBottom: '1px solid #e2e8f0',
+        padding: '16px 20px',
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        position: 'sticky',
+        top: 0,
+        zIndex: 100
+      }}>
+        <button
+          onClick={() => setShowMenu(!showMenu)}
+          style={{
+            backgroundColor: 'transparent',
+            border: 'none',
+            padding: '8px',
+            cursor: 'pointer',
+            borderRadius: '8px'
+          }}
+        >
+          <Menu size={24} color="#1e293b" />
+        </button>
+
+        <h1 style={{
+          fontSize: '20px',
+          fontWeight: '700',
+          color: '#1e293b',
+          margin: 0
+        }}>
+          RideFlow
+        </h1>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <div style={{
-            position: 'fixed',
-            top: '70px',
-            left: '16px',
-            backgroundColor: 'white',
-            borderRadius: '16px',
-            padding: '20px',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-            zIndex: 1000,
-            minWidth: '200px'
+            width: '40px',
+            height: '40px',
+            borderRadius: '50%',
+            backgroundColor: '#3b82f6',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: 'white',
+            fontWeight: '600'
           }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Menu</h3>
-              <button onClick={() => setShowMenu(false)} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <button 
-                onClick={() => {
-                  setActivePanel('trips');
-                  setShowMenu(false);
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '12px',
-                  backgroundColor: '#f8fafc',
-                  border: 'none',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  fontSize: '14px',
-                  fontWeight: '500'
-                }}
-              >
-                📱 Recent Trips
-              </button>
-              <button 
-                onClick={() => {
-                  setActivePanel('places');
-                  setShowMenu(false);
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '12px',
-                  backgroundColor: '#f8fafc',
-                  border: 'none',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  fontSize: '14px',
-                  fontWeight: '500'
-                }}
-              >
-                🏠 Saved Places
-              </button>
-              <button 
-                onClick={() => {
-                  setActivePanel('payments');
-                  setShowMenu(false);
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '12px',
-                  backgroundColor: '#f8fafc',
-                  border: 'none',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  fontSize: '14px',
-                  fontWeight: '500'
-                }}
-              >
-                💳 Payment Methods
-              </button>
-              <button 
-                onClick={() => {
-                  setActivePanel('help');
-                  setShowMenu(false);
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '12px',
-                  backgroundColor: '#f8fafc',
-                  border: 'none',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  fontSize: '14px',
-                  fontWeight: '500'
-                }}
-              >
-                📞 Help & Support
-              </button>
-              <button 
-                onClick={() => {
-                  setActivePanel('settings');
-                  setShowMenu(false);
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '12px',
-                  backgroundColor: '#f8fafc',
-                  border: 'none',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  fontSize: '14px',
-                  fontWeight: '500'
-                }}
-              >
-                ⚙️ Settings
-              </button>
-            </div>
+            {userProfile.name.charAt(0)}
           </div>
-        )}
+        </div>
+      </div>
 
-        {/* Profile Panel */}
-        {showProfile && (
+      {/* Side Menu */}
+      {showMenu && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '100%',
+          height: '100%',
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          zIndex: 200,
+          animation: 'fadeIn 0.2s ease-out'
+        }} onClick={() => setShowMenu(false)}>
           <div style={{
-            position: 'fixed',
-            top: '70px',
-            right: '16px',
+            width: '300px',
+            height: '100%',
             backgroundColor: 'white',
-            borderRadius: '16px',
             padding: '20px',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-            zIndex: 1000,
-            minWidth: '280px'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Profile</h3>
-              <button onClick={() => setShowProfile(false)} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
-            </div>
-
-            {/* Profile Header */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px', padding: '12px', backgroundColor: '#f8fafc', borderRadius: '12px' }}>
-              <div style={{
-                width: '50px',
-                height: '50px',
-                borderRadius: '50%',
-                backgroundColor: '#3b82f6',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'white',
-                fontSize: '20px',
-                fontWeight: '600'
-              }}>
-                JD
-              </div>
-              <div>
-                <div style={{ fontWeight: '600', fontSize: '16px' }}>John Doe</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '14px', color: '#6b7280' }}>
-                  <Star size={14} fill="#fbbf24" color="#fbbf24" />
-                  4.8 Rating
-                </div>
-              </div>
-            </div>
-
-            {/* Profile Stats */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '20px' }}>
-              <div style={{ textAlign: 'center', padding: '12px', backgroundColor: '#f0fdf4', borderRadius: '8px' }}>
-                <div style={{ fontSize: '18px', fontWeight: '700', color: '#10b981' }}>47</div>
-                <div style={{ fontSize: '12px', color: '#6b7280' }}>Total Rides</div>
-              </div>
-              <div style={{ textAlign: 'center', padding: '12px', backgroundColor: '#eff6ff', borderRadius: '8px' }}>
-                <div style={{ fontSize: '18px', fontWeight: '700', color: '#3b82f6' }}>$247</div>
-                <div style={{ fontSize: '12px', color: '#6b7280' }}>This Month</div>
-              </div>
-              <div style={{ textAlign: 'center', padding: '12px', backgroundColor: '#fef3c7', borderRadius: '8px' }}>
-                <div style={{ fontSize: '18px', fontWeight: '700', color: '#f59e0b' }}>Gold</div>
-                <div style={{ fontSize: '12px', color: '#6b7280' }}>Member</div>
-              </div>
-            </div>
-
-            {/* Profile Actions */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <button 
-                onClick={() => setActivePanel('edit-profile')}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '12px',
-                  backgroundColor: '#f8fafc',
-                  border: 'none',
-                  borderRadius: '8px',
-                  cursor: 'pointer',
-                  fontSize: '14px',
-                  fontWeight: '500',
-                  width: '100%'
-                }}
-              >
-                📝 Edit Profile
-              </button>
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '12px',
-                backgroundColor: '#f8fafc',
-                border: 'none',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500',
-                width: '100%'
-              }}>
-                🎯 Trip History
-              </button>
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '12px',
-                backgroundColor: '#f8fafc',
-                border: 'none',
-                borderRadius: '8px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500',
-                width: '100%'
-              }}>
-                🔔 Notifications
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Recent Trips Panel */}
-        {activePanel === 'trips' && (
-          <div style={{
-            position: 'fixed',
-            top: '70px',
-            left: '16px',
-            right: '16px',
-            backgroundColor: 'white',
-            borderRadius: '16px',
-            padding: '20px',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-            zIndex: 1000,
-            maxHeight: '70vh',
-            overflowY: 'auto'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Recent Trips</h3>
-              <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
-            </div>
-
-            {[
-              { id: '1', date: 'Today 2:30 PM', from: 'Home', to: 'Downtown Mall', fare: '$18.50', status: 'completed' },
-              { id: '2', date: 'Yesterday 9:15 AM', from: 'Coffee Shop', to: 'Office', fare: '$12.75', status: 'completed' },
-              { id: '3', date: 'Jan 23, 11:45 PM', from: 'Restaurant', to: 'Home', fare: '$22.30', status: 'completed' },
-              { id: '4', date: 'Jan 22, 6:20 PM', from: 'Airport', to: 'Hotel', fare: '$45.80', status: 'completed' }
-            ].map((trip) => (
-              <div key={trip.id} style={{
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                borderRadius: '12px',
-                marginBottom: '12px',
-                border: '1px solid #e2e8f0'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>{trip.date}</div>
-                  <div style={{ fontSize: '16px', fontWeight: '700', color: '#10b981' }}>{trip.fare}</div>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', color: '#6b7280' }}>
-                  <span>📍 {trip.from}</span>
-                  <span>→</span>
-                  <span>🏁 {trip.to}</span>
-                </div>
-                <div style={{ marginTop: '8px' }}>
-                  <button style={{
-                    padding: '6px 12px',
-                    backgroundColor: '#3b82f6',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '6px',
-                    fontSize: '12px',
-                    fontWeight: '600',
-                    cursor: 'pointer'
-                  }}>
-                    Book Again
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Saved Places Panel */}
-        {activePanel === 'places' && (
-          <div style={{
-            position: 'fixed',
-            top: '70px',
-            left: '16px',
-            right: '16px',
-            backgroundColor: 'white',
-            borderRadius: '16px',
-            padding: '20px',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-            zIndex: 1000,
-            maxHeight: '70vh',
-            overflowY: 'auto'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Saved Places</h3>
-              <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
-            </div>
-
-            {savedPlaces.map((place) => (
-              <div key={place.id} style={{
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                borderRadius: '12px',
-                marginBottom: '12px',
-                border: '1px solid #e2e8f0',
-                cursor: 'pointer'
-              }}
-              onClick={() => {
-                setDestination(place.address);
-                setActivePanel('none');
-                handleDestinationInput(place.address);
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div style={{ fontSize: '24px' }}>{place.icon}</div>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '4px' }}>
-                      {place.name}
-                    </div>
-                    <div style={{ fontSize: '14px', color: '#6b7280' }}>{place.address}</div>
-                  </div>
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <button 
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setDestination(place.address);
-                        setActivePanel('none');
-                        handleDestinationInput(place.address);
-                      }}
-                      style={{
-                        padding: '6px 12px',
-                        backgroundColor: '#3b82f6',
-                        color: 'white',
-                        border: 'none',
-                        borderRadius: '6px',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      Go Here
-                    </button>
-                    {place.type === 'custom' && (
-                      <button 
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (confirm(`Delete "${place.name}" from saved places?`)) {
-                            setSavedPlaces(prev => prev.filter(p => p.id !== place.id));
-                          }
-                        }}
-                        style={{
-                          padding: '6px 8px',
-                          backgroundColor: '#ef4444',
-                          color: 'white',
-                          border: 'none',
-                          borderRadius: '6px',
-                          fontSize: '12px',
-                          fontWeight: '600',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        🗑️
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            ))}
-
-            <button 
-              onClick={() => setActivePanel('add-place')}
-              style={{
-                width: '100%',
-                padding: '16px',
-                backgroundColor: '#e2e8f0',
-                border: '2px dashed #9ca3af',
-                borderRadius: '12px',
-                fontSize: '14px',
-                fontWeight: '600',
-                color: '#6b7280',
-                cursor: 'pointer'
-              }}
-            >
-              + Add New Place
-            </button>
-          </div>
-        )}
-
-        {/* Add New Place Panel */}
-        {activePanel === 'add-place' && (
-          <div 
-            style={{
-              position: 'fixed',
-              top: '70px',
-              left: '16px',
-              right: '16px',
-              backgroundColor: 'white',
-              borderRadius: '16px',
-              padding: '20px',
-              boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-              zIndex: 1000,
-              maxHeight: '70vh',
-              overflowY: 'auto'
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Add New Place</h3>
-              <button onClick={() => setActivePanel('places')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                  Place Name
-                </label>
-                <input
-                  type="text"
-                  value={newPlace.name}
-                  onChange={(e) => setNewPlace(prev => ({ ...prev, name: e.target.value }))}
-                  placeholder="e.g., Home, Work, Gym"
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    border: '2px solid #e5e7eb',
-                    borderRadius: '8px',
-                    fontSize: '14px',
-                    outline: 'none'
-                  }}
-                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                  Address
-                </label>
-                <input
-                  type="text"
-                  value={newPlace.address}
-                  onChange={(e) => setNewPlace(prev => ({ ...prev, address: e.target.value }))}
-                  placeholder="Enter full address"
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    border: '2px solid #e5e7eb',
-                    borderRadius: '8px',
-                    fontSize: '14px',
-                    outline: 'none'
-                  }}
-                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                  Icon
-                </label>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '8px' }}>
-                  {['🏠', '🏢', '🏫', '🏥', '🏪', '⛽', '🏋️', '🍕', '☕', '✈️', '🎬', '❤️'].map((icon) => (
-                    <button
-                      key={icon}
-                      style={{
-                        padding: '12px',
-                        fontSize: '20px',
-                        backgroundColor: newPlace.icon === icon ? '#3b82f6' : '#f8fafc',
-                        border: `2px solid ${newPlace.icon === icon ? '#3b82f6' : '#e2e8f0'}`,
-                        borderRadius: '8px',
-                        cursor: 'pointer',
-                        color: newPlace.icon === icon ? 'white' : 'black'
-                      }}
-                      onMouseEnter={(e) => {
-                        if (newPlace.icon !== icon) {
-                          e.target.style.borderColor = '#3b82f6';
-                        }
-                      }}
-                      onMouseLeave={(e) => {
-                        if (newPlace.icon !== icon) {
-                          e.target.style.borderColor = '#e2e8f0';
-                        }
-                      }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setNewPlace(prev => ({ ...prev, icon }));
-                      }}
-                    >
-                      {icon}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '12px', marginTop: '20px' }}>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setActivePanel('places');
-                  }}
-                  style={{
-                    flex: 1,
-                    padding: '12px',
-                    backgroundColor: '#f3f4f6',
-                    border: 'none',
-                    borderRadius: '8px',
-                    fontSize: '14px',
-                    fontWeight: '600',
-                    color: '#6b7280',
-                    cursor: 'pointer'
-                  }}
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (newPlace.name.trim() && newPlace.address.trim()) {
-                      // Add the new place to saved places
-                      const newPlaceWithId = {
-                        id: Date.now().toString(),
-                        name: newPlace.name.trim(),
-                        address: newPlace.address.trim(),
-                        icon: newPlace.icon,
-                        type: 'custom'
-                      };
-
-                      setSavedPlaces(prev => [...prev, newPlaceWithId]);
-
-                      // Show success message
-                      const successMsg = document.createElement('div');
-                      successMsg.innerHTML = `
-                        <div style="
-                          position: fixed; 
-                          top: 80px; 
-                          left: 50%; 
-                          transform: translateX(-50%); 
-                          background: #10b981; 
-                          color: white; 
-                          padding: 12px 20px; 
-                          border-radius: 8px; 
-                          font-size: 14px; 
-                          font-weight: 600; 
-                          z-index: 10000;
-                          box-shadow: 0 4px 12px rgba(0,0,0,0.2);
-                        ">
-                          ✅ "${newPlace.name}" saved successfully!
-                        </div>
-                      `;
-                      document.body.appendChild(successMsg);
-                      setTimeout(() => {
-                        if (document.body.contains(successMsg)) {
-                          document.body.removeChild(successMsg);
-                        }
-                      }, 3000);
-
-                      // Reset form and go back to places
-                      setNewPlace({ name: '', address: '', icon: '🏠' });
-                      setActivePanel('places');
-                    } else {
-                      alert('Please fill in both place name and address');
-                    }
-                  }}
-                  style={{
-                    flex: 1,
-                    padding: '12px',
-                    backgroundColor: '#3b82f6',
-                    border: 'none',
-                    borderRadius: '8px',
-                    fontSize: '14px',
-                    fontWeight: '600',
-                    color: 'white',
-                    cursor: 'pointer'
-                  }}
-                >
-                  Save Place
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Payment Methods Panel */}
-        {activePanel === 'payments' && (
-          <div style={{
-            position: 'fixed',
-            top: '70px',
-            left: '16px',
-            right: '16px',
-            backgroundColor: 'white',
-            borderRadius: '16px',
-            padding: '20px',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-            zIndex: 1000,
-            maxHeight: '70vh',
-            overflowY: 'auto'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Payment Methods</h3>
-              <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
-            </div>
-
-            {isLoadingPayments ? (
-              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100px' }}>
-                <div className="spinner"></div> {/* Placeholder for spinner */}
-              </div>
-            ) : paymentMethods.length === 0 ? (
-              <div style={{ textAlign: 'center', color: '#6b7280', padding: '20px' }}>
-                No payment methods found.
-              </div>
-            ) : (
-              paymentMethods.map((method) => (
-                <div key={method.id} style={{
-                  padding: '16px',
-                  backgroundColor: method.isDefault ? '#eff6ff' : '#f8fafc',
-                  borderRadius: '12px',
-                  marginBottom: '12px',
-                  border: `2px solid ${method.isDefault ? '#3b82f6' : '#e2e8f0'}`,
-                  cursor: 'pointer'
-                }}
-                onClick={() => {
-                  setSelectedPaymentMethod(method);
-                  setActivePanel('none');
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div style={{ fontSize: '24px' }}>{method.icon}</div>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '4px' }}>
-                        {method.name}
-                      </div>
-                      <div style={{ fontSize: '14px', color: '#6b7280' }}>{method.details}</div>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      {method.isDefault && (
-                        <div style={{
-                          padding: '4px 8px',
-                          backgroundColor: '#10b981',
-                          color: 'white',
-                          borderRadius: '4px',
-                          fontSize: '12px',
-                          fontWeight: '600'
-                        }}>
-                          Default
-                        </div>
-                      )}
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deletePaymentMethod(method.id);
-                        }}
-                        style={{
-                          backgroundColor: '#ef4444',
-                          color: 'white',
-                          border: 'none',
-                          borderRadius: '6px',
-                          padding: '6px 12px',
-                          fontSize: '12px',
-                          fontWeight: '600',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-
-            <div style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <button 
-                onClick={() => setActivePanel('add-card')}
-                style={{
-                  width: '100%',
-                  padding: '16px',
-                  backgroundColor: '#3b82f6',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '12px',
-                  fontSize: '16px',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px'
-                }}
-              >
-                💳 Add Credit/Debit Card
-              </button>
-
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button 
-                  onClick={() => {
-                    setWalletSetupForm({
-                      appleId: '',
-                      deviceName: '',
-                      googleEmail: '',
-                      phoneNumber: '',
-                      makeDefault: paymentMethods.length === 0
-                    });
-                    addDigitalWallet('apple_pay');
-                  }}
-                  style={{
-                    flex: 1,
-                    padding: '16px',
-                    backgroundColor: '#1d1d1f',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '12px',
-                    fontSize: '14px',
-                    fontWeight: '600',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px'
-                  }}
-                >
-                  🍎 Apple Pay
-                </button>
-
-                <button 
-                  onClick={() => {
-                    setWalletSetupForm({
-                      appleId: '',
-                      deviceName: '',
-                      googleEmail: '',
-                      phoneNumber: '',
-                      makeDefault: paymentMethods.length === 0
-                    });
-                    addDigitalWallet('google_pay');
-                  }}
-                  style={{
-                    flex: 1,
-                    padding: '16px',
-                    backgroundColor: '#4285f4',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '12px',
-                    fontSize: '14px',
-                    fontWeight: '600',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px'
-                  }}
-                >
-                  🔵 Google Pay
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Add Wallet Setup Panel */}
-        {activePanel === 'add-wallet' && (
-          <div style={{
-            position: 'fixed',
-            top: '70px',
-            left: '16px',
-            right: '16px',
-            backgroundColor: 'white',
-            borderRadius: '16px',
-            padding: '20px',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-            zIndex: 1000,
-            maxHeight: '70vh',
-            overflowY: 'auto'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>
-                {selectedPaymentType === 'apple_pay' ? '🍎 Set up Apple Pay' : '🔵 Set up Google Pay'}
-              </h3>
-              <button onClick={() => setActivePanel('payments')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
-            </div>
-
-            {selectedPaymentType === 'apple_pay' && (
-              <form onSubmit={(e) => {
-                e.preventDefault();
-                setupDigitalWallet('apple_pay', walletSetupForm);
-              }} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div style={{
-                  textAlign: 'center',
-                  padding: '20px',
-                  backgroundColor: '#f8fafc',
-                  borderRadius: '12px',
-                  marginBottom: '16px'
-                }}>
-                  <div style={{ fontSize: '48px', marginBottom: '12px' }}>🍎</div>
-                  <h4 style={{ fontSize: '18px', fontWeight: '600', margin: '0 0 8px 0' }}>Apple Pay Setup</h4>
-                  <p style={{ fontSize: '14px', color: '#6b7280', margin: 0 }}>
-                    Enter your Apple ID and device information to set up Apple Pay
-                  </p>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                    Apple ID Email
-                  </label>
-                  <input
-                    type="email"
-                    value={walletSetupForm.appleId}
-                    onChange={(e) => setWalletSetupForm(prev => ({ ...prev, appleId: e.target.value }))}
-                    placeholder="your.email@icloud.com"
-                    style={{
-                      width: '100%',
-                      padding: '12px',
-                      border: '2px solid #e2e8f0',
-                      borderRadius: '8px',
-                      fontSize: '16px',
-                      boxSizing: 'border-box'
-                    }}
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                    Device Name
-                  </label>
-                  <select
-                    value={walletSetupForm.deviceName}
-                    onChange={(e) => setWalletSetupForm(prev => ({ ...prev, deviceName: e.target.value }))}
-                    style={{
-                      width: '100%',
-                      padding: '12px',
-                      border: '2px solid #e2e8f0',
-                      borderRadius: '8px',
-                      fontSize: '16px',
-                      boxSizing: 'border-box'
-                    }}
-                    required
-                  >
-                    <option value="">Select your device</option>
-                    <option value="iPhone 15 Pro">iPhone 15 Pro</option>
-                    <option value="iPhone 15">iPhone 15</option>
-                    <option value="iPhone 14 Pro">iPhone 14 Pro</option>
-                    <option value="iPhone 14">iPhone 14</option>
-                    <option value="iPhone 13">iPhone 13</option>
-                    <option value="iPhone 12">iPhone 12</option>
-                    <option value="iPad Pro">iPad Pro</option>
-                    <option value="iPad Air">iPad Air</option>
-                    <option value="MacBook Pro">MacBook Pro</option>
-                    <option value="MacBook Air">MacBook Air</option>
-                    <option value="Apple Watch">Apple Watch</option>
-                  </select>
-                </div>
-
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '12px',
-                  backgroundColor: '#f0fdf4',
-                  borderRadius: '8px',
-                  border: '1px solid #bbf7d0'
-                }}>
-                  <input
-                    type="checkbox"
-                    id="applePayDefault"
-                    checked={walletSetupForm.makeDefault}
-                    onChange={(e) => setWalletSetupForm(prev => ({ ...prev, makeDefault: e.target.checked }))}
-                    style={{ width: '16px', height: '16px' }}
-                  />
-                  <label htmlFor="applePayDefault" style={{ fontSize: '14px', fontWeight: '500', color: '#374151', cursor: 'pointer' }}>
-                    Make this my default payment method
-                  </label>
-                </div>
-
-                <div style={{
-                  padding: '12px',
-                  backgroundColor: '#fef3c7',
-                  borderRadius: '8px',
-                  border: '1px solid #fbbf24'
-                }}>
-                  <p style={{ fontSize: '12px', color: '#92400e', margin: 0 }}>
-                    <strong>Note:</strong> You'll be redirected to authenticate with Touch ID, Face ID, or your device passcode to complete the setup.
-                  </p>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isLoadingPayments}
-                  style={{
-                    width: '100%',
-                    padding: '16px',
-                    backgroundColor: isLoadingPayments ? '#9ca3af' : '#1d1d1f',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '12px',
-                    fontSize: '16px',
-                    fontWeight: '600',
-                    cursor: isLoadingPayments ? 'not-allowed' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px'
-                  }}
-                >
-                  {isLoadingPayments ? (
-                    <>
-                      <div style={{
-                        width: '20px',
-                        height: '20px',
-                        border: '2px solid rgba(255,255,255,0.3)',
-                        borderTop: '2px solid white',
-                        borderRadius: '50%',
-                        animation: 'spin 1s linear infinite'
-                      }} />
-                      Setting up Apple Pay...
-                    </>
-                  ) : (
-                    <>🍎 Set up Apple Pay</>
-                  )}
-                </button>
-              </form>
-            )}
-
-            {selectedPaymentType === 'google_pay' && (
-              <form onSubmit={(e) => {
-                e.preventDefault();
-                setupDigitalWallet('google_pay', walletSetupForm);
-              }} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div style={{
-                  textAlign: 'center',
-                  padding: '20px',
-                  backgroundColor: '#f8fafc',
-                  borderRadius: '12px',
-                  marginBottom: '16px'
-                }}>
-                  <div style={{ fontSize: '48px', marginBottom: '12px' }}>🔵</div>
-                  <h4 style={{ fontSize: '18px', fontWeight: '600', margin: '0 0 8px 0' }}>Google Pay Setup</h4>
-                  <p style={{ fontSize: '14px', color: '#6b7280', margin: 0 }}>
-                    Enter your Google account information to set up Google Pay
-                  </p>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                    Google Account Email
-                  </label>
-                  <input
-                    type="email"
-                    value={walletSetupForm.googleEmail}
-                    onChange={(e) => setWalletSetupForm(prev => ({ ...prev, googleEmail: e.target.value }))}
-                    placeholder="your.email@gmail.com"
-                    style={{
-                      width: '100%',
-                      padding: '12px',
-                      border: '2px solid #e2e8f0',
-                      borderRadius: '8px',
-                      fontSize: '16px',
-                      boxSizing: 'border-box'
-                    }}
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                    Phone Number (for verification)
-                  </label>
-                  <input
-                    type="tel"
-                    value={walletSetupForm.phoneNumber}
-                    onChange={(e) => setWalletSetupForm(prev => ({ ...prev, phoneNumber: e.target.value }))}
-                    placeholder="+1 (555) 123-4567"
-                    style={{
-                      width: '100%',
-                      padding: '12px',
-                      border: '2px solid #e2e8f0',
-                      borderRadius: '8px',
-                      fontSize: '16px',
-                      boxSizing: 'border-box'
-                    }}
-                  />
-                </div>
-
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '12px',
-                  backgroundColor: '#f0fdf4',
-                  borderRadius: '8px',
-                  border: '1px solid #bbf7d0'
-                }}>
-                  <input
-                    type="checkbox"
-                    id="googlePayDefault"
-                    checked={walletSetupForm.makeDefault}
-                    onChange={(e) => setWalletSetupForm(prev => ({ ...prev, makeDefault: e.target.checked }))}
-                    style={{ width: '16px', height: '16px' }}
-                  />
-                  <label htmlFor="googlePayDefault" style={{ fontSize: '14px', fontWeight: '500', color: '#374151', cursor: 'pointer' }}>
-                    Make this my default payment method
-                  </label>
-                </div>
-
-                <div style={{
-                  padding: '12px',
-                  backgroundColor: '#fef3c7',
-                  borderRadius: '8px',
-                  border: '1px solid #fbbf24'
-                }}>
-                  <p style={{ fontSize: '12px', color: '#92400e', margin: 0 }}>
-                    <strong>Note:</strong> You'll be redirected to Google to authenticate and authorize payments for this app.
-                  </p>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isLoadingPayments}
-                  style={{
-                    width: '100%',
-                    padding: '16px',
-                    backgroundColor: isLoadingPayments ? '#9ca3af' : '#4285f4',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '12px',
-                    fontSize: '16px',
-                    fontWeight: '600',
-                    cursor: isLoadingPayments ? 'not-allowed' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px'
-                  }}
-                >
-                  {isLoadingPayments ? (
-                    <>
-                      <div style={{
-                        width: '20px',
-                        height: '20px',
-                        border: '2px solid rgba(255,255,255,0.3)',
-                        borderTop: '2px solid white',
-                        borderRadius: '50%',
-                        animation: 'spin 1s linear infinite'
-                      }} />
-                      Setting up Google Pay...
-                    </>
-                  ) : (
-                    <>🔵 Set up Google Pay</>
-                  )}
-                </button>
-              </form>
-            )}
-          </div>
-        )}
-
-        {/* Add Card Panel */}
-        {activePanel === 'add-card' && (
-          <div style={{
-            position: 'fixed',
-            top: '70px',
-            left: '16px',
-            right: '16px',
-            backgroundColor: 'white',
-            borderRadius: '16px',
-            padding: '20px',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-            zIndex: 1000,
-            maxHeight: '70vh',
-            overflowY: 'auto'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Add Credit/Debit Card</h3>
-              <button onClick={() => setActivePanel('payments')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
-            </div>
-
-            <form onSubmit={handleAddCard} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                  Card Number
-                </label>
-                <input
-                  type="text"
-                  value={newPaymentForm.cardNumber}
-                  onChange={(e) => setNewPaymentForm(prev => ({ ...prev, cardNumber: formatCardNumber(e.target.value) }))}
-                  placeholder="1234 5678 9012 3456"
-                  maxLength={19}
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    border: '2px solid #e2e8f0',
-                    borderRadius: '8px',
-                    fontSize: '16px',
-                    boxSizing: 'border-box'
-                  }}
-                  required
-                />
-              </div>
-
-              <div style={{ display: 'flex', gap: '12px' }}>
-                <div style={{ flex: 1 }}>
-                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                    Expiry Date
-                  </label>
-                  <input
-                    type="text"
-                    value={newPaymentForm.expiryDate}
-                    onChange={(e) => setNewPaymentForm(prev => ({ ...prev, expiryDate: formatExpiryDate(e.target.value) }))}
-                    placeholder="MM/YY"
-                    maxLength={5}
-                    style={{
-                      width: '100%',
-                      padding: '12px',
-                      border: '2px solid #e2e8f0',
-                      borderRadius: '8px',
-                      fontSize: '16px',
-                      boxSizing: 'border-box'
-                    }}
-                    required
-                  />
-                </div>
-                <div style={{ flex: 1 }}>
-                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                    CVV
-                  </label>
-                  <input
-                    type="text"
-                    value={newPaymentForm.cvv}
-                    onChange={(e) => setNewPaymentForm(prev => ({ ...prev, cvv: e.target.value.replace(/\D/g, '').slice(0, 4) }))}
-                    placeholder="123"
-                    maxLength={4}
-                    style={{
-                      width: '100%',
-                      padding: '12px',
-                      border: '2px solid #e2e8f0',
-                      borderRadius: '8px',
-                      fontSize: '16px',
-                      boxSizing: 'border-box'
-                    }}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                  Cardholder Name
-                </label>
-                <input
-                  type="text"
-                  value={newPaymentForm.name}
-                  onChange={(e) => setNewPaymentForm(prev => ({ ...prev, name: e.target.value }))}
-                  placeholder="John Doe"
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    border: '2px solid #e5e7eb',
-                    borderRadius: '8px',
-                    fontSize: '14px',
-                    outline: 'none'
-                  }}
-                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                  Card Type
-                </label>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  {[
-                    { type: 'credit', icon: '💳', label: 'Credit' },
-                    { type: 'debit', icon: '🏦', label: 'Debit' }
-                  ].map((cardType) => (
-                    <button
-                      key={cardType.type}
-                      type="button"
-                      onClick={() => setNewPaymentForm(prev => ({ ...prev, type: cardType.type }))}
-                      style={{
-                        flex: 1,
-                        padding: '12px',
-                        backgroundColor: newPaymentForm.type === cardType.type ? '#eff6ff' : '#f8fafc',
-                        border: `2px solid ${newPaymentForm.type === cardType.type ? '#3b82f6' : '#e2e8f0'}`,
-                        borderRadius: '8px',
-                        fontSize: '14px',
-                        fontWeight: '600',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '4px'
-                      }}
-                    >
-                      {cardType.icon} {cardType.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
+            animation: 'slideInLeft 0.3s ease-out'
+          }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
+              <h2 style={{ fontSize: '20px', fontWeight: '700', color: '#1e293b', margin: 0 }}>Menu</h2>
               <button
-                type="submit"
-                disabled={isLoadingPayments}
-                style={{
-                  width: '100%',
-                  padding: '16px',
-                  backgroundColor: isLoadingPayments ? '#9ca3af' : '#10b981',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '12px',
-                  fontSize: '16px',
-                  fontWeight: '600',
-                  cursor: isLoadingPayments ? 'not-allowed' : 'pointer',
-                  marginTop: '8px'
-                }}
+                onClick={() => setShowMenu(false)}
+                style={{ backgroundColor: 'transparent', border: 'none', cursor: 'pointer' }}
               >
-                {isLoadingPayments ? 'Adding Card...' : 'Add Card'}
+                <X size={24} color="#64748b" />
               </button>
-            </form>
-          </div>
-        )}
-
-        {/* Help & Support Panel */}
-        {activePanel === 'help' && (
-          <div style={{
-            position: 'fixed',
-            top: '70px',
-            left: '16px',
-            right: '16px',
-            backgroundColor: 'white',
-            borderRadius: '16px',
-            padding: '20px',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-            zIndex: 1000,
-            maxHeight: '70vh',
-            overflowY: 'auto'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Help & Support</h3>
-              <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '16px',
-                backgroundColor: '#fef2f2',
-                border: '2px solid #fecaca',
-                borderRadius: '12px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500'
-              }}>
-                🚨 Emergency Support
-              </button>
-
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '12px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500'
-              }}>
-                💬 Live Chat
-              </button>
-
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '12px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500'
-              }}>
-                📞 Call Support
-              </button>
-
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '12px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500'
-              }}>
-                📧 Report Issue
-              </button>
-
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '12px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500'
-              }}>
-                ❓ FAQ
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Settings Panel */}
-        {activePanel === 'settings' && (
-          <div style={{
-            position: 'fixed',
-            top: '70px',
-            left: '16px',
-            right: '16px',
-            backgroundColor: 'white',
-            borderRadius: '16px',
-            padding: '20px',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-            zIndex: 1000,
-            maxHeight: '70vh',
-            overflowY: 'auto'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Settings</h3>
-              <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                borderRadius: '12px',
-                border: '1px solid #e2e8f0'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>🔔 Push Notifications</div>
-                    <div style={{ fontSize: '12px', color: '#6b7280' }}>Get ride updates and offers</div>
-                  </div>
-                  <label style={{ position: 'relative', display: 'inline-block', width: '50px', height: '24px' }}>
-                    <input type="checkbox" defaultChecked style={{ opacity: 0, width: 0, height: 0 }} />
-                    <span style={{
-                      position: 'absolute',
-                      cursor: 'pointer',
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      backgroundColor: '#3b82f6',
-                      borderRadius: '24px',
-                      transition: '0.3s'
-                    }}></span>
-                  </label>
-                </div>
-              </div>
-
-              <div style={{
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                borderRadius: '12px',
-                border: '1px solid #e2e8f0'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>🌙 Dark Mode</div>
-                    <div style={{ fontSize: '12px', color: '#6b7280' }}>Switch to dark theme</div>
-                  </div>
-                  <label style={{ position: 'relative', display: 'inline-block', width: '50px', height: '24px' }}>
-                    <input type="checkbox" style={{ opacity: 0, width: 0, height: 0 }} />
-                    <span style={{
-                      position: 'absolute',
-                      cursor: 'pointer',
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      backgroundColor: '#9ca3af',
-                      borderRadius: '24px',
-                      transition: '0.3s'
-                    }}></span>
-                  </label>
-                </div>
-              </div>
-
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '12px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500',
-                width: '100%'
-              }}>
-                🔐 Privacy Settings
-              </button>
-
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '12px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500',
-                width: '100%'
-              }}>
-                📍 Location Services
-              </button>
-
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '12px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500',
-                width: '100%'
-              }}>
-                📱 App Preferences
-              </button>
-
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '16px',
-                backgroundColor: '#fef2f2',
-                border: '1px solid #fecaca',
-                borderRadius: '12px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500',
-                width: '100%',
-                color: '#dc2626'
-              }}>
-                🚪 Sign Out
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Edit Profile Panel */}
-        {activePanel === 'edit-profile' && (
-          <div 
-            style={{
-              position: 'fixed',
-              top: '70px',
-              left: '16px',
-              right: '16px',
-              backgroundColor: 'white',
-              borderRadius: '16px',
-              padding: '20px',
-              boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-              zIndex: 1000,
-              maxHeight: '70vh',
-              overflowY: 'auto'
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Edit Profile</h3>
-              <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {/* Profile Photo */}
-              <div style={{ textAlign: 'center', marginBottom: '16px' }}>
+              <div style={{
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px'
+              }}>
                 <div style={{
-                  width: '80px',
-                  height: '80px',
+                  width: '48px',
+                  height: '48px',
                   borderRadius: '50%',
                   backgroundColor: '#3b82f6',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   color: 'white',
-                  fontSize: '32px',
                   fontWeight: '600',
-                  margin: '0 auto 12px auto',
-                  position: 'relative'
+                  fontSize: '18px'
                 }}>
-                  JD
-                  <button style={{
-                    position: 'absolute',
-                    bottom: '0',
-                    right: '0',
-                    width: '24px',
-                    height: '24px',
-                    borderRadius: '50%',
-                    backgroundColor: '#10b981',
-                    border: '2px solid white',
-                    color: 'white',
-                    fontSize: '12px',
-                    cursor: 'pointer',
+                  {userProfile.name.charAt(0)}
+                </div>
+                <div>
+                  <div style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b' }}>{userProfile.name}</div>
+                  <div style={{ fontSize: '14px', color: '#64748b' }}>⭐ {userProfile.rating} • {userProfile.completedRides} rides</div>
+                </div>
+              </div>
+
+              {[
+                { icon: User, label: 'Profile', action: () => {} },
+                { icon: Clock, label: 'Ride History', action: () => {} },
+                { icon: CreditCard, label: 'Payment Methods', action: () => {} },
+                { icon: Settings, label: 'Settings', action: () => {} },
+                { icon: Shield, label: 'Safety', action: () => {} }
+              ].map((item, index) => (
+                <button
+                  key={index}
+                  onClick={item.action}
+                  style={{
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    alert('Photo upload feature coming soon!');
-                  }}>
-                    📷
-                  </button>
-                </div>
-                <button 
-                  style={{
-                    padding: '6px 12px',
-                    backgroundColor: '#f3f4f6',
-                    border: 'none',
-                    borderRadius: '6px',
-                    fontSize: '12px',
-                    color: '#6b7280',
-                    cursor: 'pointer'
-                  }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    alert('Photo upload feature coming soon!');
-                  }}
-                >
-                  Change Photo
-                </button>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                    First Name
-                  </label>
-                  <input
-                    type="text"
-                    value={editProfile.firstName}
-                    onChange={(e) => setEditProfile(prev => ({ ...prev, firstName: e.target.value }))}
-                    style={{
-                      width: '100%',
-                      padding: '12px',
-                      border: '2px solid #e5e7eb',
-                      borderRadius: '8px',
-                      fontSize: '14px',
-                      outline: 'none'
-                    }}
-                    onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                    onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
-                    onClick={(e) => e.stopPropagation()}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                    Last Name
-                  </label>
-                  <input
-                    type="text"
-                    value={editProfile.lastName}
-                    onChange={(e) => setEditProfile(prev => ({ ...prev, lastName: e.target.value }))}
-                    style={{
-                      width: '100%',
-                      padding: '12px',
-                      border: '2px solid #e5e7eb',
-                      borderRadius: '8px',
-                      fontSize: '14px',
-                      outline: 'none'
-                    }}
-                    onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                    onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
-                    onClick={(e) => e.stopPropagation()}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                  Email Address
-                </label>
-                <input
-                  type="email"
-                  value={editProfile.email}
-                  onChange={(e) => setEditProfile(prev => ({ ...prev, email: e.target.value }))}
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    border: '2px solid #e5e7eb',
-                    borderRadius: '8px',
-                    fontSize: '14px',
-                    outline: 'none'
-                  }}
-                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                  Phone Number
-                </label>
-                <input
-                  type="tel"
-                  value={editProfile.phone}
-                  onChange={(e) => setEditProfile(prev => ({ ...prev, phone: e.target.value }))}
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    border: '2px solid #e5e7eb',
-                    borderRadius: '8px',
-                    fontSize: '14px',
-                    outline: 'none'
-                  }}
-                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                  Date of Birth
-                </label>
-                <input
-                  type="date"
-                  value={editProfile.dateOfBirth}
-                  onChange={(e) => setEditProfile(prev => ({ ...prev, dateOfBirth: e.target.value }))}
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    border: '2px solid #e5e7eb',
-                    borderRadius: '8px',
-                    fontSize: '14px',
-                    outline: 'none'
-                  }}
-                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                  Emergency Contact
-                </label>
-                <input
-                  type="text"
-                  value={editProfile.emergencyContact}
-                  onChange={(e) => setEditProfile(prev => ({ ...prev, emergencyContact: e.target.value }))}
-                  placeholder="Name - Phone Number"
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    border: '2px solid #e5e7eb',
-                    borderRadius: '8px',
-                    fontSize: '14px',
-                    outline: 'none'
-                  }}
-                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </div>
-
-              {/* Preferences */}
-              <div style={{
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                borderRadius: '12px',
-                border: '1px solid #e2e8f0'
-              }}
-              onClick={(e) => e.stopPropagation()}>
-                <h4 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '12px', color: '#1f2937' }}>
-                  Ride Preferences
-                </h4>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div>
-                      <div style={{ fontSize: '14px', fontWeight: '500', color: '#1f2937' }}>Music</div>
-                      <div style={{ fontSize: '12px', color: '#6b7280' }}>Allow driver to play music</div>
-                    </div>
-                    <label style={{ position: 'relative', display: 'inline-block', width: '44px', height: '24px' }}>
-                      <input 
-                        type="checkbox" 
-                        checked={editProfile.music}
-                        onChange={(e) => {
-                          e.stopPropagation();
-                          setEditProfile(prev => ({ ...prev, music: e.target.checked }));
-                        }}
-                        style={{ opacity: 0, width: 0, height: 0 }} 
-                      />
-                      <span style={{
-                        position: 'absolute',
-                        cursor: 'pointer',
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        backgroundColor: editProfile.music ? '#3b82f6' : '#9ca3af',
-                        borderRadius: '24px',
-                        transition: '0.3s'
-                      }}></span>
-                      <span style={{
-                        position: 'absolute',
-                        content: '',
-                        height: '18px',
-                        width: '18px',
-                        left: editProfile.music ? '23px' : '3px',
-                        bottom: '3px',
-                        backgroundColor: 'white',
-                        borderRadius: '50%',
-                        transition: '0.3s'
-                      }}></span>
-                    </label>
-                  </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div>
-                      <div style={{ fontSize: '14px', fontWeight: '500', color: '#1f2937' }}>Conversation</div>
-                      <div style={{ fontSize: '12px', color: '#6b7280' }}>Open to chatting during rides</div>
-                    </div>
-                    <label style={{ position: 'relative', display: 'inline-block', width: '44px', height: '24px' }}>
-                      <input 
-                        type="checkbox" 
-                        checked={editProfile.conversation}
-                        onChange={(e) => {
-                          e.stopPropagation();
-                          setEditProfile(prev => ({ ...prev, conversation: e.target.checked }));
-                        }}
-                        style={{ opacity: 0, width: 0, height: 0 }} 
-                      />
-                      <span style={{
-                        position: 'absolute',
-                        cursor: 'pointer',
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        backgroundColor: editProfile.conversation ? '#3b82f6' : '#9ca3af',
-                        borderRadius: '24px',
-                        transition: '0.3s'
-                      }}></span>
-                      <span style={{
-                        position: 'absolute',
-                        content: '',
-                        height: '18px',
-                        width: '18px',
-                        left: editProfile.conversation ? '23px' : '3px',
-                        bottom: '3px',
-                        backgroundColor: 'white',
-                        borderRadius: '50%',
-                        transition: '0.3s'
-                      }}></span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '12px', marginTop: '20px' }}>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setActivePanel('none');
-                  }}
-                  style={{
-                    flex: 1,
-                    padding: '12px',
-                    backgroundColor: '#f3f4f6',
+                    gap: '12px',
+                    padding: '16px',
+                    backgroundColor: 'transparent',
                     border: 'none',
                     borderRadius: '8px',
-                    fontSize: '14px',
-                    fontWeight: '600',
-                    color: '#6b7280',
-                    cursor: 'pointer'
+                    cursor: 'pointer',
+                    fontSize: '16px',
+                    color: '#374151',
+                    width: '100%',
+                    textAlign: 'left'
                   }}
                 >
-                  Cancel
+                  <item.icon size={20} />
+                  {item.label}
                 </button>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    // Save the profile changes (here you would typically save to backend)
-                    alert(`Profile updated successfully!\nName: ${editProfile.firstName} ${editProfile.lastName}\nEmail: ${editProfile.email}`);
-                    setActivePanel('none');
-                  }}
-                  style={{
-                    flex: 1,
-                    padding: '12px',
-                    backgroundColor: '#3b82f6',
-                    border: 'none',
-                    borderRadius: '8px',
-                    fontSize: '14px',
-                    fontWeight: '600',
-                    color: 'white',
-                    cursor: 'pointer'
-                  }}
-                >
-                  Save Changes
-                </button>
-              </div>
+              ))}
             </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Trip Completion Panel with Tip Interface */}
-        {activePanel === 'trip-complete' && currentRide && (
+      {/* Main Content */}
+      <div style={{ padding: '20px' }}>
+        {/* Map Container */}
+        <div style={{
+          backgroundColor: 'white',
+          borderRadius: '16px',
+          marginBottom: '20px',
+          overflow: 'hidden',
+          boxShadow: '0 4px 20px rgba(0,0,0,0.1)'
+        }}>
           <div style={{
-            position: 'fixed',
-            top: '70px',
-            left: '16px',
-            right: '16px',
-            backgroundColor: 'white',
-            borderRadius: '16px',
-            padding: '20px',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-            zIndex: 1000,
-            maxHeight: '70vh',
-            overflowY: 'auto'
+            height: '300px',
+            background: 'linear-gradient(45deg, #e2e8f0, #cbd5e1)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            position: 'relative'
           }}>
-            <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-              <div style={{ fontSize: '48px', marginBottom: '12px' }}>🎉</div>
-              <h2 style={{ fontSize: '24px', fontWeight: '700', color: '#1f2937', margin: 0 }}>
-                Trip Completed!
-              </h2>
-              <p style={{ fontSize: '16px', color: '#6b7280', margin: '8px 0 0 0' }}>
-                Thank you for riding with us
-              </p>
+            <div style={{
+              textAlign: 'center',
+              color: '#64748b'
+            }}>
+              <MapPin size={48} style={{ marginBottom: '12px' }} />
+              <div style={{ fontSize: '18px', fontWeight: '600' }}>Interactive Map</div>
+              <div style={{ fontSize: '14px' }}>Pickup: {pickupAddress}</div>
+              {destinationAddress && (
+                <div style={{ fontSize: '14px' }}>Destination: {destinationAddress}</div>
+              )}
             </div>
 
-            {/* Trip Summary */}
-            <div style={{
-              padding: '16px',
-              backgroundColor: '#f8fafc',
-              borderRadius: '12px',
-              marginBottom: '20px',
-              border: '1px solid #e2e8f0'
-            }}>
-              <h3 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '12px', color: '#1f2937' }}>
-                Trip Summary
-              </h3>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                <span style={{ color: '#6b7280' }}>Distance:</span>
-                <span style={{ fontWeight: '600' }}>{currentRide.fare?.estimatedDistance?.toFixed(1) || '5.2'} miles</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                <span style={{ color: '#6b7280' }}>Duration:</span>
-                <span style={{ fontWeight: '600' }}>{currentRide.fare?.estimatedTravelTime || '18'} minutes</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                <span style={{ color: '#6b7280' }}>Vehicle:</span>
-                <span style={{ fontWeight: '600' }}>{currentRide.vehicle?.name} {currentRide.vehicle?.icon}</span>
-              </div>
-              <div style={{ 
-                borderTop: '1px solid #e5e7eb', 
-                paddingTop: '8px', 
-                display: 'flex', 
-                justifyContent: 'space-between', 
-                fontSize: '18px', 
-                fontWeight: '700' 
+            {/* Driver marker if matched */}
+            {assignedDriver && (
+              <div style={{
+                position: 'absolute',
+                top: '20px',
+                right: '20px',
+                backgroundColor: '#10b981',
+                color: 'white',
+                padding: '8px 12px',
+                borderRadius: '20px',
+                fontSize: '12px',
+                fontWeight: '600'
               }}>
-                <span>Total Fare:</span>
-                <span style={{ color: '#10b981' }}>${currentRide.fare?.total?.toFixed(2) || '24.50'}</span>
+                🚗 {assignedDriver.name} nearby
               </div>
-            </div>
+            )}
+          </div>
+        </div>
 
-            {/* Driver Rating */}
-            <div style={{
-              padding: '16px',
-              backgroundColor: '#f8fafc',
-              borderRadius: '12px',
-              marginBottom: '20px',
-              border: '1px solid #e2e8f0'
-            }}>
-              <h3 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '12px', color: '#1f2937' }}>
-                Rate Your Driver
-              </h3>
-              <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginBottom: '12px' }}>
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <Star 
-                    key={star}
-                    size={32}
-                    fill="#fbbf24"
-                    color="#fbbf24"
-                    style={{ cursor: 'pointer' }}
-                    onClick={() => {
-                      console.log(`Rated driver: ${star} stars`);
-                      showNotification('✅ Rating submitted!', 'success');
-                    }}
-                  />
-                ))}
-              </div>
-              <textarea
-                placeholder="Leave a comment for your driver (optional)"
+        {/* Location Input */}
+        <div style={{
+          backgroundColor: 'white',
+          borderRadius: '16px',
+          padding: '20px',
+          marginBottom: '20px',
+          boxShadow: '0 4px 20px rgba(0,0,0,0.1)'
+        }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {/* Pickup Location */}
+            <div style={{ position: 'relative' }}>
+              <div style={{
+                position: 'absolute',
+                left: '16px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                width: '12px',
+                height: '12px',
+                borderRadius: '50%',
+                backgroundColor: '#10b981'
+              }} />
+              <input
+                type="text"
+                placeholder="Pickup location"
+                value={pickupAddress}
+                onChange={(e) => setPickupAddress(e.target.value)}
                 style={{
                   width: '100%',
-                  padding: '12px',
-                  border: '2px solid #e2e8f0',
-                  borderRadius: '8px',
-                  fontSize: '14px',
-                  resize: 'vertical',
-                  minHeight: '60px',
-                  boxSizing: 'border-box'
+                  padding: '16px 16px 16px 40px',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '12px',
+                  fontSize: '16px',
+                  backgroundColor: '#f8fafc'
                 }}
               />
             </div>
 
-            {/* Tip Interface */}
-            <div style={{
-              padding: '16px',
-              backgroundColor: '#f8fafc',
-              borderRadius: '12px',
-              marginBottom: '20px',
-              border: '1px solid #e2e8f0'
-            }}>
-              <h3 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '12px', color: '#1f2937' }}>
-                Add Tip (Optional)
-              </h3>
-
-              {/* Preset tip amounts */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '8px', marginBottom: '16px' }}>
-                {[
-                  { percentage: 15, amount: (currentRide.fare?.total || 24.50) * 0.15 },
-                  { percentage: 18, amount: (currentRide.fare?.total || 24.50) * 0.18 },
-                  { percentage: 20, amount: (currentRide.fare?.total || 24.50) * 0.20 },
-                  { percentage: 25, amount: (currentRide.fare?.total || 24.50) * 0.25 }
-                ].map((tip) => (
-                  <button
-                    key={tip.percentage}
-                    onClick={() => processTip(currentRide.id, tip.amount, tip.percentage)}
-                    disabled={isProcessingPayment}
-                    style={{
-                      padding: '12px 8px',
-                      backgroundColor: '#3b82f6',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: '8px',
-                      fontSize: '12px',
-                      fontWeight: '600',
-                      cursor: isProcessingPayment ? 'not-allowed' : 'pointer',
-                      opacity: isProcessingPayment ? 0.6 : 1,
-                      textAlign: 'center'
-                    }}
-                  >
-                    {tip.percentage}%<br />
-                    ${tip.amount.toFixed(2)}
-                  </button>
-                ))}
-              </div>
-
-              {/* Custom tip amount */}
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <input
-                  type="number"
-                  placeholder="Custom amount"
-                  min="0"
-                  step="0.50"
-                  style={{
-                    flex: 1,
-                    padding: '12px',
-                    border: '2px solid #e2e8f0',
-                    borderRadius: '8px',
-                    fontSize: '14px'
-                  }}
-                  onKeyPress={(e) => {
-                    if (e.key === 'Enter') {
-                      const customAmount = parseFloat(e.target.value);
-                      if (customAmount > 0) {
-                        const percentage = Math.round((customAmount / (currentRide.fare?.total || 24.50)) * 100);
-                        processTip(currentRide.id, customAmount, percentage);
-                        e.target.value = '';
-                      }
-                    }
-                  }}
-                />
-                <button
-                  onClick={(e) => {
-                    const input = e.target.previousElementSibling;
-                    const customAmount = parseFloat(input.value);
-                    if (customAmount > 0) {
-                      const percentage = Math.round((customAmount / (currentRide.fare?.total || 24.50)) * 100);
-                      processTip(currentRide.id, customAmount, percentage);
-                      input.value = '';
-                    }
-                  }}
-                  disabled={isProcessingPayment}
-                  style={{
-                    padding: '12px 16px',
-                    backgroundColor: '#10b981',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '8px',
-                    fontSize: '14px',
-                    fontWeight: '600',
-                    cursor: isProcessingPayment ? 'not-allowed' : 'pointer',
-                    opacity: isProcessingPayment ? 0.6 : 1
-                  }}
-                >
-                  {isProcessingPayment ? 'Processing...' : 'Add Tip'}
-                </button>
-              </div>
-
-              {/* No tip option */}
-              <button
-                onClick={() => {
-                  setActivePanel('none');
-                  setCurrentRide(null);
-                  setBookingStatus('idle');
-                  showNotification('✅ Thanks for your ride!', 'success');
-                }}
+            {/* Destination */}
+            <div style={{ position: 'relative' }}>
+              <div style={{
+                position: 'absolute',
+                left: '16px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                width: '12px',
+                height: '12px',
+                borderRadius: '50%',
+                backgroundColor: '#ef4444'
+              }} />
+              <input
+                type="text"
+                placeholder="Where to?"
+                value={destinationAddress}
+                onChange={(e) => setDestinationAddress(e.target.value)}
                 style={{
                   width: '100%',
-                  padding: '12px',
-                  backgroundColor: '#f3f4f6',
-                  color: '#6b7280',
-                  border: 'none',
-                  borderRadius: '8px',
-                  fontSize: '14px',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  marginTop: '12px'
+                  padding: '16px 16px 16px 40px',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '12px',
+                  fontSize: '16px'
                 }}
-              >
-                No Tip - Finish
-              </button>
+              />
             </div>
-
-            {/* Close button */}
-            <button
-              onClick={() => {
-                setActivePanel('none');
-                setCurrentRide(null);
-                setBookingStatus('idle');
-              }}
-              style={{
-                width: '100%',
-                padding: '16px',
-                backgroundColor: '#1f2937',
-                color: 'white',
-                border: 'none',
-                borderRadius: '12px',
-                fontSize: '16px',
-                fontWeight: '600',
-                cursor: 'pointer'
-              }}
-            >
-              Done
-            </button>
           </div>
-        )}
 
-        {/* Ride Tracking Panel */}
-        {activePanel === 'tracking' && currentRide && (
+          {/* Saved Locations */}
+          <div style={{ marginTop: '20px' }}>
+            <h3 style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b', marginBottom: '12px' }}>
+              Saved Places
+            </h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {savedLocations.map((location) => (
+                <button
+                  key={location.id}
+                  onClick={() => setQuickDestination(location)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    padding: '12px',
+                    backgroundColor: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '8px',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    width: '100%'
+                  }}
+                >
+                  <div style={{
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '50%',
+                    backgroundColor: location.type === 'home' ? '#10b981' : location.type === 'work' ? '#3b82f6' : '#f59e0b',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}>
+                    {location.type === 'home' ? <Home size={16} color="white" /> :
+                     location.type === 'work' ? <Briefcase size={16} color="white" /> :
+                     <Navigation size={16} color="white" />}
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: '600', color: '#1e293b' }}>{location.name}</div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>{location.address}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Ride Options */}
+        {(showRideOptions || rideStatus !== 'idle') && (
           <div style={{
-            position: 'fixed',
-            top: '70px',
-            left: '16px',
-            right: '16px',
             backgroundColor: 'white',
             borderRadius: '16px',
             padding: '20px',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-            zIndex: 1000,
-            maxHeight: '70vh',
-            overflowY: 'auto'
+            marginBottom: '20px',
+            boxShadow: '0 4px 20px rgba(0,0,0,0.1)'
           }}>
-            <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-              <h2 style={{ fontSize: '20px', fontWeight: '700', color: '#1f2937', margin: 0 }}>
-                Your Ride
-              </h2>
-              <p style={{ fontSize: '14px', color: '#6b7280', margin: '4px 0 0 0' }}>
-                {currentRide.vehicle?.name} {currentRide.vehicle?.icon} • Ride ID: {currentRide.id}
-              </p>
-            </div>
+            <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#1e293b', marginBottom: '16px' }}>
+              Choose your ride
+            </h3>
 
-            {/* Driver Info */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '12px',
-              padding: '16px',
-              backgroundColor: '#f8fafc',
-              borderRadius: '12px',
-              marginBottom: '16px'
-            }}>
-              <div style={{
-                width: '50px',
-                height: '50px',
-                borderRadius: '50%',
-                backgroundColor: '#3b82f6',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'white',
-                fontSize: '18px',
-                fontWeight: '600'
-              }}>
-                DM
-              </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '16px', fontWeight: '600' }}>Demo Driver</div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '14px', color: '#6b7280' }}>
-                  <Star size={14} fill="#fbbf24" color="#fbbf24" />
-                  4.9 • Toyota Camry • ABC-123
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button style={{
-                  padding: '8px',
-                  backgroundColor: '#10b981',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '8px',
-                  cursor: 'pointer'
-                }}>
-                  <Phone size={16} />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '20px' }}>
+              {rideTypes.map((type) => (
+                <button
+                  key={type.id}
+                  onClick={() => setRideType(type.id)}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '16px',
+                    border: `2px solid ${rideType === type.id ? '#3b82f6' : '#e2e8f0'}`,
+                    borderRadius: '12px',
+                    backgroundColor: rideType === type.id ? '#eff6ff' : 'white',
+                    cursor: 'pointer',
+                    width: '100%',
+                    textAlign: 'left'
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b' }}>{type.name}</div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>{type.description} • {type.eta}</div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b' }}>
+                      ${pickupLocation && destination ? (calculateFare(pickupLocation, destination, type.id)).toFixed(2) : '--'}
+                    </div>
+                  </div>
                 </button>
-                <button style={{
-                  padding: '8px',
-                  backgroundColor: '#3b82f6',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '8px',
-                  cursor: 'pointer'
-                }}>
-                  <MessageCircle size={16} />
-                </button>
+              ))}
+            </div>
+
+            {/* Payment Method Selection */}
+            <div style={{ marginBottom: '20px' }}>
+              <h4 style={{ fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '12px' }}>
+                Payment Method
+              </h4>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {paymentMethods.map((method) => (
+                  <button
+                    key={method.id}
+                    onClick={() => setSelectedPaymentMethod(method.id)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      padding: '12px',
+                      border: `1px solid ${selectedPaymentMethod === method.id ? '#3b82f6' : '#e2e8f0'}`,
+                      borderRadius: '8px',
+                      backgroundColor: selectedPaymentMethod === method.id ? '#eff6ff' : 'white',
+                      cursor: 'pointer',
+                      width: '100%',
+                      textAlign: 'left'
+                    }}
+                  >
+                    <span style={{ fontSize: '20px' }}>{method.icon}</span>
+                    <div>
+                      <div style={{ fontSize: '14px', fontWeight: '600', color: '#1e293b' }}>{method.name}</div>
+                      <div style={{ fontSize: '12px', color: '#64748b' }}>{method.details}</div>
+                    </div>
+                  </button>
+                ))}
               </div>
             </div>
 
-            {/* Trip Status */}
-            <div style={{
-              padding: '16px',
-              backgroundColor: '#f0fdf4',
-              borderRadius: '12px',
-              marginBottom: '16px',
-              border: '1px solid #bbf7d0'
-            }}>
-              <div style={{ fontSize: '16px', fontWeight: '600', color: '#10b981', marginBottom: '8px' }}>
-                ✅ Trip in Progress
-              </div>
-              <div style={{ fontSize: '14px', color: '#6b7280' }}>
-                Estimated arrival: 5 minutes
-              </div>
-            </div>
-
-            {/* Action Buttons */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {/* Request Ride Button */}
+            {rideStatus === 'idle' && (
               <button
-                onClick={() => {
-                  // Simulate trip completion
-                  setTimeout(() => {
-                    setActivePanel('trip-complete');
-                  }, 1000);
-                  showNotification('🏁 Trip completed!', 'success');
-                }}
+                onClick={requestRide}
+                disabled={!pickupLocation || !destination}
                 style={{
                   width: '100%',
-                  padding: '16px',
-                  backgroundColor: '#10b981',
+                  backgroundColor: !pickupLocation || !destination ? '#9ca3af' : '#3b82f6',
                   color: 'white',
                   border: 'none',
+                  padding: '16px',
                   borderRadius: '12px',
                   fontSize: '16px',
                   fontWeight: '600',
-                  cursor: 'pointer'
+                  cursor: !pickupLocation || !destination ? 'not-allowed' : 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px'
                 }}
               >
-                🏁 Mark as Completed (Demo)
+                <Navigation size={20} />
+                Request {rideTypes.find(t => t.id === rideType)?.name} Ride
               </button>
+            )}
 
+            {/* Cancel Ride Button */}
+            {(rideStatus === 'requesting' || rideStatus === 'matched') && (
               <button
-                onClick={() => cancelRide(currentRide.id, 'Rider cancelled')}
-                disabled={isProcessingPayment}
+                onClick={cancelRide}
+                disabled={false} // Enabled by default
                 style={{
                   width: '100%',
-                  padding: '16px',
                   backgroundColor: '#ef4444',
                   color: 'white',
                   border: 'none',
+                  padding: '16px',
                   borderRadius: '12px',
                   fontSize: '16px',
-                  fontWeight: '600',
-                  cursor: isProcessingPayment ? 'not-allowed' : 'pointer',
-                  opacity: isProcessingPayment ? 0.6 : 1
-                }}
-              >
-                {isProcessingPayment ? 'Cancelling...' : '❌ Cancel Ride'}
-              </button>
-
-              <button
-                onClick={() => setActivePanel('none')}
-                style={{
-                  width: '100%',
-                  padding: '12px',
-                  backgroundColor: '#f3f4f6',
-                  color: '#6b7280',
-                  border: 'none',
-                  borderRadius: '8px',
-                  fontSize: '14px',
                   fontWeight: '600',
                   cursor: 'pointer'
                 }}
               >
-                Hide Panel
+                Cancel Ride
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Ride Status */}
+        {rideStatus !== 'idle' && (
+          <div style={{
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            padding: '20px',
+            marginBottom: '20px',
+            boxShadow: '0 4px 20px rgba(0,0,0,0.1)'
+          }}>
+            {rideStatus === 'requesting' && (
+              <div style={{ textAlign: 'center' }}>
+                <div style={{
+                  width: '60px',
+                  height: '60px',
+                  borderRadius: '50%',
+                  backgroundColor: '#3b82f6',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  margin: '0 auto 16px',
+                  animation: 'pulse 2s infinite'
+                }}>
+                  <Search size={24} color="white" />
+                </div>
+                <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#1e293b', marginBottom: '8px' }}>
+                  Finding your driver...
+                </h3>
+                <p style={{ fontSize: '14px', color: '#64748b' }}>
+                  We're connecting you with a nearby driver
+                </p>
+              </div>
+            )}
+
+            {assignedDriver && rideStatus === 'matched' && (
+              <div>
+                <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#1e293b', marginBottom: '16px' }}>
+                  Driver Found!
+                </h3>
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '16px',
+                  padding: '16px',
+                  backgroundColor: '#f8fafc',
+                  borderRadius: '12px',
+                  marginBottom: '16px'
+                }}>
+                  <div style={{
+                    width: '60px',
+                    height: '60px',
+                    borderRadius: '50%',
+                    backgroundColor: '#3b82f6',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: 'white',
+                    fontWeight: '600',
+                    fontSize: '20px'
+                  }}>
+                    {assignedDriver.name.charAt(0)}
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b' }}>{assignedDriver.name}</div>
+                    <div style={{ fontSize: '14px', color: '#64748b' }}>
+                      ⭐ {assignedDriver.rating} • {assignedDriver.vehicleType}
+                    </div>
+                    <div style={{ fontSize: '14px', color: '#64748b' }}>
+                      {assignedDriver.licensePlate}
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#3b82f6' }}>
+                      {assignedDriver.estimatedArrival} min
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>ETA</div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '12px' }}>
+                  <button
+                    style={{
+                      flex: 1,
+                      backgroundColor: '#10b981',
+                      color: 'white',
+                      border: 'none',
+                      padding: '12px',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      fontWeight: '600',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px'
+                    }}
+                  >
+                    <MessageCircle size={16} />
+                    Message
+                  </button>
+                  <button
+                    style={{
+                      flex: 1,
+                      backgroundColor: '#3b82f6',
+                      color: 'white',
+                      border: 'none',
+                      padding: '12px',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      fontWeight: '600',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px'
+                    }}
+                  >
+                    <Phone size={16} />
+                    Call
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {rideStatus === 'pickup' && (
+              <div style={{ textAlign: 'center' }}>
+                <div style={{
+                  width: '60px',
+                  height: '60px',
+                  borderRadius: '50%',
+                  backgroundColor: '#10b981',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  margin: '0 auto 16px'
+                }}>
+                  <MapPin size={24} color="white" />
+                </div>
+                <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#1e293b', marginBottom: '8px' }}>
+                  Driver has arrived!
+                </h3>
+                <p style={{ fontSize: '14px', color: '#64748b' }}>
+                  Look for {assignedDriver?.vehicleType} - {assignedDriver?.licensePlate}
+                </p>
+              </div>
+            )}
+
+            {rideStatus === 'inRide' && (
+              <div style={{ textAlign: 'center' }}>
+                <div style={{
+                  width: '60px',
+                  height: '60px',
+                  borderRadius: '50%',
+                  backgroundColor: '#f59e0b',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  margin: '0 auto 16px'
+                }}>
+                  <Navigation size={24} color="white" />
+                </div>
+                <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#1e293b', marginBottom: '8px' }}>
+                  On your way!
+                </h3>
+                <p style={{ fontSize: '14px', color: '#64748b' }}>
+                  Enjoy your ride to {destinationAddress}
+                </p>
+              </div>
+            )}
+
+            {rideStatus === 'completed' && (
+              <div style={{ textAlign: 'center' }}>
+                <div style={{
+                  width: '60px',
+                  height: '60px',
+                  borderRadius: '50%',
+                  backgroundColor: '#10b981',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  margin: '0 auto 16px'
+                }}>
+                  <Star size={24} color="white" />
+                </div>
+                <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#1e293b', marginBottom: '16px' }}>
+                  Trip Completed!
+                </h3>
+
+                {/* Rate Driver */}
+                <div style={{ marginBottom: '20px' }}>
+                  <p style={{ fontSize: '14px', color: '#64748b', marginBottom: '12px' }}>
+                    How was your ride with {assignedDriver?.name}?
+                  </p>
+                  <div style={{ display: 'flex', justifyContent: 'center', gap: '8px' }}>
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        style={{
+                          backgroundColor: 'transparent',
+                          border: 'none',
+                          cursor: 'pointer',
+                          padding: '4px'
+                        }}
+                      >
+                        <Star size={24} color="#fbbf24" fill="#fbbf24" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => {
+                    setRideStatus('idle');
+                    setCurrentRide(null);
+                    setAssignedDriver(null);
+                    setDestination(null);
+                    setDestinationAddress('');
+                    setShowRideOptions(false);
+                    showNotification('✅ Thank you for your feedback!');
+                  }}
+                  style={{
+                    width: '100%',
+                    backgroundColor: '#3b82f6',
+                    color: 'white',
+                    border: 'none',
+                    padding: '12px',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Book Another Ride
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Quick Actions */}
+        {rideStatus === 'idle' && !showRideOptions && (
+          <div style={{
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            padding: '20px',
+            boxShadow: '0 4px 20px rgba(0,0,0,0.1)'
+          }}>
+            <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#1e293b', marginBottom: '16px' }}>
+              Quick Actions
+            </h3>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <button
+                onClick={() => setQuickDestination(savedLocations[2])} // XNA Airport
+                style={{
+                  padding: '16px',
+                  backgroundColor: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '12px',
+                  cursor: 'pointer',
+                  textAlign: 'center'
+                }}
+              >
+                <Navigation size={24} color="#3b82f6" style={{ margin: '0 auto 8px' }} />
+                <div style={{ fontSize: '14px', fontWeight: '600', color: '#1e293b' }}>XNA Airport</div>
+                <div style={{ fontSize: '12px', color: '#64748b' }}>~25 min • $35-45</div>
+              </button>
+
+              <button
+                onClick={() => setQuickDestination(savedLocations[1])} // Work
+                style={{
+                  padding: '16px',
+                  backgroundColor: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '12px',
+                  cursor: 'pointer',
+                  textAlign: 'center'
+                }}
+              >
+                <Briefcase size={24} color="#10b981" style={{ margin: '0 auto 8px' }} />
+                <div style={{ fontSize: '14px', fontWeight: '600', color: '#1e293b' }}>Work</div>
+                <div style={{ fontSize: '12px', color: '#64748b' }}>~8 min • $12-18</div>
               </button>
             </div>
           </div>
         )}
-
-        {/* Book Ride Button */}
-        <button
-          onClick={bookRide}
-          disabled={bookingStatus === 'requesting' || isProcessingPayment || !destination.trim() || !currentLocation || !selectedVehicle}
-          style={{
-            width: '100%',
-            background: (destination.trim() && currentLocation && selectedVehicle) 
-              ? 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)' 
-              : '#d1d5db',
-            color: 'white',
-            border: 'none',
-            borderRadius: '16px',
-            padding: '18px', // Increased padding for better appearance
-            fontSize: '18px',
-            fontWeight: '700',
-            cursor: (destination.trim() && currentLocation && selectedVehicle) ? 'pointer' : 'not-allowed',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '8px',
-            marginTop: '16px' // Add some margin top
-          }}
-        >
-          {isProcessingPayment ? (
-            <>
-              <div style={{
-                width: '20px',
-                height: '20px',
-                border: '2px solid rgba(255,255,255,0.3)',
-                borderTop: '2px solid white',
-                borderRadius: '50%',
-                animation: 'spin 1s linear infinite'
-              }} />
-              Processing Payment...
-            </>
-          ) : bookingStatus === 'requesting' ? (
-            <>
-              <div style={{
-                width: '20px',
-                height: '20px',
-                border: '2px solid rgba(255,255,255,0.3)',
-                borderTop: '2px solid white',
-                borderRadius: '50%',
-                animation: 'spin 1s linear infinite'
-              }} />
-              Finding Driver...
-            </>
-          ) : (
-            <>
-              {selectedPaymentMethod?.type === 'apple_pay' && '🍎'}
-              {selectedPaymentMethod?.type === 'google_pay' && '🟢'}
-              {(selectedPaymentMethod?.type === 'credit' || selectedPaymentMethod?.type === 'debit') && '💳'}
-              {' '}Book {selectedVehicle?.name || 'Ride'}
-            </>
-          )}
-        </button>
       </div>
 
       <style>
         {`
-          @keyframes slideIn {
-            from { opacity: 0; transform: translateX(100%); }
-            to { opacity: 1; transform: translateX(0); }
+          @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
           }
-          @keyframes spin {
-            from { transform: rotate(0deg); }
-            to { transform: rotate(360deg); }
+
+          @keyframes slideInLeft {
+            from { transform: translateX(-100%); }
+            to { transform: translateX(0); }
           }
-          .spinner {
-            width: 20px;
-            height: 20px;
-            border: 2px solid rgba(255,255,255,0.3);
-            border-top: 2px solid white;
-            border-radius: 50%;
-            animation: spin 1s linear infinite;
+
+          @keyframes slideDown {
+            from { opacity: 0; transform: translate(-50%, -100%); }
+            to { opacity: 1; transform: translate(-50%, 0); }
           }
+
           @keyframes pulse {
-            0% { transform: scale(1); opacity: 1; }
-            50% { transform: scale(1.1); opacity: 0.7; }
-            100% { transform: scale(1); opacity: 1; }
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
           }
         `}
       </style>
     </div>
   );
-}
+};
+
+export default RiderApp;

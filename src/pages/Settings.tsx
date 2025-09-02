@@ -200,7 +200,7 @@ const Settings: React.FC = () => {
       localStorage.setItem('admin_settings_last_saved', saveTime);
       setLastSaved(saveTime);
 
-      // Send settings to backend
+      // Send settings to backend with proper error handling
       try {
         const response = await fetch('/api/settings/update-all', {
           method: 'POST',
@@ -222,13 +222,16 @@ const Settings: React.FC = () => {
         if (response.ok) {
           showNotification('✅ All settings saved successfully!', 'success');
         } else {
+          console.warn('Server sync failed:', response.status);
           showNotification('⚠️ Settings saved locally but server sync failed', 'warning');
         }
       } catch (error) {
+        console.warn('Server unavailable:', error);
         showNotification('⚠️ Settings saved locally but server unavailable', 'warning');
       }
 
     } catch (error) {
+      console.error('Settings save error:', error);
       showNotification('❌ Failed to save settings', 'error');
     } finally {
       setIsLoading(false);
