@@ -79,12 +79,25 @@ const RiderApp: React.FC = () => {
   // UI State
   const [showMenu, setShowMenu] = useState(false);
   const [showRideOptions, setShowRideOptions] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('card');
   const [savedLocations, setSavedLocations] = useState([
     { id: '1', name: 'Home', address: '123 Main St, Bentonville, AR', type: 'home' },
     { id: '2', name: 'Work', address: '702 SW 8th St, Bentonville, AR', type: 'work' },
     { id: '3', name: 'XNA Airport', address: 'Northwest Arkansas Regional Airport, Bentonville, AR', type: 'airport' }
   ]);
+
+  // Settings State
+  const [appSettings, setAppSettings] = useState({
+    pushNotifications: true,
+    darkMode: false,
+    locationServices: true,
+    shareLocation: true,
+    voiceInstructions: true,
+    hapticFeedback: true,
+    autoAcceptBookings: false,
+    emergencyFeatures: true
+  });
 
   // WebSocket for real-time updates
   const wsRef = useRef<WebSocket | null>(null);
@@ -518,11 +531,11 @@ const RiderApp: React.FC = () => {
               </div>
 
               {[
-                { icon: User, label: 'Profile', action: () => {} },
-                { icon: Clock, label: 'Ride History', action: () => {} },
-                { icon: CreditCard, label: 'Payment Methods', action: () => {} },
-                { icon: Settings, label: 'Settings', action: () => {} },
-                { icon: Shield, label: 'Safety', action: () => {} }
+                { icon: User, label: 'Profile', action: () => showNotification('👤 Profile coming soon!') },
+                { icon: Clock, label: 'Ride History', action: () => showNotification('📋 Ride History: ' + userProfile.completedRides + ' completed rides') },
+                { icon: CreditCard, label: 'Payment Methods', action: () => showNotification('💳 Current: ' + paymentMethods.find(p => p.id === selectedPaymentMethod)?.name) },
+                { icon: Settings, label: 'Settings', action: () => { setShowMenu(false); setShowSettings(true); } },
+                { icon: Shield, label: 'Safety', action: () => showNotification('🛡️ Safety features are active') }
               ].map((item, index) => (
                 <button
                   key={index}
@@ -1123,6 +1136,525 @@ const RiderApp: React.FC = () => {
         )}
       </div>
 
+      {/* Settings Panel */}
+      {showSettings && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '100%',
+          height: '100%',
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          zIndex: 300,
+          animation: 'fadeIn 0.2s ease-out'
+        }} onClick={() => setShowSettings(false)}>
+          <div style={{
+            position: 'absolute',
+            top: '50%',
+            left: '50%',
+            transform: 'translate(-50%, -50%)',
+            width: '90%',
+            maxWidth: '400px',
+            maxHeight: '90vh',
+            backgroundColor: 'white',
+            borderRadius: '20px',
+            padding: '0',
+            overflow: 'hidden',
+            boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
+            animation: 'slideUp 0.3s ease-out'
+          }} onClick={(e) => e.stopPropagation()}>
+            
+            {/* Settings Header */}
+            <div style={{
+              padding: '20px',
+              borderBottom: '1px solid #e2e8f0',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center'
+            }}>
+              <h2 style={{ fontSize: '20px', fontWeight: '700', color: '#1e293b', margin: 0 }}>
+                Settings
+              </h2>
+              <button
+                onClick={() => setShowSettings(false)}
+                style={{
+                  backgroundColor: 'transparent',
+                  border: 'none',
+                  cursor: 'pointer',
+                  padding: '8px',
+                  borderRadius: '8px'
+                }}
+              >
+                <X size={24} color="#64748b" />
+              </button>
+            </div>
+
+            {/* Settings Content */}
+            <div style={{
+              padding: '20px',
+              maxHeight: '60vh',
+              overflowY: 'auto'
+            }}>
+              
+              {/* Push Notifications */}
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '16px',
+                marginBottom: '12px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
+                cursor: 'pointer'
+              }} onClick={() => {
+                const newValue = !appSettings.pushNotifications;
+                setAppSettings(prev => ({ ...prev, pushNotifications: newValue }));
+                showNotification(newValue ? '🔔 Push notifications enabled' : '🔕 Push notifications disabled');
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <Bell size={20} color="#3b82f6" />
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b' }}>Push Notifications</div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>Get ride updates and offers</div>
+                  </div>
+                </div>
+                <div style={{
+                  width: '44px',
+                  height: '24px',
+                  backgroundColor: appSettings.pushNotifications ? '#10b981' : '#d1d5db',
+                  borderRadius: '12px',
+                  position: 'relative',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease'
+                }}>
+                  <div style={{
+                    width: '20px',
+                    height: '20px',
+                    backgroundColor: 'white',
+                    borderRadius: '50%',
+                    position: 'absolute',
+                    top: '2px',
+                    left: appSettings.pushNotifications ? '22px' : '2px',
+                    transition: 'all 0.2s ease',
+                    boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                  }} />
+                </div>
+              </div>
+
+              {/* Dark Mode */}
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '16px',
+                marginBottom: '12px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
+                cursor: 'pointer'
+              }} onClick={() => {
+                const newValue = !appSettings.darkMode;
+                setAppSettings(prev => ({ ...prev, darkMode: newValue }));
+                showNotification(newValue ? '🌙 Dark mode enabled' : '☀️ Light mode enabled');
+                // Apply dark mode to body
+                document.body.style.backgroundColor = newValue ? '#1e293b' : '#f8fafc';
+                document.body.style.color = newValue ? '#f8fafc' : '#1e293b';
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  {appSettings.darkMode ? <Moon size={20} color="#3b82f6" /> : <Sun size={20} color="#3b82f6" />}
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b' }}>Dark Mode</div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>Switch to dark theme</div>
+                  </div>
+                </div>
+                <div style={{
+                  width: '44px',
+                  height: '24px',
+                  backgroundColor: appSettings.darkMode ? '#10b981' : '#d1d5db',
+                  borderRadius: '12px',
+                  position: 'relative',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease'
+                }}>
+                  <div style={{
+                    width: '20px',
+                    height: '20px',
+                    backgroundColor: 'white',
+                    borderRadius: '50%',
+                    position: 'absolute',
+                    top: '2px',
+                    left: appSettings.darkMode ? '22px' : '2px',
+                    transition: 'all 0.2s ease',
+                    boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                  }} />
+                </div>
+              </div>
+
+              {/* Privacy Settings */}
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '16px',
+                marginBottom: '12px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
+                cursor: 'pointer'
+              }} onClick={() => {
+                showNotification('🔒 Privacy Settings: Location sharing, data collection, and ride history preferences');
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <Shield size={20} color="#3b82f6" />
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b' }}>Privacy Settings</div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>Control your data and privacy</div>
+                  </div>
+                </div>
+                <ChevronDown size={20} color="#64748b" />
+              </div>
+
+              {/* Location Services */}
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '16px',
+                marginBottom: '12px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
+                cursor: 'pointer'
+              }} onClick={() => {
+                const newValue = !appSettings.locationServices;
+                setAppSettings(prev => ({ ...prev, locationServices: newValue }));
+                showNotification(newValue ? '📍 Location services enabled' : '📍 Location services disabled');
+                if (!newValue) {
+                  showNotification('⚠️ Some features may be limited without location access', 'error');
+                }
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <MapPin size={20} color="#3b82f6" />
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b' }}>Location Services</div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>Allow app to access your location</div>
+                  </div>
+                </div>
+                <div style={{
+                  width: '44px',
+                  height: '24px',
+                  backgroundColor: appSettings.locationServices ? '#10b981' : '#d1d5db',
+                  borderRadius: '12px',
+                  position: 'relative',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease'
+                }}>
+                  <div style={{
+                    width: '20px',
+                    height: '20px',
+                    backgroundColor: 'white',
+                    borderRadius: '50%',
+                    position: 'absolute',
+                    top: '2px',
+                    left: appSettings.locationServices ? '22px' : '2px',
+                    transition: 'all 0.2s ease',
+                    boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                  }} />
+                </div>
+              </div>
+
+              {/* App Preferences */}
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '16px',
+                marginBottom: '12px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
+                cursor: 'pointer'
+              }} onClick={() => {
+                showNotification('⚙️ App Preferences: Voice instructions: ' + (appSettings.voiceInstructions ? 'ON' : 'OFF') + ', Haptic feedback: ' + (appSettings.hapticFeedback ? 'ON' : 'OFF'));
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <Settings size={20} color="#3b82f6" />
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b' }}>App Preferences</div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>Customize your app experience</div>
+                  </div>
+                </div>
+                <ChevronDown size={20} color="#64748b" />
+              </div>
+
+              {/* Voice Instructions Toggle */}
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '16px',
+                marginBottom: '12px',
+                backgroundColor: '#f1f5f9',
+                borderRadius: '12px',
+                marginLeft: '20px',
+                cursor: 'pointer'
+              }} onClick={() => {
+                const newValue = !appSettings.voiceInstructions;
+                setAppSettings(prev => ({ ...prev, voiceInstructions: newValue }));
+                showNotification(newValue ? '🔊 Voice instructions enabled' : '🔇 Voice instructions disabled');
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <span style={{ fontSize: '16px' }}>🔊</span>
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: '600', color: '#1e293b' }}>Voice Instructions</div>
+                    <div style={{ fontSize: '11px', color: '#64748b' }}>Hear turn-by-turn directions</div>
+                  </div>
+                </div>
+                <div style={{
+                  width: '40px',
+                  height: '22px',
+                  backgroundColor: appSettings.voiceInstructions ? '#10b981' : '#d1d5db',
+                  borderRadius: '11px',
+                  position: 'relative',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease'
+                }}>
+                  <div style={{
+                    width: '18px',
+                    height: '18px',
+                    backgroundColor: 'white',
+                    borderRadius: '50%',
+                    position: 'absolute',
+                    top: '2px',
+                    left: appSettings.voiceInstructions ? '20px' : '2px',
+                    transition: 'all 0.2s ease',
+                    boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                  }} />
+                </div>
+              </div>
+
+              {/* Haptic Feedback Toggle */}
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '16px',
+                marginBottom: '12px',
+                backgroundColor: '#f1f5f9',
+                borderRadius: '12px',
+                marginLeft: '20px',
+                cursor: 'pointer'
+              }} onClick={() => {
+                const newValue = !appSettings.hapticFeedback;
+                setAppSettings(prev => ({ ...prev, hapticFeedback: newValue }));
+                showNotification(newValue ? '📳 Haptic feedback enabled' : '📳 Haptic feedback disabled');
+                // Trigger haptic feedback if enabled
+                if (newValue && navigator.vibrate) {
+                  navigator.vibrate(50);
+                }
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <span style={{ fontSize: '16px' }}>📳</span>
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: '600', color: '#1e293b' }}>Haptic Feedback</div>
+                    <div style={{ fontSize: '11px', color: '#64748b' }}>Feel vibrations for notifications</div>
+                  </div>
+                </div>
+                <div style={{
+                  width: '40px',
+                  height: '22px',
+                  backgroundColor: appSettings.hapticFeedback ? '#10b981' : '#d1d5db',
+                  borderRadius: '11px',
+                  position: 'relative',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease'
+                }}>
+                  <div style={{
+                    width: '18px',
+                    height: '18px',
+                    backgroundColor: 'white',
+                    borderRadius: '50%',
+                    position: 'absolute',
+                    top: '2px',
+                    left: appSettings.hapticFeedback ? '20px' : '2px',
+                    transition: 'all 0.2s ease',
+                    boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                  }} />
+                </div>
+              </div>
+
+              {/* Emergency Features */}
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '16px',
+                marginBottom: '12px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
+                cursor: 'pointer'
+              }} onClick={() => {
+                const newValue = !appSettings.emergencyFeatures;
+                setAppSettings(prev => ({ ...prev, emergencyFeatures: newValue }));
+                showNotification(newValue ? '🚨 Emergency features enabled' : '🚨 Emergency features disabled');
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <AlertTriangle size={20} color="#ef4444" />
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b' }}>Emergency Features</div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>Safety check-ins and emergency contacts</div>
+                  </div>
+                </div>
+                <div style={{
+                  width: '44px',
+                  height: '24px',
+                  backgroundColor: appSettings.emergencyFeatures ? '#10b981' : '#d1d5db',
+                  borderRadius: '12px',
+                  position: 'relative',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease'
+                }}>
+                  <div style={{
+                    width: '20px',
+                    height: '20px',
+                    backgroundColor: 'white',
+                    borderRadius: '50%',
+                    position: 'absolute',
+                    top: '2px',
+                    left: appSettings.emergencyFeatures ? '22px' : '2px',
+                    transition: 'all 0.2s ease',
+                    boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                  }} />
+                </div>
+              </div>
+
+              {/* Additional Settings */}
+              <div style={{
+                borderTop: '1px solid #e2e8f0',
+                paddingTop: '16px',
+                marginTop: '20px'
+              }}>
+                <button
+                  onClick={() => {
+                    showNotification('📊 Usage: ' + userProfile.completedRides + ' rides, $247 spent this month');
+                  }}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    padding: '16px',
+                    backgroundColor: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '12px',
+                    cursor: 'pointer',
+                    marginBottom: '12px',
+                    fontSize: '16px',
+                    color: '#374151',
+                    textAlign: 'left'
+                  }}
+                >
+                  <span style={{ fontSize: '20px' }}>📊</span>
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b' }}>Usage Statistics</div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>View your ride patterns and spending</div>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => {
+                    showNotification('💳 Payment: ' + paymentMethods.find(p => p.id === selectedPaymentMethod)?.name + ' • Auto-pay: ON');
+                  }}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    padding: '16px',
+                    backgroundColor: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '12px',
+                    cursor: 'pointer',
+                    marginBottom: '12px',
+                    fontSize: '16px',
+                    color: '#374151',
+                    textAlign: 'left'
+                  }}
+                >
+                  <CreditCard size={20} color="#3b82f6" />
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b' }}>Payment Settings</div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>Manage payment methods and billing</div>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => {
+                    showNotification('🔒 Privacy: Location sharing enabled, Data collection limited, Ride history saved');
+                  }}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    padding: '16px',
+                    backgroundColor: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '12px',
+                    cursor: 'pointer',
+                    marginBottom: '20px',
+                    fontSize: '16px',
+                    color: '#374151',
+                    textAlign: 'left'
+                  }}
+                >
+                  <User size={20} color="#3b82f6" />
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b' }}>Privacy & Data</div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>Control what data we collect</div>
+                  </div>
+                </button>
+
+                {/* Sign Out Button */}
+                <button
+                  onClick={() => {
+                    if (confirm('Are you sure you want to sign out?')) {
+                      setIsAuthenticated(false);
+                      setUserToken('');
+                      setShowSettings(false);
+                      showNotification('👋 Successfully signed out');
+                      // Reset all states
+                      setRideStatus('idle');
+                      setCurrentRide(null);
+                      setAssignedDriver(null);
+                      setDestination(null);
+                      setDestinationAddress('');
+                      setShowRideOptions(false);
+                    }
+                  }}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    padding: '16px',
+                    backgroundColor: '#fef2f2',
+                    border: '1px solid #fecaca',
+                    borderRadius: '12px',
+                    cursor: 'pointer',
+                    fontSize: '16px',
+                    color: '#dc2626',
+                    textAlign: 'left'
+                  }}
+                >
+                  <span style={{ fontSize: '20px' }}>🚪</span>
+                  <div>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#dc2626' }}>Sign Out</div>
+                    <div style={{ fontSize: '12px', color: '#ef4444' }}>Log out of your account</div>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <style>
         {`
           @keyframes fadeIn {
@@ -1143,6 +1675,11 @@ const RiderApp: React.FC = () => {
           @keyframes pulse {
             0%, 100% { opacity: 1; }
             50% { opacity: 0.5; }
+          }
+
+          @keyframes slideUp {
+            from { opacity: 0; transform: translate(-50%, -30%) scale(0.9); }
+            to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
           }
         `}
       </style>
