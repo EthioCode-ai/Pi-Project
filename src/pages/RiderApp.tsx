@@ -19,7 +19,10 @@ import {
   Heart,
   AlertTriangle,
   Shield,
-  DollarSign
+  DollarSign,
+  Bell,
+  Moon,
+  Sun
 } from 'lucide-react';
 
 interface Location {
@@ -1206,9 +1209,26 @@ const RiderApp: React.FC = () => {
                 backgroundColor: '#f8fafc',
                 borderRadius: '12px',
                 cursor: 'pointer'
-              }} onClick={() => {
+              }} onClick={async () => {
                 const newValue = !appSettings.pushNotifications;
                 setAppSettings(prev => ({ ...prev, pushNotifications: newValue }));
+                
+                // Sync with main settings
+                try {
+                  await fetch('/api/settings/update-all', {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'Authorization': `Bearer ${userToken}`
+                    },
+                    body: JSON.stringify({
+                      riderAppSettings: { enablePushNotifications: newValue }
+                    })
+                  });
+                } catch (error) {
+                  console.log('Settings sync error:', error);
+                }
+                
                 showNotification(newValue ? '🔔 Push notifications enabled' : '🔕 Push notifications disabled');
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -1251,9 +1271,26 @@ const RiderApp: React.FC = () => {
                 backgroundColor: '#f8fafc',
                 borderRadius: '12px',
                 cursor: 'pointer'
-              }} onClick={() => {
+              }} onClick={async () => {
                 const newValue = !appSettings.darkMode;
                 setAppSettings(prev => ({ ...prev, darkMode: newValue }));
+                
+                // Sync with main settings
+                try {
+                  await fetch('/api/settings/update-all', {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'Authorization': `Bearer ${userToken}`
+                    },
+                    body: JSON.stringify({
+                      riderAppSettings: { darkMode: newValue }
+                    })
+                  });
+                } catch (error) {
+                  console.log('Settings sync error:', error);
+                }
+                
                 showNotification(newValue ? '🌙 Dark mode enabled' : '☀️ Light mode enabled');
                 // Apply dark mode to body
                 document.body.style.backgroundColor = newValue ? '#1e293b' : '#f8fafc';
@@ -1300,7 +1337,9 @@ const RiderApp: React.FC = () => {
                 borderRadius: '12px',
                 cursor: 'pointer'
               }} onClick={() => {
-                showNotification('🔒 Privacy Settings: Location sharing, data collection, and ride history preferences');
+                // Navigate to main settings page privacy tab
+                window.open('/settings#privacy', '_blank');
+                showNotification('🔒 Opening Privacy Settings...');
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                   <Shield size={20} color="#3b82f6" />
@@ -1322,9 +1361,26 @@ const RiderApp: React.FC = () => {
                 backgroundColor: '#f8fafc',
                 borderRadius: '12px',
                 cursor: 'pointer'
-              }} onClick={() => {
+              }} onClick={async () => {
                 const newValue = !appSettings.locationServices;
                 setAppSettings(prev => ({ ...prev, locationServices: newValue }));
+                
+                // Sync with main settings
+                try {
+                  await fetch('/api/settings/update-all', {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'Authorization': `Bearer ${userToken}`
+                    },
+                    body: JSON.stringify({
+                      riderAppSettings: { enableLocationSharing: newValue }
+                    })
+                  });
+                } catch (error) {
+                  console.log('Settings sync error:', error);
+                }
+                
                 showNotification(newValue ? '📍 Location services enabled' : '📍 Location services disabled');
                 if (!newValue) {
                   showNotification('⚠️ Some features may be limited without location access', 'error');
@@ -1371,7 +1427,9 @@ const RiderApp: React.FC = () => {
                 borderRadius: '12px',
                 cursor: 'pointer'
               }} onClick={() => {
-                showNotification('⚙️ App Preferences: Voice instructions: ' + (appSettings.voiceInstructions ? 'ON' : 'OFF') + ', Haptic feedback: ' + (appSettings.hapticFeedback ? 'ON' : 'OFF'));
+                // Navigate to main settings page rider-app tab
+                window.open('/settings#rider-app', '_blank');
+                showNotification('⚙️ Opening App Preferences...');
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                   <Settings size={20} color="#3b82f6" />
@@ -1613,8 +1671,20 @@ const RiderApp: React.FC = () => {
 
                 {/* Sign Out Button */}
                 <button
-                  onClick={() => {
+                  onClick={async () => {
                     if (confirm('Are you sure you want to sign out?')) {
+                      try {
+                        // Clear settings from backend
+                        await fetch('/api/settings/clear-user', {
+                          method: 'POST',
+                          headers: {
+                            'Authorization': `Bearer ${userToken}`
+                          }
+                        });
+                      } catch (error) {
+                        console.log('Sign out cleanup error:', error);
+                      }
+                      
                       setIsAuthenticated(false);
                       setUserToken('');
                       setShowSettings(false);
@@ -1626,6 +1696,9 @@ const RiderApp: React.FC = () => {
                       setDestination(null);
                       setDestinationAddress('');
                       setShowRideOptions(false);
+                      
+                      // Clear localStorage
+                      localStorage.clear();
                     }
                   }}
                   style={{
