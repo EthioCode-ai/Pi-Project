@@ -63,7 +63,7 @@ export default function RiderApp() {
   const [showPaymentMethods, setShowPaymentMethods] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
-  const [activePanel, setActivePanel] = useState<'none' | 'trips' | 'places' | 'payments' | 'help' | 'settings' | 'add-place' | 'add-payment' | 'edit-profile' | 'booking' | 'tracking' | 'add-card' | 'add-wallet'>('none');
+  const [activePanel, setActivePanel] = useState<'none' | 'trips' | 'places' | 'payments' | 'help' | 'settings' | 'add-place' | 'add-payment' | 'edit-profile' | 'booking' | 'tracking' | 'add-card' | 'add-wallet' | 'trip-complete'>('none');
   const [selectedPaymentType, setSelectedPaymentType] = useState('credit');
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [pickupLocation, setPickupLocation] = useState<Location | null>(null);
@@ -413,11 +413,11 @@ export default function RiderApp() {
         lat: event.latLng.lat(),
         lng: event.latLng.lng()
       };
-      
+
       console.log('📍 New pickup location:', newLocation);
       setPickupLocation(newLocation);
       setCurrentLocation(newLocation);
-      
+
       // Reverse geocode to get address
       const geocoder = new window.google.maps.Geocoder();
       geocoder.geocode({ location: newLocation }, (results: any, status: any) => {
@@ -618,8 +618,7 @@ export default function RiderApp() {
           xl: 3.50,
           premium: 4.50
         };
-        const baseFare = baseFaresByType[option.id] || 2.50;
-        const total = baseFare + (distanceMiles * 1.25) + (estimatedMinutes * 0.35);
+        const total = baseFaresByType[option.id] || 2.50 + (distanceMiles * 1.25) + (estimatedMinutes * 0.35);
 
         return {
           ...option,
@@ -1630,7 +1629,7 @@ export default function RiderApp() {
           position: 'relative'
         }}>
           <div ref={mapRef} style={{ width: '100%', height: '100%' }} />
-          
+
           {/* Map instruction overlay */}
           {isMapLoaded && pickupMarker && (
             <div style={{
@@ -1708,7 +1707,7 @@ export default function RiderApp() {
                 📍 Use My Location
               </button>
             </div>
-            
+
             <div style={{ 
               padding: '12px', 
               backgroundColor: '#f8fafc', 
@@ -3196,7 +3195,7 @@ export default function RiderApp() {
                   style={{
                     width: '100%',
                     padding: '12px',
-                    border: '2px solid #e2e8f0',
+                    border: '2px solid #e5e7eb',
                     borderRadius: '8px',
                     fontSize: '14px',
                     outline: 'none'
@@ -4132,7 +4131,7 @@ export default function RiderApp() {
                 Your Ride
               </h2>
               <p style={{ fontSize: '14px', color: '#6b7280', margin: '4px 0 0 0' }}>
-                {currentRide.vehicle?.name} • Ride ID: {currentRide.id}
+                {currentRide.vehicle?.name} {currentRide.vehicle?.icon} • Ride ID: {currentRide.id}
               </p>
             </div>
 
@@ -4346,6 +4345,11 @@ export default function RiderApp() {
             border-top: 2px solid white;
             border-radius: 50%;
             animation: spin 1s linear infinite;
+          }
+          @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.7; }
+            100% { transform: scale(1); opacity: 1; }
           }
         `}
       </style>

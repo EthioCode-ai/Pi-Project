@@ -130,7 +130,7 @@ const DriverApp: React.FC = () => {
   useEffect(() => {
     if ('Notification' in window) {
       setNotificationPermission(Notification.permission);
-      
+
       if (Notification.permission === 'default') {
         Notification.requestPermission().then(permission => {
           setNotificationPermission(permission);
@@ -290,7 +290,11 @@ const DriverApp: React.FC = () => {
     maxDistance: 15,
     preferredAreas: [] as string[],
     vehicleColor: '#3b82f6', // Default blue color
-    vehicleType: 'sedan' as 'compact' | 'sedan' | 'suv' | 'luxury'
+    vehicleType: 'sedan' as 'compact' | 'sedan' | 'suv' | 'luxury',
+    acceptCash: false, // Added for settings
+    acceptLongTrips: true, // Added for settings
+    acceptPoolRides: true, // Added for settings
+    notifications: true // Added for settings
   });
 
   // Online time tracking
@@ -439,7 +443,7 @@ const DriverApp: React.FC = () => {
       }
 
       const apiKey = process.env.GMAPS_KEY || import.meta.env.VITE_GMAPS_KEY;
-      
+
       if (!apiKey || apiKey === 'YOUR_GOOGLE_MAPS_API_KEY') {
         console.error('❌ Google Maps API key not found in DriverApp. Please check your Replit Secrets.');
         return;
@@ -692,24 +696,24 @@ const DriverApp: React.FC = () => {
               <g transform="rotate(${heading} 30 30)">
                 <!-- Car Body -->
                 <rect x="20" y="10" width="20" height="40" fill="${driverSettings.vehicleColor}" rx="8" stroke="white" stroke-width="2"/>
-                
+
                 <!-- Windshield -->
                 <rect x="23" y="15" width="14" height="12" fill="rgba(135, 206, 235, 0.8)" rx="3" stroke="rgba(0,0,0,0.3)" stroke-width="0.5"/>
-                
+
                 <!-- Rear Window -->
                 <rect x="23" y="33" width="14" height="10" fill="rgba(135, 206, 235, 0.8)" rx="2" stroke="rgba(0,0,0,0.3)" stroke-width="0.5"/>
-                
+
                 <!-- Side Windows -->
                 <rect x="22" y="20" width="16" height="20" fill="rgba(135, 206, 235, 0.6)" rx="2"/>
-                
+
                 <!-- Headlights -->
                 <circle cx="25" cy="14" r="2" fill="white" stroke="#ccc" stroke-width="0.5"/>
                 <circle cx="35" cy="14" r="2" fill="white" stroke="#ccc" stroke-width="0.5"/>
-                
+
                 <!-- Taillights -->
                 <circle cx="25" cy="46" r="2" fill="#ff4444" stroke="#cc0000" stroke-width="0.5"/>
                 <circle cx="35" cy="46" r="2" fill="#ff4444" stroke="#cc0000" stroke-width="0.5"/>
-                
+
                 <!-- Direction Indicator -->
                 <polygon points="30,8 35,15 25,15" fill="#10b981" stroke="white" stroke-width="1"/>
               </g>
@@ -905,7 +909,7 @@ const DriverApp: React.FC = () => {
           // Calculate heading based on movement direction
           const deltaLat = location.lat - currentLocation.lat;
           const deltaLng = location.lng - currentLocation.lng;
-          
+
           if (Math.abs(deltaLat) > 0.0001 || Math.abs(deltaLng) > 0.0001) {
             const calculatedHeading = Math.atan2(deltaLng, deltaLat) * (180 / Math.PI);
             const normalizedHeading = (calculatedHeading + 360) % 360;
@@ -919,7 +923,7 @@ const DriverApp: React.FC = () => {
         if (map) {
           if (driverMarker) {
             driverMarker.setPosition(location);
-            
+
             // Update car rotation with new heading
             updateDriverMarkerHeading(heading);
           } else {
@@ -932,24 +936,24 @@ const DriverApp: React.FC = () => {
                     <g transform="rotate(${heading} 30 30)">
                       <!-- Car Body -->
                       <rect x="20" y="10" width="20" height="40" fill="${driverSettings.vehicleColor}" rx="8" stroke="white" stroke-width="2"/>
-                      
+
                       <!-- Windshield -->
                       <rect x="23" y="15" width="14" height="12" fill="rgba(135, 206, 235, 0.8)" rx="3" stroke="rgba(0,0,0,0.3)" stroke-width="0.5"/>
-                      
+
                       <!-- Rear Window -->
                       <rect x="23" y="33" width="14" height="10" fill="rgba(135, 206, 235, 0.8)" rx="2" stroke="rgba(0,0,0,0.3)" stroke-width="0.5"/>
-                      
+
                       <!-- Side Windows -->
                       <rect x="22" y="20" width="16" height="20" fill="rgba(135, 206, 235, 0.6)" rx="2"/>
-                      
+
                       <!-- Headlights -->
                       <circle cx="25" cy="14" r="2" fill="white" stroke="#ccc" stroke-width="0.5"/>
                       <circle cx="35" cy="14" r="2" fill="white" stroke="#ccc" stroke-width="0.5"/>
-                      
+
                       <!-- Taillights -->
                       <circle cx="25" cy="46" r="2" fill="#ff4444" stroke="#cc0000" stroke-width="0.5"/>
                       <circle cx="35" cy="46" r="2" fill="#ff4444" stroke="#cc0000" stroke-width="0.5"/>
-                      
+
                       <!-- Direction Indicator -->
                       <polygon points="30,8 35,15 25,15" fill="#10b981" stroke="white" stroke-width="1"/>
                     </g>
@@ -1074,6 +1078,14 @@ const DriverApp: React.FC = () => {
       // Start tracking online time
       setOnlineStartTime(new Date());
       setDriverSettings(prev => ({ ...prev, isOnline: true }));
+
+      // Live test mode notification
+      showNotification('🚗 Driver Online', 'Live test mode - Ready for airport rides!', 'success');
+      sendPushNotification(
+        '🚗 Driver Status: Online', 
+        'You are now available for ride requests. Live test mode active.',
+        { tag: 'driver-status', requireInteraction: false }
+      );
     } else if (newStatus === 'offline') {
       // Calculate and add online time when going offline
       if (onlineStartTime) {
@@ -2307,7 +2319,7 @@ const DriverApp: React.FC = () => {
                         rideId: currentTrip?.id
                       });
                     }
-                    
+
                     sendPushNotification(
                       '🚨 Emergency Alert Sent',
                       'Emergency services and nearby drivers have been notified',
@@ -2852,7 +2864,7 @@ const DriverApp: React.FC = () => {
                 <div style={{ fontSize: '16px', fontWeight: '700', color: '#1f2937', marginBottom: '16px' }}>
                   🚗 Vehicle Appearance
                 </div>
-                
+
                 {/* Vehicle Color */}
                 <div style={{ marginBottom: '16px' }}>
                   <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937', marginBottom: '8px' }}>

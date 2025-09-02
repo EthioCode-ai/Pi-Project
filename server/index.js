@@ -41,6 +41,10 @@ const slowDown = require('express-slow-down');
 const googleAuthRoutes = require('./google-auth'); // Added for Google OAuth routes
 
 const app = express();
+
+// Configure trust proxy for rate limiting
+app.set('trust proxy', 1);
+
 const server = http.createServer(app);
 const io = socketIo(server, {
   cors: {
