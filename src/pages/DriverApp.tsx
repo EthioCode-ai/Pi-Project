@@ -512,6 +512,9 @@ const DriverApp: React.FC = () => {
     });
   };
 
+  // State for rider location marker
+  const [riderMarker, setRiderMarker] = useState<any>(null);
+
   const addCustomMarkers = (origin: any, destination: any, mapInstance: any) => {
     // Pickup marker (green circle)
     new window.google.maps.Marker({
@@ -544,6 +547,40 @@ const DriverApp: React.FC = () => {
       },
       title: 'Destination'
     });
+
+    // Add rider marker at current device location (where the driver is)
+    if (currentTrip && currentLocation) {
+      const marker = new window.google.maps.Marker({
+        position: currentLocation,
+        map: mapInstance,
+        icon: {
+          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+            <svg width="80" height="40" viewBox="0 0 80 40" xmlns="http://www.w3.org/2000/svg">
+              <!-- Background bubble -->
+              <rect x="5" y="5" width="70" height="25" rx="12" fill="#3b82f6" stroke="white" stroke-width="2"/>
+              
+              <!-- Person icon -->
+              <circle cx="18" cy="17" r="6" fill="white"/>
+              <circle cx="18" cy="15" r="2.5" fill="#3b82f6"/>
+              <path d="M 12 22 Q 12 19 15 19 L 21 19 Q 24 19 24 22" fill="#3b82f6"/>
+              
+              <!-- Rider name text -->
+              <text x="30" y="19" fill="white" font-family="Arial, sans-serif" font-size="9" font-weight="600" text-anchor="start">
+                ${currentTrip.rider.name.split(' ')[0]}
+              </text>
+              
+              <!-- Pointer -->
+              <polygon points="40,30 35,35 45,35" fill="#3b82f6" stroke="white" stroke-width="1"/>
+            </svg>
+          `),
+          scaledSize: new window.google.maps.Size(80, 40),
+          anchor: new window.google.maps.Point(40, 35)
+        },
+        title: `Rider: ${currentTrip.rider.name}`,
+        zIndex: 2000
+      });
+      setRiderMarker(marker);
+    }
   };
 
   const getTurnIcon = (instruction: string): string => {
@@ -926,6 +963,11 @@ const DriverApp: React.FC = () => {
 
             // Update car rotation with new heading
             updateDriverMarkerHeading(heading);
+
+            // Update rider marker position to follow driver's actual location
+            if (riderMarker && currentTrip) {
+              riderMarker.setPosition(location);
+            }
           } else {
             const marker = new window.google.maps.Marker({
               position: location,
@@ -1104,6 +1146,12 @@ const DriverApp: React.FC = () => {
       setRequestTimeout(0);
       clearNavigation();
       setDriverSettings(prev => ({ ...prev, isOnline: false }));
+
+      // Clear rider marker when going offline
+      if (riderMarker) {
+        riderMarker.setMap(null);
+        setRiderMarker(null);
+      }
     }
   };
 
@@ -1192,6 +1240,12 @@ const DriverApp: React.FC = () => {
             miles: prevEarnings.miles + tripMiles,
             hours: parseFloat(currentOnlineHours.toFixed(2))
           }));
+        }
+
+        // Clear rider marker when trip completes
+        if (riderMarker) {
+          riderMarker.setMap(null);
+          setRiderMarker(null);
         }
 
         setTimeout(() => {
