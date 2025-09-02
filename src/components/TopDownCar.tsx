@@ -7,14 +7,16 @@ interface TopDownCarProps {
   size?: number;
   rotation?: number;
   showIndicators?: boolean;
+  isDriver?: boolean;
 }
 
 const TopDownCar: React.FC<TopDownCarProps> = ({
-  color = '#e5e7eb',
+  color = '#3b82f6',
   type = 'sedan',
   size = 40,
   rotation = 0,
-  showIndicators = false
+  showIndicators = false,
+  isDriver = false
 }) => {
   const getCarDimensions = () => {
     switch (type) {
@@ -196,6 +198,24 @@ const TopDownCar: React.FC<TopDownCarProps> = ({
               }}
             />
           </>
+        )}
+
+        {/* Direction Indicator for Driver */}
+        {isDriver && (
+          <div
+            style={{
+              position: 'absolute',
+              top: '2%',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              width: '0',
+              height: '0',
+              borderLeft: '6px solid transparent',
+              borderRight: '6px solid transparent',
+              borderBottom: '12px solid #10b981',
+              filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.3))'
+            }}
+          />
         )}
       </div>
 

@@ -24,6 +24,7 @@ import {
   ChevronUp,
   ChevronDown
 } from 'lucide-react';
+import TopDownCar from '../components/TopDownCar';
 
 // A simple ToggleSwitch component for settings
 const ToggleSwitch = ({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) => (
@@ -244,6 +245,7 @@ const DriverApp: React.FC = () => {
   const [map, setMap] = useState<any>(null);
   const [driverStatus, setDriverStatus] = useState<'offline' | 'online' | 'busy'>('offline');
   const [currentLocation, setCurrentLocation] = useState<{lat: number; lng: number} | null>(null);
+  const [driverHeading, setDriverHeading] = useState<number>(0);
   const [rideRequest, setRideRequest] = useState<RideRequest | null>(null);
   const [currentTrip, setCurrentTrip] = useState<Trip | null>(null);
   const [showEarnings, setShowEarnings] = useState(false);
@@ -272,6 +274,9 @@ const DriverApp: React.FC = () => {
   const [totalSteps, setTotalSteps] = useState<number>(0);
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(true);
   const [lastAnnouncedStep, setLastAnnouncedStep] = useState<number>(-1);
+
+  // Socket reference for messaging
+  const socketRef = useRef<any>(null);
 
   // Driver Preferences (renamed from driverPreferences to driverSettings for clarity in modal)
   const [driverSettings, setDriverSettings] = useState({
@@ -674,6 +679,46 @@ const DriverApp: React.FC = () => {
     }
   };
 
+  const updateDriverMarkerHeading = (heading: number) => {
+    if (driverMarker) {
+      const icon = driverMarker.getIcon();
+      if (icon && typeof icon === 'object') {
+        const newIcon = {
+          ...icon,
+          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+            <svg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+              <g transform="rotate(${heading} 30 30)">
+                <!-- Car Body -->
+                <rect x="20" y="10" width="20" height="40" fill="#3b82f6" rx="8" stroke="white" stroke-width="2"/>
+                
+                <!-- Windshield -->
+                <rect x="23" y="15" width="14" height="12" fill="rgba(135, 206, 235, 0.8)" rx="3" stroke="rgba(0,0,0,0.3)" stroke-width="0.5"/>
+                
+                <!-- Rear Window -->
+                <rect x="23" y="33" width="14" height="10" fill="rgba(135, 206, 235, 0.8)" rx="2" stroke="rgba(0,0,0,0.3)" stroke-width="0.5"/>
+                
+                <!-- Side Windows -->
+                <rect x="22" y="20" width="16" height="20" fill="rgba(135, 206, 235, 0.6)" rx="2"/>
+                
+                <!-- Headlights -->
+                <circle cx="25" cy="14" r="2" fill="white" stroke="#ccc" stroke-width="0.5"/>
+                <circle cx="35" cy="14" r="2" fill="white" stroke="#ccc" stroke-width="0.5"/>
+                
+                <!-- Taillights -->
+                <circle cx="25" cy="46" r="2" fill="#ff4444" stroke="#cc0000" stroke-width="0.5"/>
+                <circle cx="35" cy="46" r="2" fill="#ff4444" stroke="#cc0000" stroke-width="0.5"/>
+                
+                <!-- Direction Indicator -->
+                <polygon points="30,8 35,15 25,15" fill="#10b981" stroke="white" stroke-width="1"/>
+              </g>
+            </svg>
+          `)
+        };
+        driverMarker.setIcon(newIcon);
+      }
+    }
+  };
+
   const calculateDistance = (lat1: number, lng1: number, lat2: number, lng2: number) => {
     const R = 6371;
     const dLat = (lat2 - lat1) * Math.PI / 180;
@@ -838,7 +883,9 @@ const DriverApp: React.FC = () => {
       const options = {
         enableHighAccuracy: true,
         timeout: 10000,
-        maximumAge: 60000
+        maximumAge: 60000,
+        // Request heading data for car rotation
+        enableCompass: true
       };
 
       const updateLocation = (position: GeolocationPosition) => {
@@ -847,25 +894,67 @@ const DriverApp: React.FC = () => {
           lng: position.coords.longitude
         };
 
+        // Get heading from geolocation if available, otherwise calculate from movement
+        let heading = driverHeading;
+        if (position.coords.heading !== null && position.coords.heading !== undefined) {
+          heading = position.coords.heading;
+          setDriverHeading(heading);
+        } else if (currentLocation) {
+          // Calculate heading based on movement direction
+          const deltaLat = location.lat - currentLocation.lat;
+          const deltaLng = location.lng - currentLocation.lng;
+          
+          if (Math.abs(deltaLat) > 0.0001 || Math.abs(deltaLng) > 0.0001) {
+            const calculatedHeading = Math.atan2(deltaLng, deltaLat) * (180 / Math.PI);
+            const normalizedHeading = (calculatedHeading + 360) % 360;
+            setDriverHeading(normalizedHeading);
+            heading = normalizedHeading;
+          }
+        }
+
         setCurrentLocation(location);
 
         if (map) {
           if (driverMarker) {
             driverMarker.setPosition(location);
+            
+            // Update car rotation with new heading
+            updateDriverMarkerHeading(heading);
           } else {
             const marker = new window.google.maps.Marker({
               position: location,
               map: map,
               icon: {
                 url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-                  <svg width="40" height="40" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
-                    <circle cx="20" cy="20" r="18" fill="#10b981" stroke="white" stroke-width="3"/>
-                    <circle cx="20" cy="20" r="8" fill="white"/>
-                    <text x="20" y="25" text-anchor="middle" fill="#10b981" font-size="10" font-weight="bold">🚗</text>
+                  <svg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+                    <g transform="rotate(${heading} 30 30)">
+                      <!-- Car Body -->
+                      <rect x="20" y="10" width="20" height="40" fill="#3b82f6" rx="8" stroke="white" stroke-width="2"/>
+                      
+                      <!-- Windshield -->
+                      <rect x="23" y="15" width="14" height="12" fill="rgba(135, 206, 235, 0.8)" rx="3" stroke="rgba(0,0,0,0.3)" stroke-width="0.5"/>
+                      
+                      <!-- Rear Window -->
+                      <rect x="23" y="33" width="14" height="10" fill="rgba(135, 206, 235, 0.8)" rx="2" stroke="rgba(0,0,0,0.3)" stroke-width="0.5"/>
+                      
+                      <!-- Side Windows -->
+                      <rect x="22" y="20" width="16" height="20" fill="rgba(135, 206, 235, 0.6)" rx="2"/>
+                      
+                      <!-- Headlights -->
+                      <circle cx="25" cy="14" r="2" fill="white" stroke="#ccc" stroke-width="0.5"/>
+                      <circle cx="35" cy="14" r="2" fill="white" stroke="#ccc" stroke-width="0.5"/>
+                      
+                      <!-- Taillights -->
+                      <circle cx="25" cy="46" r="2" fill="#ff4444" stroke="#cc0000" stroke-width="0.5"/>
+                      <circle cx="35" cy="46" r="2" fill="#ff4444" stroke="#cc0000" stroke-width="0.5"/>
+                      
+                      <!-- Direction Indicator -->
+                      <polygon points="30,8 35,15 25,15" fill="#10b981" stroke="white" stroke-width="1"/>
+                    </g>
                   </svg>
                 `),
-                scaledSize: new window.google.maps.Size(40, 40),
-                anchor: new window.google.maps.Point(20, 20)
+                scaledSize: new window.google.maps.Size(60, 60),
+                anchor: new window.google.maps.Point(30, 30)
               },
               title: 'Your Location'
             });
@@ -905,6 +994,7 @@ const DriverApp: React.FC = () => {
   useEffect(() => {
     if (typeof window !== 'undefined' && window.io) {
       const socket = window.io();
+      socketRef.current = socket;
 
       // Join driver room when online
       if (driverStatus === 'online') {
