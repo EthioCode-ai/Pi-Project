@@ -20,6 +20,7 @@ import AirportQueue from './pages/AirportQueue';
 import SurgeMap from './pages/SurgeMap';
 import MarketManagement from './pages/MarketManagement';
 import DisputeResolution from './pages/DisputeResolution';
+import CarDemo from './pages/CarDemo';
 
 export default function App() {
   return (
@@ -32,6 +33,7 @@ export default function App() {
         <Route path="/driver/earnings" element={<DriverEarnings />} />
         <Route path="/airport-queue" element={<AirportQueue />} />
         <Route path="/surge-map" element={<SurgeMap />} />
+        <Route path="/car-demo" element={<CarDemo />} />
 
         {/* Admin Dashboard routes with Layout */}
         <Route path="/" element={<Layout />}>
