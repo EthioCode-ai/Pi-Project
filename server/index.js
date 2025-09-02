@@ -909,75 +909,118 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
 
     console.log(`🚀 Ride created with ID: ${ride.id}`);
 
-    // Simulate driver matching for demo
-    setTimeout(() => {
-      try {
-        // Create a demo driver assignment
-        const demoDriver = {
-          id: 'demo_driver_123',
-          first_name: 'John',
-          last_name: 'Smith',
-          rating: 4.8,
-          phone: '+1-555-0123',
-          vehicle: {
-            model: 'Toyota Camry',
-            color: 'Blue',
-            plate: 'ABC-123'
-          }
-        };
+    // Start real driver matching process
+    try {
+      console.log(`🎯 Starting driver matching for ride ${ride.id}`);
+      
+      // Find available drivers using the matching engine
+      const matchResult = await findBestDriver({
+        id: ride.id,
+        pickup: pickup.coordinates,
+        destination: destination.coordinates,
+        rideType: rideType || 'standard',
+        requestedAt: new Date(),
+        riderId: req.user.userId
+      });
 
-        // Notify rider of successful match
-        io.to(`user-${req.user.userId}`).emit('ride-accepted', {
-          ride: { ...ride, status: 'accepted', driver_id: demoDriver.id },
-          driver: {
-            id: demoDriver.id,
-            name: `${demoDriver.first_name} ${demoDriver.last_name}`,
-            rating: demoDriver.rating,
-            phone: demoDriver.phone,
-            vehicle: demoDriver.vehicle,
-            estimatedArrival: 5
-          }
+      if (matchResult && matchResult.length > 0) {
+        console.log(`✅ Driver found for ride ${ride.id}`);
+        
+        // Notify the best matched driver
+        const bestDriver = matchResult[0];
+        io.to(`user-${bestDriver.id}`).emit('new-ride-request', {
+          rideId: ride.id,
+          pickup: pickup.coordinates,
+          destination: destination.coordinates,
+          pickupAddress: pickup.address || 'Current Location',
+          destinationAddress: destination.address || 'Destination',
+          estimatedFare: estimatedFare.total || estimatedFare,
+          rideType: rideType || 'standard',
+          estimatedArrival: bestDriver.estimatedArrival || 5,
+          requestTimeout: 30 // 30 seconds to respond
         });
-
-        console.log(`✅ Demo driver assigned to ride ${ride.id}`);
-      } catch (notifyError) {
-        console.error('Error notifying rider:', notifyError);
+        
+        console.log(`📲 Ride request sent to driver ${bestDriver.id}`);
+      } else {
+        console.log(`❌ No drivers available for ride ${ride.id}`);
+        
+        // Notify rider that no drivers are available
+        io.to(`user-${req.user.userId}`).emit('no-drivers-available', {
+          rideId: ride.id,
+          message: 'No drivers available in your area. Please try again in a few minutes.',
+          suggestedActions: ['try_later', 'change_location', 'select_different_vehicle']
+        });
       }
-    }, 2000);
+    } catch (matchError) {
+      console.error('Driver matching error:', matchError);
+      
+      // Notify rider of matching failure
+      io.to(`user-${req.user.userId}`).emit('matching-failed', {
+        rideId: ride.id,
+        message: 'Unable to find drivers at the moment. Please try again.',
+        error: 'matching_error'
+      });
+    }
 
-    // Set proper response headers
-    res.setHeader('Content-Type', 'application/json');
+    // Ensure proper response format
+    const fareData = typeof estimatedFare === 'object' ? estimatedFare : { total: estimatedFare };
     
     const response = {
       success: true,
       message: 'Ride requested successfully',
       ride: { 
-        ...ride, 
-        estimatedFare: typeof estimatedFare === 'object' ? estimatedFare.total : estimatedFare
+        id: ride.id,
+        rider_id: ride.rider_id,
+        pickup_address: ride.pickup_address,
+        destination_address: ride.destination_address,
+        ride_type: ride.ride_type,
+        status: ride.status,
+        created_at: ride.created_at,
+        estimated_fare: fareData.total || fareData
       },
       surgeInfo: {
-        isActive: estimatedFare.surge?.isActive || false,
-        multiplier: estimatedFare.surge?.multiplier || 1.0,
-        demandLevel: estimatedFare.surge?.demandLevel || 'Low',
-        availableDrivers: estimatedFare.surge?.availableDrivers || 5
+        isActive: fareData.surge?.isActive || false,
+        multiplier: fareData.surge?.multiplier || 1.0,
+        demandLevel: fareData.surge?.demandLevel || 'Low',
+        availableDrivers: fareData.surge?.availableDrivers || 0
       },
-      estimatedDrivers: 3,
-      fareBreakdown: estimatedFare.breakdown || {}
+      fareBreakdown: fareData.breakdown || {},
+      timestamp: new Date().toISOString()
     };
 
-    console.log('✅ Sending ride request response');
-    res.status(201).json(response);
+    console.log('✅ Sending ride request response:', response);
+    
+    // Send response with proper error handling
+    try {
+      res.status(201).json(response);
+    } catch (responseError) {
+      console.error('Response sending error:', responseError);
+      if (!res.headersSent) {
+        res.status(500).json({ 
+          success: false,
+          error: 'Response formatting error',
+          message: 'Failed to format response properly'
+        });
+      }
+    }
   } catch (error) {
     console.error('❌ Ride request error:', error);
     
-    // Ensure we always send a JSON response
-    res.setHeader('Content-Type', 'application/json');
-    res.status(500).json({ 
-      success: false,
-      error: 'Server error',
-      message: 'Failed to process ride request. Please try again.',
-      timestamp: new Date().toISOString()
-    });
+    // Clean up active ride request if it was created
+    if (ride && ride.id) {
+      activeRideRequests.delete(ride.id);
+    }
+    
+    // Ensure we always send a proper JSON response
+    if (!res.headersSent) {
+      res.status(500).json({ 
+        success: false,
+        error: 'Server error',
+        message: 'Failed to process ride request. Please try again.',
+        details: process.env.NODE_ENV === 'development' ? error.message : undefined,
+        timestamp: new Date().toISOString()
+      });
+    }
   }
 });
 
@@ -3021,45 +3064,88 @@ class RealTimeMatchingEngine {
     };
   }
 
-  // Simplified matching that always succeeds for demo
+  // Real driver matching with actual database queries
   async findAndAssignBestDriver(rideRequest, maxWaitTime = 30000) {
     const matchingId = `match_${Date.now()}`;
-    console.log(`🎯 Starting simplified matching for ride ${rideRequest.id}`);
+    console.log(`🎯 Starting driver matching for ride ${rideRequest.id}`);
 
     const startTime = Date.now();
 
     try {
-      // Simulate driver search
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // Find actual nearby drivers from database
+      const nearbyDrivers = await db.getNearbyDrivers(
+        rideRequest.pickup.lat, 
+        rideRequest.pickup.lng, 
+        10 // 10km radius
+      );
 
-      // Create demo driver
-      const demoDriver = {
-        id: 'demo_driver_123',
-        first_name: 'John',
-        last_name: 'Smith',
-        rating: 4.8,
-        phone: '+1-555-0123',
-        estimatedArrival: 5
-      };
+      if (nearbyDrivers.length === 0) {
+        return {
+          success: false,
+          reason: 'no_drivers_available',
+          matchTime: Date.now() - startTime,
+          metrics: {
+            triedDrivers: 0,
+            rejectedDrivers: 0
+          }
+        };
+      }
 
-      const matchTime = Date.now() - startTime;
+      // Score and rank drivers
+      const scoredDrivers = nearbyDrivers.map(driver => {
+        const distance = calculateDistance(
+          rideRequest.pickup.lat, 
+          rideRequest.pickup.lng, 
+          driver.latitude, 
+          driver.longitude
+        );
+        
+        const driverData = driverAvailability.get(driver.id) || this.getDefaultDriverData(driver);
+        const score = this.calculateDriverScore(driver, driverData, distance, rideRequest.pickup, rideRequest.rideType);
+
+        return {
+          ...driver,
+          driverData,
+          distance: Number(distance.toFixed(2)),
+          score: Number(score.toFixed(2)),
+          estimatedArrival: this.calculateETA(distance, driverData)
+        };
+      });
+
+      // Sort by score and get best driver
+      scoredDrivers.sort((a, b) => b.score - a.score);
+      const bestDriver = scoredDrivers[0];
+
+      if (bestDriver) {
+        const matchTime = Date.now() - startTime;
+
+        return {
+          success: true,
+          driver: bestDriver,
+          matchTime,
+          matchType: 'database_match',
+          phase: 1,
+          metrics: {
+            triedDrivers: scoredDrivers.length,
+            rejectedDrivers: 0
+          }
+        };
+      }
 
       return {
-        success: true,
-        driver: demoDriver,
-        matchTime,
-        matchType: 'demo_match',
-        phase: 1,
+        success: false,
+        reason: 'no_suitable_drivers',
+        matchTime: Date.now() - startTime,
         metrics: {
-          triedDrivers: 1,
+          triedDrivers: nearbyDrivers.length,
           rejectedDrivers: 0
         }
       };
     } catch (error) {
-      console.error('Simplified matching error:', error);
+      console.error('Driver matching error:', error);
       return {
         success: false,
-        reason: 'no_drivers_available',
+        reason: 'matching_error',
         matchTime: Date.now() - startTime,
         metrics: {
           triedDrivers: 0,

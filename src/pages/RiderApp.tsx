@@ -1040,6 +1040,9 @@ export default function RiderApp() {
           paymentMethodId: selectedPaymentMethod?.id,
           scheduledTime: null
         })
+      }).catch(fetchError => {
+        console.error('Fetch error:', fetchError);
+        throw new Error('Network connection failed');
       });
 
       console.log('📡 Ride request response status:', rideRequestResponse.status);
@@ -1118,28 +1121,13 @@ export default function RiderApp() {
       showNotification('❌ Booking failed: ' + errorMessage, 'error');
       setBookingStatus('idle');
       
-      // For demo purposes, if backend is not available, simulate booking
-      if (error.message.includes('Failed to fetch') || error.message.includes('Server error')) {
-        console.log('🔄 Simulating ride booking for demo...');
-        setTimeout(() => {
-          const simulatedRide = {
-            id: `ride_${Date.now()}`,
-            pickup: pickupLocation,
-            destination: destinationLocation,
-            vehicle: selectedVehicle,
-            fare: selectedVehicle?.price || 15.50,
-            paymentMethod: selectedPaymentMethod?.type || 'credit',
-            paymentId: `sim_${Date.now()}`,
-            status: 'requested',
-            requestedAt: new Date()
-          };
-
-          setCurrentRide(simulatedRide);
-          setBookingStatus('matched');
-          setActivePanel('tracking');
-          showNotification('🚗 Demo ride booked! (Backend not available)', 'success');
-        }, 2000);
-      }
+      // Reset booking status on error
+      if (error.message.includes('Failed to fetch') || error.message.includes('Server error') || error.message.includes('500')) {
+        console.log('❌ Backend connection failed');
+        showNotification('❌ Cannot connect to server. Please try again later.', 'error');
+        setBookingStatus('idle');
+        return;
+            p}
     } finally {
       setIsProcessingPayment(false);
     }

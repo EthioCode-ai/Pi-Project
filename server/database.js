@@ -516,18 +516,9 @@ const db = {
       return result.rows;
     } catch (error) {
       console.error('getNearbyDrivers error:', error);
-      // Return mock drivers for demo
-      return [
-        {
-          id: 'demo_driver_123',
-          first_name: 'John',
-          last_name: 'Smith',
-          phone: '+1-555-0123',
-          latitude: lat + 0.01,
-          longitude: lng + 0.01,
-          rating: 4.8
-        }
-      ];
+      // Return empty array if no database connection
+      console.log('⚠️ Database not available - no drivers found');
+      return [];
     }
   },
 
