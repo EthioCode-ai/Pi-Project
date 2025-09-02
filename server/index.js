@@ -406,11 +406,38 @@ const authenticateToken = (req, res, next) => {
   }
 
   // Handle demo tokens for development
-  if (token === 'demo-rider-token' || token === 'demo-driver-token') {
+  if (token === 'demo-rider-token') {
     req.user = {
       userId: '550e8400-e29b-41d4-a716-446655440000',
-      email: 'demo@example.com',
-      userType: token.includes('driver') ? 'driver' : 'rider'
+      email: 'demo@rider.com',
+      userType: 'rider'
+    };
+    return next();
+  }
+  
+  if (token === 'demo-driver-token') {
+    req.user = {
+      userId: '550e8400-e29b-41d4-a716-446655440001',
+      email: 'demo@driver.com',
+      userType: 'driver'
+    };
+    return next();
+  }
+  
+  if (token === 'test-rider-token') {
+    req.user = {
+      userId: '550e8400-e29b-41d4-a716-446655440002',
+      email: 'test@rider.com',
+      userType: 'rider'
+    };
+    return next();
+  }
+  
+  if (token === 'test-driver-token') {
+    req.user = {
+      userId: '550e8400-e29b-41d4-a716-446655440003',
+      email: 'test@driver.com',
+      userType: 'driver'
     };
     return next();
   }

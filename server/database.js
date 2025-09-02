@@ -334,8 +334,25 @@ const initializeDatabase = async () => {
       INSERT INTO users (id, email, password_hash, first_name, last_name, phone, user_type, is_verified)
       VALUES 
         ('550e8400-e29b-41d4-a716-446655440000', 'demo@rider.com', '$2a$10$demohashedpassword', 'Demo', 'Rider', '+1234567890', 'rider', true),
-        ('550e8400-e29b-41d4-a716-446655440001', 'demo@driver.com', '$2a$10$demohashedpassword', 'Demo', 'Driver', '+1234567891', 'driver', true)
+        ('550e8400-e29b-41d4-a716-446655440001', 'demo@driver.com', '$2a$10$demohashedpassword', 'Demo', 'Driver', '+1234567891', 'driver', true),
+        ('550e8400-e29b-41d4-a716-446655440002', 'test@rider.com', '$2a$10$demohashedpassword', 'Test', 'Rider', '+1234567892', 'rider', true),
+        ('550e8400-e29b-41d4-a716-446655440003', 'test@driver.com', '$2a$10$demohashedpassword', 'Test', 'Driver', '+1234567893', 'driver', true)
       ON CONFLICT (id) DO NOTHING;
+    `);
+
+    // Add test driver location for the new test driver
+    await client.query(`
+      INSERT INTO driver_locations (driver_id, latitude, longitude, heading, speed, is_available)
+      VALUES 
+        ('550e8400-e29b-41d4-a716-446655440001', 36.3729, -94.2088, 180.5, 0, true),
+        ('550e8400-e29b-41d4-a716-446655440003', 36.3818, -94.2087, 90.0, 0, true)
+      ON CONFLICT (driver_id) DO UPDATE SET
+        latitude = EXCLUDED.latitude,
+        longitude = EXCLUDED.longitude,
+        heading = EXCLUDED.heading,
+        speed = EXCLUDED.speed,
+        is_available = EXCLUDED.is_available,
+        updated_at = CURRENT_TIMESTAMP;
     `);
 
     console.log('✅ Database schema initialized successfully');
