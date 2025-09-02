@@ -21,7 +21,6 @@ import SurgeMap from './pages/SurgeMap';
 import MarketManagement from './pages/MarketManagement';
 import DisputeResolution from './pages/DisputeResolution';
 import CarDemo from './pages/CarDemo';
-import LiveTestSetup from './pages/LiveTestSetup';
 
 export default function App() {
   return (
@@ -35,7 +34,6 @@ export default function App() {
         <Route path="/airport-queue" element={<AirportQueue />} />
         <Route path="/surge-map" element={<SurgeMap />} />
         <Route path="/car-demo" element={<CarDemo />} />
-        <Route path="/live-test" element={<LiveTestSetup />} />
 
         {/* Admin Dashboard routes with Layout */}
         <Route path="/" element={<Layout />}>

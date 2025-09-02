@@ -28,7 +28,7 @@ localPort = 5173
 externalPort = 5173
 
 [workflows]
-runButton = "Clean Start"
+runButton = "Live Test System"
 
 [[workflows.workflow]]
 name = "Development Server"
@@ -133,15 +133,15 @@ mode = "parallel"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "pkill -f \"node.*server\" || echo \"No existing server processes\""
+args = "pkill -f \"node index.js\" || echo \"No existing server to kill\""
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "sleep 3"
+args = "sleep 2"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "cd server && npm install && node index.js"
+args = "cd server && node index.js"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
@@ -159,45 +159,6 @@ args = "pkill -f \"node index.js\" || echo \"No existing server to kill\""
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "cd server && node index.js"
-
-[[workflows.workflow]]
-name = "Stable Development"
-author = 46760603
-mode = "parallel"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "cd server && npm install && node index.js"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "npm install && npm run dev"
-
-[[workflows.workflow]]
-name = "Simple Development"
-author = 46760603
-mode = "parallel"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "cd server && node index.js"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "npm run dev"
-
-[[workflows.workflow]]
-name = "Clean Start"
-author = 46760603
-mode = "sequential"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "cd server && node index.js &"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "npm run dev"
 
 [agent]
 expertMode = true
