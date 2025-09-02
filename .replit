@@ -28,7 +28,7 @@ localPort = 5173
 externalPort = 5173
 
 [workflows]
-runButton = "Full Stack Dev"
+runButton = "Test Full System"
 
 [[workflows.workflow]]
 name = "Development Server"
@@ -102,6 +102,19 @@ args = "npm run dev"
 
 [[workflows.workflow]]
 name = "Full Stack Dev"
+author = 46760603
+mode = "parallel"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "cd server && npm install && node index.js"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "npm run dev"
+
+[[workflows.workflow]]
+name = "Test Full System"
 author = 46760603
 mode = "parallel"
 
