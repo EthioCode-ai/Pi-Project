@@ -53,6 +53,7 @@ export default function RiderApp() {
   const [destinationCoords, setDestinationCoords] = useState<Location | null>(null);
   const [selectedRide, setSelectedRide] = useState<string>('standard');
   const [fareEstimate, setFareEstimate] = useState<any>(null);
+  const [pickupMarker, setPickupMarker] = useState<any>(null);
   const [isMapLoaded, setIsMapLoaded] = useState(false);
   const [suggestions, setSuggestions] = useState<LocationSuggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -378,20 +379,64 @@ export default function RiderApp() {
   const addCurrentLocationMarker = (mapInstance: any, location: Location) => {
     if (!window.google || !window.google.maps) return;
 
-    new window.google.maps.Marker({
+    // Remove existing pickup marker if it exists
+    if (pickupMarker) {
+      pickupMarker.setMap(null);
+    }
+
+    const marker = new window.google.maps.Marker({
       position: location,
       map: mapInstance,
+      draggable: true,
+      title: 'Drag to adjust pickup location',
       icon: {
         url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-          <svg width="16" height="20" viewBox="0 0 16 20" xmlns="http://www.w3.org/2000/svg">
-            <path d="M8 0C3.582 0 0 3.582 0 8c0 8 8 12 8 12s8-4 8-12C16 3.582 12.418 0 8 0z" fill="#ef4444"/>
-            <circle cx="8" cy="8" r="3" fill="white"/>
+          <svg width="20" height="24" viewBox="0 0 20 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M10 0C4.477 0 0 4.477 0 10c0 10 10 14 10 14s10-4 10-14C20 4.477 15.523 0 10 0z" fill="#ef4444"/>
+            <circle cx="10" cy="10" r="4" fill="white"/>
+            <circle cx="10" cy="10" r="2" fill="#ef4444"/>
           </svg>
         `),
-        scaledSize: new window.google.maps.Size(16, 20),
-        anchor: new window.google.maps.Point(8, 20)
+        scaledSize: new window.google.maps.Size(20, 24),
+        anchor: new window.google.maps.Point(10, 24)
       }
     });
+
+    // Add drag event listeners
+    marker.addListener('dragstart', () => {
+      console.log('📍 Adjusting pickup location...');
+      showNotification('📍 Drag the pin to adjust pickup location', 'info');
+    });
+
+    marker.addListener('dragend', (event: any) => {
+      const newLocation = {
+        lat: event.latLng.lat(),
+        lng: event.latLng.lng()
+      };
+      
+      console.log('📍 New pickup location:', newLocation);
+      setPickupLocation(newLocation);
+      setCurrentLocation(newLocation);
+      
+      // Reverse geocode to get address
+      const geocoder = new window.google.maps.Geocoder();
+      geocoder.geocode({ location: newLocation }, (results: any, status: any) => {
+        if (status === 'OK' && results[0]) {
+          const address = results[0].formatted_address;
+          console.log('📍 Pickup address updated:', address);
+          showNotification(`📍 Pickup set to: ${address}`, 'success');
+        }
+      });
+
+      // Recalculate route and fare if destination is set
+      if (destinationCoords) {
+        calculateRoute(newLocation, destinationCoords);
+        calculateFareEstimate(newLocation, destinationCoords, selectedRide);
+      }
+    });
+
+    // Store marker reference for cleanup
+    setPickupMarker(marker);
   };
 
   const fetchSuggestions = (input: string) => {
@@ -1585,6 +1630,29 @@ export default function RiderApp() {
           position: 'relative'
         }}>
           <div ref={mapRef} style={{ width: '100%', height: '100%' }} />
+          
+          {/* Map instruction overlay */}
+          {isMapLoaded && pickupMarker && (
+            <div style={{
+              position: 'absolute',
+              top: '12px',
+              left: '12px',
+              right: '12px',
+              backgroundColor: 'rgba(255, 255, 255, 0.95)',
+              padding: '8px 12px',
+              borderRadius: '8px',
+              fontSize: '12px',
+              fontWeight: '600',
+              color: '#374151',
+              textAlign: 'center',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+              border: '1px solid #e5e7eb',
+              zIndex: 10
+            }}>
+              📍 Drag the red pin to adjust your pickup location
+            </div>
+          )}
+
           {!isMapLoaded && (
             <div style={{ 
               position: 'absolute', 
@@ -1606,6 +1674,61 @@ export default function RiderApp() {
             </div>
           )}
         </div>
+
+        {/* Pickup Location Adjustment */}
+        {currentLocation && (
+          <div style={{ 
+            backgroundColor: 'white', 
+            padding: '16px', 
+            borderRadius: '16px', 
+            marginBottom: '16px',
+            boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
+            border: '2px solid #f3f4f6'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+              <h3 style={{ fontSize: '16px', fontWeight: '600', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span>📍</span> Pickup Location
+              </h3>
+              <button
+                onClick={() => getCurrentLocation(map)}
+                style={{
+                  padding: '6px 12px',
+                  backgroundColor: '#3b82f6',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '6px',
+                  fontSize: '12px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px'
+                }}
+              >
+                📍 Use My Location
+              </button>
+            </div>
+            
+            <div style={{ 
+              padding: '12px', 
+              backgroundColor: '#f8fafc', 
+              borderRadius: '8px',
+              fontSize: '14px',
+              color: '#6b7280',
+              textAlign: 'center'
+            }}>
+              <div style={{ fontWeight: '600', color: '#374151', marginBottom: '4px' }}>
+                Current Pickup Location
+              </div>
+              <div style={{ fontSize: '12px' }}>
+                Lat: {currentLocation.lat.toFixed(6)}, Lng: {currentLocation.lng.toFixed(6)}
+              </div>
+              <div style={{ fontSize: '12px', marginTop: '8px', fontStyle: 'italic' }}>
+                💡 Tip: Drag the red pin on the map to adjust your exact pickup spot
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Ride Options */}
         <div style={{ 
