@@ -82,13 +82,14 @@ const createLimiter = (windowMs, max, message) => rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   skip: (req) => {
-    // Skip rate limiting for localhost in development
-    return process.env.NODE_ENV === 'development' && (
-      req.ip === '127.0.0.1' ||
-      req.ip === '::1' ||
-      req.ip.startsWith('192.168.') ||
-      req.ip.startsWith('10.')
-    );
+    // Skip rate limiting for localhost in development or Replit environment
+    return process.env.NODE_ENV === 'development' || 
+           process.env.REPLIT_ENVIRONMENT ||
+           req.ip === '127.0.0.1' ||
+           req.ip === '::1' ||
+           req.ip?.startsWith('192.168.') ||
+           req.ip?.startsWith('10.') ||
+           req.ip?.startsWith('172.');
   }
 });
 
@@ -127,12 +128,13 @@ const speedLimiter = slowDown({
   delayMs: 500, // add 500ms delay per request after delayAfter
   maxDelayMs: 10000, // maximum delay of 10 seconds
   skip: (req) => {
-    return process.env.NODE_ENV === 'development' && (
-      req.ip === '127.0.0.1' ||
-      req.ip === '::1' ||
-      req.ip.startsWith('192.168.') ||
-      req.ip.startsWith('10.')
-    );
+    return process.env.NODE_ENV === 'development' || 
+           process.env.REPLIT_ENVIRONMENT ||
+           req.ip === '127.0.0.1' ||
+           req.ip === '::1' ||
+           req.ip?.startsWith('192.168.') ||
+           req.ip?.startsWith('10.') ||
+           req.ip?.startsWith('172.');
   }
 });
 
@@ -287,8 +289,14 @@ const apiKeyManager = {
 const ipSecurityMiddleware = (req, res, next) => {
   const clientIp = req.ip || req.connection.remoteAddress;
 
-  // Skip IP restrictions in development mode
-  if (process.env.NODE_ENV !== 'production') {
+  // Skip IP restrictions in development mode or Replit environment
+  if (process.env.NODE_ENV !== 'production' || 
+      process.env.REPLIT_ENVIRONMENT || 
+      clientIp?.startsWith('10.') || 
+      clientIp?.startsWith('192.168.') || 
+      clientIp?.startsWith('172.') ||
+      clientIp === '127.0.0.1' ||
+      clientIp === '::1') {
     return next();
   }
 
