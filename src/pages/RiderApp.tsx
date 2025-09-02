@@ -1472,8 +1472,15 @@ export default function RiderApp() {
                 outline: 'none'
               }}
               onFocus={(e) => { 
-                e.target.style.borderColor = '#3b82f6'; 
-                if (suggestions.length > 0) setShowSuggestions(true); 
+                e.target.style.borderColor = '#3b82f6';
+                // Clear the destination when user taps to enter new location
+                setDestination('');
+                // Clear destination coordinates and related state
+                setDestinationCoords(null);
+                setDestinationLocation(null);
+                setFareEstimate(null);
+                // Hide suggestions initially
+                setShowSuggestions(false);
               }}
               onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
             />
