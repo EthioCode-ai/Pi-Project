@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef } from 'react';
 import {
   MapPin,
@@ -20,10 +19,7 @@ import {
   Heart,
   AlertTriangle,
   Shield,
-  DollarSign,
-  Bell,
-  Sun,
-  Moon
+  DollarSign
 } from 'lucide-react';
 
 interface Location {
@@ -83,25 +79,12 @@ const RiderApp: React.FC = () => {
   // UI State
   const [showMenu, setShowMenu] = useState(false);
   const [showRideOptions, setShowRideOptions] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('card');
   const [savedLocations, setSavedLocations] = useState([
     { id: '1', name: 'Home', address: '123 Main St, Bentonville, AR', type: 'home' },
     { id: '2', name: 'Work', address: '702 SW 8th St, Bentonville, AR', type: 'work' },
     { id: '3', name: 'XNA Airport', address: 'Northwest Arkansas Regional Airport, Bentonville, AR', type: 'airport' }
   ]);
-
-  // Settings State
-  const [appSettings, setAppSettings] = useState({
-    pushNotifications: true,
-    darkMode: false,
-    locationServices: true,
-    shareLocation: true,
-    voiceInstructions: true,
-    hapticFeedback: true,
-    autoAcceptBookings: false,
-    emergencyFeatures: true
-  });
 
   // WebSocket for real-time updates
   const wsRef = useRef<WebSocket | null>(null);
@@ -421,15 +404,14 @@ const RiderApp: React.FC = () => {
   return (
     <div style={{
       minHeight: '100vh',
-      backgroundColor: appSettings.darkMode ? '#1e293b' : '#f8fafc',
+      backgroundColor: '#f8fafc',
       fontFamily: 'system-ui, -apple-system, sans-serif',
-      position: 'relative',
-      color: appSettings.darkMode ? '#f8fafc' : '#1e293b'
+      position: 'relative'
     }}>
       {/* Header */}
       <div style={{
-        backgroundColor: appSettings.darkMode ? '#334155' : 'white',
-        borderBottom: `1px solid ${appSettings.darkMode ? '#475569' : '#e2e8f0'}`,
+        backgroundColor: 'white',
+        borderBottom: '1px solid #e2e8f0',
         padding: '16px 20px',
         display: 'flex',
         justifyContent: 'space-between',
@@ -448,13 +430,13 @@ const RiderApp: React.FC = () => {
             borderRadius: '8px'
           }}
         >
-          <Menu size={24} color={appSettings.darkMode ? '#f8fafc' : '#1e293b'} />
+          <Menu size={24} color="#1e293b" />
         </button>
 
         <h1 style={{
           fontSize: '20px',
           fontWeight: '700',
-          color: appSettings.darkMode ? '#f8fafc' : '#1e293b',
+          color: '#1e293b',
           margin: 0
         }}>
           RideFlow
@@ -492,24 +474,24 @@ const RiderApp: React.FC = () => {
           <div style={{
             width: '300px',
             height: '100%',
-            backgroundColor: appSettings.darkMode ? '#334155' : 'white',
+            backgroundColor: 'white',
             padding: '20px',
             animation: 'slideInLeft 0.3s ease-out'
           }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
-              <h2 style={{ fontSize: '20px', fontWeight: '700', color: appSettings.darkMode ? '#f8fafc' : '#1e293b', margin: 0 }}>Menu</h2>
+              <h2 style={{ fontSize: '20px', fontWeight: '700', color: '#1e293b', margin: 0 }}>Menu</h2>
               <button
                 onClick={() => setShowMenu(false)}
                 style={{ backgroundColor: 'transparent', border: 'none', cursor: 'pointer' }}
               >
-                <X size={24} color={appSettings.darkMode ? '#cbd5e1' : '#64748b'} />
+                <X size={24} color="#64748b" />
               </button>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div style={{
                 padding: '16px',
-                backgroundColor: appSettings.darkMode ? '#475569' : '#f8fafc',
+                backgroundColor: '#f8fafc',
                 borderRadius: '12px',
                 display: 'flex',
                 alignItems: 'center',
@@ -530,17 +512,17 @@ const RiderApp: React.FC = () => {
                   {userProfile.name.charAt(0)}
                 </div>
                 <div>
-                  <div style={{ fontSize: '16px', fontWeight: '600', color: appSettings.darkMode ? '#f8fafc' : '#1e293b' }}>{userProfile.name}</div>
-                  <div style={{ fontSize: '14px', color: appSettings.darkMode ? '#cbd5e1' : '#64748b' }}>⭐ {userProfile.rating} • {userProfile.completedRides} rides</div>
+                  <div style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b' }}>{userProfile.name}</div>
+                  <div style={{ fontSize: '14px', color: '#64748b' }}>⭐ {userProfile.rating} • {userProfile.completedRides} rides</div>
                 </div>
               </div>
 
               {[
-                { icon: User, label: 'Profile', action: () => showNotification('👤 Profile coming soon!') },
-                { icon: Clock, label: 'Ride History', action: () => showNotification('📋 Ride History: ' + userProfile.completedRides + ' completed rides') },
-                { icon: CreditCard, label: 'Payment Methods', action: () => showNotification('💳 Current: ' + paymentMethods.find(p => p.id === selectedPaymentMethod)?.name) },
-                { icon: Settings, label: 'Settings', action: () => { setShowMenu(false); setShowSettings(true); } },
-                { icon: Shield, label: 'Safety', action: () => showNotification('🛡️ Safety features are active') }
+                { icon: User, label: 'Profile', action: () => {} },
+                { icon: Clock, label: 'Ride History', action: () => {} },
+                { icon: CreditCard, label: 'Payment Methods', action: () => {} },
+                { icon: Settings, label: 'Settings', action: () => {} },
+                { icon: Shield, label: 'Safety', action: () => {} }
               ].map((item, index) => (
                 <button
                   key={index}
@@ -555,7 +537,7 @@ const RiderApp: React.FC = () => {
                     borderRadius: '8px',
                     cursor: 'pointer',
                     fontSize: '16px',
-                    color: appSettings.darkMode ? '#e2e8f0' : '#374151',
+                    color: '#374151',
                     width: '100%',
                     textAlign: 'left'
                   }}
@@ -573,15 +555,15 @@ const RiderApp: React.FC = () => {
       <div style={{ padding: '20px' }}>
         {/* Map Container */}
         <div style={{
-          backgroundColor: appSettings.darkMode ? '#334155' : 'white',
+          backgroundColor: 'white',
           borderRadius: '16px',
           marginBottom: '20px',
           overflow: 'hidden',
-          boxShadow: appSettings.darkMode ? '0 4px 20px rgba(0,0,0,0.3)' : '0 4px 20px rgba(0,0,0,0.1)'
+          boxShadow: '0 4px 20px rgba(0,0,0,0.1)'
         }}>
           <div style={{
             height: '300px',
-            background: appSettings.darkMode ? 'linear-gradient(45deg, #475569, #64748b)' : 'linear-gradient(45deg, #e2e8f0, #cbd5e1)',
+            background: 'linear-gradient(45deg, #e2e8f0, #cbd5e1)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -589,7 +571,7 @@ const RiderApp: React.FC = () => {
           }}>
             <div style={{
               textAlign: 'center',
-              color: appSettings.darkMode ? '#cbd5e1' : '#64748b'
+              color: '#64748b'
             }}>
               <MapPin size={48} style={{ marginBottom: '12px' }} />
               <div style={{ fontSize: '18px', fontWeight: '600' }}>Interactive Map</div>
@@ -620,11 +602,11 @@ const RiderApp: React.FC = () => {
 
         {/* Location Input */}
         <div style={{
-          backgroundColor: appSettings.darkMode ? '#334155' : 'white',
+          backgroundColor: 'white',
           borderRadius: '16px',
           padding: '20px',
           marginBottom: '20px',
-          boxShadow: appSettings.darkMode ? '0 4px 20px rgba(0,0,0,0.3)' : '0 4px 20px rgba(0,0,0,0.1)'
+          boxShadow: '0 4px 20px rgba(0,0,0,0.1)'
         }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {/* Pickup Location */}
@@ -647,11 +629,10 @@ const RiderApp: React.FC = () => {
                 style={{
                   width: '100%',
                   padding: '16px 16px 16px 40px',
-                  border: `1px solid ${appSettings.darkMode ? '#475569' : '#e2e8f0'}`,
+                  border: '1px solid #e2e8f0',
                   borderRadius: '12px',
                   fontSize: '16px',
-                  backgroundColor: appSettings.darkMode ? '#475569' : '#f8fafc',
-                  color: appSettings.darkMode ? '#f8fafc' : '#1e293b'
+                  backgroundColor: '#f8fafc'
                 }}
               />
             </div>
@@ -676,11 +657,9 @@ const RiderApp: React.FC = () => {
                 style={{
                   width: '100%',
                   padding: '16px 16px 16px 40px',
-                  border: `1px solid ${appSettings.darkMode ? '#475569' : '#e2e8f0'}`,
+                  border: '1px solid #e2e8f0',
                   borderRadius: '12px',
-                  fontSize: '16px',
-                  backgroundColor: appSettings.darkMode ? '#475569' : 'white',
-                  color: appSettings.darkMode ? '#f8fafc' : '#1e293b'
+                  fontSize: '16px'
                 }}
               />
             </div>
@@ -688,7 +667,7 @@ const RiderApp: React.FC = () => {
 
           {/* Saved Locations */}
           <div style={{ marginTop: '20px' }}>
-            <h3 style={{ fontSize: '16px', fontWeight: '600', color: appSettings.darkMode ? '#f8fafc' : '#1e293b', marginBottom: '12px' }}>
+            <h3 style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b', marginBottom: '12px' }}>
               Saved Places
             </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -701,8 +680,8 @@ const RiderApp: React.FC = () => {
                     alignItems: 'center',
                     gap: '12px',
                     padding: '12px',
-                    backgroundColor: appSettings.darkMode ? '#475569' : '#f8fafc',
-                    border: `1px solid ${appSettings.darkMode ? '#64748b' : '#e2e8f0'}`,
+                    backgroundColor: '#f8fafc',
+                    border: '1px solid #e2e8f0',
                     borderRadius: '8px',
                     cursor: 'pointer',
                     textAlign: 'left',
@@ -723,8 +702,8 @@ const RiderApp: React.FC = () => {
                      <Navigation size={16} color="white" />}
                   </div>
                   <div>
-                    <div style={{ fontSize: '14px', fontWeight: '600', color: appSettings.darkMode ? '#f8fafc' : '#1e293b' }}>{location.name}</div>
-                    <div style={{ fontSize: '12px', color: appSettings.darkMode ? '#cbd5e1' : '#64748b' }}>{location.address}</div>
+                    <div style={{ fontSize: '14px', fontWeight: '600', color: '#1e293b' }}>{location.name}</div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>{location.address}</div>
                   </div>
                 </button>
               ))}
@@ -735,13 +714,13 @@ const RiderApp: React.FC = () => {
         {/* Ride Options */}
         {(showRideOptions || rideStatus !== 'idle') && (
           <div style={{
-            backgroundColor: appSettings.darkMode ? '#334155' : 'white',
+            backgroundColor: 'white',
             borderRadius: '16px',
             padding: '20px',
             marginBottom: '20px',
-            boxShadow: appSettings.darkMode ? '0 4px 20px rgba(0,0,0,0.3)' : '0 4px 20px rgba(0,0,0,0.1)'
+            boxShadow: '0 4px 20px rgba(0,0,0,0.1)'
           }}>
-            <h3 style={{ fontSize: '18px', fontWeight: '700', color: appSettings.darkMode ? '#f8fafc' : '#1e293b', marginBottom: '16px' }}>
+            <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#1e293b', marginBottom: '16px' }}>
               Choose your ride
             </h3>
 
@@ -755,20 +734,20 @@ const RiderApp: React.FC = () => {
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     padding: '16px',
-                    border: `2px solid ${rideType === type.id ? '#3b82f6' : (appSettings.darkMode ? '#64748b' : '#e2e8f0')}`,
+                    border: `2px solid ${rideType === type.id ? '#3b82f6' : '#e2e8f0'}`,
                     borderRadius: '12px',
-                    backgroundColor: rideType === type.id ? '#eff6ff' : (appSettings.darkMode ? '#475569' : 'white'),
+                    backgroundColor: rideType === type.id ? '#eff6ff' : 'white',
                     cursor: 'pointer',
                     width: '100%',
                     textAlign: 'left'
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: '16px', fontWeight: '600', color: appSettings.darkMode ? '#f8fafc' : '#1e293b' }}>{type.name}</div>
-                    <div style={{ fontSize: '12px', color: appSettings.darkMode ? '#cbd5e1' : '#64748b' }}>{type.description} • {type.eta}</div>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b' }}>{type.name}</div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>{type.description} • {type.eta}</div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: '16px', fontWeight: '600', color: appSettings.darkMode ? '#f8fafc' : '#1e293b' }}>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b' }}>
                       ${pickupLocation && destination ? (calculateFare(pickupLocation, destination, type.id)).toFixed(2) : '--'}
                     </div>
                   </div>
@@ -778,7 +757,7 @@ const RiderApp: React.FC = () => {
 
             {/* Payment Method Selection */}
             <div style={{ marginBottom: '20px' }}>
-              <h4 style={{ fontSize: '14px', fontWeight: '600', color: appSettings.darkMode ? '#e2e8f0' : '#374151', marginBottom: '12px' }}>
+              <h4 style={{ fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '12px' }}>
                 Payment Method
               </h4>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -791,9 +770,9 @@ const RiderApp: React.FC = () => {
                       alignItems: 'center',
                       gap: '12px',
                       padding: '12px',
-                      border: `1px solid ${selectedPaymentMethod === method.id ? '#3b82f6' : (appSettings.darkMode ? '#64748b' : '#e2e8f0')}`,
+                      border: `1px solid ${selectedPaymentMethod === method.id ? '#3b82f6' : '#e2e8f0'}`,
                       borderRadius: '8px',
-                      backgroundColor: selectedPaymentMethod === method.id ? '#eff6ff' : (appSettings.darkMode ? '#475569' : 'white'),
+                      backgroundColor: selectedPaymentMethod === method.id ? '#eff6ff' : 'white',
                       cursor: 'pointer',
                       width: '100%',
                       textAlign: 'left'
@@ -801,8 +780,8 @@ const RiderApp: React.FC = () => {
                   >
                     <span style={{ fontSize: '20px' }}>{method.icon}</span>
                     <div>
-                      <div style={{ fontSize: '14px', fontWeight: '600', color: appSettings.darkMode ? '#f8fafc' : '#1e293b' }}>{method.name}</div>
-                      <div style={{ fontSize: '12px', color: appSettings.darkMode ? '#cbd5e1' : '#64748b' }}>{method.details}</div>
+                      <div style={{ fontSize: '14px', fontWeight: '600', color: '#1e293b' }}>{method.name}</div>
+                      <div style={{ fontSize: '12px', color: '#64748b' }}>{method.details}</div>
                     </div>
                   </button>
                 ))}
@@ -839,6 +818,7 @@ const RiderApp: React.FC = () => {
             {(rideStatus === 'requesting' || rideStatus === 'matched') && (
               <button
                 onClick={cancelRide}
+                disabled={false} // Enabled by default
                 style={{
                   width: '100%',
                   backgroundColor: '#ef4444',
@@ -860,11 +840,11 @@ const RiderApp: React.FC = () => {
         {/* Ride Status */}
         {rideStatus !== 'idle' && (
           <div style={{
-            backgroundColor: appSettings.darkMode ? '#334155' : 'white',
+            backgroundColor: 'white',
             borderRadius: '16px',
             padding: '20px',
             marginBottom: '20px',
-            boxShadow: appSettings.darkMode ? '0 4px 20px rgba(0,0,0,0.3)' : '0 4px 20px rgba(0,0,0,0.1)'
+            boxShadow: '0 4px 20px rgba(0,0,0,0.1)'
           }}>
             {rideStatus === 'requesting' && (
               <div style={{ textAlign: 'center' }}>
@@ -881,10 +861,10 @@ const RiderApp: React.FC = () => {
                 }}>
                   <Search size={24} color="white" />
                 </div>
-                <h3 style={{ fontSize: '18px', fontWeight: '600', color: appSettings.darkMode ? '#f8fafc' : '#1e293b', marginBottom: '8px' }}>
+                <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#1e293b', marginBottom: '8px' }}>
                   Finding your driver...
                 </h3>
-                <p style={{ fontSize: '14px', color: appSettings.darkMode ? '#cbd5e1' : '#64748b' }}>
+                <p style={{ fontSize: '14px', color: '#64748b' }}>
                   We're connecting you with a nearby driver
                 </p>
               </div>
@@ -892,7 +872,7 @@ const RiderApp: React.FC = () => {
 
             {assignedDriver && rideStatus === 'matched' && (
               <div>
-                <h3 style={{ fontSize: '18px', fontWeight: '600', color: appSettings.darkMode ? '#f8fafc' : '#1e293b', marginBottom: '16px' }}>
+                <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#1e293b', marginBottom: '16px' }}>
                   Driver Found!
                 </h3>
                 <div style={{
@@ -900,7 +880,7 @@ const RiderApp: React.FC = () => {
                   alignItems: 'center',
                   gap: '16px',
                   padding: '16px',
-                  backgroundColor: appSettings.darkMode ? '#475569' : '#f8fafc',
+                  backgroundColor: '#f8fafc',
                   borderRadius: '12px',
                   marginBottom: '16px'
                 }}>
@@ -919,11 +899,11 @@ const RiderApp: React.FC = () => {
                     {assignedDriver.name.charAt(0)}
                   </div>
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: '16px', fontWeight: '600', color: appSettings.darkMode ? '#f8fafc' : '#1e293b' }}>{assignedDriver.name}</div>
-                    <div style={{ fontSize: '14px', color: appSettings.darkMode ? '#cbd5e1' : '#64748b' }}>
+                    <div style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b' }}>{assignedDriver.name}</div>
+                    <div style={{ fontSize: '14px', color: '#64748b' }}>
                       ⭐ {assignedDriver.rating} • {assignedDriver.vehicleType}
                     </div>
-                    <div style={{ fontSize: '14px', color: appSettings.darkMode ? '#cbd5e1' : '#64748b' }}>
+                    <div style={{ fontSize: '14px', color: '#64748b' }}>
                       {assignedDriver.licensePlate}
                     </div>
                   </div>
@@ -931,13 +911,12 @@ const RiderApp: React.FC = () => {
                     <div style={{ fontSize: '16px', fontWeight: '600', color: '#3b82f6' }}>
                       {assignedDriver.estimatedArrival} min
                     </div>
-                    <div style={{ fontSize: '12px', color: appSettings.darkMode ? '#cbd5e1' : '#64748b' }}>ETA</div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>ETA</div>
                   </div>
                 </div>
 
                 <div style={{ display: 'flex', gap: '12px' }}>
                   <button
-                    onClick={() => showNotification('💬 Message sent to driver')}
                     style={{
                       flex: 1,
                       backgroundColor: '#10b981',
@@ -958,7 +937,6 @@ const RiderApp: React.FC = () => {
                     Message
                   </button>
                   <button
-                    onClick={() => showNotification('📞 Calling driver...')}
                     style={{
                       flex: 1,
                       backgroundColor: '#3b82f6',
@@ -996,10 +974,10 @@ const RiderApp: React.FC = () => {
                 }}>
                   <MapPin size={24} color="white" />
                 </div>
-                <h3 style={{ fontSize: '18px', fontWeight: '600', color: appSettings.darkMode ? '#f8fafc' : '#1e293b', marginBottom: '8px' }}>
+                <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#1e293b', marginBottom: '8px' }}>
                   Driver has arrived!
                 </h3>
-                <p style={{ fontSize: '14px', color: appSettings.darkMode ? '#cbd5e1' : '#64748b' }}>
+                <p style={{ fontSize: '14px', color: '#64748b' }}>
                   Look for {assignedDriver?.vehicleType} - {assignedDriver?.licensePlate}
                 </p>
               </div>
@@ -1019,10 +997,10 @@ const RiderApp: React.FC = () => {
                 }}>
                   <Navigation size={24} color="white" />
                 </div>
-                <h3 style={{ fontSize: '18px', fontWeight: '600', color: appSettings.darkMode ? '#f8fafc' : '#1e293b', marginBottom: '8px' }}>
+                <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#1e293b', marginBottom: '8px' }}>
                   On your way!
                 </h3>
-                <p style={{ fontSize: '14px', color: appSettings.darkMode ? '#cbd5e1' : '#64748b' }}>
+                <p style={{ fontSize: '14px', color: '#64748b' }}>
                   Enjoy your ride to {destinationAddress}
                 </p>
               </div>
@@ -1042,20 +1020,19 @@ const RiderApp: React.FC = () => {
                 }}>
                   <Star size={24} color="white" />
                 </div>
-                <h3 style={{ fontSize: '18px', fontWeight: '600', color: appSettings.darkMode ? '#f8fafc' : '#1e293b', marginBottom: '16px' }}>
+                <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#1e293b', marginBottom: '16px' }}>
                   Trip Completed!
                 </h3>
 
                 {/* Rate Driver */}
                 <div style={{ marginBottom: '20px' }}>
-                  <p style={{ fontSize: '14px', color: appSettings.darkMode ? '#cbd5e1' : '#64748b', marginBottom: '12px' }}>
+                  <p style={{ fontSize: '14px', color: '#64748b', marginBottom: '12px' }}>
                     How was your ride with {assignedDriver?.name}?
                   </p>
                   <div style={{ display: 'flex', justifyContent: 'center', gap: '8px' }}>
                     {[1, 2, 3, 4, 5].map((star) => (
                       <button
                         key={star}
-                        onClick={() => showNotification(`⭐ Rated ${star} stars! Thank you for your feedback.`)}
                         style={{
                           backgroundColor: 'transparent',
                           border: 'none',
@@ -1101,12 +1078,12 @@ const RiderApp: React.FC = () => {
         {/* Quick Actions */}
         {rideStatus === 'idle' && !showRideOptions && (
           <div style={{
-            backgroundColor: appSettings.darkMode ? '#334155' : 'white',
+            backgroundColor: 'white',
             borderRadius: '16px',
             padding: '20px',
-            boxShadow: appSettings.darkMode ? '0 4px 20px rgba(0,0,0,0.3)' : '0 4px 20px rgba(0,0,0,0.1)'
+            boxShadow: '0 4px 20px rgba(0,0,0,0.1)'
           }}>
-            <h3 style={{ fontSize: '18px', fontWeight: '600', color: appSettings.darkMode ? '#f8fafc' : '#1e293b', marginBottom: '16px' }}>
+            <h3 style={{ fontSize: '18px', fontWeight: '600', color: '#1e293b', marginBottom: '16px' }}>
               Quick Actions
             </h3>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
@@ -1114,335 +1091,37 @@ const RiderApp: React.FC = () => {
                 onClick={() => setQuickDestination(savedLocations[2])} // XNA Airport
                 style={{
                   padding: '16px',
-                  backgroundColor: appSettings.darkMode ? '#475569' : '#f8fafc',
-                  border: `1px solid ${appSettings.darkMode ? '#64748b' : '#e2e8f0'}`,
+                  backgroundColor: '#f8fafc',
+                  border: '1px solid #e2e8f0',
                   borderRadius: '12px',
                   cursor: 'pointer',
                   textAlign: 'center'
                 }}
               >
                 <Navigation size={24} color="#3b82f6" style={{ margin: '0 auto 8px' }} />
-                <div style={{ fontSize: '14px', fontWeight: '600', color: appSettings.darkMode ? '#f8fafc' : '#1e293b' }}>XNA Airport</div>
-                <div style={{ fontSize: '12px', color: appSettings.darkMode ? '#cbd5e1' : '#64748b' }}>~25 min • $35-45</div>
+                <div style={{ fontSize: '14px', fontWeight: '600', color: '#1e293b' }}>XNA Airport</div>
+                <div style={{ fontSize: '12px', color: '#64748b' }}>~25 min • $35-45</div>
               </button>
 
               <button
                 onClick={() => setQuickDestination(savedLocations[1])} // Work
                 style={{
                   padding: '16px',
-                  backgroundColor: appSettings.darkMode ? '#475569' : '#f8fafc',
-                  border: `1px solid ${appSettings.darkMode ? '#64748b' : '#e2e8f0'}`,
+                  backgroundColor: '#f8fafc',
+                  border: '1px solid #e2e8f0',
                   borderRadius: '12px',
                   cursor: 'pointer',
                   textAlign: 'center'
                 }}
               >
                 <Briefcase size={24} color="#10b981" style={{ margin: '0 auto 8px' }} />
-                <div style={{ fontSize: '14px', fontWeight: '600', color: appSettings.darkMode ? '#f8fafc' : '#1e293b' }}>Work</div>
-                <div style={{ fontSize: '12px', color: appSettings.darkMode ? '#cbd5e1' : '#64748b' }}>~8 min • $12-18</div>
+                <div style={{ fontSize: '14px', fontWeight: '600', color: '#1e293b' }}>Work</div>
+                <div style={{ fontSize: '12px', color: '#64748b' }}>~8 min • $12-18</div>
               </button>
             </div>
           </div>
         )}
       </div>
-
-      {/* Settings Panel */}
-      {showSettings && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          width: '100%',
-          height: '100%',
-          backgroundColor: 'rgba(0,0,0,0.5)',
-          zIndex: 300,
-          animation: 'fadeIn 0.2s ease-out'
-        }} onClick={() => setShowSettings(false)}>
-          <div style={{
-            position: 'absolute',
-            top: '50%',
-            left: '50%',
-            transform: 'translate(-50%, -50%)',
-            width: '90%',
-            maxWidth: '400px',
-            maxHeight: '90vh',
-            backgroundColor: appSettings.darkMode ? '#334155' : 'white',
-            borderRadius: '20px',
-            padding: '0',
-            overflow: 'hidden',
-            boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
-            animation: 'slideUp 0.3s ease-out'
-          }} onClick={(e) => e.stopPropagation()}>
-            
-            {/* Settings Header */}
-            <div style={{
-              padding: '20px',
-              borderBottom: `1px solid ${appSettings.darkMode ? '#475569' : '#e2e8f0'}`,
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center'
-            }}>
-              <h2 style={{ fontSize: '20px', fontWeight: '700', color: appSettings.darkMode ? '#f8fafc' : '#1e293b', margin: 0 }}>
-                Settings
-              </h2>
-              <button
-                onClick={() => setShowSettings(false)}
-                style={{
-                  backgroundColor: 'transparent',
-                  border: 'none',
-                  cursor: 'pointer',
-                  padding: '8px',
-                  borderRadius: '8px'
-                }}
-              >
-                <X size={24} color={appSettings.darkMode ? '#cbd5e1' : '#64748b'} />
-              </button>
-            </div>
-
-            {/* Settings Content */}
-            <div style={{
-              padding: '20px',
-              maxHeight: '60vh',
-              overflowY: 'auto'
-            }}>
-              
-              {/* Push Notifications */}
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '16px',
-                marginBottom: '12px',
-                backgroundColor: appSettings.darkMode ? '#475569' : '#f8fafc',
-                borderRadius: '12px',
-                cursor: 'pointer'
-              }} onClick={() => {
-                const newValue = !appSettings.pushNotifications;
-                setAppSettings(prev => ({ ...prev, pushNotifications: newValue }));
-                showNotification(newValue ? '🔔 Push notifications enabled' : '🔕 Push notifications disabled');
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <Bell size={20} color="#3b82f6" />
-                  <div>
-                    <div style={{ fontSize: '16px', fontWeight: '600', color: appSettings.darkMode ? '#f8fafc' : '#1e293b' }}>Push Notifications</div>
-                    <div style={{ fontSize: '12px', color: appSettings.darkMode ? '#cbd5e1' : '#64748b' }}>Get ride updates and offers</div>
-                  </div>
-                </div>
-                <div style={{
-                  width: '44px',
-                  height: '24px',
-                  backgroundColor: appSettings.pushNotifications ? '#10b981' : '#d1d5db',
-                  borderRadius: '12px',
-                  position: 'relative',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease'
-                }}>
-                  <div style={{
-                    width: '20px',
-                    height: '20px',
-                    backgroundColor: 'white',
-                    borderRadius: '50%',
-                    position: 'absolute',
-                    top: '2px',
-                    left: appSettings.pushNotifications ? '22px' : '2px',
-                    transition: 'all 0.2s ease',
-                    boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
-                  }} />
-                </div>
-              </div>
-
-              {/* Dark Mode */}
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '16px',
-                marginBottom: '12px',
-                backgroundColor: appSettings.darkMode ? '#475569' : '#f8fafc',
-                borderRadius: '12px',
-                cursor: 'pointer'
-              }} onClick={() => {
-                const newValue = !appSettings.darkMode;
-                setAppSettings(prev => ({ ...prev, darkMode: newValue }));
-                showNotification(newValue ? '🌙 Dark mode enabled' : '☀️ Light mode enabled');
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  {appSettings.darkMode ? <Moon size={20} color="#3b82f6" /> : <Sun size={20} color="#3b82f6" />}
-                  <div>
-                    <div style={{ fontSize: '16px', fontWeight: '600', color: appSettings.darkMode ? '#f8fafc' : '#1e293b' }}>Dark Mode</div>
-                    <div style={{ fontSize: '12px', color: appSettings.darkMode ? '#cbd5e1' : '#64748b' }}>Switch to dark theme</div>
-                  </div>
-                </div>
-                <div style={{
-                  width: '44px',
-                  height: '24px',
-                  backgroundColor: appSettings.darkMode ? '#10b981' : '#d1d5db',
-                  borderRadius: '12px',
-                  position: 'relative',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease'
-                }}>
-                  <div style={{
-                    width: '20px',
-                    height: '20px',
-                    backgroundColor: 'white',
-                    borderRadius: '50%',
-                    position: 'absolute',
-                    top: '2px',
-                    left: appSettings.darkMode ? '22px' : '2px',
-                    transition: 'all 0.2s ease',
-                    boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
-                  }} />
-                </div>
-              </div>
-
-              {/* Privacy Settings */}
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '16px',
-                marginBottom: '12px',
-                backgroundColor: appSettings.darkMode ? '#475569' : '#f8fafc',
-                borderRadius: '12px',
-                cursor: 'pointer'
-              }} onClick={() => {
-                showNotification('🔒 Privacy Settings: Location sharing, data collection, and ride history preferences');
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <Shield size={20} color="#3b82f6" />
-                  <div>
-                    <div style={{ fontSize: '16px', fontWeight: '600', color: appSettings.darkMode ? '#f8fafc' : '#1e293b' }}>Privacy Settings</div>
-                    <div style={{ fontSize: '12px', color: appSettings.darkMode ? '#cbd5e1' : '#64748b' }}>Control your data and privacy</div>
-                  </div>
-                </div>
-                <ChevronDown size={20} color={appSettings.darkMode ? '#cbd5e1' : '#64748b'} />
-              </div>
-
-              {/* Location Services */}
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '16px',
-                marginBottom: '12px',
-                backgroundColor: appSettings.darkMode ? '#475569' : '#f8fafc',
-                borderRadius: '12px',
-                cursor: 'pointer'
-              }} onClick={() => {
-                const newValue = !appSettings.locationServices;
-                setAppSettings(prev => ({ ...prev, locationServices: newValue }));
-                showNotification(newValue ? '📍 Location services enabled' : '📍 Location services disabled');
-                if (!newValue) {
-                  showNotification('⚠️ Some features may be limited without location access', 'error');
-                }
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <MapPin size={20} color="#3b82f6" />
-                  <div>
-                    <div style={{ fontSize: '16px', fontWeight: '600', color: appSettings.darkMode ? '#f8fafc' : '#1e293b' }}>Location Services</div>
-                    <div style={{ fontSize: '12px', color: appSettings.darkMode ? '#cbd5e1' : '#64748b' }}>Allow app to access your location</div>
-                  </div>
-                </div>
-                <div style={{
-                  width: '44px',
-                  height: '24px',
-                  backgroundColor: appSettings.locationServices ? '#10b981' : '#d1d5db',
-                  borderRadius: '12px',
-                  position: 'relative',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease'
-                }}>
-                  <div style={{
-                    width: '20px',
-                    height: '20px',
-                    backgroundColor: 'white',
-                    borderRadius: '50%',
-                    position: 'absolute',
-                    top: '2px',
-                    left: appSettings.locationServices ? '22px' : '2px',
-                    transition: 'all 0.2s ease',
-                    boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
-                  }} />
-                </div>
-              </div>
-
-              {/* App Preferences */}
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                padding: '16px',
-                marginBottom: '12px',
-                backgroundColor: appSettings.darkMode ? '#475569' : '#f8fafc',
-                borderRadius: '12px',
-                cursor: 'pointer'
-              }} onClick={() => {
-                showNotification('⚙️ App Preferences: Voice instructions: ' + (appSettings.voiceInstructions ? 'ON' : 'OFF') + ', Haptic feedback: ' + (appSettings.hapticFeedback ? 'ON' : 'OFF'));
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <Settings size={20} color="#3b82f6" />
-                  <div>
-                    <div style={{ fontSize: '16px', fontWeight: '600', color: appSettings.darkMode ? '#f8fafc' : '#1e293b' }}>App Preferences</div>
-                    <div style={{ fontSize: '12px', color: appSettings.darkMode ? '#cbd5e1' : '#64748b' }}>Customize your app experience</div>
-                  </div>
-                </div>
-                <ChevronDown size={20} color={appSettings.darkMode ? '#cbd5e1' : '#64748b'} />
-              </div>
-
-              {/* Sign Out Button */}
-              <button
-                onClick={() => {
-                  if (confirm('Are you sure you want to sign out?')) {
-                    setIsAuthenticated(false);
-                    setUserToken('');
-                    setShowSettings(false);
-                    showNotification('👋 Successfully signed out');
-                    // Reset all states
-                    setRideStatus('idle');
-                    setCurrentRide(null);
-                    setAssignedDriver(null);
-                    setDestination(null);
-                    setDestinationAddress('');
-                    setShowRideOptions(false);
-                    setAppSettings({
-                      pushNotifications: true,
-                      darkMode: false,
-                      locationServices: true,
-                      shareLocation: true,
-                      voiceInstructions: true,
-                      hapticFeedback: true,
-                      autoAcceptBookings: false,
-                      emergencyFeatures: true
-                    });
-                  }
-                }}
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '16px',
-                  backgroundColor: '#fef2f2',
-                  border: '1px solid #fecaca',
-                  borderRadius: '12px',
-                  cursor: 'pointer',
-                  fontSize: '16px',
-                  color: '#dc2626',
-                  textAlign: 'left',
-                  marginTop: '20px'
-                }}
-              >
-                <span style={{ fontSize: '20px' }}>🚪</span>
-                <div>
-                  <div style={{ fontSize: '16px', fontWeight: '600', color: '#dc2626' }}>Sign Out</div>
-                  <div style={{ fontSize: '12px', color: '#ef4444' }}>Log out of your account</div>
-                </div>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       <style>
         {`
@@ -1464,11 +1143,6 @@ const RiderApp: React.FC = () => {
           @keyframes pulse {
             0%, 100% { opacity: 1; }
             50% { opacity: 0.5; }
-          }
-
-          @keyframes slideUp {
-            from { opacity: 0; transform: translate(-50%, -30%) scale(0.9); }
-            to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
           }
         `}
       </style>
