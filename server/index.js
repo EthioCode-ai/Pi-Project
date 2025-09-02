@@ -388,6 +388,14 @@ initializeDatabase().catch(console.error);
 // Make Google Maps API key available to frontend
 process.env.VITE_GMAPS_KEY = process.env.GMaps_Key;
 
+// Serve Google Maps API key endpoint for frontend
+app.get('/api/config/maps-key', (req, res) => {
+  res.json({ 
+    key: process.env.GMaps_Key || '',
+    configured: !!process.env.GMaps_Key
+  });
+});
+
 // Authentication middleware
 const authenticateToken = (req, res, next) => {
   const authHeader = req.headers['authorization'];

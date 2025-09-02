@@ -14,6 +14,7 @@ import {
 import QRCodeGenerator from '../components/QRCodeGenerator';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { marketService, Market } from '../utils/marketService';
+import GoogleMapsError from '../components/GoogleMapsError';
 
 declare global {
   interface Window {
@@ -26,6 +27,8 @@ const Dashboard: React.FC = () => {
   const mapRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<any>(null);
   const [isMapLoaded, setIsMapLoaded] = useState(false);
+  const [mapsLoaded, setMapsLoaded] = useState(false);
+  const [mapError, setMapError] = useState<string | null>(null);
   const [showDrivers, setShowDrivers] = useState(true);
   const [showRiders, setShowRiders] = useState(true);
   const [showHeatmap, setShowHeatmap] = useState(false);
@@ -300,6 +303,46 @@ const Dashboard: React.FC = () => {
       riderMarkers.forEach(marker => marker.setMap(null));
     };
   }, []);
+
+  // Load Google Maps API key and script
+  useEffect(() => {
+    const loadGoogleMaps = async () => {
+      try {
+        // Get API key from server
+        const response = await fetch('/api/config/maps-key');
+        const data = await response.json();
+
+        if (!data.key) {
+          setMapError('Google Maps API key not configured. Please add GMaps_Key to your environment variables.');
+          return;
+        }
+
+        // Load Google Maps if not already loaded
+        if (!window.google) {
+          const script = document.createElement('script');
+          script.src = `https://maps.googleapis.com/maps/api/js?key=${data.key}&libraries=places,geometry`;
+          script.async = true;
+          script.defer = true;
+          script.onload = () => {
+            setMapsLoaded(true);
+          };
+          script.onerror = () => {
+            console.error('Failed to load Google Maps');
+            setMapError('Failed to load Google Maps. Please check your API key configuration.');
+          };
+          document.head.appendChild(script);
+        } else {
+          setMapsLoaded(true);
+        }
+      } catch (error) {
+        console.error('Error loading Google Maps config:', error);
+        setMapError('Failed to load Google Maps configuration.');
+      }
+    };
+
+    loadGoogleMaps();
+  }, []);
+
 
   // Track admin location
   useEffect(() => {
@@ -883,6 +926,10 @@ const Dashboard: React.FC = () => {
                 <div style={{ fontSize: '14px', opacity: 0.8 }}>Connecting to Google Maps</div>
               </div>
             </div>
+          )}
+
+          {mapError && (
+            <GoogleMapsError error={mapError} />
           )}
 
           {/* Map Legend */}
