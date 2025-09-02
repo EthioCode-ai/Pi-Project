@@ -288,7 +288,9 @@ const DriverApp: React.FC = () => {
     acceptTeens: false, // Added
     minimumFare: 5.00,
     maxDistance: 15,
-    preferredAreas: [] as string[]
+    preferredAreas: [] as string[],
+    vehicleColor: '#3b82f6', // Default blue color
+    vehicleType: 'sedan' as 'compact' | 'sedan' | 'suv' | 'luxury'
   });
 
   // Online time tracking
@@ -689,7 +691,7 @@ const DriverApp: React.FC = () => {
             <svg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
               <g transform="rotate(${heading} 30 30)">
                 <!-- Car Body -->
-                <rect x="20" y="10" width="20" height="40" fill="#3b82f6" rx="8" stroke="white" stroke-width="2"/>
+                <rect x="20" y="10" width="20" height="40" fill="${driverSettings.vehicleColor}" rx="8" stroke="white" stroke-width="2"/>
                 
                 <!-- Windshield -->
                 <rect x="23" y="15" width="14" height="12" fill="rgba(135, 206, 235, 0.8)" rx="3" stroke="rgba(0,0,0,0.3)" stroke-width="0.5"/>
@@ -929,7 +931,7 @@ const DriverApp: React.FC = () => {
                   <svg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
                     <g transform="rotate(${heading} 30 30)">
                       <!-- Car Body -->
-                      <rect x="20" y="10" width="20" height="40" fill="#3b82f6" rx="8" stroke="white" stroke-width="2"/>
+                      <rect x="20" y="10" width="20" height="40" fill="${driverSettings.vehicleColor}" rx="8" stroke="white" stroke-width="2"/>
                       
                       <!-- Windshield -->
                       <rect x="23" y="15" width="14" height="12" fill="rgba(135, 206, 235, 0.8)" rx="3" stroke="rgba(0,0,0,0.3)" stroke-width="0.5"/>
@@ -2836,6 +2838,124 @@ const DriverApp: React.FC = () => {
                   <ToggleSwitch
                     checked={driverSettings.acceptTeens}
                     onChange={(checked) => handleSettingChange('acceptTeens', checked)}
+                  />
+                </div>
+              </div>
+
+              {/* Vehicle Customization */}
+              <div style={{
+                padding: '20px',
+                backgroundColor: '#f0f9ff',
+                borderRadius: '12px',
+                border: '2px solid #e0f2fe'
+              }}>
+                <div style={{ fontSize: '16px', fontWeight: '700', color: '#1f2937', marginBottom: '16px' }}>
+                  🚗 Vehicle Appearance
+                </div>
+                
+                {/* Vehicle Color */}
+                <div style={{ marginBottom: '16px' }}>
+                  <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937', marginBottom: '8px' }}>
+                    Vehicle Color
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    {[
+                      { color: '#3b82f6', name: 'Blue' },
+                      { color: '#ef4444', name: 'Red' },
+                      { color: '#10b981', name: 'Green' },
+                      { color: '#f59e0b', name: 'Yellow' },
+                      { color: '#6b7280', name: 'Gray' },
+                      { color: '#8b5cf6', name: 'Purple' },
+                      { color: '#000000', name: 'Black' },
+                      { color: '#ffffff', name: 'White' }
+                    ].map((colorOption) => (
+                      <button
+                        key={colorOption.color}
+                        onClick={() => setDriverSettings(prev => ({ ...prev, vehicleColor: colorOption.color }))}
+                        style={{
+                          width: '40px',
+                          height: '40px',
+                          borderRadius: '8px',
+                          backgroundColor: colorOption.color,
+                          border: driverSettings.vehicleColor === colorOption.color 
+                            ? '3px solid #1d4ed8' 
+                            : colorOption.color === '#ffffff' 
+                              ? '2px solid #e5e7eb' 
+                              : '2px solid transparent',
+                          cursor: 'pointer',
+                          position: 'relative',
+                          transition: 'all 0.2s'
+                        }}
+                        title={colorOption.name}
+                      >
+                        {driverSettings.vehicleColor === colorOption.color && (
+                          <div style={{
+                            position: 'absolute',
+                            top: '50%',
+                            left: '50%',
+                            transform: 'translate(-50%, -50%)',
+                            color: colorOption.color === '#ffffff' || colorOption.color === '#f59e0b' ? '#000' : '#fff',
+                            fontSize: '16px',
+                            fontWeight: 'bold'
+                          }}>
+                            ✓
+                          </div>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Vehicle Type */}
+                <div>
+                  <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937', marginBottom: '8px' }}>
+                    Vehicle Type
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    {[
+                      { type: 'compact', name: 'Compact' },
+                      { type: 'sedan', name: 'Sedan' },
+                      { type: 'suv', name: 'SUV' },
+                      { type: 'luxury', name: 'Luxury' }
+                    ].map((vehicleOption) => (
+                      <button
+                        key={vehicleOption.type}
+                        onClick={() => setDriverSettings(prev => ({ ...prev, vehicleType: vehicleOption.type as any }))}
+                        style={{
+                          padding: '8px 16px',
+                          borderRadius: '20px',
+                          border: '2px solid',
+                          borderColor: driverSettings.vehicleType === vehicleOption.type ? '#1d4ed8' : '#e5e7eb',
+                          backgroundColor: driverSettings.vehicleType === vehicleOption.type ? '#dbeafe' : 'white',
+                          color: driverSettings.vehicleType === vehicleOption.type ? '#1d4ed8' : '#6b7280',
+                          fontSize: '12px',
+                          fontWeight: '600',
+                          cursor: 'pointer',
+                          transition: 'all 0.2s'
+                        }}
+                      >
+                        {vehicleOption.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Preview */}
+                <div style={{ 
+                  marginTop: '16px', 
+                  padding: '12px', 
+                  backgroundColor: 'white', 
+                  borderRadius: '8px',
+                  textAlign: 'center'
+                }}>
+                  <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '8px' }}>
+                    Map Preview
+                  </div>
+                  <TopDownCar 
+                    color={driverSettings.vehicleColor} 
+                    type={driverSettings.vehicleType}
+                    size={50} 
+                    isDriver={true}
                   />
                 </div>
               </div>
