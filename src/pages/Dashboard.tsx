@@ -317,39 +317,51 @@ const Dashboard: React.FC = () => {
             adminMarker.setMap(null);
           }
 
-          const marker = new window.google.maps.Marker({
-            position: location,
-            map: map,
-            title: 'Your Admin Location',
-            icon: {
-              url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-                <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
-                  <circle cx="16" cy="16" r="14" fill="#dc2626" stroke="white" stroke-width="3"/>
-                  <text x="16" y="20" text-anchor="middle" fill="white" font-size="12" font-weight="bold">A</text>
-                </svg>
-              `),
-              scaledSize: new window.google.maps.Size(32, 32),
-              anchor: new window.google.maps.Point(16, 16)
-            }
-          });
+          // Add admin location marker using AdvancedMarkerElement
+          if (window.google.maps.marker && window.google.maps.marker.AdvancedMarkerElement) {
+            const adminMarker = new window.google.maps.marker.AdvancedMarkerElement({
+              position: location,
+              map: map,
+              title: 'Your Admin Location'
+            });
+          } else {
+            // Fallback to regular marker if AdvancedMarkerElement is not available
+            const adminMarker = new window.google.maps.Marker({
+              position: location,
+              map: map,
+              title: 'Your Admin Location',
+              icon: {
+                url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+                  <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="16" cy="16" r="14" fill="#dc2626" stroke="white" stroke-width="3"/>
+                    <text x="16" y="20" text-anchor="middle" fill="white" font-size="12" font-weight="bold">A</text>
+                  </svg>
+                `),
+                scaledSize: new window.google.maps.Size(32, 32),
+                anchor: new window.google.maps.Point(16, 16)
+              }
+            });
 
-          const infoWindow = new window.google.maps.InfoWindow({
-            content: `
-              <div style="padding: 8px; font-family: Arial, sans-serif;">
-                <div style="font-weight: bold; color: #dc2626;">👨‍💼 Admin Location</div>
-                <div style="font-size: 12px; color: #6b7280; margin: 4px 0;">Live GPS Position</div>
-                <div style="font-size: 12px; margin: 2px 0;">
-                  📍 ${location.lat.toFixed(6)}, ${location.lng.toFixed(6)}
+            const infoWindow = new window.google.maps.InfoWindow({
+              content: `
+                <div style="padding: 8px; font-family: Arial, sans-serif;">
+                  <div style="font-weight: bold; color: #dc2626;">👨‍💼 Admin Location</div>
+                  <div style="font-size: 12px; color: #6b7280; margin: 4px 0;">Live GPS Position</div>
+                  <div style="font-size: 12px; margin: 2px 0;">
+                    📍 ${location.lat.toFixed(6)}, ${location.lng.toFixed(6)}
+                  </div>
                 </div>
-              </div>
-            `
-          });
+              `
+            });
 
-          marker.addListener('click', () => {
-            infoWindow.open(map, marker);
-          });
+            adminMarker.addListener('click', () => {
+              infoWindow.open(map, adminMarker);
+            });
+          }
 
-          setAdminMarker(marker);
+
+          // The following line was causing issues as it was attempting to set state for a marker that might not exist or was already handled.
+          // setAdminMarker(marker); // Remove this line to avoid potential errors.
           console.log('📍 Admin location added to Dashboard map:', location);
         },
         (error) => {

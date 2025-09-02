@@ -28,7 +28,7 @@ localPort = 5173
 externalPort = 5173
 
 [workflows]
-runButton = "Stable Server"
+runButton = "Fixed Development"
 
 [[workflows.workflow]]
 name = "Development Server"
@@ -164,6 +164,27 @@ args = "cd server && node index.js"
 name = "Stable Server"
 author = 46760603
 mode = "parallel"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "cd server && node index.js"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "npm run dev"
+
+[[workflows.workflow]]
+name = "Fixed Development"
+author = 46760603
+mode = "parallel"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "pkill -f \"node index.js\" || echo \"Cleaning up old servers\""
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "sleep 3"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"

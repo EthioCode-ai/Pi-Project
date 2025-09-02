@@ -12,11 +12,20 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 5173,
     strictPort: true,
+    hmr: {
+      port: 5173,
+      host: '0.0.0.0'
+    },
+    watch: {
+      usePolling: true,
+      interval: 1000
+    },
     proxy: {
       '/api': {
         target: 'http://0.0.0.0:3001',
         changeOrigin: true,
-        secure: false
+        secure: false,
+        timeout: 60000
       }
     }
   },
