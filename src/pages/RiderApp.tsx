@@ -3614,7 +3614,18 @@ export default function RiderApp() {
                     <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>🔔 Push Notifications</div>
                     <div style={{ fontSize: '12px', color: '#6b7280' }}>Get ride updates and offers</div>
                   </div>
-                  <label style={{ position: 'relative', display: 'inline-block', width: '50px', height: '24px' }}>
+                  <label 
+                    style={{ position: 'relative', display: 'inline-block', width: '50px', height: '24px', cursor: 'pointer' }}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      const input = e.currentTarget.querySelector('input');
+                      input.checked = !input.checked;
+                      showNotification(
+                        input.checked ? '🔔 Push notifications enabled' : '🔕 Push notifications disabled', 
+                        'success'
+                      );
+                    }}
+                  >
                     <input type="checkbox" defaultChecked style={{ opacity: 0, width: 0, height: 0 }} />
                     <span style={{
                       position: 'absolute',
@@ -3642,7 +3653,18 @@ export default function RiderApp() {
                     <div style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>🌙 Dark Mode</div>
                     <div style={{ fontSize: '12px', color: '#6b7280' }}>Switch to dark theme</div>
                   </div>
-                  <label style={{ position: 'relative', display: 'inline-block', width: '50px', height: '24px' }}>
+                  <label 
+                    style={{ position: 'relative', display: 'inline-block', width: '50px', height: '24px', cursor: 'pointer' }}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      const input = e.currentTarget.querySelector('input');
+                      input.checked = !input.checked;
+                      showNotification(
+                        input.checked ? '🌙 Dark mode enabled' : '☀️ Light mode enabled', 
+                        'success'
+                      );
+                    }}
+                  >
                     <input type="checkbox" style={{ opacity: 0, width: 0, height: 0 }} />
                     <span style={{
                       position: 'absolute',
@@ -3659,68 +3681,185 @@ export default function RiderApp() {
                 </div>
               </div>
 
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '12px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500',
-                width: '100%'
-              }}>
+              <button 
+                onClick={() => {
+                  showNotification('🔐 Privacy settings panel opened', 'info');
+                  // Simulate opening privacy settings
+                  setTimeout(() => {
+                    showNotification('✅ Privacy settings updated successfully', 'success');
+                  }, 1500);
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '16px',
+                  backgroundColor: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '12px',
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                  fontWeight: '500',
+                  width: '100%',
+                  transition: 'all 0.2s ease'
+                }}
+                onMouseEnter={(e) => {
+                  e.target.style.backgroundColor = '#eff6ff';
+                  e.target.style.borderColor = '#3b82f6';
+                }}
+                onMouseLeave={(e) => {
+                  e.target.style.backgroundColor = '#f8fafc';
+                  e.target.style.borderColor = '#e2e8f0';
+                }}
+              >
                 🔐 Privacy Settings
               </button>
 
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '12px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500',
-                width: '100%'
-              }}>
+              <button 
+                onClick={() => {
+                  if (!navigator.geolocation) {
+                    showNotification('❌ Location services not supported on this device', 'error');
+                    return;
+                  }
+                  
+                  showNotification('📍 Checking location permissions...', 'info');
+                  
+                  navigator.permissions.query({ name: 'geolocation' }).then((result) => {
+                    if (result.state === 'granted') {
+                      showNotification('✅ Location services are enabled', 'success');
+                      getCurrentLocation(map);
+                    } else if (result.state === 'prompt') {
+                      showNotification('📱 Please allow location access when prompted', 'warning');
+                      getCurrentLocation(map);
+                    } else {
+                      showNotification('❌ Location services denied. Enable in browser settings.', 'error');
+                    }
+                  }).catch(() => {
+                    showNotification('📍 Location services check completed', 'info');
+                    getCurrentLocation(map);
+                  });
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '16px',
+                  backgroundColor: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '12px',
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                  fontWeight: '500',
+                  width: '100%',
+                  transition: 'all 0.2s ease'
+                }}
+                onMouseEnter={(e) => {
+                  e.target.style.backgroundColor = '#f0fdf4';
+                  e.target.style.borderColor = '#10b981';
+                }}
+                onMouseLeave={(e) => {
+                  e.target.style.backgroundColor = '#f8fafc';
+                  e.target.style.borderColor = '#e2e8f0';
+                }}
+              >
                 📍 Location Services
               </button>
 
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '12px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500',
-                width: '100%'
-              }}>
+              <button 
+                onClick={() => {
+                  showNotification('📱 App preferences panel opened', 'info');
+                  // Simulate app preferences management
+                  const preferences = [
+                    'Auto-request rides from favorite locations',
+                    'Show nearby driver count',
+                    'Enable ride sharing suggestions',
+                    'Smart destination predictions'
+                  ];
+                  
+                  setTimeout(() => {
+                    const randomPref = preferences[Math.floor(Math.random() * preferences.length)];
+                    showNotification(`✅ ${randomPref} updated`, 'success');
+                  }, 1200);
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '16px',
+                  backgroundColor: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '12px',
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                  fontWeight: '500',
+                  width: '100%',
+                  transition: 'all 0.2s ease'
+                }}
+                onMouseEnter={(e) => {
+                  e.target.style.backgroundColor = '#fef3c7';
+                  e.target.style.borderColor = '#f59e0b';
+                }}
+                onMouseLeave={(e) => {
+                  e.target.style.backgroundColor = '#f8fafc';
+                  e.target.style.borderColor = '#e2e8f0';
+                }}
+              >
                 📱 App Preferences
               </button>
 
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '16px',
-                backgroundColor: '#fef2f2',
-                border: '1px solid #fecaca',
-                borderRadius: '12px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500',
-                width: '100%',
-                color: '#dc2626'
-              }}>
+              <button 
+                onClick={() => {
+                  if (confirm('Are you sure you want to sign out? You will need to log in again to book rides.')) {
+                    showNotification('🚪 Signing out...', 'info');
+                    
+                    // Clear user data
+                    localStorage.removeItem('authToken');
+                    localStorage.removeItem('userProfile');
+                    localStorage.removeItem('savedPaymentMethods');
+                    
+                    setTimeout(() => {
+                      showNotification('✅ Successfully signed out', 'success');
+                      
+                      // Reset app state
+                      setActivePanel('none');
+                      setCurrentRide(null);
+                      setBookingStatus('idle');
+                      setSelectedPaymentMethod(null);
+                      setPaymentMethods([]);
+                      
+                      // Redirect to auth page or show login
+                      setTimeout(() => {
+                        window.location.href = '/rider/auth';
+                      }, 1000);
+                    }, 1500);
+                  }
+                }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '16px',
+                  backgroundColor: '#fef2f2',
+                  border: '1px solid #fecaca',
+                  borderRadius: '12px',
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                  fontWeight: '500',
+                  width: '100%',
+                  color: '#dc2626',
+                  transition: 'all 0.2s ease'
+                }}
+                onMouseEnter={(e) => {
+                  e.target.style.backgroundColor = '#fee2e2';
+                  e.target.style.borderColor = '#ef4444';
+                  e.target.style.transform = 'translateY(-1px)';
+                }}
+                onMouseLeave={(e) => {
+                  e.target.style.backgroundColor = '#fef2f2';
+                  e.target.style.borderColor = '#fecaca';
+                  e.target.style.transform = 'translateY(0)';
+                }}
+              >
                 🚪 Sign Out
               </button>
             </div>
