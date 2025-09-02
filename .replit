@@ -147,5 +147,18 @@ args = "cd server && node index.js"
 task = "shell.exec"
 args = "npm run dev"
 
+[[workflows.workflow]]
+name = "Debug Server"
+author = 46760603
+mode = "sequential"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "pkill -f \"node index.js\" || echo \"No existing server to kill\""
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "cd server && node index.js"
+
 [agent]
 expertMode = true

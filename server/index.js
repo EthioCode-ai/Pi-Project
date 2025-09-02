@@ -811,10 +811,24 @@ app.post('/api/auth/verify-email', async (req, res) => {
 // Ride Routes
 app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) => {
   try {
+    console.log('🚗 Ride request received:', req.body);
+    
     const { pickup, destination, rideType, scheduledTime, paymentMethodId } = req.body;
 
+    // Validate request data
+    if (!pickup || !destination || !pickup.coordinates || !destination.coordinates) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid pickup or destination data',
+        message: 'Both pickup and destination coordinates are required'
+      });
+    }
+
+    console.log('📍 Pickup:', pickup.coordinates);
+    console.log('📍 Destination:', destination.coordinates);
+
     // Calculate fare with surge pricing
-    const estimatedFare = calculateFare(pickup, destination, rideType);
+    const estimatedFare = calculateFare(pickup.coordinates, destination.coordinates, rideType || 'standard');
 
     const ride = await db.createRide({
       rider_id: req.user.userId,
@@ -1015,7 +1029,11 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
       sendToNextDriver();
     }
 
-    res.status(201).json({
+    // Set proper response headers
+    res.setHeader('Content-Type', 'application/json');
+    
+    const response = {
+      success: true,
       message: 'Ride requested successfully',
       ride: { ...ride, estimatedFare },
       surgeInfo: estimatedFare.surge.isActive ? {
@@ -1033,17 +1051,28 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
         demandLevel: estimatedFare.surge.demandLevel,
         availableDrivers: estimatedFare.surge.availableDrivers
       },
-      driverMatches: matchedDrivers.map(driver => ({
+      driverMatches: matchedDrivers?.map(driver => ({
         estimatedArrival: driver.estimatedArrival,
         matchQuality: driver.matchQuality,
         distance: driver.distance
-      })),
-      estimatedDrivers: matchedDrivers.length,
+      })) || [],
+      estimatedDrivers: matchedDrivers?.length || 0,
       fareBreakdown: estimatedFare.breakdown
-    });
+    };
+
+    console.log('✅ Sending ride request response:', response);
+    res.status(201).json(response);
   } catch (error) {
-    console.error('Ride request error:', error);
-    res.status(500).json({ error: 'Server error' });
+    console.error('❌ Ride request error:', error);
+    
+    // Ensure we always send a JSON response
+    res.setHeader('Content-Type', 'application/json');
+    res.status(500).json({ 
+      success: false,
+      error: 'Server error',
+      message: error.message || 'An unexpected error occurred',
+      timestamp: new Date().toISOString()
+    });
   }
 });
 
