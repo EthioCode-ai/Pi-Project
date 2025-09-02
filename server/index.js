@@ -388,40 +388,19 @@ initializeDatabase().catch(console.error);
 // Make Google Maps API key available to frontend
 process.env.VITE_GMAPS_KEY = process.env.GMaps_Key;
 
-// Authentication middleware with demo mode
+// Authentication middleware
 const authenticateToken = (req, res, next) => {
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];
 
-  // Demo mode for testing - using valid UUIDs
-  if (token === 'demo-rider-token') {
-    req.user = {
-      userId: '550e8400-e29b-41d4-a716-446655440000',
-      email: 'demo@rider.com',
-      userType: 'rider',
-      firstName: 'Demo',
-      lastName: 'Rider'
-    };
-    return next();
-  }
-
-  if (token === 'demo-driver-token') {
-    req.user = {
-      userId: '550e8400-e29b-41d4-a716-446655440001',
-      email: 'demo@driver.com',
-      userType: 'driver',
-      firstName: 'Demo',
-      lastName: 'Driver'
-    };
-    return next();
-  }
-
   if (!token) {
-    return res.sendStatus(401);
+    return res.status(401).json({ error: 'Access token required' });
   }
 
   jwt.verify(token, JWT_SECRET, (err, user) => {
-    if (err) return res.sendStatus(403);
+    if (err) {
+      return res.status(403).json({ error: 'Invalid or expired token' });
+    }
     req.user = user;
     next();
   });
@@ -3091,6 +3070,9 @@ app.post('/api/rides/estimate', (req, res) => {
   }
 });
 
+// Missing variables and modules
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY || 'sk_test_demo');
+
 // Enhanced Real-Time Matching Algorithm with Auto-Assignment and Dynamic Learning
 class RealTimeMatchingEngine {
   constructor() {
@@ -5109,22 +5091,19 @@ app.use((error, req, res, next) => {
 
 const PORT = process.env.PORT || 3001;
 
-// Enhanced server startup with better error handling
-server.listen(PORT, '0.0.0.0', (err) => {
-  if (err) {
-    console.error('❌ Server startup error:', err);
-    process.exit(1);
-  }
-
-  console.log(`🚀 Production Server running on http://0.0.0.0:${PORT}`);
+// Server startup with proper error handling
+server.listen(PORT, '0.0.0.0', async () => {
+  console.log(`🚀 Server running on http://0.0.0.0:${PORT}`);
   console.log(`📱 WebSocket server ready for real-time connections`);
   console.log(`🔗 API endpoints available at /api/*`);
   console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
-  console.log(`💾 Database: ${process.env.DATABASE_URL ? 'Connected' : 'Not configured'}`);
 
-  // Initialize database after server starts
-  initializeDatabase().catch(error => {
+  try {
+    // Initialize database after server starts
+    await initializeDatabase();
+    console.log('💾 Database: Connected and initialized');
+  } catch (error) {
     console.error('❌ Database initialization failed:', error.message);
     console.log('⚠️  Server will continue without database functionality');
-  });
+  }
 });

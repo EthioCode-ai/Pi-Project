@@ -28,7 +28,7 @@ localPort = 5173
 externalPort = 5173
 
 [workflows]
-runButton = "Live Test System"
+runButton = "Stable Server"
 
 [[workflows.workflow]]
 name = "Development Server"
@@ -159,6 +159,19 @@ args = "pkill -f \"node index.js\" || echo \"No existing server to kill\""
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "cd server && node index.js"
+
+[[workflows.workflow]]
+name = "Stable Server"
+author = 46760603
+mode = "parallel"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "cd server && node index.js"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "npm run dev"
 
 [agent]
 expertMode = true
