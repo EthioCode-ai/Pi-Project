@@ -103,6 +103,9 @@ export default function RiderApp() {
     { id: '4', name: 'Mom\'s House', address: '321 Family Dr, Suburb', icon: '❤️', type: 'custom' }
   ]);
 
+  // Edit place state
+  const [editingPlace, setEditingPlace] = useState(null);
+
   // Form states for Edit Profile
   const [editProfile, setEditProfile] = useState({
     firstName: 'John',
@@ -2473,12 +2476,14 @@ export default function RiderApp() {
                 borderRadius: '12px',
                 marginBottom: '12px',
                 border: '1px solid #e2e8f0',
-                cursor: 'pointer'
+                cursor: editingPlace?.id === place.id ? 'default' : 'pointer'
               }}
               onClick={() => {
-                setDestination(place.address);
-                setActivePanel('none');
-                handleDestinationInput(place.address);
+                if (editingPlace?.id !== place.id) {
+                  setDestination(place.address);
+                  setActivePanel('none');
+                  handleDestinationInput(place.address);
+                }
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                   <div style={{ fontSize: '24px' }}>{place.icon}</div>
@@ -2486,50 +2491,140 @@ export default function RiderApp() {
                     <div style={{ fontSize: '16px', fontWeight: '600', color: '#1f2937', marginBottom: '4px' }}>
                       {place.name}
                     </div>
-                    <div style={{ fontSize: '14px', color: '#6b7280' }}>{place.address}</div>
+                    {editingPlace?.id === place.id ? (
+                      <input
+                        type="text"
+                        value={editingPlace.address}
+                        onChange={(e) => setEditingPlace(prev => ({ ...prev, address: e.target.value }))}
+                        style={{
+                          width: '100%',
+                          padding: '8px',
+                          border: '2px solid #3b82f6',
+                          borderRadius: '6px',
+                          fontSize: '14px',
+                          outline: 'none'
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        autoFocus
+                      />
+                    ) : (
+                      <div style={{ fontSize: '14px', color: '#6b7280' }}>{place.address}</div>
+                    )}
                   </div>
                   <div style={{ display: 'flex', gap: '8px' }}>
-                    <button 
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setDestination(place.address);
-                        setActivePanel('none');
-                        handleDestinationInput(place.address);
-                      }}
-                      style={{
-                        padding: '6px 12px',
-                        backgroundColor: '#3b82f6',
-                        color: 'white',
-                        border: 'none',
-                        borderRadius: '6px',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      Go Here
-                    </button>
-                    {place.type === 'custom' && (
-                      <button 
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (confirm(`Delete "${place.name}" from saved places?`)) {
-                            setSavedPlaces(prev => prev.filter(p => p.id !== place.id));
-                          }
-                        }}
-                        style={{
-                          padding: '6px 8px',
-                          backgroundColor: '#ef4444',
-                          color: 'white',
-                          border: 'none',
-                          borderRadius: '6px',
-                          fontSize: '12px',
-                          fontWeight: '600',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        🗑️
-                      </button>
+                    {editingPlace?.id === place.id ? (
+                      <>
+                        <button 
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            // Save the edited address
+                            setSavedPlaces(prev => 
+                              prev.map(p => 
+                                p.id === editingPlace.id 
+                                  ? { ...p, address: editingPlace.address.trim() }
+                                  : p
+                              )
+                            );
+                            setEditingPlace(null);
+                            showNotification(`✅ ${place.name} address updated!`, 'success');
+                          }}
+                          style={{
+                            padding: '6px 12px',
+                            backgroundColor: '#10b981',
+                            color: 'white',
+                            border: 'none',
+                            borderRadius: '6px',
+                            fontSize: '12px',
+                            fontWeight: '600',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          Save
+                        </button>
+                        <button 
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingPlace(null);
+                          }}
+                          style={{
+                            padding: '6px 12px',
+                            backgroundColor: '#6b7280',
+                            color: 'white',
+                            border: 'none',
+                            borderRadius: '6px',
+                            fontSize: '12px',
+                            fontWeight: '600',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button 
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDestination(place.address);
+                            setActivePanel('none');
+                            handleDestinationInput(place.address);
+                          }}
+                          style={{
+                            padding: '6px 12px',
+                            backgroundColor: '#3b82f6',
+                            color: 'white',
+                            border: 'none',
+                            borderRadius: '6px',
+                            fontSize: '12px',
+                            fontWeight: '600',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          Go Here
+                        </button>
+                        {(place.type === 'home' || place.type === 'work') && (
+                          <button 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingPlace({ id: place.id, address: place.address });
+                            }}
+                            style={{
+                              padding: '6px 8px',
+                              backgroundColor: '#f59e0b',
+                              color: 'white',
+                              border: 'none',
+                              borderRadius: '6px',
+                              fontSize: '12px',
+                              fontWeight: '600',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            ✏️
+                          </button>
+                        )}
+                        {place.type === 'custom' && (
+                          <button 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (confirm(`Delete "${place.name}" from saved places?`)) {
+                                setSavedPlaces(prev => prev.filter(p => p.id !== place.id));
+                              }
+                            }}
+                            style={{
+                              padding: '6px 8px',
+                              backgroundColor: '#ef4444',
+                              color: 'white',
+                              border: 'none',
+                              borderRadius: '6px',
+                              fontSize: '12px',
+                              fontWeight: '600',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            🗑️
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
