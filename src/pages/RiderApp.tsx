@@ -563,23 +563,30 @@ export default function RiderApp() {
       const data = await response.json();
 
       if (data.success) {
+        // Set fare estimate for the SELECTED vehicle type
         setFareEstimate(data.fareEstimate);
         // Update all ride options with calculated fares ONCE
         updateRideOptionPrices(pickup, destination);
       } else {
-        // Fallback calculation
+        // Fallback calculation for selected vehicle type
         const distance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
         const distanceMiles = distance * 0.621371;
         const estimatedMinutes = Math.max(5, Math.round(distanceMiles / 0.5 + 3));
 
-        setFareEstimate({
-          baseFare: 2.50,
+        // Use selected vehicle's pricing for fallback
+        const selectedOption = rideOptions.find(option => option.id === rideType);
+        const baseFare = selectedOption?.multiplier ? 2.50 * selectedOption.multiplier : 2.50;
+
+        const fallbackEstimate = {
+          baseFare: baseFare,
           distanceFare: distanceMiles * 1.25,
           timeFare: estimatedMinutes * 0.35,
-          total: 2.50 + (distanceMiles * 1.25) + (estimatedMinutes * 0.35),
+          total: baseFare + (distanceMiles * 1.25) + (estimatedMinutes * 0.35),
           estimatedMinutes,
           distanceMiles
-        });
+        };
+
+        setFareEstimate(fallbackEstimate);
         updateRideOptionPrices(pickup, destination);
       }
     } catch (error) {
@@ -1793,7 +1800,11 @@ export default function RiderApp() {
                 setSelectedRide(option.id);
                 setSelectedVehicle(option); // Set selected vehicle
                 console.log('Vehicle selected:', option); // Debug log
-                // Prices are already calculated and consistent - no need to recalculate
+                
+                // Recalculate fare estimate for the selected vehicle type
+                if (pickupLocation && destinationCoords) {
+                  calculateFareEstimate(pickupLocation, destinationCoords, option.id);
+                }
               }}
               style={{ 
                 display: 'flex', 
@@ -2000,7 +2011,7 @@ export default function RiderApp() {
                   fontWeight: '700' 
                 }}>
                   <span>Total Estimated Fare:</span>
-                  <span>${fareEstimate.total?.toFixed(2)}</span>
+                  <span>${rideOptions.find(r => r.id === selectedRide)?.price?.toFixed(2) || fareEstimate.total?.toFixed(2)}</span>
                 </div>
               </div>
             ) : (
