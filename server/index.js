@@ -287,6 +287,11 @@ const apiKeyManager = {
 const ipSecurityMiddleware = (req, res, next) => {
   const clientIp = req.ip || req.connection.remoteAddress;
 
+  // Skip IP restrictions in development mode
+  if (process.env.NODE_ENV !== 'production') {
+    return next();
+  }
+
   if (!ipAccessControl.isAllowed(clientIp)) {
     auditLog.log('BLOCKED_IP_ACCESS', null, { blockedIp: clientIp }, req);
     return res.status(403).json({
