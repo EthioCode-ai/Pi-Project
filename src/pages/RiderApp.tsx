@@ -130,6 +130,17 @@ export default function RiderApp() {
     loadVehicleTypes();
   }, []);
 
+  // Set initial selected vehicle when ride options are available
+  useEffect(() => {
+    if (rideOptions.length > 0 && !selectedVehicle) {
+      const defaultVehicle = rideOptions.find(option => option.id === selectedRide);
+      if (defaultVehicle) {
+        setSelectedVehicle(defaultVehicle);
+        console.log('Initial vehicle selected:', defaultVehicle);
+      }
+    }
+  }, [rideOptions, selectedRide, selectedVehicle]);
+
   const initializeGoogleMaps = () => {
     // Prevent duplicate script loading during hot reloads
     if (window.google && window.google.maps) {
@@ -1781,6 +1792,7 @@ export default function RiderApp() {
               onClick={() => {
                 setSelectedRide(option.id);
                 setSelectedVehicle(option); // Set selected vehicle
+                console.log('Vehicle selected:', option); // Debug log
                 // Prices are already calculated and consistent - no need to recalculate
               }}
               style={{ 
@@ -4308,10 +4320,10 @@ export default function RiderApp() {
         {/* Book Ride Button */}
         <button
           onClick={bookRide}
-          disabled={bookingStatus === 'requesting' || isProcessingPayment || !destination.trim() || !currentLocation || !selectedVehicle || !fareEstimate}
+          disabled={bookingStatus === 'requesting' || isProcessingPayment || !destination.trim() || !currentLocation || !selectedVehicle}
           style={{
             width: '100%',
-            background: (destination.trim() && currentLocation && selectedVehicle && fareEstimate) 
+            background: (destination.trim() && currentLocation && selectedVehicle) 
               ? 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)' 
               : '#d1d5db',
             color: 'white',
@@ -4320,7 +4332,7 @@ export default function RiderApp() {
             padding: '18px', // Increased padding for better appearance
             fontSize: '18px',
             fontWeight: '700',
-            cursor: (destination.trim() && currentLocation && selectedVehicle && fareEstimate) ? 'pointer' : 'not-allowed',
+            cursor: (destination.trim() && currentLocation && selectedVehicle) ? 'pointer' : 'not-allowed',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
