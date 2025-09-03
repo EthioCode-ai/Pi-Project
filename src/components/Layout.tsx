@@ -19,7 +19,6 @@ import {
 
 export default function Layout() {
   const location = useLocation();
-  const [sidebarOpen, setSidebarOpen] = React.useState(false);
 
   const menuItems = [
     { icon: LayoutDashboard, label: 'Dashboard', path: '/' },
@@ -34,14 +33,14 @@ export default function Layout() {
     { icon: CreditCard, label: 'Payment', path: '/payment' },
     { icon: User, label: 'Profile', path: '/profile' },
     { icon: Mail, label: 'Inbox', path: '/inbox' },
-    { path: '/surge-map', name: 'Surge Map', icon: TrendingUp },
-    { path: '/surge-control', name: 'Surge Control', icon: Settings },
+    { icon: TrendingUp, label: 'Surge Map', path: '/surge-map' },
+    { icon: Settings, label: 'Surge Control', path: '/surge-control' },
   ];
 
   return (
     <div className="layout">
       {/* Sidebar */}
-      <div className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
+      <div className="sidebar">
         <div style={{ padding: '20px', borderBottom: '1px solid #334155' }}>
           <div>
             <h2 style={{ fontSize: '48px', fontWeight: '700', color: 'white', margin: 0, lineHeight: '1' }}>
@@ -102,20 +101,7 @@ export default function Layout() {
         {/* Header */}
         <header className="header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <button
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              style={{
-                display: 'none',
-                background: 'none',
-                border: 'none',
-                color: '#64748b',
-                cursor: 'pointer',
-                padding: '8px'
-              }}
-              className="mobile-menu-btn"
-            >
-              {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
-            </button>
+            
 
             <div>
               <h1 style={{ fontSize: '20px', fontWeight: '600', color: '#1e293b', margin: 0 }}>
@@ -172,38 +158,9 @@ export default function Layout() {
             flex-direction: column;
           }
 
-          .sidebar.open {
-            width: 80px;
-          }
-
-          .sidebar.open > nav > a > span {
-            display: none;
-          }
-
-          .sidebar.open > div > div > div:nth-child(2) {
-            display: none;
-          }
-
-          .sidebar.open > div > div {
-            padding: 20px 15px !important;
-          }
-
-          .sidebar.open > nav > a {
-            justify-content: center;
-          }
-
-          .sidebar.open > nav > a > svg {
-            margin-right: 0 !important;
-          }
-
           .main-content {
             flex: 1;
             margin-left: 280px;
-            transition: margin-left 0.3s ease;
-          }
-
-          .main-content.open {
-            margin-left: 80px;
           }
 
           .header {
@@ -225,22 +182,16 @@ export default function Layout() {
 
           @media (max-width: 768px) {
             .sidebar {
-              transform: translateX(-100%);
+              width: 260px;
+              transform: translateX(0);
               position: fixed;
               top: 0;
               left: 0;
               z-index: 40;
             }
-            .sidebar.open {
-              transform: translateX(0);
-            }
 
             .main-content {
-              margin-left: 0;
-            }
-
-            .mobile-menu-btn {
-              display: block;
+              margin-left: 260px;
             }
           }
         `}
