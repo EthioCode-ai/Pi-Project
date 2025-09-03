@@ -171,7 +171,7 @@ export default function RiderApp() {
 
       // Get API key from environment or use demo key
       let apiKey = process.env.GMAPS_KEY || import.meta.env.VITE_GMAPS_KEY;
-      
+
       // If no key found, try to get from server
       if (!apiKey || apiKey === 'YOUR_GOOGLE_MAPS_API_KEY') {
         try {
@@ -220,7 +220,7 @@ export default function RiderApp() {
 
         script.onerror = (error) => {
           console.warn('⚠️ Failed to load Google Maps API:', error);
-          setIsMapLoaded(true); // Show fallback
+          setIsMapLoaded(true);
           resolve(false);
         };
 
@@ -361,13 +361,13 @@ export default function RiderApp() {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
-      
+
       const response = await fetch('/api/settings/vehicle-types', {
         signal: controller.signal
       });
-      
+
       clearTimeout(timeoutId);
-      
+
       if (response.ok) {
         const data = await response.json();
         if (data.success && data.vehicleTypes) {
@@ -399,10 +399,10 @@ export default function RiderApp() {
   const loadPaymentMethods = async () => {
     try {
       setIsLoadingPayments(true);
-      
+
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
-      
+
       const response = await fetch('/api/users/550e8400-e29b-41d4-a716-446655440000/payment-methods', {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
@@ -439,7 +439,7 @@ export default function RiderApp() {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 5000);
-      
+
       const response = await fetch('/api/users/profile', {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
@@ -506,13 +506,13 @@ export default function RiderApp() {
 
   // Show loading only for a maximum of 8 seconds, then show app regardless
   const [showAppTimeout, setShowAppTimeout] = useState(false);
-  
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setShowAppTimeout(true);
       setIsMapLoaded(true);
     }, 8000);
-    
+
     return () => clearTimeout(timer);
   }, []);
 
@@ -731,7 +731,7 @@ export default function RiderApp() {
               <div style={{ fontSize: '48px', marginBottom: '16px' }}>🗺️</div>
               <div style={{ fontSize: '16px', fontWeight: '600', marginBottom: '8px' }}>Map Loading...</div>
               <div style={{ fontSize: '12px', opacity: 0.8 }}>Connecting to Google Maps</div>
-              
+
               {/* Fallback map placeholder */}
               <div style={{ 
                 marginTop: '20px',
@@ -745,7 +745,7 @@ export default function RiderApp() {
               </div>
             </div>
           )}
-          
+
           {/* Show error message if map fails to load after timeout */}
           {isMapLoaded && !map && (
             <div style={{ 
@@ -873,21 +873,33 @@ export default function RiderApp() {
 
         {/* Book Ride Button */}
         <button
+          onClick={(e) => {
+            try {
+              e.preventDefault();
+              console.log('Book ride clicked');
+              if (!destination || destination.trim() === '') {
+                alert('Please enter a destination first');
+                return;
+              }
+              setActivePanel('booking');
+            } catch (error) {
+              console.error('❌ Error handling book ride click:', error);
+            }
+          }}
+          disabled={!destination || destination.trim() === ''}
           style={{
             width: '100%',
             padding: '16px',
-            backgroundColor: '#3b82f6',
+            backgroundColor: (!destination || destination.trim() === '') ? '#9ca3af' : '#3b82f6',
             color: 'white',
             border: 'none',
             borderRadius: '12px',
             fontSize: '16px',
             fontWeight: '600',
-            cursor: 'pointer',
-            marginBottom: '16px'
-          }}
-          onClick={() => {
-            console.log('Book ride clicked');
-            setActivePanel('booking');
+            cursor: (!destination || destination.trim() === '') ? 'not-allowed' : 'pointer',
+            marginBottom: '16px',
+            opacity: (!destination || destination.trim() === '') ? 0.6 : 1,
+            transition: 'all 0.2s ease'
           }}
         >
           Request {selectedVehicle?.name || 'Ride'}
@@ -1200,7 +1212,7 @@ export default function RiderApp() {
             <p style={{ fontSize: '14px', color: '#6b7280', marginBottom: '20px' }}>
               We're connecting you with a nearby {selectedVehicle?.name} driver...
             </p>
-            
+
             <div style={{
               width: '100%',
               height: '4px',
