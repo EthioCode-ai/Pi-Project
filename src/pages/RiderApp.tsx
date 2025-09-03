@@ -101,6 +101,13 @@ export default function RiderApp() {
     initializeApp();
   }, []);
 
+  // Add current location marker when both map and location are ready
+  useEffect(() => {
+    if (map && currentLocation && isMapLoaded) {
+      addCurrentLocationMarker();
+    }
+  }, [map, currentLocation, isMapLoaded]);
+
   const initializeGoogleMaps = async (): Promise<void> => {
     return new Promise((resolve) => {
       try {
@@ -149,9 +156,46 @@ export default function RiderApp() {
       const autoCompleteService = new window.google.maps.places.AutocompleteService();
       setAutocompleteService(autoCompleteService);
 
+      // Add current location marker if location is available
+      if (currentLocation) {
+        addCurrentLocationMarker(mapInstance);
+      }
+
     } catch (error) {
       console.error('Error initializing map:', error);
       setIsMapLoaded(true);
+    }
+  };
+
+  const addCurrentLocationMarker = (mapInstance?: any) => {
+    const mapToUse = mapInstance || map;
+    if (!mapToUse || !currentLocation || !window.google) return;
+
+    try {
+      // Create red pickup location pin
+      new window.google.maps.Marker({
+        position: currentLocation,
+        map: mapToUse,
+        title: 'Your Pickup Location',
+        icon: {
+          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+            <svg width="32" height="40" viewBox="0 0 32 40" xmlns="http://www.w3.org/2000/svg">
+              <path d="M16 0C7.2 0 0 7.2 0 16c0 16 16 24 16 24s16-8 16-24c0-8.8-7.2-16-16-16z" fill="#ef4444"/>
+              <circle cx="16" cy="16" r="6" fill="white"/>
+              <circle cx="16" cy="16" r="3" fill="#ef4444"/>
+            </svg>
+          `),
+          scaledSize: new window.google.maps.Size(32, 40),
+          anchor: new window.google.maps.Point(16, 40)
+        },
+        animation: window.google.maps.Animation.DROP,
+        draggable: false,
+        zIndex: 1000
+      });
+
+      console.log('Current location marker added');
+    } catch (error) {
+      console.error('Error adding current location marker:', error);
     }
   };
 
@@ -172,6 +216,7 @@ export default function RiderApp() {
           if (map) {
             map.setCenter(location);
             map.setZoom(16);
+            addCurrentLocationMarker();
           }
         },
         (error) => {
@@ -182,6 +227,7 @@ export default function RiderApp() {
 
           if (map) {
             map.setCenter(fallbackLocation);
+            addCurrentLocationMarker();
           }
         }
       );
@@ -189,6 +235,9 @@ export default function RiderApp() {
       console.warn('Geolocation not supported');
       const fallbackLocation = { lat: 36.3729, lng: -94.2088 };
       setCurrentLocation(fallbackLocation);
+      if (map) {
+        addCurrentLocationMarker();
+      }
     }
   };
 
