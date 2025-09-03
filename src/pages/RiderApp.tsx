@@ -108,10 +108,24 @@ export default function RiderApp() {
   const [editingPlace, setEditingPlace] = useState(null);
 
   // Form states for Edit Profile
+  const [userProfile, setUserProfile] = useState({
+    firstName: 'Avi',
+    lastName: 'Selassie',
+    email: 'demo@rider.com',
+    phone: '+1 (555) 123-4567',
+    rating: 4.8,
+    totalRides: 47,
+    monthlySpending: 247,
+    dateOfBirth: '1990-01-15',
+    emergencyContact: 'Jane Doe - +1 (555) 987-6543',
+    music: true,
+    conversation: false
+  });
+
   const [editProfile, setEditProfile] = useState({
-    firstName: 'John',
-    lastName: 'Doe',
-    email: 'john.doe@example.com',
+    firstName: 'Avi',
+    lastName: 'Selassie',
+    email: 'demo@rider.com',
     phone: '+1 (555) 123-4567',
     dateOfBirth: '1990-01-15',
     emergencyContact: 'Jane Doe - +1 (555) 987-6543',
@@ -133,7 +147,47 @@ export default function RiderApp() {
     loadPaymentMethods();
     loadVehicleTypes();
     initializeStripe();
+    loadUserProfile();
   }, []);
+
+  const loadUserProfile = async () => {
+    try {
+      const response = await fetch('/api/users/profile', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+        }
+      });
+
+      if (response.ok) {
+        const profileData = await response.json();
+        console.log('👤 Loaded user profile:', profileData);
+        
+        setUserProfile({
+          firstName: profileData.firstName,
+          lastName: profileData.lastName,
+          email: profileData.email,
+          phone: profileData.phone,
+          rating: profileData.rating,
+          totalRides: profileData.totalRides,
+          monthlySpending: profileData.monthlySpending,
+          dateOfBirth: editProfile.dateOfBirth,
+          emergencyContact: editProfile.emergencyContact,
+          music: editProfile.music,
+          conversation: editProfile.conversation
+        });
+
+        setEditProfile(prev => ({
+          ...prev,
+          firstName: profileData.firstName,
+          lastName: profileData.lastName,
+          email: profileData.email,
+          phone: profileData.phone
+        }));
+      }
+    } catch (error) {
+      console.error('❌ Failed to load user profile:', error);
+    }
+  };
 
   const initializeStripe = async () => {
     try {
@@ -1167,18 +1221,27 @@ export default function RiderApp() {
         pickup: pickupLocation,
         destination: destinationLocation,
         vehicle: selectedVehicle,
-        fare: rideData.ride.estimatedFare,
+        fare: rideData.ride.estimated_fare || rideData.ride.estimatedFare,
         paymentMethod: selectedPaymentMethod?.type || selectedPaymentType,
         paymentId: paymentResult.paymentId,
         status: 'requested',
-        requestedAt: new Date()
+        requestedAt: new Date(),
+        pickupAddress: 'Current Location',
+        destinationAddress: destination
       };
 
       setCurrentRide(newRide);
       setBookingStatus('matched');
       setActivePanel('tracking');
 
+      // Update user's total rides count locally
+      setUserProfile(prev => ({
+        ...prev,
+        totalRides: prev.totalRides + 1
+      }));
+
       showNotification('🚗 Ride requested successfully! Finding driver...', 'success');
+      console.log('✅ Real ride created in database:', rideData.ride.id);
     } catch (error) {
       console.error('Booking error:', error);
       
@@ -2367,13 +2430,13 @@ export default function RiderApp() {
                 fontSize: '20px',
                 fontWeight: '600'
               }}>
-                JD
+                {userProfile.firstName[0]}{userProfile.lastName[0]}
               </div>
               <div>
-                <div style={{ fontWeight: '600', fontSize: '16px' }}>John Doe</div>
+                <div style={{ fontWeight: '600', fontSize: '16px' }}>{userProfile.firstName} {userProfile.lastName}</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '14px', color: '#6b7280' }}>
                   <Star size={14} fill="#fbbf24" color="#fbbf24" />
-                  4.8 Rating
+                  {userProfile.rating} Rating
                 </div>
               </div>
             </div>
@@ -2381,15 +2444,17 @@ export default function RiderApp() {
             {/* Profile Stats */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '20px' }}>
               <div style={{ textAlign: 'center', padding: '12px', backgroundColor: '#f0fdf4', borderRadius: '8px' }}>
-                <div style={{ fontSize: '18px', fontWeight: '700', color: '#10b981' }}>47</div>
+                <div style={{ fontSize: '18px', fontWeight: '700', color: '#10b981' }}>{userProfile.totalRides}</div>
                 <div style={{ fontSize: '12px', color: '#6b7280' }}>Total Rides</div>
               </div>
               <div style={{ textAlign: 'center', padding: '12px', backgroundColor: '#eff6ff', borderRadius: '8px' }}>
-                <div style={{ fontSize: '18px', fontWeight: '700', color: '#3b82f6' }}>$247</div>
+                <div style={{ fontSize: '18px', fontWeight: '700', color: '#3b82f6' }}>${userProfile.monthlySpending}</div>
                 <div style={{ fontSize: '12px', color: '#6b7280' }}>This Month</div>
               </div>
               <div style={{ textAlign: 'center', padding: '12px', backgroundColor: '#fef3c7', borderRadius: '8px' }}>
-                <div style={{ fontSize: '18px', fontWeight: '700', color: '#f59e0b' }}>Gold</div>
+                <div style={{ fontSize: '18px', fontWeight: '700', color: '#f59e0b' }}>
+                  {userProfile.totalRides >= 50 ? 'Platinum' : userProfile.totalRides >= 25 ? 'Gold' : userProfile.totalRides >= 10 ? 'Silver' : 'Bronze'}
+                </div>
                 <div style={{ fontSize: '12px', color: '#6b7280' }}>Member</div>
               </div>
             </div>

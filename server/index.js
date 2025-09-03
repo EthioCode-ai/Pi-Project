@@ -725,13 +725,25 @@ app.post('/api/auth/reset-password-confirm', async (req, res) => {
   }
 });
 
-// Profile management
+// Profile management with stats
 app.get('/api/users/profile', authenticateToken, async (req, res) => {
   try {
     const user = await db.getUserById(req.user.userId);
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
+
+    // Calculate monthly spending
+    const currentMonth = new Date().toISOString().slice(0, 7); // YYYY-MM format
+    const monthlySpendingResult = await db.query(`
+      SELECT COALESCE(SUM(final_fare), 0) as monthly_spending, COUNT(*) as monthly_rides
+      FROM rides 
+      WHERE rider_id = $1 
+      AND status = 'completed' 
+      AND DATE_TRUNC('month', completed_at) = DATE_TRUNC('month', CURRENT_DATE)
+    `, [req.user.userId]);
+
+    const monthlyData = monthlySpendingResult.rows[0];
 
     res.json({
       id: user.id,
@@ -740,6 +752,10 @@ app.get('/api/users/profile', authenticateToken, async (req, res) => {
       lastName: user.last_name,
       phone: user.phone,
       userType: user.user_type,
+      rating: user.rating || 5.0,
+      totalRides: user.total_rides || 0,
+      monthlySpending: parseFloat(monthlyData.monthly_spending || 0),
+      monthlyRides: parseInt(monthlyData.monthly_rides || 0),
       createdAt: user.created_at,
       updatedAt: user.updated_at
     });
