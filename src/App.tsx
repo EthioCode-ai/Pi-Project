@@ -22,6 +22,7 @@ import SurgeControl from './pages/SurgeControl';
 import MarketManagement from './pages/MarketManagement';
 import DisputeResolution from './pages/DisputeResolution';
 import CarDemo from './pages/CarDemo';
+import VehicleClassManagement from './pages/VehicleClassManagement';
 
 export default function App() {
   return (
@@ -52,6 +53,7 @@ export default function App() {
           <Route path="markets" element={<MarketManagement />} />
           <Route path="surge-map" element={<SurgeMap />} />
           <Route path="surge-control" element={<SurgeControl />} />
+          <Route path="vehicle-classes" element={<VehicleClassManagement />} />
           <Route path="disputes" element={<DisputeResolution />} />
         </Route>
       </Routes>

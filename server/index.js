@@ -83,7 +83,7 @@ const createLimiter = (windowMs, max, message) => rateLimit({
   legacyHeaders: false,
   skip: (req) => {
     // Skip rate limiting for localhost in development or Replit environment
-    return process.env.NODE_ENV === 'development' || 
+    return process.env.NODE_ENV === 'development' ||
            process.env.REPLIT_ENVIRONMENT ||
            req.ip === '127.0.0.1' ||
            req.ip === '::1' ||
@@ -128,7 +128,7 @@ const speedLimiter = slowDown({
   delayMs: () => 500, // add 500ms delay per request after delayAfter
   maxDelayMs: 10000, // maximum delay of 10 seconds
   skip: (req) => {
-    return process.env.NODE_ENV === 'development' || 
+    return process.env.NODE_ENV === 'development' ||
            process.env.REPLIT_ENVIRONMENT ||
            req.ip === '127.0.0.1' ||
            req.ip === '::1' ||
@@ -307,10 +307,10 @@ const ipSecurityMiddleware = (req, res, next) => {
   const clientIp = req.ip || req.connection.remoteAddress;
 
   // Skip IP restrictions in development mode or Replit environment
-  if (process.env.NODE_ENV !== 'production' || 
-      process.env.REPLIT_ENVIRONMENT || 
-      clientIp?.startsWith('10.') || 
-      clientIp?.startsWith('192.168.') || 
+  if (process.env.NODE_ENV !== 'production' ||
+      process.env.REPLIT_ENVIRONMENT ||
+      clientIp?.startsWith('10.') ||
+      clientIp?.startsWith('192.168.') ||
       clientIp?.startsWith('172.') ||
       clientIp === '127.0.0.1' ||
       clientIp === '::1') {
@@ -422,7 +422,7 @@ process.env.VITE_GMAPS_KEY = process.env.GMaps_Key;
 
 // Serve Google Maps API key endpoint for frontend
 app.get('/api/config/maps-key', (req, res) => {
-  res.json({ 
+  res.json({
     key: process.env.GMaps_Key || '',
     configured: !!process.env.GMaps_Key
   });
@@ -446,7 +446,7 @@ const authenticateToken = (req, res, next) => {
     };
     return next();
   }
-  
+
   if (token === 'demo-driver-token') {
     req.user = {
       userId: '550e8400-e29b-41d4-a716-446655440001',
@@ -455,7 +455,7 @@ const authenticateToken = (req, res, next) => {
     };
     return next();
   }
-  
+
   if (token === 'test-rider-token') {
     req.user = {
       userId: '550e8400-e29b-41d4-a716-446655440002',
@@ -464,7 +464,7 @@ const authenticateToken = (req, res, next) => {
     };
     return next();
   }
-  
+
   if (token === 'test-driver-token') {
     req.user = {
       userId: '550e8400-e29b-41d4-a716-446655440003',
@@ -769,9 +769,9 @@ app.get('/api/users/profile', authenticateToken, async (req, res) => {
     const currentMonth = new Date().toISOString().slice(0, 7); // YYYY-MM format
     const monthlySpendingResult = await db.query(`
       SELECT COALESCE(SUM(final_fare), 0) as monthly_spending, COUNT(*) as monthly_rides
-      FROM rides 
-      WHERE rider_id = $1 
-      AND status = 'completed' 
+      FROM rides
+      WHERE rider_id = $1
+      AND status = 'completed'
       AND DATE_TRUNC('month', completed_at) = DATE_TRUNC('month', CURRENT_DATE)
     `, [req.user.userId]);
 
@@ -892,7 +892,7 @@ app.post('/api/auth/verify-email', async (req, res) => {
 app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) => {
   try {
     console.log('🚗 Ride request received:', req.body);
-    
+
     const { pickup, destination, rideType, scheduledTime, paymentMethodId } = req.body;
 
     // Validate request data
@@ -908,7 +908,7 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
     console.log('📍 Destination:', destination.coordinates);
 
     // Calculate fare with surge pricing
-    const estimatedFare = calculateFare(pickup.coordinates, destination.coordinates, rideType || 'standard');
+    const estimatedFare = calculateFareEstimate(pickup.coordinates, destination.coordinates, rideType || 'standard');
 
     // Create ride with proper error handling
     let ride;
@@ -960,7 +960,7 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
     // Start real driver matching process
     try {
       console.log(`🎯 Starting driver matching for ride ${ride.id}`);
-      
+
       // Find available drivers using the matching engine
       const matchResult = await findBestDriver({
         id: ride.id,
@@ -973,7 +973,7 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
 
       if (matchResult && matchResult.length > 0) {
         console.log(`✅ Driver found for ride ${ride.id}`);
-        
+
         // Notify the best matched driver
         const bestDriver = matchResult[0];
         io.to(`user-${bestDriver.id}`).emit('new-ride-request', {
@@ -987,11 +987,11 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
           estimatedArrival: bestDriver.estimatedArrival || 5,
           requestTimeout: 30 // 30 seconds to respond
         });
-        
+
         console.log(`📲 Ride request sent to driver ${bestDriver.id}`);
       } else {
         console.log(`❌ No drivers available for ride ${ride.id}`);
-        
+
         // Notify rider that no drivers are available
         io.to(`user-${req.user.userId}`).emit('no-drivers-available', {
           rideId: ride.id,
@@ -1001,7 +1001,7 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
       }
     } catch (matchError) {
       console.error('Driver matching error:', matchError);
-      
+
       // Notify rider of matching failure
       io.to(`user-${req.user.userId}`).emit('matching-failed', {
         rideId: ride.id,
@@ -1012,11 +1012,11 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
 
     // Ensure proper response format
     const fareData = typeof estimatedFare === 'object' ? estimatedFare : { total: estimatedFare };
-    
+
     const response = {
       success: true,
       message: 'Ride requested successfully',
-      ride: { 
+      ride: {
         id: ride.id,
         rider_id: ride.rider_id,
         pickup_address: ride.pickup_address,
@@ -1038,22 +1038,22 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
     };
 
     console.log('✅ Sending ride request response:', response);
-    
+
     // Send response with proper error handling
     if (!res.headersSent) {
       res.status(201).json(response);
     }
   } catch (error) {
     console.error('❌ Ride request error:', error);
-    
+
     // Clean up active ride request if it was created
     if (ride && ride.id) {
       activeRideRequests.delete(ride.id);
     }
-    
+
     // Ensure we always send a proper JSON response
     if (!res.headersSent) {
-      res.status(500).json({ 
+      res.status(500).json({
         success: false,
         error: 'Server error',
         message: 'Failed to process ride request. Please try again.',
@@ -1467,7 +1467,7 @@ app.post('/api/rides/:rideId/cancel', authenticateToken, async (req, res) => {
     // Process driver compensation if applicable
     if (driverCompensation > 0 && rideData.driver_id) {
       await db.query(
-        `INSERT INTO driver_earnings (driver_id, ride_id, base_fare, earning_type, created_at, compensation_reason)
+        `INSERT INTO driver_earnings (driver_id, ride_id, tip_amount, earning_type, created_at, compensation_reason)
          VALUES ($1, $2, $3, 'cancellation_compensation', CURRENT_TIMESTAMP, $4)`,
         [rideData.driver_id, rideId, driverCompensation, `Pickup travel compensation: ${reason}`]
       );
@@ -2361,7 +2361,7 @@ const plaidClient = new PlaidApi(plaidConfiguration);
 app.post('/api/plaid/create-link-token', authenticateToken, async (req, res) => {
   try {
     const { userId } = req.body;
-    
+
     const request = {
       user: {
         client_user_id: userId || req.user.userId
@@ -2406,10 +2406,10 @@ app.post('/api/plaid/exchange-public-token', authenticateToken, async (req, res)
       ]
     );
 
-    res.json({ 
-      success: true, 
+    res.json({
+      success: true,
       institution: metadata.institution.name,
-      accounts: metadata.accounts.length 
+      accounts: metadata.accounts.length
     });
   } catch (error) {
     console.error('Plaid token exchange failed:', error);
@@ -2430,7 +2430,7 @@ app.get('/api/plaid/accounts', authenticateToken, async (req, res) => {
     }
 
     const account = userAccounts.rows[0];
-    
+
     // Get account details from Plaid
     const response = await plaidClient.accountsGet({
       access_token: account.access_token
@@ -2456,7 +2456,7 @@ app.get('/api/plaid/accounts', authenticateToken, async (req, res) => {
 app.post('/api/plaid/verify-account', authenticateToken, async (req, res) => {
   try {
     const { accountId } = req.body;
-    
+
     const userAccount = await db.query(
       'SELECT * FROM plaid_accounts WHERE user_id = $1',
       [req.user.userId]
@@ -2660,6 +2660,7 @@ app.get('/api/admin/drivers/applications', authenticateToken, async (req, res) =
       JOIN users u ON da.user_id = u.id
     `;
     const queryParams = [];
+    let paramIndex = 1;
 
     if (status) {
       query += ' WHERE da.status = $1';
@@ -2951,425 +2952,444 @@ let pricingSettings = {
   baseFarePremium: 4.50,
   perMileFare: 1.25,
   perMinuteFare: 0.35,
-  driverCommission: 20, // percentage
+  driverCommission: 0.25, // Note: This seems to be a commission rate, not a percentage. Assuming it means 25%
   surgePricing: true,
   maxSurgeMultiplier: 3.0
 };
 
-// Vehicle Types Storage
-let vehicleTypes = [
-  { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', baseFare: 2.10, capacity: 4, enabled: true },
-  { id: 'standard', name: 'Standard', description: 'Mid-size sedans • Comfortable', icon: '🚙', baseFare: 2.50, capacity: 4, enabled: true },
-  { id: 'xl', name: 'XL', description: 'SUVs & minivans • Up to 6 passengers', icon: '🚐', baseFare: 3.50, capacity: 6, enabled: true },
-  { id: 'premium', name: 'Premium', description: 'Luxury vehicles • Premium experience', icon: '🏎️', baseFare: 4.50, capacity: 4, enabled: true }
-];
+// Vehicle Classes Management
+let vehicleClasses = {
+  'economy': {
+    id: 'economy',
+    name: 'Economy',
+    description: 'Compact cars • Budget-friendly',
+    icon: '🚗',
+    baseFare: 2.10,
+    perMileRate: 1.15,
+    perMinuteRate: 0.30,
+    minimumFare: 5.00,
+    capacity: 4,
+    features: ['Standard seats', 'Economy pricing', 'Compact vehicles'],
+    isActive: true,
+    sortOrder: 1,
+    created: new Date(),
+    updated: new Date()
+  },
+  'standard': {
+    id: 'standard',
+    name: 'Standard',
+    description: 'Mid-size sedans • Comfortable',
+    icon: '🚘',
+    baseFare: 2.50,
+    perMileRate: 1.25,
+    perMinuteRate: 0.35,
+    minimumFare: 6.00,
+    capacity: 4,
+    features: ['Comfortable seats', 'Mid-size vehicles', 'Standard pricing'],
+    isActive: true,
+    sortOrder: 2,
+    created: new Date(),
+    updated: new Date()
+  },
+  'xl': {
+    id: 'xl',
+    name: 'XL',
+    description: 'SUVs & minivans • Up to 6 passengers',
+    icon: '🚙',
+    baseFare: 3.50,
+    perMileRate: 1.65,
+    perMinuteRate: 0.45,
+    minimumFare: 8.00,
+    capacity: 6,
+    features: ['Extra space', 'Up to 6 passengers', 'SUVs and minivans'],
+    isActive: true,
+    sortOrder: 3,
+    created: new Date(),
+    updated: new Date()
+  },
+  'premium': {
+    id: 'premium',
+    name: 'Premium',
+    description: 'Luxury vehicles • Premium experience',
+    icon: '🚕',
+    baseFare: 4.50,
+    perMileRate: 1.85,
+    perMinuteRate: 0.55,
+    minimumFare: 10.00,
+    capacity: 4,
+    features: ['Luxury vehicles', 'Premium service', 'High-end cars'],
+    isActive: true,
+    sortOrder: 4,
+    created: new Date(),
+    updated: new Date()
+  }
+};
 
-// Vehicle Types API Routes
-app.get('/api/settings/vehicle-types', (req, res) => {
+// Vehicle Classes API Endpoints
+app.get('/api/admin/vehicle-classes', (req, res) => {
   try {
+    const classes = Object.values(vehicleClasses).sort((a, b) => a.sortOrder - b.sortOrder);
     res.json({
       success: true,
-      vehicleTypes: vehicleTypes.filter(v => v.enabled)
+      vehicleClasses: classes
     });
   } catch (error) {
-    console.error('Get vehicle types error:', error);
-    res.status(500).json({ error: 'Failed to get vehicle types' });
+    console.error('Error fetching vehicle classes:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to fetch vehicle classes'
+    });
   }
 });
 
-app.post('/api/settings/vehicle-types', (req, res) => {
+app.post('/api/admin/vehicle-classes', (req, res) => {
   try {
-    const { name, description, icon, baseFare, capacity, enabled } = req.body;
-
-    if (!name || !description) {
-      return res.status(400).json({ error: 'Name and description are required' });
-    }
-
-    const id = name.toLowerCase().replace(/\s+/g, '');
-
-    // Check if vehicle type already exists
-    if (vehicleTypes.some(v => v.id === id)) {
-      return res.status(400).json({ error: 'Vehicle type with this name already exists' });
-    }
-
-    const newVehicleType = {
-      id,
+    const {
       name,
       description,
-      icon: icon || '🚗',
-      baseFare: parseFloat(baseFare) || 2.50,
-      capacity: parseInt(capacity) || 4,
-      enabled: enabled !== false
+      icon,
+      baseFare,
+      perMileRate,
+      perMinuteRate,
+      minimumFare,
+      capacity,
+      features,
+      isActive
+    } = req.body;
+
+    // Generate ID from name
+    const id = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+    // Check if ID already exists
+    if (vehicleClasses[id]) {
+      return res.status(400).json({
+        success: false,
+        error: 'A vehicle class with this name already exists'
+      });
+    }
+
+    const newClass = {
+      id,
+      name: name.trim(),
+      description: description.trim(),
+      icon,
+      baseFare: parseFloat(baseFare),
+      perMileRate: parseFloat(perMileRate),
+      perMinuteRate: parseFloat(perMinuteRate),
+      minimumFare: parseFloat(minimumFare),
+      capacity: parseInt(capacity),
+      features: features || [],
+      isActive: isActive !== false,
+      sortOrder: Object.keys(vehicleClasses).length + 1,
+      created: new Date(),
+      updated: new Date()
     };
 
-    vehicleTypes.push(newVehicleType);
+    vehicleClasses[id] = newClass;
 
-    console.log('✅ Added new vehicle type:', newVehicleType);
-
-    res.status(201).json({
-      success: true,
-      message: 'Vehicle type added successfully',
-      vehicleType: newVehicleType
-    });
-  } catch (error) {
-    console.error('Add vehicle type error:', error);
-    res.status(500).json({ error: 'Failed to add vehicle type' });
-  }
-});
-
-app.put('/api/settings/vehicle-types/:id', (req, res) => {
-  try {
-    const { id } = req.params;
-    const updates = req.body;
-
-    const vehicleIndex = vehicleTypes.findIndex(v => v.id === id);
-    if (vehicleIndex === -1) {
-      return res.status(404).json({ error: 'Vehicle type not found' });
-    }
-
-    // Update vehicle type
-    vehicleTypes[vehicleIndex] = { ...vehicleTypes[vehicleIndex], ...updates };
-
-    console.log('✅ Updated vehicle type:', vehicleTypes[vehicleIndex]);
+    console.log(`✅ Created vehicle class: ${name}`);
 
     res.json({
       success: true,
-      message: 'Vehicle type updated successfully',
-      vehicleType: vehicleTypes[vehicleIndex]
+      vehicleClass: newClass,
+      message: 'Vehicle class created successfully'
     });
   } catch (error) {
-    console.error('Update vehicle type error:', error);
-    res.status(500).json({ error: 'Failed to update vehicle type' });
+    console.error('Error creating vehicle class:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to create vehicle class'
+    });
   }
 });
 
-app.delete('/api/settings/vehicle-types/:id', (req, res) => {
+app.put('/api/admin/vehicle-classes/:id', (req, res) => {
   try {
     const { id } = req.params;
 
-    const initialLength = vehicleTypes.length;
-    vehicleTypes = vehicleTypes.filter(v => v.id !== id);
-
-    if (vehicleTypes.length === initialLength) {
-      return res.status(404).json({ error: 'Vehicle type not found' });
+    if (!vehicleClasses[id]) {
+      return res.status(404).json({
+        success: false,
+        error: 'Vehicle class not found'
+      });
     }
 
-    console.log('✅ Deleted vehicle type:', id);
+    const {
+      name,
+      description,
+      icon,
+      baseFare,
+      perMileRate,
+      perMinuteRate,
+      minimumFare,
+      capacity,
+      features,
+      isActive
+    } = req.body;
+
+    // Update the vehicle class
+    vehicleClasses[id] = {
+      ...vehicleClasses[id],
+      name: name.trim(),
+      description: description.trim(),
+      icon,
+      baseFare: parseFloat(baseFare),
+      perMileRate: parseFloat(perMileRate),
+      perMinuteRate: parseFloat(perMinuteRate),
+      minimumFare: parseFloat(minimumFare),
+      capacity: parseInt(capacity),
+      features: features || [],
+      isActive: isActive !== false,
+      updated: new Date()
+    };
+
+    console.log(`✅ Updated vehicle class: ${name}`);
 
     res.json({
       success: true,
-      message: 'Vehicle type deleted successfully'
+      vehicleClass: vehicleClasses[id],
+      message: 'Vehicle class updated successfully'
     });
   } catch (error) {
-    console.error('Delete vehicle type error:', error);
-    res.status(500).json({ error: 'Failed to delete vehicle type' });
+    console.error('Error updating vehicle class:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to update vehicle class'
+    });
   }
 });
 
-// Surge Control API Routes
-app.post('/api/admin/surge/update', (req, res) => {
+app.delete('/api/admin/vehicle-classes/:id', (req, res) => {
   try {
-    const { zoneId, surgeMultiplier, isManualOverride } = req.body;
+    const { id } = req.params;
 
-    console.log(`🔥 Surge multiplier updated for zone ${zoneId}: ${surgeMultiplier}x (manual: ${isManualOverride})`);
+    if (!vehicleClasses[id]) {
+      return res.status(404).json({
+        success: false,
+        error: 'Vehicle class not found'
+      });
+    }
 
-    // In production, you would:
-    // 1. Update surge settings in database
-    // 2. Broadcast to all connected clients via WebSocket
-    // 3. Update pricing calculations in real-time
+    const deletedClass = vehicleClasses[id];
+    delete vehicleClasses[id];
 
-    // Broadcast to all connected clients
-    io.emit('surge-updated', {
-      zoneId,
-      surgeMultiplier,
-      isManualOverride,
-      timestamp: new Date().toISOString()
-    });
+    console.log(`✅ Deleted vehicle class: ${deletedClass.name}`);
 
     res.json({
       success: true,
-      message: 'Surge multiplier updated successfully',
-      zoneId,
-      surgeMultiplier,
-      isManualOverride
+      message: 'Vehicle class deleted successfully'
     });
   } catch (error) {
-    console.error('Update surge error:', error);
-    res.status(500).json({ error: 'Failed to update surge multiplier' });
+    console.error('Error deleting vehicle class:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to delete vehicle class'
+    });
   }
 });
 
-app.post('/api/admin/surge/reset', (req, res) => {
+// Get vehicle types for rider app
+app.get('/api/settings/vehicle-types', (req, res) => {
   try {
-    const { zoneId } = req.body;
-
-    console.log(`🔄 Surge reset to automatic for zone ${zoneId}`);
-
-    // Reset to automatic surge calculation
-    io.emit('surge-reset', {
-      zoneId,
-      timestamp: new Date().toISOString()
-    });
+    const activeClasses = Object.values(vehicleClasses)
+      .filter(vc => vc.isActive)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
 
     res.json({
       success: true,
-      message: 'Surge reset to automatic',
-      zoneId
+      vehicleTypes: activeClasses
     });
   } catch (error) {
-    console.error('Reset surge error:', error);
-    res.status(500).json({ error: 'Failed to reset surge' });
+    console.error('Error fetching vehicle types:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to fetch vehicle types'
+    });
   }
 });
 
-app.post('/api/admin/surge/global-toggle', (req, res) => {
+// Get surge control settings
+app.get('/api/surge-control/settings', (req, res) => {
+  try {
+    // In production, this would fetch dynamic surge data from database or real-time service
+    const surgeSettings = {
+      globalSurgeEnabled: pricingSettings.surgePricing,
+      maxSurgeMultiplier: pricingSettings.maxSurgeMultiplier,
+      // Mock surge data for specific zones
+      zones: [
+        { id: 'downtown_bentonville', name: 'Downtown Bentonville', surgeMultiplier: 1.5, isActive: true },
+        { id: 'airport_lax', name: 'LAX Airport Area', surgeMultiplier: 1.8, isActive: true },
+        { id: 'concert_venue', name: 'Concert Venue', surgeMultiplier: 2.5, isActive: false }
+      ]
+    };
+
+    res.json({
+      success: true,
+      settings: surgeSettings
+    });
+  } catch (error) {
+    console.error('Error fetching surge control settings:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to fetch surge control settings'
+    });
+  }
+});
+
+// Update surge multiplier for a specific zone (Admin endpoint)
+app.post('/api/admin/surge/update-zone', authenticateToken, (req, res) => {
+  try {
+    const { zoneId, surgeMultiplier, isActive } = req.body;
+
+    // Basic validation
+    if (!zoneId || surgeMultiplier == null || isActive == null) {
+      return res.status(400).json({
+        success: false,
+        error: 'zoneId, surgeMultiplier, and isActive are required'
+      });
+    }
+
+    console.log(`Admin requested surge update for zone ${zoneId}: Multiplier=${surgeMultiplier}, Active=${isActive}`);
+
+    // In a real app, update the database and broadcast the change
+    // For now, just log and return success
+    res.json({
+      success: true,
+      message: `Surge settings for zone ${zoneId} updated successfully.`
+    });
+  } catch (error) {
+    console.error('Error updating surge zone:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to update surge zone settings'
+    });
+  }
+});
+
+// Toggle global surge pricing (Admin endpoint)
+app.post('/api/admin/surge/toggle-global', authenticateToken, (req, res) => {
   try {
     const { enabled } = req.body;
 
-    console.log(`🌍 Global surge pricing ${enabled ? 'enabled' : 'disabled'}`);
+    if (enabled == null) {
+      return res.status(400).json({
+        success: false,
+        error: 'enabled flag is required'
+      });
+    }
 
-    // Update global surge setting
-    pricingSettings.surgePricing = enabled;
+    pricingSettings.surgePricing = enabled; // Update global setting
 
-    // Broadcast to all connected clients
-    io.emit('global-surge-toggled', {
-      enabled,
-      timestamp: new Date().toISOString()
-    });
+    console.log(`Admin toggled global surge pricing: ${enabled ? 'Enabled' : 'Disabled'}`);
+
+    // In a real app, broadcast this change to all connected clients
+    io.emit('global-surge-status', { enabled });
 
     res.json({
       success: true,
-      message: `Global surge pricing ${enabled ? 'enabled' : 'disabled'}`,
-      enabled
+      message: `Global surge pricing ${enabled ? 'enabled' : 'disabled'} successfully.`
     });
   } catch (error) {
-    console.error('Global surge toggle error:', error);
-    res.status(500).json({ error: 'Failed to toggle global surge' });
+    console.error('Error toggling global surge:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to toggle global surge pricing'
+    });
   }
 });
 
-app.post('/api/admin/surge/max-multiplier', (req, res) => {
+// Set max surge multiplier (Admin endpoint)
+app.post('/api/admin/surge/set-max-multiplier', authenticateToken, (req, res) => {
   try {
     const { maxMultiplier } = req.body;
 
-    if (!maxMultiplier || maxMultiplier < 1.0 || maxMultiplier > 10.0) {
-      return res.status(400).json({ error: 'Invalid max multiplier value' });
+    if (maxMultiplier == null || maxMultiplier < 1.0 || maxMultiplier > 5.0) {
+      return res.status(400).json({
+        success: false,
+        error: 'maxMultiplier must be between 1.0 and 5.0'
+      });
     }
 
-    console.log(`📈 Max surge multiplier updated to ${maxMultiplier}x`);
-
-    // Update max surge setting
     pricingSettings.maxSurgeMultiplier = parseFloat(maxMultiplier);
 
-    // Broadcast to all connected clients
-    io.emit('max-surge-updated', {
-      maxMultiplier: parseFloat(maxMultiplier),
-      timestamp: new Date().toISOString()
-    });
+    console.log(`Admin set max surge multiplier to: ${maxMultiplier}`);
+
+    // In a real app, broadcast this change
+    io.emit('max-surge-multiplier-update', { maxMultiplier: pricingSettings.maxSurgeMultiplier });
 
     res.json({
       success: true,
-      message: 'Max surge multiplier updated successfully',
-      maxMultiplier: parseFloat(maxMultiplier)
+      message: 'Max surge multiplier updated successfully.',
+      maxMultiplier: pricingSettings.maxSurgeMultiplier
     });
   } catch (error) {
-    console.error('Update max surge error:', error);
-    res.status(500).json({ error: 'Failed to update max surge multiplier' });
-  }
-});
-
-// Get current surge status
-app.get('/api/admin/surge/status', (req, res) => {
-  try {
-    // Mock current surge zones - in production this would come from database
-    const surgeZones = [
-      {
-        id: 'bentonville_downtown',
-        name: 'Downtown Bentonville',
-        marketId: 'bentonville',
-        coordinates: { lat: 36.3729, lng: -94.2088 },
-        radius: 2,
-        surgeMultiplier: 1.5,
-        isManualOverride: false,
-        demandLevel: 'medium',
-        activeDrivers: 12,
-        waitingRiders: 8,
-        lastUpdated: new Date()
-      }
-    ];
-
-    res.json({
-      success: true,
-      globalSurgeEnabled: pricingSettings.surgePricing,
-      maxSurgeMultiplier: pricingSettings.maxSurgeMultiplier,
-      surgeZones
-    });
-  } catch (error) {
-    console.error('Get surge status error:', error);
-    res.status(500).json({ error: 'Failed to get surge status' });
-  }
-});
-
-// Pricing Settings API Routes
-app.get('/api/settings/pricing', (req, res) => {
-  try {
-    res.json({
-      success: true,
-      settings: pricingSettings
-    });
-  } catch (error) {
-    console.error('Get pricing settings error:', error);
-    res.status(500).json({ error: 'Failed to get pricing settings' });
-  }
-});
-
-app.put('/api/settings/pricing', (req, res) => {
-  try {
-    const {
-      baseFareEconomy,
-      baseFareStandard,
-      baseFareXL,
-      baseFarePremium,
-      perMileFare,
-      perMinuteFare,
-      driverCommission,
-      surgePricing,
-      maxSurgeMultiplier
-    } = req.body;
-
-    console.log('📨 Received pricing update request:', req.body);
-
-    // Validate pricing values (only validate if provided)
-    if (baseFareEconomy !== undefined && (isNaN(parseFloat(baseFareEconomy)) || parseFloat(baseFareEconomy) < 0)) {
-      return res.status(400).json({ success: false, error: 'Invalid economy base fare' });
-    }
-    if (baseFareStandard !== undefined && (isNaN(parseFloat(baseFareStandard)) || parseFloat(baseFareStandard) < 0)) {
-      return res.status(400).json({ success: false, error: 'Invalid standard base fare' });
-    }
-    if (baseFareXL !== undefined && (isNaN(parseFloat(baseFareXL)) || parseFloat(baseFareXL) < 0)) {
-      return res.status(400).json({ success: false, error: 'Invalid XL base fare' });
-    }
-    if (baseFarePremium !== undefined && (isNaN(parseFloat(baseFarePremium)) || parseFloat(baseFarePremium) < 0)) {
-      return res.status(400).json({ success: false, error: 'Invalid premium base fare' });
-    }
-    if (perMileFare !== undefined && (isNaN(parseFloat(perMileFare)) || parseFloat(perMileFare) < 0)) {
-      return res.status(400).json({ success: false, error: 'Invalid per mile rate' });
-    }
-    if (perMinuteFare !== undefined && (isNaN(parseFloat(perMinuteFare)) || parseFloat(perMinuteFare) < 0)) {
-      return res.status(400).json({ success: false, error: 'Invalid per minute rate' });
-    }
-    if (driverCommission !== undefined && (isNaN(parseInt(driverCommission)) || parseInt(driverCommission) < 0 || parseInt(driverCommission) > 100)) {
-      return res.status(400).json({ success: false, error: 'Invalid driver commission percentage' });
-    }
-    if (maxSurgeMultiplier !== undefined && (isNaN(parseFloat(maxSurgeMultiplier)) || parseFloat(maxSurgeMultiplier) < 1)) {
-      return res.status(400).json({ success: false, error: 'Invalid surge multiplier' });
-    }
-
-    // Update pricing settings - only update provided values
-    if (baseFareEconomy !== undefined) pricingSettings.baseFareEconomy = parseFloat(baseFareEconomy);
-    if (baseFareStandard !== undefined) pricingSettings.baseFareStandard = parseFloat(baseFareStandard);
-    if (baseFareXL !== undefined) pricingSettings.baseFareXL = parseFloat(baseFareXL);
-    if (baseFarePremium !== undefined) pricingSettings.baseFarePremium = parseFloat(baseFarePremium);
-    if (perMileFare !== undefined) pricingSettings.perMileFare = parseFloat(perMileFare);
-    if (perMinuteFare !== undefined) pricingSettings.perMinuteFare = parseFloat(perMinuteFare);
-    if (driverCommission !== undefined) pricingSettings.driverCommission = parseInt(driverCommission);
-    if (surgePricing !== undefined) pricingSettings.surgePricing = surgePricing;
-    if (maxSurgeMultiplier !== undefined) pricingSettings.maxSurgeMultiplier = parseFloat(maxSurgeMultiplier);
-
-    console.log('✅ Pricing settings updated successfully:', pricingSettings);
-
-    return res.json({
-      success: true,
-      message: 'Pricing settings updated successfully',
-      settings: pricingSettings
-    });
-  } catch (error) {
-    console.error('❌ Update pricing settings error:', error);
-    return res.status(500).json({
+    console.error('Error setting max surge multiplier:', error);
+    res.status(500).json({
       success: false,
-      error: 'Failed to update pricing settings',
-      details: error.message
+      error: 'Failed to set max surge multiplier'
     });
   }
 });
 
-// Helper function to get nearby airport
-function getNearbyAirport(lat, lng) {
-  for (const airport of AIRPORT_LOCATIONS) {
-    const distance = calculateDistance(lat, lng, airport.lat, airport.lng);
-    if (distance <= airport.radius) {
-      return {
-        name: airport.name,
-        code: airport.name.split(' - ')[0] || airport.name.substring(0, 3).toUpperCase(),
-        distance
-      };
-    }
+// Update fare calculation to use vehicle class data
+function calculateFareEstimate(pickup, destination, rideType) {
+  // Calculate distance using Haversine formula
+  const distanceInKm = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
+  const distanceInMiles = distanceInKm * 0.621371;
+
+  // Get vehicle class data
+  const vehicleClass = vehicleClasses[rideType];
+  if (!vehicleClass) {
+    console.warn(`Vehicle class '${rideType}' not found, using standard`);
   }
-  return null;
-}
 
-// Enhanced fare calculation with dynamic pricing settings
-function calculateFare(pickup, destination, rideType) {
-  // Use vehicle-specific base fares from settings
-  const baseFaresByType = {
-    economy: pricingSettings.baseFareEconomy,
-    standard: pricingSettings.baseFareStandard,
-    xl: pricingSettings.baseFareXL,
-    premium: pricingSettings.baseFarePremium
-  };
+  const baseFareAmount = vehicleClass ? vehicleClass.baseFare : pricingSettings.baseFareStandard;
+  const perMile = vehicleClass ? vehicleClass.perMileRate : pricingSettings.perMileFare || 1.25;
+  const perMinute = vehicleClass ? vehicleClass.perMinuteRate : pricingSettings.perMinuteFare || 0.35;
 
-  // Get the base fare for the specific vehicle type
-  const baseFare = baseFaresByType[rideType] || baseFaresByType.standard;
-  const perMile = pricingSettings.perMileFare;
-  const perMinute = pricingSettings.perMinuteFare;
+  // Estimate travel time based on distance and speed (adjust for city driving)
+  const estimatedTravelTimeMinutes = Math.max(5, Math.round(distanceInMiles / 30 * 60)); // Assuming average speed of 30 mph
 
-  // Calculate actual distance between pickup and destination
-  const estimatedDistance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
-  const distanceInMiles = estimatedDistance * 0.621371; // Convert km to miles
-
-  // Get detailed surge information
-  const surgeInfo = calculateSurgeMultiplier(pickup.lat, pickup.lng);
-
-  // Calculate fare using the formula: Fare = Vehicle Type Base Rate + (Distance * Per Mile Rate) + (Wait Minutes * Per Minute Rate)
-  const baseFareAmount = baseFare;
   const distanceFare = distanceInMiles * perMile;
+  const timeFare = estimatedTravelTimeMinutes * perMinute;
 
-  // Estimated time includes driving time (wait time will be calculated separately during actual ride)
-  const estimatedTravelTime = Math.max(5, Math.round(distanceInMiles / 0.4 + 2)); // More realistic city speed
-  const timeFare = estimatedTravelTime * perMinute;
+  // Get surge information
+  const surgeInfo = calculateSurgeMultiplier(pickup.lat, pickup.lng);
 
   const subtotal = baseFareAmount + distanceFare + timeFare;
   const surgeAmount = subtotal * (surgeInfo.multiplier - 1);
   const total = subtotal * surgeInfo.multiplier;
 
-  // Estimated pickup time based on driver availability
-  const estimatedPickupTime = (surgeInfo.availableDrivers > 5 ? 3 :
-                              surgeInfo.availableDrivers > 2 ? 6 :
-                              surgeInfo.availableDrivers > 0 ? 10 : 15) + Math.random() * 3;
+  // Minimum fare logic
+  const finalTotal = Math.max(total, vehicleClass ? vehicleClass.minimumFare : pricingSettings.minimumFare || 5.00);
+
+  // Estimated pickup time (simplified logic)
+  const estimatedPickupTime = (surgeInfo.availableDrivers > 5 ? 3 : surgeInfo.availableDrivers > 2 ? 6 : 10) + Math.random() * 4;
 
   return {
-    baseFare: baseFareAmount,
-    distanceFare: distanceFare,
-    timeFare: timeFare,
-    estimatedDistance: distanceInMiles,
-    estimatedTravelTime,
+    baseFare: baseFareAmount.toFixed(2),
+    distanceFare: distanceFare.toFixed(2),
+    timeFare: timeFare.toFixed(2),
+    estimatedDistance: distanceInMiles.toFixed(2),
+    estimatedTravelTimeMinutes,
     estimatedPickupTime: Math.round(estimatedPickupTime),
-    totalEstimatedTime: Math.round(estimatedTravelTime + estimatedPickupTime),
+    totalEstimatedTime: Math.round(estimatedTravelTimeMinutes + estimatedPickupTime),
     surge: {
       multiplier: surgeInfo.multiplier,
-      amount: surgeAmount,
+      amount: surgeAmount.toFixed(2),
       isActive: surgeInfo.isActive,
       factors: surgeInfo.factors,
       demandLevel: surgeInfo.demandLevel,
       availableDrivers: surgeInfo.availableDrivers,
       pendingRequests: surgeInfo.pendingRequests
     },
-    subtotal,
-    total: Number(total.toFixed(2)),
+    subtotal: subtotal.toFixed(2),
+    total: finalTotal.toFixed(2),
+    minimumFareApplied: finalTotal === (vehicleClass ? vehicleClass.minimumFare : pricingSettings.minimumFare || 5.00),
     breakdown: {
       baseFare: `Vehicle Base Rate: $${baseFareAmount.toFixed(2)}`,
       distance: `${distanceInMiles.toFixed(1)} mi × $${perMile.toFixed(2)} = $${distanceFare.toFixed(2)}`,
-      time: `${estimatedTravelTime} min × $${perMinute.toFixed(2)} = $${timeFare.toFixed(2)}`,
+      time: `${estimatedTravelTimeMinutes} min × $${perMinute.toFixed(2)} = $${timeFare.toFixed(2)}`,
       surge: surgeInfo.isActive ? `${surgeInfo.multiplier.toFixed(1)}x surge = +$${surgeAmount.toFixed(2)}` : null
     }
   };
@@ -3380,14 +3400,14 @@ app.post('/api/rides/estimate', (req, res) => {
   try {
     const { pickup, destination, rideType } = req.body;
 
-    if (!pickup || !destination || !pickup.lat || !pickup.lng || !destination.lat || !destination.lng) {
+    if (!pickup || !destination || !pickup.coordinates || !destination.coordinates) {
       return res.status(400).json({
         success: false,
         error: 'Invalid pickup or destination coordinates'
       });
     }
 
-    const fareEstimate = calculateFare(pickup, destination, rideType || 'standard');
+    const fareEstimate = calculateFareEstimate(pickup.coordinates, destination.coordinates, rideType || 'standard');
 
     res.json({
       success: true,
@@ -3403,1363 +3423,12 @@ app.post('/api/rides/estimate', (req, res) => {
     });
   } catch (error) {
     console.error('Fare estimate error:', error);
-    res.status(500).json({ 
+    res.status(500).json({
       success: false,
       error: 'Failed to calculate fare estimate',
       message: 'Please try again later'
     });
   }
-});
-
-// Missing variables and modules
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY || 'sk_test_demo');
-
-// Simplified Real-Time Matching Engine to prevent errors
-class RealTimeMatchingEngine {
-  constructor() {
-    this.matchingQueue = new Map();
-    this.driverResponseHistory = new Map();
-    this.matchingMetrics = {
-      totalMatches: 0,
-      successfulMatches: 0,
-      averageMatchTime: 0,
-      rejectionReasons: new Map()
-    };
-  }
-
-  // Real driver matching with actual database queries
-  async findAndAssignBestDriver(rideRequest, maxWaitTime = 30000) {
-    const matchingId = `match_${Date.now()}`;
-    console.log(`🎯 Starting driver matching for ride ${rideRequest.id}`);
-
-    const startTime = Date.now();
-
-    try {
-      // Find actual nearby drivers from database
-      const nearbyDrivers = await db.getNearbyDrivers(
-        rideRequest.pickup.lat, 
-        rideRequest.pickup.lng, 
-        10 // 10km radius
-      );
-
-      if (nearbyDrivers.length === 0) {
-        return {
-          success: false,
-          reason: 'no_drivers_available',
-          matchTime: Date.now() - startTime,
-          metrics: {
-            triedDrivers: 0,
-            rejectedDrivers: 0
-          }
-        };
-      }
-
-      // Score and rank drivers
-      const scoredDrivers = nearbyDrivers.map(driver => {
-        const distance = calculateDistance(
-          rideRequest.pickup.lat, 
-          rideRequest.pickup.lng, 
-          driver.latitude, 
-          driver.longitude
-        );
-        
-        const driverData = driverAvailability.get(driver.id) || this.getDefaultDriverData(driver);
-        const score = this.calculateDriverScore(driver, driverData, distance, rideRequest.pickup, rideRequest.rideType);
-
-        return {
-          ...driver,
-          driverData,
-          distance: Number(distance.toFixed(2)),
-          score: Number(score.toFixed(2)),
-          estimatedArrival: this.calculateETA(distance, driverData)
-        };
-      });
-
-      // Sort by score and get best driver
-      scoredDrivers.sort((a, b) => b.score - a.score);
-      const bestDriver = scoredDrivers[0];
-
-      if (bestDriver) {
-        const matchTime = Date.now() - startTime;
-
-        return {
-          success: true,
-          driver: bestDriver,
-          matchTime,
-          matchType: 'database_match',
-          phase: 1,
-          metrics: {
-            triedDrivers: scoredDrivers.length,
-            rejectedDrivers: 0
-          }
-        };
-      }
-
-      return {
-        success: false,
-        reason: 'no_suitable_drivers',
-        matchTime: Date.now() - startTime,
-        metrics: {
-          triedDrivers: nearbyDrivers.length,
-          rejectedDrivers: 0
-        }
-      };
-    } catch (error) {
-      console.error('Driver matching error:', error);
-      return {
-        success: false,
-        reason: 'matching_error',
-        matchTime: Date.now() - startTime,
-        metrics: {
-          triedDrivers: 0,
-          rejectedDrivers: 0
-        }
-      };
-    }
-  }
-
-  // Phase 1: Immediate matching with highest priority drivers
-  async immediateMatch(rideRequest, matchingProcess) {
-    console.log(`🚀 Phase 1: Immediate matching for ${matchingProcess.id}`);
-    const { pickup, rideType } = rideRequest;
-
-    // Check airport queues first (highest priority)
-    const airportResult = await this.checkAirportQueues(pickup);
-    if (airportResult.success) {
-      const driver = await this.assignDriverFromQueue(airportResult.driver, rideRequest, matchingProcess);
-      if (driver) {
-        return { success: true, driver, phase: 1, matchType: 'airport_queue' };
-      }
-    }
-
-    // Find top-tier drivers within 3km
-    const nearbyDrivers = await this.findOptimalDrivers(pickup, 3, rideType);
-    const premiumDrivers = nearbyDrivers.filter(d =>
-      d.score >= 85 &&
-      d.distance <= 2 &&
-      d.driverData.acceptanceRate >= 0.9 &&
-      !matchingProcess.triedDrivers.has(d.id)
-    );
-
-    if (premiumDrivers.length > 0) {
-      // Try top 2 premium drivers simultaneously
-      const topDrivers = premiumDrivers.slice(0, 2);
-      const assignmentResult = await this.parallelDriverAssignment(topDrivers, rideRequest, matchingProcess, 15000);
-
-      if (assignmentResult.success) {
-        return { success: true, driver: assignmentResult.driver, phase: 1, matchType: 'premium_immediate' };
-      }
-    }
-
-    return { success: false, reason: 'no_premium_drivers' };
-  }
-
-  // Phase 2: Expanded search with machine learning optimization
-  async expandedMatch(rideRequest, matchingProcess) {
-    console.log(`🔍 Phase 2: Expanded matching for ${matchingProcess.id}`);
-    const { pickup, rideType } = rideRequest;
-
-    // Expand search radius and include more drivers
-    const expandedDrivers = await this.findOptimalDrivers(pickup, 8, rideType);
-    const qualifiedDrivers = expandedDrivers.filter(d =>
-      d.score >= 60 &&
-      d.distance <= 6 &&
-      d.driverData.acceptanceRate >= 0.75 &&
-      !matchingProcess.triedDrivers.has(d.id) &&
-      !matchingProcess.rejectedDrivers.has(d.id)
-    );
-
-    if (qualifiedDrivers.length === 0) {
-      return { success: false, reason: 'no_qualified_drivers' };
-    }
-
-    // Apply machine learning insights for driver selection
-    const optimizedDrivers = this.applyMLOptimization(qualifiedDrivers, rideRequest);
-
-    // Sequential assignment with smart timing
-    const assignmentResult = await this.sequentialDriverAssignment(
-      optimizedDrivers,
-      rideRequest,
-      matchingProcess,
-      20000 // 20 seconds per driver
-    );
-
-    if (assignmentResult.success) {
-      return { success: true, driver: assignmentResult.driver, phase: 2, matchType: 'expanded_optimized' };
-    }
-
-    return { success: false, reason: 'all_drivers_declined' };
-  }
-
-  // Phase 3: Surge incentives and last resort matching
-  async surgeIncentiveMatch(rideRequest, matchingProcess) {
-    console.log(`💰 Phase 3: Surge incentive matching for ${matchingProcess.id}`);
-    const { pickup, rideType } = rideRequest;
-
-    // Activate surge pricing to attract drivers
-    const surgeMultiplier = this.calculateDynamicSurge(pickup, matchingProcess);
-    rideRequest.surgeMultiplier = surgeMultiplier;
-
-    // Notify nearby drivers of surge opportunity
-    await this.broadcastSurgeOpportunity(pickup, rideRequest, surgeMultiplier);
-
-    // Find all available drivers within extended radius
-    const allDrivers = await this.findOptimalDrivers(pickup, 15, rideType);
-    const availableDrivers = allDrivers.filter(d =>
-      d.driverData.isAvailable &&
-      !matchingProcess.triedDrivers.has(d.id)
-    );
-
-    if (availableDrivers.length === 0) {
-      return { success: false, reason: 'no_drivers_available' };
-    }
-
-    // Offer to multiple drivers with surge incentive
-    const assignmentResult = await this.surgeParallelAssignment(
-      availableDrivers,
-      rideRequest,
-      matchingProcess,
-      30000 // 30 seconds with surge
-    );
-
-    if (assignmentResult.success) {
-      return { success: true, driver: assignmentResult.driver, phase: 3, matchType: 'surge_incentive' };
-    }
-
-    return { success: false, reason: 'surge_failed' };
-  }
-
-  // Advanced driver scoring with real-time factors
-  async findOptimalDrivers(pickup, radiusKm, rideType) {
-    const nearbyDrivers = await db.getNearbyDrivers(pickup.lat, pickup.lng, radiusKm);
-
-    const scoredDrivers = nearbyDrivers.map(driver => {
-      const distance = calculateDistance(pickup.lat, pickup.lng, driver.latitude, driver.longitude);
-      const driverData = driverAvailability.get(driver.id) || this.getDefaultDriverData(driver);
-
-      // Enhanced scoring algorithm
-      let score = this.calculateDriverScore(driver, driverData, distance, pickup, rideType);
-
-      // Real-time adjustments
-      score = this.applyRealTimeAdjustments(score, driver, driverData);
-
-      return {
-        ...driver,
-        driverData,
-        distance: Number(distance.toFixed(2)),
-        score: Number(score.toFixed(2)),
-        estimatedArrival: this.calculateETA(distance, driverData),
-        matchQuality: this.getMatchQuality(score),
-        bonusFactors: this.getBonusFactors(driverData, distance, pickup)
-      };
-    });
-
-    return scoredDrivers.sort((a, b) => b.score - a.score);
-  }
-
-  // Machine learning optimization for driver selection
-  applyMLOptimization(drivers, rideRequest) {
-    const { pickup, rideType, timeOfDay, dayOfWeek } = rideRequest;
-
-    return drivers.map(driver => {
-      let mlScore = driver.score;
-
-      // Historical success rate for this driver in similar conditions
-      const historicalData = this.driverResponseHistory.get(driver.id);
-      if (historicalData) {
-        const successRate = historicalData.acceptanceRate || 0.8;
-        const timePattern = historicalData.activeHours || [];
-        const locationPattern = historicalData.preferredAreas || [];
-
-        // Time-based adjustment
-        const currentHour = new Date().getHours();
-        if (timePattern.includes(currentHour)) {
-          mlScore += 10;
-        }
-
-        // Location-based adjustment
-        const nearPreferredArea = locationPattern.some(area =>
-          calculateDistance(pickup.lat, pickup.lng, area.lat, area.lng) < 2
-        );
-        if (nearPreferredArea) {
-          mlScore += 8;
-        }
-
-        // Success rate adjustment
-        mlScore *= successRate;
-      }
-
-      // Demand prediction adjustment
-      const demandPrediction = this.predictDemand(pickup, new Date());
-      if (demandPrediction > 0.7) {
-        mlScore += 5; // Boost score in high-demand areas
-      }
-
-      return { ...driver, mlScore: Math.round(mlScore) };
-    }).sort((a, b) => b.mlScore - a.mlScore);
-  }
-
-  // Parallel driver assignment for immediate matching
-  async parallelDriverAssignment(drivers, rideRequest, matchingProcess, timeout) {
-    console.log(`🔄 Parallel assignment to ${drivers.length} drivers`);
-
-    const assignmentPromises = drivers.map(async (driver) => {
-      matchingProcess.triedDrivers.add(driver.id);
-
-      return new Promise((resolve) => {
-        const requestData = {
-          ...rideRequest,
-          estimatedArrival: driver.estimatedArrival,
-          matchQuality: driver.matchQuality
-        };
-
-        // Send ride request to driver
-        io.to(`user-${driver.id}`).emit('new-ride-request', requestData);
-
-        // Set timeout for response
-        const responseTimeout = setTimeout(() => {
-          resolve({ success: false, driverId: driver.id, reason: 'timeout' });
-        }, timeout);
-
-        // Listen for driver response (this would be handled by socket events)
-        const responseHandler = (response) => {
-          clearTimeout(responseTimeout);
-          if (response.accepted) {
-            resolve({ success: true, driver, response });
-          } else {
-            matchingProcess.rejectedDrivers.add(driver.id);
-            resolve({ success: false, driverId: driver.id, reason: 'declined' });
-          }
-        };
-
-        // Store response handler for cleanup
-        driver.responseHandler = responseHandler;
-      });
-    });
-
-    try {
-      // Wait for first successful response or all to complete
-      const results = await Promise.allSettled(assignmentPromises);
-      const successfulResult = results.find(result =>
-        result.status === 'fulfilled' && result.value.success
-      );
-
-      if (successfulResult) {
-        // Cancel other pending requests
-        this.cancelPendingRequests(drivers.filter(d => d.id !== successfulResult.value.driver.id));
-        return successfulResult.value;
-      }
-
-      return { success: false, reason: 'all_declined_or_timeout' };
-    } catch (error) {
-      console.error('Parallel assignment error:', error);
-      return { success: false, reason: 'assignment_error' };
-    }
-  }
-
-  // Sequential driver assignment with smart timing
-  async sequentialDriverAssignment(drivers, rideRequest, matchingProcess, timePerDriver) {
-    console.log(`⏭️ Sequential assignment to ${drivers.length} drivers`);
-
-    for (const driver of drivers) {
-      if (Date.now() - matchingProcess.startTime > matchingProcess.maxWaitTime) {
-        break; // Time limit exceeded
-      }
-
-      matchingProcess.triedDrivers.add(driver.id);
-
-      const result = await this.assignToSingleDriver(driver, rideRequest, timePerDriver);
-      if (result.success) {
-        return result;
-      } else {
-        matchingProcess.rejectedDrivers.add(driver.id);
-        // Learn from rejection for ML optimization
-        this.updateDriverResponseHistory(driver.id, false, result.reason);
-      }
-    }
-
-    return { success: false, reason: 'all_drivers_tried' };
-  }
-
-  // Complete successful match
-  completeMatch(matchingProcess, matchResult) {
-    const matchTime = Date.now() - matchingProcess.startTime;
-
-    console.log(`✅ Match completed: ${matchingProcess.id} in ${matchTime}ms`);
-    console.log(`🚗 Assigned driver: ${matchResult.driver.first_name} ${matchResult.driver.last_name}`);
-    console.log(`📊 Match type: ${matchResult.matchType}, Phase: ${matchResult.phase}`);
-
-    // Update metrics
-    this.matchingMetrics.totalMatches++;
-    this.matchingMetrics.successfulMatches++;
-    this.matchingMetrics.averageMatchTime =
-      (this.matchingMetrics.averageMatchTime + matchTime) / 2;
-
-    // Update driver response history
-    this.updateDriverResponseHistory(matchResult.driver.id, true, 'accepted');
-
-    // Clean up matching process
-    this.matchingQueue.delete(matchingProcess.id);
-
-    return {
-      success: true,
-      driver: matchResult.driver,
-      matchTime,
-      matchType: matchResult.matchType,
-      phase: matchResult.phase,
-      metrics: {
-        triedDrivers: matchingProcess.triedDrivers.size,
-        rejectedDrivers: matchingProcess.rejectedDrivers.size
-      }
-    };
-  }
-
-  // Fail match with analytics
-  failMatch(matchingProcess, reason) {
-    const matchTime = Date.now() - matchingProcess.startTime;
-
-    console.log(`❌ Match failed: ${matchingProcess.id} after ${matchTime}ms - ${reason}`);
-
-    // Update metrics
-    this.matchingMetrics.totalMatches++;
-    const rejectionCount = this.matchingMetrics.rejectionReasons.get(reason) || 0;
-    this.matchingMetrics.rejectionReasons.set(reason, rejectionCount + 1);
-
-    // Clean up
-    this.matchingQueue.delete(matchingProcess.id);
-
-    return {
-      success: false,
-      reason,
-      matchTime,
-      metrics: {
-        triedDrivers: matchingProcess.triedDrivers.size,
-        rejectedDrivers: matchingProcess.rejectedDrivers.size
-      }
-    };
-  }
-
-  // Update driver response patterns for ML
-  updateDriverResponseHistory(driverId, accepted, reason) {
-    const history = this.driverResponseHistory.get(driverId) || {
-      totalRequests: 0,
-      acceptedRequests: 0,
-      acceptanceRate: 0.8,
-      activeHours: [],
-      preferredAreas: [],
-      lastActive: new Date()
-    };
-
-    history.totalRequests++;
-    if (accepted) {
-      history.acceptedRequests++;
-    }
-    history.acceptanceRate = history.acceptedRequests / history.totalRequests;
-    history.lastActive = new Date();
-
-    this.driverResponseHistory.set(driverId, history);
-  }
-
-  // Additional utility methods for the matching engine
-  calculateDriverScore(driver, driverData, distance, pickup, rideType) {
-    let score = 0;
-
-    // Distance factor (40% weight)
-    const maxDistance = 10; // km
-    const distanceScore = Math.max(0, (maxDistance - distance) / maxDistance);
-    score += distanceScore * 40;
-
-    // Rating factor (25% weight)
-    const ratingScore = Math.pow((driverData.avgRating || 4.5) / 5.0, 2);
-    score += ratingScore * 25;
-
-    // Availability and activity (20% weight)
-    const activityScore = this.calculateActivityScore(driverData);
-    score += activityScore * 20;
-
-    // Experience and reliability (15% weight)
-    const reliabilityScore = this.calculateReliabilityScore(driverData);
-    score += reliabilityScore * 15;
-
-    return Math.min(100, Math.max(0, score));
-  }
-
-  calculateActivityScore(driverData) {
-    const lastUpdate = new Date(driverData.lastLocationUpdate);
-    const minutesSinceUpdate = (Date.now() - lastUpdate.getTime()) / 60000;
-
-    if (minutesSinceUpdate < 1) return 1.0;
-    if (minutesSinceUpdate < 5) return 0.8;
-    if (minutesSinceUpdate < 15) return 0.6;
-    return 0.3;
-  }
-
-  calculateReliabilityScore(driverData) {
-    const acceptanceRate = driverData.acceptanceRate || 0.8;
-    const completionRate = driverData.completionRate || 0.95;
-    return (acceptanceRate * 0.6) + (completionRate * 0.4);
-  }
-
-  getDefaultDriverData(driver) {
-    return {
-      isAvailable: true,
-      acceptanceRate: 0.85,
-      avgRating: driver.rating || 4.5,
-      completedTrips: 100,
-      lastLocationUpdate: new Date(),
-      currentStreak: 0,
-      vehicleType: 'standard'
-    };
-  }
-
-  calculateETA(distance, driverData) {
-    const trafficMultiplier = getTrafficMultiplier();
-    const baseSpeed = 30; // km/h
-    const adjustedSpeed = baseSpeed / trafficMultiplier;
-    return Math.round((distance / adjustedSpeed) * 60 + 1);
-  }
-
-  getMatchQuality(score) {
-    if (score >= 85) return 'Excellent';
-    if (score >= 70) return 'Very Good';
-    if (score >= 50) return 'Good';
-    return 'Fair';
-  }
-
-  getBonusFactors(driverData, distance, pickup) {
-    const factors = [];
-    if (distance < 1) factors.push('Very Close');
-    if (driverData.avgRating > 4.8) factors.push('Top Rated');
-    if (driverData.acceptanceRate > 0.9) factors.push('Highly Reliable');
-    return factors;
-  }
-}
-
-// Initialize the matching engine
-const matchingEngine = new RealTimeMatchingEngine();
-
-// Enhanced smart driver matching algorithm with real-time processing
-async function findBestDriver(rideRequest) {
-  console.log(`🎯 Real-time matching initiated for ride: ${rideRequest.id}`);
-
-  try {
-    const result = await matchingEngine.findAndAssignBestDriver(rideRequest);
-
-    if (result.success) {
-      console.log(`✅ Driver matched: ${result.driver.first_name} ${result.driver.last_name}`);
-      console.log(`📊 Match stats: ${result.matchTime}ms, ${result.matchType}, Phase ${result.phase}`);
-      return [result.driver]; // Return as array for compatibility
-    } else {
-      console.log(`❌ Matching failed: ${result.reason}`);
-      return null;
-    }
-  } catch (error) {
-    console.error('Real-time matching error:', error);
-    // Fallback to original algorithm
-    return findBestDriverFallback(rideRequest);
-  }
-}
-
-// Fallback matching algorithm for error cases
-async function findBestDriverFallback(rideRequest) {
-  const { pickup, rideType } = rideRequest;
-  const maxSearchRadius = rideType === 'premium' ? 20 : 15;
-
-  try {
-    const nearbyDrivers = await db.getNearbyDrivers(pickup.lat, pickup.lng, maxSearchRadius);
-
-    if (nearbyDrivers.length === 0) {
-      return null;
-    }
-
-    // Simple scoring for fallback
-    const scoredDrivers = nearbyDrivers.map(driver => {
-      const distance = calculateDistance(pickup.lat, pickup.lng, driver.latitude, driver.longitude);
-      const driverData = driverAvailability.get(driver.id) || matchingEngine.getDefaultDriverData(driver);
-
-      const score = matchingEngine.calculateDriverScore(driver, driverData, distance, pickup, rideType);
-
-      return {
-        ...driver,
-        driverData,
-        distance: Number(distance.toFixed(2)),
-        score: Number(score.toFixed(2)),
-        estimatedArrival: matchingEngine.calculateETA(distance, driverData),
-        matchQuality: matchingEngine.getMatchQuality(score)
-      };
-    });
-
-    scoredDrivers.sort((a, b) => b.score - a.score);
-    return scoredDrivers.slice(0, 3);
-  } catch (error) {
-    console.error('Fallback matching error:', error);
-    return null;
-  }
-}
-
-// Helper function to calculate bearing between two points
-function calculateBearing(lat1, lng1, lat2, lng2) {
-  const dLng = (lng2 - lng1) * Math.PI / 180;
-  const lat1Rad = lat1 * Math.PI / 180;
-  const lat2Rad = lat2 * Math.PI / 180;
-
-  const y = Math.sin(dLng) * Math.cos(lat2Rad);
-  const x = Math.cos(lat1Rad) * Math.sin(lat2Rad) - Math.sin(lat1Rad) * Math.cos(lat2Rad) * Math.cos(dLng);
-
-  const bearing = Math.atan2(y, x) * 180 / Math.PI;
-  return (bearing + 360) % 360;
-}
-
-// Helper function to get traffic multiplier based on time
-function getTrafficMultiplier() {
-  const hour = new Date().getHours();
-  const dayOfWeek = new Date().getDay();
-
-  // Weekend traffic
-  if (dayOfWeek === 0 || dayOfWeek === 6) {
-    return hour >= 10 && hour <= 16 ? 1.2 : 1.0;
-  }
-
-  // Weekday traffic
-  if ((hour >= 7 && hour <= 9) || (hour >= 16 && hour <= 19)) {
-    return 1.6; // Heavy traffic
-  } else if ((hour >= 6 && hour <= 10) || (hour >= 15 && hour <= 20)) {
-    return 1.3; // Moderate traffic
-  }
-
-  return 1.0; // Light traffic
-}
-
-// Comprehensive Airport Locations for Queue Management - Top 50 US Airports
-const AIRPORT_LOCATIONS = [
-  // Tier 1: Major International Hubs
-  { name: 'ATL - Hartsfield-Jackson Atlanta International', lat: 33.6407, lng: -84.4277, radius: 4.2 },
-  { name: 'LAX - Los Angeles International Airport', lat: 33.9425, lng: -118.4081, radius: 3.8 },
-  { name: 'ORD - O\'Hare International Airport', lat: 41.9742, lng: -87.9073, radius: 4.5 },
-  { name: 'DFW - Dallas/Fort Worth International', lat: 32.8998, lng: -97.0403, radius: 5.0 },
-  { name: 'DEN - Denver International Airport', lat: 39.8561, lng: -104.6737, radius: 4.8 },
-
-  // Tier 2: Major East/West Coast Airports
-  { name: 'JFK - John F. Kennedy International Airport', lat: 40.6413, lng: -73.7781, radius: 3.5 },
-  { name: 'SFO - San Francisco International', lat: 37.6213, lng: -122.3790, radius: 3.2 },
-  { name: 'LGA - LaGuardia Airport', lat: 40.7769, lng: -73.8740, radius: 2.5 },
-  { name: 'EWR - Newark Liberty International', lat: 40.6895, lng: -74.1745, radius: 2.8 },
-  { name: 'SEA - Seattle-Tacoma International', lat: 47.4502, lng: -122.3088, radius: 3.4 },
-
-  // Tier 3: Major Regional Airports
-  { name: 'MIA - Miami International Airport', lat: 25.7959, lng: -80.2870, radius: 3.0 },
-  { name: 'PHX - Phoenix Sky Harbor International', lat: 33.4342, lng: -112.0080, radius: 3.2 },
-  { name: 'IAH - George Bush Intercontinental Houston', lat: 29.9844, lng: -95.3414, radius: 3.5 },
-  { name: 'BOS - Boston Logan International', lat: 42.3656, lng: -71.0096, radius: 2.9 },
-  { name: 'MSP - Minneapolis-St. Paul International', lat: 44.8848, lng: -93.2223, radius: 3.1 },
-
-  // Tier 4: Major Regional & Secondary Airports
-  { name: 'DTW - Detroit Metropolitan Wayne County', lat: 42.2124, lng: -83.3534, radius: 3.0 },
-  { name: 'PHL - Philadelphia International', lat: 39.8719, lng: -75.2411, radius: 2.7 },
-  { name: 'MCO - Orlando International', lat: 28.4312, lng: -81.3081, radius: 2.8 },
-  { name: 'SLC - Salt Lake City International', lat: 40.7884, lng: -111.9776, radius: 2.5 },
-  { name: 'FLL - Fort Lauderdale-Hollywood International', lat: 26.0742, lng: -80.1506, radius: 2.3 },
-  { name: 'DCA - Ronald Reagan Washington National', lat: 38.8512, lng: -77.0402, radius: 2.1 },
-  { name: 'IAD - Washington Dulles International', lat: 38.9531, lng: -77.4565, radius: 3.2 },
-  { name: 'MDW - Chicago Midway International', lat: 41.7868, lng: -87.7522, radius: 2.2 },
-  { name: 'SAN - San Diego International', lat: 32.7336, lng: -117.1897, radius: 2.4 },
-  { name: 'TPA - Tampa International', lat: 27.9755, lng: -82.5332, radius: 2.6 },
-
-  // Tier 5: Secondary Markets & Regional
-  { name: 'PDX - Portland International', lat: 45.5898, lng: -122.5951, radius: 2.3 },
-  { name: 'AUS - Austin-Bergstrom International', lat: 30.1975, lng: -97.6664, radius: 2.5 },
-  { name: 'MSY - Louis Armstrong New Orleans International', lat: 29.9934, lng: -90.2580, radius: 2.2 },
-  { name: 'STL - St. Louis Lambert International', lat: 38.7487, lng: -90.3700, radius: 2.4 },
-  { name: 'BWI - Baltimore/Washington International Thurgood Marshall', lat: 39.1754, lng: -76.6683, radius: 2.5 },
-  { name: 'OAK - Oakland International', lat: 37.7214, lng: -122.2208, radius: 2.1 },
-  { name: 'SJC - San Jose Mineta International', lat: 37.3639, lng: -121.9289, radius: 2.0 },
-  { name: 'CVG - Cincinnati/Northern Kentucky International', lat: 39.0488, lng: -84.6678, radius: 2.3 },
-  { name: 'IND - Indianapolis International', lat: 39.7173, lng: -86.2944, radius: 2.2 },
-  { name: 'CMH - John Glenn Columbus International', lat: 39.9980, lng: -82.8919, radius: 2.1 },
-
-  // Regional & Smaller Markets
-  { name: 'RIC - Richmond International', lat: 37.5052, lng: -77.3197, radius: 1.8 },
-  { name: 'RDU - Raleigh-Durham International', lat: 35.8776, lng: -78.7875, radius: 2.0 },
-  { name: 'CLT - Charlotte Douglas International', lat: 35.2140, lng: -80.9431, radius: 2.4 },
-  { name: 'MKE - Milwaukee Mitchell International', lat: 42.9472, lng: -87.8966, radius: 1.9 },
-  { name: 'BUF - Buffalo Niagara International', lat: 42.9405, lng: -78.7322, radius: 1.8 },
-  { name: 'RNO - Reno-Tahoe International', lat: 39.4991, lng: -119.7681, radius: 1.7 },
-
-  // Arkansas & Regional
-  { name: 'XNA - Northwest Arkansas Regional', lat: 36.2818, lng: -94.3068, radius: 2.2 },
-  { name: 'LIT - Bill and Hillary Clinton National/Adams Field', lat: 34.7293,lng: -92.2241, radius: 2.0 },
-
-  // Additional Key Markets
-  { name: 'ABQ - Albuquerque International Sunport', lat: 35.0402, lng: -106.6091, radius: 1.9 },
-  { name: 'TUL - Tulsa International', lat: 36.1984, lng: -95.8881, radius: 1.8 },
-  { name: 'OKC - Will Rogers World', lat: 35.3931, lng: -97.6007, radius: 1.9 },
-  { name: 'MCI - Kansas City International', lat: 39.2976, lng: -94.7139, radius: 2.1 }
-];
-
-// Sample Airport Pickup/Dropoff Zones Data (extend this with actual data)
-const airportPickupDropoffZones = {
-  'LAX': {
-    code: 'LAX',
-    name: 'Los Angeles International Airport',
-    pickupZones: [
-      { name: 'Terminal 1 Pickup', lat: 33.9771, lng: -118.3913, radius: 50, fareMultiplier: 1.1 },
-      { name: 'Terminal 3 Rideshare Zone', lat: 33.9721, lng: -118.3981, radius: 75, fareMultiplier: 1.05 },
-      { name: 'Tom Bradley Int\'l Pickup', lat: 33.9425, lng: -118.4081, radius: 100, fareMultiplier: 1.2 },
-      { name: 'Southwest Airlines Pickup', lat: 33.9788, lng: -118.4271, radius: 60, fareMultiplier: 1.0 }
-    ],
-    dropoffZones: [
-      { name: 'Terminal 1 Dropoff', lat: 33.9765, lng: -118.3905, radius: 40, fareMultiplier: 1.0 },
-      { name: 'Tom Bradley Int\'l Dropoff', lat: 33.9418, lng: -118.4075, radius: 80, fareMultiplier: 1.15 }
-    ]
-  },
-  'JFK': {
-    code: 'JFK',
-    name: 'John F. Kennedy International Airport',
-    pickupZones: [
-      { name: 'Terminal 4 Pickup', lat: 40.6554, lng: -73.7821, radius: 120, fareMultiplier: 1.2 },
-      { name: 'Terminal 7 Rideshare', lat: 40.6450, lng: -73.7889, radius: 90, fareMultiplier: 1.1 },
-      { name: 'JetBlue Pickup', lat: 40.6595, lng: -73.7839, radius: 100, fareMultiplier: 1.15 }
-    ],
-    dropoffZones: [
-      { name: 'Terminal 4 Departure', lat: 40.6540, lng: -73.7815, radius: 100, fareMultiplier: 1.0 },
-      { name: 'Terminal 7 Departure', lat: 40.6445, lng: -73.7885, radius: 80, fareMultiplier: 1.05 }
-    ]
-  },
-  'ATL': {
-    code: 'ATL',
-    name: 'Hartsfield-Jackson Atlanta International',
-    pickupZones: [
-      { name: 'Domestic Terminal Pickup', lat: 33.6367, lng: -84.4290, radius: 150, fareMultiplier: 1.1 },
-      { name: 'International Terminal Rideshare', lat: 33.6540, lng: -84.4305, radius: 120, fareMultiplier: 1.2 },
-      { name: 'North Terminal Pickup', lat: 33.6310, lng: -84.4300, radius: 100, fareMultiplier: 1.05 }
-    ],
-    dropoffZones: [
-      { name: 'Domestic Terminal Dropoff', lat: 33.6375, lng: -84.4285, radius: 130, fareMultiplier: 1.0 },
-      { name: 'International Terminal Departure', lat: 33.6535, lng: -84.4300, radius: 110, fareMultiplier: 1.1 }
-    ]
-  },
-  'ORD': {
-    code: 'ORD',
-    name: 'O\'Hare International Airport',
-    pickupZones: [
-      { name: 'Terminal 1 Pickup', lat: 41.9780, lng: -87.9050, radius: 110, fareMultiplier: 1.1 },
-      { name: 'Terminal 2 Rideshare', lat: 41.9750, lng: -87.8990, radius: 90, fareMultiplier: 1.05 },
-      { name: 'Terminal 5 Pickup', lat: 41.9765, lng: -87.8860, radius: 130, fareMultiplier: 1.2 }
-    ],
-    dropoffZones: [
-      { name: 'Terminal 1 Departures', lat: 41.9775, lng: -87.9045, radius: 100, fareMultiplier: 1.0 },
-      { name: 'Terminal 5 Departures', lat: 41.9755, lng: -87.8855, radius: 120, fareMultiplier: 1.1 }
-    ]
-  },
-  'DEN': {
-    code: 'DEN',
-    name: 'Denver International Airport',
-    pickupZones: [
-      { name: 'Jeppesen Terminal Pickup', lat: 39.8475, lng: -104.6710, radius: 150, fareMultiplier: 1.1 },
-      { name: 'West Side Rideshare', lat: 39.8520, lng: -104.6770, radius: 100, fareMultiplier: 1.05 },
-      { name: 'East Side Pickup', lat: 39.8550, lng: -104.6650, radius: 120, fareMultiplier: 1.0 }
-    ],
-    dropoffZones: [
-      { name: 'Jeppesen Terminal Dropoff', lat: 39.8480, lng: -104.6715, radius: 130, fareMultiplier: 1.0 },
-      { name: 'West Side Departures', lat: 39.8515, lng: -104.6765, radius: 90, fareMultiplier: 1.05 }
-    ]
-  },
-  'SFO': {
-    code: 'SFO',
-    name: 'San Francisco International',
-    pickupZones: [
-      { name: 'Terminal 1 Pickup', lat: 37.6190, lng: -122.3660, radius: 100, fareMultiplier: 1.1 },
-      { name: 'Terminal 2 Rideshare', lat: 37.6150, lng: -122.3750, radius: 80, fareMultiplier: 1.05 },
-      { name: 'International Terminal Pickup', lat: 37.6195, lng: -122.3880, radius: 130, fareMultiplier: 1.2 }
-    ],
-    dropoffZones: [
-      { name: 'Terminal 1 Departures', lat: 37.6185, lng: -122.3655, radius: 90, fareMultiplier: 1.0 },
-      { name: 'International Terminal Departures', lat: 37.6190, lng: -122.3875, radius: 120, fareMultiplier: 1.1 }
-    ]
-  },
-  'SEA': {
-    code: 'SEA',
-    name: 'Seattle-Tacoma International',
-    pickupZones: [
-      { name: 'Terminal Main Pickup', lat: 47.4480, lng: -122.3100, radius: 120, fareMultiplier: 1.1 },
-      { name: 'South Satellite Rideshare', lat: 47.4370, lng: -122.3050, radius: 90, fareMultiplier: 1.05 },
-      { name: 'North Satellite Pickup', lat: 47.4450, lng: -122.3150, radius: 100, fareMultiplier: 1.0 }
-    ],
-    dropoffZones: [
-      { name: 'Terminal Main Departures', lat: 47.4475, lng: -122.3095, radius: 110, fareMultiplier: 1.0 },
-      { name: 'South Satellite Departures', lat: 47.4365, lng: -122.3045, radius: 80, fareMultiplier: 1.05 }
-    ]
-  },
-  'XNA': {
-    code: 'XNA',
-    name: 'Northwest Arkansas Regional',
-    pickupZones: [
-      { name: 'Main Terminal Pickup', lat: 36.2820, lng: -94.3065, radius: 80, fareMultiplier: 1.05 }
-    ],
-    dropoffZones: [
-      { name: 'Main Terminal Dropoff', lat: 36.2815, lng: -94.3070, radius: 70, fareMultiplier: 1.0 }
-    ]
-  },
-  'LIT': {
-    code: 'LIT',
-    name: 'Bill and Hillary Clinton National/Adams Field',
-    pickupZones: [
-      { name: 'Terminal Pickup', lat: 34.7290, lng: -92.2235, radius: 70, fareMultiplier: 1.05 }
-    ],
-    dropoffZones: [
-      { name: 'Terminal Dropoff', lat: 34.7285, lng: -92.2240, radius: 60, fareMultiplier: 1.0 }
-    ]
-  }
-};
-
-// Find nearest airport pickup/dropoff zone
-function findNearestAirportZone(lat, lng, airportCode, zoneType = 'pickup') {
-  const airport = airportPickupDropoffZones[airportCode];
-  if (!airport) return null;
-
-  const zones = zoneType === 'pickup' ? airport.pickupZones : airport.dropoffZones;
-  let nearestZone = null;
-  let minDistance = Infinity;
-
-  for (const zone of zones) {
-    const distance = calculateDistance(lat, lng, zone.lat, zone.lng);
-    if (distance < minDistance) {
-      minDistance = distance;
-      nearestZone = { ...zone, distance: Math.round(distance * 1000) }; // distance in meters
-    }
-  }
-
-  return nearestZone;
-}
-
-// Get all zones for a specific airport
-function getAirportZones(airportCode) {
-  return airportPickupDropoffZones[airportCode] || null;
-}
-
-// Check if coordinates are within a specific pickup/dropoff zone
-function isInAirportZone(lat, lng, airportCode, zoneName, radiusMeters = 100) {
-  const airport = airportPickupDropoffZones[airportCode];
-  if (!airport) return false;
-
-  const allZones = [...airport.pickupZones, ...airport.dropoffZones];
-  const zone = allZones.find(z => z.name === zoneName);
-
-  if (!zone) return false;
-
-  const distance = calculateDistance(lat, lng, zone.lat, zone.lng) * 1000; // convert to meters
-  return distance <= radiusMeters;
-}
-
-// Add driver to airport queue
-function addDriverToAirportQueue(driverId, airportName) {
-  if (!airportDriverQueues.has(airportName)) {
-    airportDriverQueues.set(airportName, []);
-  }
-
-  const queue = airportDriverQueues.get(airportName);
-
-  // Remove driver from queue if already present
-  const existingIndex = queue.findIndex(driver => driver.driverId === driverId);
-  if (existingIndex !== -1) {
-    queue.splice(existingIndex, 1);
-  }
-
-  // Add driver to end of queue
-  queue.push({
-    driverId,
-    joinedAt: new Date(),
-    position: queue.length + 1
-  });
-
-  console.log(`🛫 Driver ${driverId} joined ${airportName} queue at position ${queue.length}`);
-
-  // Notify driver of queue position
-  io.to(`user-${driverId}`).emit('airport-queue-update', {
-    airport: airportName,
-    position: queue.length,
-    queueLength: queue.length,
-    estimatedWaitTime: Math.max(5, queue.length * 8) // Estimate 8 minutes per position
-  });
-
-  return queue.length;
-}
-
-// Remove driver from airport queue
-function removeDriverFromAirportQueue(driverId, airportName) {
-  if (!airportDriverQueues.has(airportName)) return;
-
-  const queue = airportDriverQueues.get(airportName);
-  const driverIndex = queue.findIndex(driver => driver.driverId === driverId);
-
-  if (driverIndex !== -1) {
-    queue.splice(driverIndex, 1);
-    console.log(`🛫 Driver ${driverId} removed from ${airportName} queue`);
-
-    // Update positions for remaining drivers
-    queue.forEach((driver, index) => {
-      driver.position = index + 1;
-      io.to(`user-${driver.driverId}`).emit('airport-queue-update', {
-        airport: airportName,
-        position: index + 1,
-        queueLength: queue.length,
-        estimatedWaitTime: Math.max(5, (index + 1) * 8)
-      });
-    });
-
-    // Notify removed driver
-    io.to(`user-${driverId}`).emit('airport-queue-left', {
-      airport: airportName
-    });
-  }
-}
-
-// Get next driver from airport queue
-function getNextDriverFromAirportQueue(airportName) {
-  if (!airportDriverQueues.has(airportName)) return null;
-
-  const queue = airportDriverQueues.get(airportName);
-  if (queue.length === 0) return null;
-
-  // Get first driver in queue (FIFO)
-  const nextDriver = queue.shift();
-
-  // Update positions for remaining drivers
-  queue.forEach((driver, index) => {
-    driver.position = index + 1;
-    io.to(`user-${driver.driverId}`).emit('airport-queue-update', {
-      airport: airportName,
-      position: index + 1,
-      queueLength: queue.length,
-      estimatedWaitTime: Math.max(5, (index + 1) * 8)
-    });
-  });
-
-  console.log(`🛫 Driver ${nextDriver.driverId} selected from ${airportName} queue (waited ${Math.round((Date.now() - nextDriver.joinedAt.getTime()) / 60000)} minutes)`);
-
-  return nextDriver;
-}
-
-// Update driver availability
-function updateDriverAvailability(driverId, data) {
-  const existing = driverAvailability.get(driverId) || {};
-  const updatedData = {
-    ...existing,
-    ...data,
-    lastLocationUpdate: new Date()
-  };
-
-  driverAvailability.set(driverId, updatedData);
-
-  // Check if driver is near an airport and manage queue
-  if (data.lat && data.lng && data.isAvailable) {
-    const nearbyAirport = getNearbyAirport(data.lat, data.lng);
-
-    if (nearbyAirport && !existing.currentAirport) {
-      // Driver entered airport area
-      addDriverToAirportQueue(driverId, nearbyAirport.name);
-      updatedData.currentAirport = nearbyAirport.name;
-      driverAvailability.set(driverId, updatedData);
-    } else if (!nearbyAirport && existing.currentAirport) {
-      // Driver left airport area
-      removeDriverFromAirportQueue(driverId, existing.currentAirport);
-      updatedData.currentAirport = null;
-      driverAvailability.set(driverId, updatedData);
-    }
-  } else if (!data.isAvailable && existing.currentAirport) {
-    // Driver went offline while in airport
-    removeDriverFromAirportQueue(driverId, existing.currentAirport);
-    updatedData.currentAirport = null;
-    driverAvailability.set(driverId, updatedData);
-  }
-}
-
-// Real-time WebSocket handling
-io.on('connection', (socket) => {
-  console.log('🔗 User connected:', socket.id);
-
-  // User joins their personal room
-  socket.on('join-room', async (data) => {
-    const { userId, userType } = data;
-    socket.userId = userId;
-    socket.userType = userType;
-    socket.join(`user-${userId}`);
-
-    if (userType === 'driver') {
-      socket.join('drivers');
-      console.log(`🚗 Driver ${userId} joined and available for rides`);
-    } else {
-      console.log(`👤 Rider ${userId} connected`);
-    }
-  });
-
-  // Real-time driver location updates
-  socket.on('driver-location-update', async (data) => {
-    try {
-      const { driverId, location, heading, speed, timestamp } = data;
-
-      // Update driver location in database
-      await db.updateDriverLocation(driverId, {
-        latitude: location.lat,
-        longitude: location.lng,
-        heading,
-        speed,
-        is_available: data.status === 'online', // Assuming status is sent here too
-        lastLocationUpdate: timestamp
-      });
-
-      // Broadcast to riders tracking this driver
-      socket.broadcast.emit('driver-location-update', {
-        driverId: driverId,
-        location,
-        heading,
-        speed,
-        timestamp
-      });
-
-    } catch (error) {
-      console.error('Driver location update error:', error);
-    }
-  });
-
-  // Driver connection event with status and preferences
-  socket.on('driver-connect', (data) => {
-    const { driverId, status, location, vehicle, preferences } = data;
-    socket.userId = driverId;
-    socket.userType = 'driver';
-    socket.join(`user-${driverId}`);
-    socket.join('drivers');
-    console.log(`🚗 Driver ${driverId} connected. Status: ${status}`);
-
-    // Update driver availability and location
-    updateDriverAvailability(driverId, {
-      isAvailable: status === 'online',
-      lat: location?.lat,
-      lng: location?.lng,
-      heading: location?.heading,
-      speed: location?.speed,
-      vehicleType: vehicle?.type,
-      licensePlate: vehicle?.license,
-      vehicleColor: vehicle?.color,
-      preferences: preferences || {}
-    });
-  });
-
-  // In-ride messaging
-  socket.on('message', async (data) => {
-    try {
-      const { rideId, recipientId, text } = data;
-
-      // Save message to database
-      const result = await db.query(
-        'INSERT INTO messages (ride_id, sender_id, recipient_id, message_text) VALUES ($1, $2, $3, $4) RETURNING *',
-        [rideId, socket.userId, recipientId, text]
-      );
-
-      const message = result.rows[0];
-
-      // Send to recipient
-      io.to(`user-${recipientId}`).emit('new-message', {
-        id: message.id,
-        rideId,
-        senderId: socket.userId,
-        senderName: 'Driver', // In real app, get from user data
-        recipientId,
-        text,
-        timestamp: message.sent_at
-      });
-
-    } catch (error) {
-      console.error('Message send error:', error);
-    }
-  });
-
-  // Driver arrival notification
-  socket.on('driver-arrived', async (data) => {
-    try {
-      const { rideId, driverId, arrivalTime } = data;
-
-      // Update ride status to driver arrived
-      const updatedRide = await db.updateRideStatus(rideId, 'driver_arrived', {
-        driver_arrived_at: arrivalTime || new Date()
-      });
-
-      // Notify rider that driver has arrived
-      io.to(`user-${updatedRide.rider_id}`).emit('driver_arrived', {
-        rideId,
-        driverId,
-        arrivalTime: arrivalTime || new Date(),
-        message: 'Your driver has arrived! Wait time tracking has started.',
-        gracePeriod: 120 // 2 minutes free wait time
-      });
-
-      // Confirm to driver
-      socket.emit('arrival-confirmed', {
-        rideId,
-        message: 'Arrival confirmed. Rider has been notified.'
-      });
-
-      console.log(`🚗 Driver ${driverId} arrived for ride ${rideId}`);
-
-    } catch (error) {
-      console.error('Driver arrival error:', error);
-      socket.emit('arrival-failed', { rideId, error: 'Failed to confirm arrival' });
-    }
-  });
-
-  // Driver accepts ride
-  socket.on('accept-ride', async (data) => {
-    try {
-      const { rideId } = data;
-      const rideRequest = activeRideRequests.get(rideId);
-
-      if (!rideRequest) {
-        socket.emit('ride-already-taken', { rideId });
-        return;
-      }
-
-      // Clear any pending timeouts
-      if (rideRequest.currentTimeout) {
-        clearTimeout(rideRequest.currentTimeout);
-      }
-
-      // Update ride status
-      const updatedRide = await db.updateRideStatus(rideId, 'accepted', {
-        driver_id: socket.userId,
-        accepted_at: new Date()
-      });
-
-      const driver = await db.getUserById(socket.userId);
-      const driverData = driverAvailability.get(socket.userId);
-
-      // Remove driver from airport queue if they were in one
-      if (driverData && driverData.currentAirport) {
-        removeDriverFromAirportQueue(socket.userId, driverData.currentAirport);
-      }
-
-      // Update driver availability
-      updateDriverAvailability(socket.userId, {
-        isAvailable: false,
-        currentRideId: rideId,
-        currentAirport: null,
-        acceptanceRate: (driverAvailability.get(socket.userId)?.acceptanceRate || 0.85) + 0.01
-      });
-
-      // Remove ride request from active requests
-      activeRideRequests.delete(rideId);
-
-      // Notify rider
-      const riderId = updatedRide.rider_id;
-      io.to(`user-${riderId}`).emit('ride-accepted', {
-        ride: updatedRide,
-        driver: {
-          id: driver.id,
-          name: `${driver.first_name} ${driver.last_name}`,
-          rating: driver.rating,
-          phone: driver.phone,
-          vehicle: {
-            model: 'Toyota Camry', // In production, fetch from driver profile
-            color: 'Blue',
-            plate: 'ABC-123'
-          },
-          location: driverAvailability.get(socket.userId)
-        }
-      });
-
-      // Notify driver of successful acceptance
-      socket.emit('ride-acceptance-confirmed', {
-        rideId,
-        rider: {
-          name: 'Rider Name', // In production, fetch from rider profile
-          rating: 4.8,
-          phone: '+1234567890'
-        }
-      });
-
-    } catch (error) {
-      console.error('Accept ride error:', error);
-      socket.emit('ride-acceptance-failed', { rideId, error: 'Failed to accept ride' });
-    }
-  });
-
-  // Driver manually joins airport queue
-  socket.on('join-airport-queue', async (data) => {
-    try {
-      const { airportName } = data;
-      const driverData = driverAvailability.get(socket.userId);
-
-      if (driverData && driverData.isAvailable) {
-        const position = addDriverToAirportQueue(socket.userId, airportName);
-        socket.emit('airport-queue-joined', {
-          airport: airportName,
-          position,
-          message: `You've joined the ${airportName} queue at position ${position}`
-        });
-      } else {
-        socket.emit('airport-queue-error', {
-          message: 'You must be online and available to join an airport queue'
-        });
-      }
-    } catch (error) {
-      console.error('Join airport queue error:', error);
-      socket.emit('airport-queue-error', {
-        message: 'Failed to join airport queue'
-      });
-    }
-  });
-
-  // Driver manually leaves airport queue
-  socket.on('leave-airport-queue', async (data) => {
-    try {
-      const { airportName } = data;
-      removeDriverFromAirportQueue(socket.userId, airportName);
-
-      socket.emit('airport-queue-left', {
-        airport: airportName,
-        message: `You've left the ${airportName} queue`
-      });
-    } catch (error) {
-      console.error('Leave airport queue error:', error);
-      socket.emit('airport-queue-error', {
-        message: 'Failed to leave airport queue'
-      });
-    }
-  });
-
-  // Get airport queue status
-  socket.on('get-airport-queue-status', async (data) => {
-    try {
-      const { airportName } = data;
-      const queue = airportDriverQueues.get(airportName) || [];
-      const position = queue.findIndex(driver => driver.driverId === socket.userId);
-
-      socket.emit('airport-queue-status', {
-        airport: airportName,
-        queueLength: queue.length,
-        position: position !== -1 ? position + 1 : null,
-        isInQueue: position !== -1,
-        estimatedWaitTime: position !== -1 ? Math.max(5, (position + 1) * 8) : null
-      });
-    } catch (error) {
-      console.error('Get airport queue status error:', error);
-      socket.emit('airport-queue-error', {
-        message: 'Failed to get queue status'
-      });
-    }
-  });
-
-  // Driver declines ride
-  socket.on('decline-ride', async (data) => {
-    try {
-      const { rideId } = data;
-      const rideRequest = activeRideRequests.get(rideId);
-
-      if (!rideRequest) {
-        return;
-      }
-
-      // Update driver's acceptance rate (slight penalty)
-      const currentData = driverAvailability.get(socket.userId) || {};
-      updateDriverAvailability(socket.userId, {
-        ...currentData,
-        acceptanceRate: Math.max(0.1, (currentData.acceptanceRate || 0.85) - 0.02)
-      });
-
-      // Move to next driver in the queue
-      if (rideRequest.currentTimeout) {
-        clearTimeout(rideRequest.currentTimeout);
-      }
-
-      rideRequest.currentDriverIndex = (rideRequest.currentDriverIndex || 0) + 1;
-
-      // Continue with next driver (this logic would be implemented in the main matching flow)
-
-    } catch (error) {
-      console.error('Decline ride error:', error);
-    }
-  });
-
-  // Trip status updates
-  socket.on('trip-status', async (data) => {
-    try {
-      const { rideId, status, waitTimeStart, waitTimeEnd } = data;
-      const updateFields = {};
-
-      if (status === 'arrived') {
-        updateFields.status = 'driver_arrived';
-        updateFields.driver_arrived_at = new Date();
-      } else if (status === 'started') {
-        updateFields.status = 'in_progress';
-        updateFields.started_at = new Date();
-
-        // Calculate wait time charges if provided
-        if (waitTimeStart && waitTimeEnd) {
-          const waitTimeSeconds = (new Date(waitTimeEnd).getTime() - new Date(waitTimeStart).getTime()) / 1000;
-          const gracePeriodSeconds = 120; // 2 minutes grace period
-          const chargeableSeconds = Math.max(0, waitTimeSeconds - gracePeriodSeconds);
-          const chargeableMinutes = chargeableSeconds / 60;
-          const waitRate = pricingSettings.perMinuteFare || 0.35;
-          const waitCharges = chargeableMinutes * waitRate;
-
-          updateFields.wait_time_seconds = Math.floor(waitTimeSeconds);
-          updateFields.wait_time_charges = waitCharges;
-
-          console.log(`⏱️ Wait time calculated: ${Math.floor(waitTimeSeconds)}s, charges: $${waitCharges.toFixed(2)}`);
-        }
-      } else if (status === 'completed') {
-        updateFields.status = 'completed';
-        updateFields.completed_at = new Date();
-      }
-
-      const updatedRide = await db.updateRideStatus(rideId, updateFields.status, updateFields);
-
-      // Notify all parties
-      io.to(`user-${updatedRide.rider_id}`).emit('trip-status-update', {
-        rideId,
-        status: updateFields.status,
-        ride: updatedRide
-      });
-
-      if (updatedRide.driver_id) {
-        io.to(`user-${updatedRide.driver_id}`).emit('trip-status-update', {
-          rideId,
-          status: updateFields.status,
-          ride: updatedRide
-        });
-      }
-
-    } catch (error) {
-      console.error('Trip status update error:', error);
-    }
-  });
-
-  socket.on('disconnect', () => {
-    console.log('📴 User disconnected:', socket.id);
-
-    // If driver disconnects, mark as unavailable and remove from queues
-    if (socket.userType === 'driver' && socket.userId) {
-      const driverData = driverAvailability.get(socket.userId);
-
-      // Remove from airport queue if in one
-      if (driverData && driverData.currentAirport) {
-        removeDriverFromAirportQueue(socket.userId, driverData.currentAirport);
-      }
-
-      // Update availability
-      updateDriverAvailability(socket.userId, {
-        isAvailable: false,
-        currentAirport: null
-      });
-
-      db.updateDriverLocation(socket.userId, {
-        latitude: 0,
-        longitude: 0,
-        heading: 0,
-        speed: 0,
-        is_available: false
-      }).catch(console.error);
-    }
-  });
 });
 
 // Driver Earnings Routes

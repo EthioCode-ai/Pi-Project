@@ -101,7 +101,7 @@ export default function Layout() {
         {/* Header */}
         <header className="header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            
+
 
             <div>
               <h1 style={{ fontSize: '20px', fontWeight: '600', color: '#1e293b', margin: 0 }}>
