@@ -2801,9 +2801,7 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
     { lat: 30.1975, lng: -97.6664, radius: 2.5, name: 'AUS', code: 'AUS', multiplier: 0.3, queueBonus: 0.2 },
     { lat: 29.9934, lng: -90.2580, radius: 2.2, name: 'MSY', code: 'MSY', multiplier: 0.2, queueBonus: 0.15 },
     { lat: 38.1156, lng: -94.6384, radius: 2.4, name: 'MCI', code: 'MCI', multiplier: 0.1, queueBonus: 0.1 },
-    { lat: 35.3931,lng: -97.6007, radius: 1.9, name: 'OKC', code: 'OKC', multiplier: 0.1, queueBonus: 0.1 },
-    { lat: 36.1984, lng: -95.8881, radius: 1.8, name: 'TUL', code: 'TUL', multiplier: 0.0, queueBonus: 0.05 },
-    { lat: 35.0402,lng: -106.6091, radius: 1.9, name: 'ABQ', code: 'ABQ', multiplier: 0.0, queueBonus: 0.05 },
+    { lat: 35.3931,lng: -106.6091, radius: 1.9, name: 'ABQ', code: 'ABQ', multiplier: 0.0, queueBonus: 0.05 },
     { lat: 36.2818, lng: -94.3068, radius: 2.2, name: 'XNA', code: 'XNA', multiplier: 0.2, queueBonus: 0.15 },
     { lat: 34.7293,lng: -92.2241, radius: 2.0, name: 'LIT', code: 'LIT', multiplier: 0.1, queueBonus: 0.1 },
     { lat: 37.5052,lng: -77.3197, radius: 1.8, name: 'RIC', code: 'RIC', multiplier: 0.0, queueBonus: 0.05 },
@@ -4128,21 +4126,10 @@ if (process.env.NODE_ENV === 'production') {
   });
 }
 
-const PORT = process.env.PORT || 3001;
-
-// Server startup with proper error handling
-server.listen(PORT, '0.0.0.0', async () => {
-  console.log(`🚀 Server running on http://0.0.0.0:${PORT}`);
-  console.log(`📱 WebSocket server ready for real-time connections`);
-  console.log(`🔗 API endpoints available at /api/*`);
-  console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
-
-  try {
-    // Initialize database after server starts
-    await initializeDatabase();
-    console.log('💾 Database: Connected and initialized');
-  } catch (error) {
-    console.error('❌ Database initialization failed:', error.message);
-    console.log('⚠️  Server will continue without database functionality');
-  }
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`✅ π Rideshare Server running on port ${PORT}`);
+  console.log(`🌐 Frontend: Open browser to view dashboard`);
+  console.log(`📱 Rider App: Navigate to /rider`);
+  console.log(`🚗 Driver App: Navigate to /driver`);
 });
