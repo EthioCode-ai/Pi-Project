@@ -31,6 +31,14 @@ const SurgeMap: React.FC = () => {
   const [selectedZone, setSelectedZone] = useState<string>('lax');
   const [refreshInterval, setRefreshInterval] = useState<number>(30);
   const [showAirportMode, setShowAirportMode] = useState<boolean>(true);
+  const [showAddAirport, setShowAddAirport] = useState<boolean>(false);
+  const [newAirport, setNewAirport] = useState({
+    name: '',
+    code: '',
+    lat: '',
+    lng: '',
+    radius: '2.5'
+  });
 
   // Comprehensive US Airport Locations with Geofencing - Top 50 Busiest Airports
   const airportGeofences: AirportGeofence[] = [
@@ -653,12 +661,29 @@ const SurgeMap: React.FC = () => {
     // return () => clearInterval(timer);
   }, [refreshInterval]);
 
+  const addNewAirport = () => {
+    if (newAirport.name && newAirport.code && newAirport.lat && newAirport.lng) {
+      const newAirportData: AirportGeofence = {
+        id: newAirport.code.toLowerCase(),
+        name: newAirport.name,
+        code: newAirport.code.toUpperCase(),
+        coordinates: { lat: parseFloat(newAirport.lat), lng: parseFloat(newAirport.lng) },
+        radius: parseFloat(newAirport.radius),
+        surgeMultiplier: 1.0,
+        queueLength: 0,
+        avgWaitTime: '0 min',
+        demandLevel: 'low'
+      };
+      
+      airportGeofences.push(newAirportData);
+      setShowAddAirport(false);
+      setNewAirport({ name: '', code: '', lat: '', lng: '', radius: '2.5' });
+      console.log(`✅ Added new airport: ${newAirport.code}`);
+    }
+  };
+
   return (
-    <div style={{
-      minHeight: '100vh',
-      background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)',
-      padding: '20px'
-    }}>
+    <div>
       {/* Header */}
       <div style={{
         background: 'white',
@@ -675,6 +700,26 @@ const SurgeMap: React.FC = () => {
             </h1>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            {showAirportMode && (
+              <button
+                onClick={() => setShowAddAirport(true)}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: '#10b981',
+                  color: 'white',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                + Add Airport
+              </button>
+            )}
             <div style={{
               width: '8px',
               height: '8px',
@@ -755,6 +800,172 @@ const SurgeMap: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Add Airport Modal */}
+      {showAddAirport && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: 'rgba(0,0,0,0.5)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 1000
+        }}>
+          <div style={{
+            background: 'white',
+            borderRadius: '16px',
+            padding: '24px',
+            width: '400px',
+            maxWidth: '90vw'
+          }}>
+            <h3 style={{ fontSize: '20px', fontWeight: '700', marginBottom: '20px', color: '#1f2937' }}>
+              Add New Airport
+            </h3>
+            
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                  Airport Name
+                </label>
+                <input
+                  type="text"
+                  value={newAirport.name}
+                  onChange={(e) => setNewAirport({...newAirport, name: e.target.value})}
+                  placeholder="e.g., Memphis International Airport"
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    border: '2px solid #e5e7eb',
+                    borderRadius: '8px',
+                    fontSize: '14px'
+                  }}
+                />
+              </div>
+              
+              <div>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                  Airport Code
+                </label>
+                <input
+                  type="text"
+                  value={newAirport.code}
+                  onChange={(e) => setNewAirport({...newAirport, code: e.target.value})}
+                  placeholder="e.g., MEM"
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    border: '2px solid #e5e7eb',
+                    borderRadius: '8px',
+                    fontSize: '14px',
+                    textTransform: 'uppercase'
+                  }}
+                />
+              </div>
+              
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                    Latitude
+                  </label>
+                  <input
+                    type="number"
+                    step="0.0001"
+                    value={newAirport.lat}
+                    onChange={(e) => setNewAirport({...newAirport, lat: e.target.value})}
+                    placeholder="35.0428"
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '2px solid #e5e7eb',
+                      borderRadius: '8px',
+                      fontSize: '14px'
+                    }}
+                  />
+                </div>
+                
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                    Longitude
+                  </label>
+                  <input
+                    type="number"
+                    step="0.0001"
+                    value={newAirport.lng}
+                    onChange={(e) => setNewAirport({...newAirport, lng: e.target.value})}
+                    placeholder="-89.9767"
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '2px solid #e5e7eb',
+                      borderRadius: '8px',
+                      fontSize: '14px'
+                    }}
+                  />
+                </div>
+              </div>
+              
+              <div>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+                  Geofence Radius (km)
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  value={newAirport.radius}
+                  onChange={(e) => setNewAirport({...newAirport, radius: e.target.value})}
+                  placeholder="2.5"
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    border: '2px solid #e5e7eb',
+                    borderRadius: '8px',
+                    fontSize: '14px'
+                  }}
+                />
+              </div>
+            </div>
+            
+            <div style={{ display: 'flex', gap: '12px', marginTop: '24px' }}>
+              <button
+                onClick={() => setShowAddAirport(false)}
+                style={{
+                  flex: 1,
+                  padding: '12px',
+                  background: '#f3f4f6',
+                  color: '#6b7280',
+                  border: 'none',
+                  borderRadius: '8px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer'
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={addNewAirport}
+                style={{
+                  flex: 1,
+                  padding: '12px',
+                  background: '#3b82f6',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '8px',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer'
+                }}
+              >
+                Add Airport
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Airport Geofences Grid */}
       {showAirportMode && (

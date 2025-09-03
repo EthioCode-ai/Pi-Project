@@ -33,7 +33,6 @@ export default function App() {
         <Route path="/driver" element={<DriverApp />} />
         <Route path="/driver/earnings" element={<DriverEarnings />} />
         <Route path="/airport-queue" element={<AirportQueue />} />
-        <Route path="/surge-map" element={<SurgeMap />} />
         <Route path="/car-demo" element={<CarDemo />} />
 
         {/* Admin Dashboard routes with Layout */}
@@ -51,6 +50,7 @@ export default function App() {
           <Route path="profile" element={<Profile />} />
           <Route path="inbox" element={<Inbox />} />
           <Route path="markets" element={<MarketManagement />} />
+          <Route path="surge-map" element={<SurgeMap />} />
           <Route path="surge-control" element={<SurgeControl />} />
           <Route path="disputes" element={<DisputeResolution />} />
         </Route>
