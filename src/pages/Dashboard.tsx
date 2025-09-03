@@ -1,3 +1,4 @@
+
 import React, { useRef, useEffect, useState } from 'react';
 import {
   Users,
@@ -31,28 +32,26 @@ const Dashboard: React.FC = () => {
   const [mapError, setMapError] = useState<string | null>(null);
   const [showDrivers, setShowDrivers] = useState(true);
   const [showRiders, setShowRiders] = useState(true);
-  const [showHeatmap, setShowHeatmap] = useState(false);
-  const [activeRides, setActiveRides] = useState<any[]>([]);
   const [driverMarkers, setDriverMarkers] = useState<any[]>([]);
   const [riderMarkers, setRiderMarkers] = useState<any[]>([]);
   const [availableMarkets, setAvailableMarkets] = useState<Market[]>([]);
   const [selectedMarket, setSelectedMarket] = useState<Market | null>(null);
   const [marketRadius, setMarketRadius] = useState(15);
   const [radiusCircle, setRadiusCircle] = useState<any>(null);
-  const [adminLocation, setAdminLocation] = useState<{lat: number, lng: number} | null>(null);
-  const [adminMarker, setAdminMarker] = useState<any>(null);
-  const [autoRefresh, setAutoRefresh] = useState(true);
 
   useEffect(() => {
-    // Load markets from shared service
-    const markets = marketService.getAllMarkets();
-    setAvailableMarkets(markets);
-    if (markets.length > 0) {
-      setSelectedMarket(markets[0]);
+    try {
+      // Load markets from shared service
+      const markets = marketService.getAllMarkets();
+      setAvailableMarkets(markets);
+      if (markets.length > 0) {
+        setSelectedMarket(markets[0]);
+      }
+    } catch (error) {
+      console.error('Error loading markets:', error);
     }
   }, []);
 
-  // Mock real-time data - in real app this would come from WebSocket/API
   // Generate mock data based on selected market
   const generateMockData = (market: Market) => {
     const drivers = [];
@@ -109,110 +108,6 @@ const Dashboard: React.FC = () => {
   };
 
   const { drivers: mockDriversData, riders: mockRidersData } = selectedMarket ? generateMockData(selectedMarket) : { drivers: [], riders: [] };
-
-  // Mock driver data with enhanced details
-  const mockDrivers = [
-    {
-      id: 'DRV001',
-      name: 'John Smith',
-      vehicle: '2020 Toyota Camry',
-      license: 'ABC123',
-      rating: 4.8,
-      tripsToday: 12,
-      earnings: 247.50,
-      status: 'active',
-      location: { lat: 36.3729, lng: -94.2088 },
-      lastUpdate: '2 min ago',
-      phone: '(555) 123-4567',
-      joinDate: '2023-01-15',
-      totalTrips: 1456,
-      totalEarnings: 28950.75,
-      documents: { license: 'verified', insurance: 'verified', background: 'verified' },
-      vehicleColor: '#3b82f6',
-      vehicleType: 'sedan',
-      heading: 45
-    },
-    {
-      id: 'DRV002',
-      name: 'Sarah Johnson',
-      vehicle: '2021 Honda Civic',
-      license: 'XYZ789',
-      rating: 4.9,
-      tripsToday: 8,
-      earnings: 189.25,
-      status: 'active',
-      location: { lat: 36.3825, lng: -94.2015 },
-      lastUpdate: '5 min ago',
-      phone: '(555) 234-5678',
-      joinDate: '2023-03-22',
-      totalTrips: 892,
-      totalEarnings: 19750.50,
-      documents: { license: 'verified', insurance: 'verified', background: 'verified' },
-      vehicleColor: '#ef4444',
-      vehicleType: 'compact',
-      heading: 135
-    },
-    {
-      id: 'DRV003',
-      name: 'Mike Wilson',
-      vehicle: '2019 Ford Explorer',
-      license: 'DEF456',
-      rating: 4.7,
-      tripsToday: 15,
-      earnings: 312.75,
-      status: 'busy',
-      location: { lat: 36.3650, lng: -94.2150 },
-      lastUpdate: '1 min ago',
-      phone: '(555) 345-6789',
-      joinDate: '2022-11-10',
-      totalTrips: 2103,
-      totalEarnings: 42850.25,
-      documents: { license: 'verified', insurance: 'verified', background: 'verified' },
-      vehicleColor: '#000000',
-      vehicleType: 'suv',
-      heading: 270
-    },
-    {
-      id: 'DRV004',
-      name: 'Lisa Chen',
-      vehicle: '2022 Tesla Model 3',
-      license: 'GHI789',
-      rating: 4.95,
-      tripsToday: 6,
-      earnings: 156.50,
-      status: 'active',
-      location: { lat: 36.3775, lng: -94.2125 },
-      lastUpdate: '3 min ago',
-      phone: '(555) 456-7890',
-      joinDate: '2023-06-05',
-      totalTrips: 634,
-      totalEarnings: 15875.75,
-      documents: { license: 'verified', insurance: 'verified', background: 'verified' },
-      vehicleColor: '#ffffff',
-      vehicleType: 'luxury',
-      heading: 90
-    },
-    {
-      id: 'DRV005',
-      name: 'David Rodriguez',
-      vehicle: '2020 Chevrolet Malibu',
-      license: 'JKL012',
-      rating: 4.6,
-      tripsToday: 10,
-      earnings: 225.00,
-      status: 'offline',
-      location: { lat: 36.3700, lng: -94.2050 },
-      lastUpdate: '15 min ago',
-      phone: '(555) 567-8901',
-      joinDate: '2023-02-18',
-      totalTrips: 1287,
-      totalEarnings: 25640.50,
-      documents: { license: 'verified', insurance: 'expired', background: 'verified' },
-      vehicleColor: '#10b981',
-      vehicleType: 'sedan',
-      heading: 180
-    }
-  ];
 
   // Pricing-aware statistics - in real app this would come from API with actual pricing settings
   const pricingSettings = {
@@ -286,30 +181,25 @@ const Dashboard: React.FC = () => {
     { id: 4, user: 'System', action: 'surge pricing activated in Downtown', time: '12 min ago', avatar: 'S' },
   ];
 
-  // Initialize Google Maps
-  useEffect(() => {
-    console.log('🗺️ Dashboard Google Maps initializing (auto-refresh paused)');
-    initializeGoogleMaps();
-
-    // Cleanup function to prevent memory leaks
-    return () => {
-      if (adminMarker) {
-        adminMarker.setMap(null);
-      }
-      if (radiusCircle) {
-        radiusCircle.setMap(null);
-      }
-      driverMarkers.forEach(marker => marker.setMap(null));
-      riderMarkers.forEach(marker => marker.setMap(null));
-    };
-  }, []);
-
-  // Load Google Maps API key and script
+  // Load Google Maps with proper error handling
   useEffect(() => {
     const loadGoogleMaps = async () => {
       try {
-        // Get API key from server
-        const response = await fetch('/api/config/maps-key');
+        // Check if Google Maps is already loaded
+        if (window.google && window.google.maps) {
+          setMapsLoaded(true);
+          return;
+        }
+
+        // Get API key from server with timeout
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+        const response = await fetch('/api/config/maps-key', {
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+
         const data = await response.json();
 
         if (!data.key) {
@@ -317,67 +207,139 @@ const Dashboard: React.FC = () => {
           return;
         }
 
-        // Load Google Maps if not already loaded
-        if (!window.google) {
-          const script = document.createElement('script');
-          script.src = `https://maps.googleapis.com/maps/api/js?key=${data.key}&libraries=places,geometry`;
-          script.async = true;
-          script.defer = true;
-          script.onload = () => {
-            setMapsLoaded(true);
-          };
-          script.onerror = () => {
-            console.error('Failed to load Google Maps');
-            setMapError('Failed to load Google Maps. Please check your API key configuration.');
-          };
-          document.head.appendChild(script);
-        } else {
+        // Load Google Maps script
+        const script = document.createElement('script');
+        script.src = `https://maps.googleapis.com/maps/api/js?key=${data.key}&libraries=places,geometry,visualization`;
+        script.async = true;
+        script.defer = true;
+        
+        script.onload = () => {
           setMapsLoaded(true);
-        }
+          console.log('✅ Google Maps loaded successfully');
+        };
+        
+        script.onerror = (error) => {
+          console.error('❌ Failed to load Google Maps:', error);
+          setMapError('Failed to load Google Maps. Please check your API key configuration.');
+        };
+
+        document.head.appendChild(script);
+
       } catch (error) {
-        console.error('Error loading Google Maps config:', error);
-        setMapError('Failed to load Google Maps configuration.');
+        if (error.name === 'AbortError') {
+          setMapError('Request timeout. Please check your internet connection.');
+        } else {
+          console.error('Error loading Google Maps config:', error);
+          setMapError('Failed to load Google Maps configuration.');
+        }
       }
     };
 
     loadGoogleMaps();
   }, []);
 
-
-  // Track admin location
+  // Initialize map when Google Maps is loaded
   useEffect(() => {
-    if (map && isMapLoaded) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const location = {
-            lat: position.coords.latitude,
-            lng: position.coords.longitude
-          };
-          setAdminLocation(location);
+    if (mapsLoaded && mapRef.current && !map) {
+      try {
+        const mapInstance = new window.google.maps.Map(mapRef.current, {
+          center: selectedMarket ? selectedMarket.center : { lat: 36.3729, lng: -94.2088 },
+          zoom: selectedMarket ? selectedMarket.zoom : 12,
+          mapTypeId: 'roadmap',
+          styles: [
+            {
+              "featureType": "poi",
+              "elementType": "labels",
+              "stylers": [{ "visibility": "off" }]
+            },
+            {
+              "featureType": "transit",
+              "elementType": "labels",
+              "stylers": [{ "visibility": "off" }]
+            }
+          ],
+          disableDefaultUI: true,
+          zoomControl: true,
+          mapTypeControl: true,
+          streetViewControl: false,
+          fullscreenControl: true,
+          gestureHandling: 'cooperative',
+        });
 
-          // Add admin location marker
-          if (adminMarker) {
-            adminMarker.setMap(null);
-          }
+        setMap(mapInstance);
+        setIsMapLoaded(true);
+        console.log('✅ Dashboard map initialized');
 
-          // Add admin location marker using AdvancedMarkerElement
-          if (window.google.maps.marker && window.google.maps.marker.AdvancedMarkerElement) {
-            const adminMarker = new window.google.maps.marker.AdvancedMarkerElement({
-              position: location,
+      } catch (error) {
+        console.error('Error initializing dashboard map:', error);
+        setMapError('Failed to initialize map. Please refresh the page.');
+      }
+    }
+  }, [mapsLoaded, selectedMarket]);
+
+  // Update markers when visibility changes
+  useEffect(() => {
+    if (map && isMapLoaded && selectedMarket) {
+      updateMarkers();
+    }
+  }, [showDrivers, showRiders, map, isMapLoaded, selectedMarket]);
+
+  // Update map when market changes
+  useEffect(() => {
+    if (selectedMarket && map && isMapLoaded) {
+      try {
+        map.setCenter(selectedMarket.center);
+        map.setZoom(selectedMarket.zoom);
+        updateRadiusCircle();
+      } catch (error) {
+        console.error('Error updating map for market:', error);
+      }
+    }
+  }, [selectedMarket, map, isMapLoaded]);
+
+  // Update radius circle when radius changes
+  useEffect(() => {
+    if (map && isMapLoaded && selectedMarket) {
+      updateRadiusCircle();
+    }
+  }, [marketRadius, selectedMarket, map, isMapLoaded]);
+
+  const updateMarkers = () => {
+    if (!map || !window.google || !selectedMarket) return;
+
+    try {
+      // Clear existing markers
+      driverMarkers.forEach(marker => {
+        if (marker && marker.setMap) {
+          marker.setMap(null);
+        }
+      });
+      riderMarkers.forEach(marker => {
+        if (marker && marker.setMap) {
+          marker.setMap(null);
+        }
+      });
+
+      const newDriverMarkers: any[] = [];
+      const newRiderMarkers: any[] = [];
+
+      // Add driver markers
+      if (showDrivers) {
+        const { drivers } = generateMockData(selectedMarket);
+        drivers.forEach(driver => {
+          try {
+            const color = driver.status === 'available' ? '#10b981' :
+                         driver.status === 'busy' ? '#f59e0b' : '#6b7280';
+
+            const marker = new window.google.maps.Marker({
+              position: { lat: driver.lat, lng: driver.lng },
               map: map,
-              title: 'Your Admin Location'
-            });
-          } else {
-            // Fallback to regular marker if AdvancedMarkerElement is not available
-            const adminMarker = new window.google.maps.Marker({
-              position: location,
-              map: map,
-              title: 'Your Admin Location',
+              title: `Driver: ${driver.name}`,
               icon: {
                 url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
                   <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
-                    <circle cx="16" cy="16" r="14" fill="#dc2626" stroke="white" stroke-width="3"/>
-                    <text x="16" y="20" text-anchor="middle" fill="white" font-size="12" font-weight="bold">A</text>
+                    <circle cx="16" cy="16" r="14" fill="${color}" stroke="white" stroke-width="2"/>
+                    <polygon points="16,8 20,20 16,16 12,20" fill="white"/>
                   </svg>
                 `),
                 scaledSize: new window.google.maps.Size(32, 32),
@@ -388,323 +350,112 @@ const Dashboard: React.FC = () => {
             const infoWindow = new window.google.maps.InfoWindow({
               content: `
                 <div style="padding: 8px; font-family: Arial, sans-serif;">
-                  <div style="font-weight: bold; color: #dc2626;">👨‍💼 Admin Location</div>
-                  <div style="font-size: 12px; color: #6b7280; margin: 4px 0;">Live GPS Position</div>
+                  <div style="font-weight: bold; color: #1f2937;">🚗 ${driver.name}</div>
+                  <div style="font-size: 12px; color: #6b7280; margin: 4px 0;">ID: ${driver.id}</div>
                   <div style="font-size: 12px; margin: 2px 0;">
-                    📍 ${location.lat.toFixed(6)}, ${location.lng.toFixed(6)}
+                    <span style="color: ${color}; font-weight: bold;">●</span> ${driver.status.toUpperCase()}
+                  </div>
+                  <div style="font-size: 12px; margin: 2px 0;">
+                    ⭐ ${driver.rating.toFixed(1)} rating
                   </div>
                 </div>
               `
             });
 
-            adminMarker.addListener('click', () => {
-              infoWindow.open(map, adminMarker);
+            marker.addListener('click', () => {
+              infoWindow.open(map, marker);
             });
+
+            newDriverMarkers.push(marker);
+          } catch (error) {
+            console.error('Error creating driver marker:', error);
           }
-
-
-          // The following line was causing issues as it was attempting to set state for a marker that might not exist or was already handled.
-          // setAdminMarker(marker); // Remove this line to avoid potential errors.
-          console.log('📍 Admin location added to Dashboard map:', location);
-        },
-        (error) => {
-          console.log('📍 Admin location unavailable:', error.message);
-        },
-        {
-          enableHighAccuracy: true,
-          timeout: 10000,
-          maximumAge: 300000
-        }
-      );
-    }
-  }, [map, isMapLoaded]);
-
-  // Update markers when visibility toggles change
-  useEffect(() => {
-    if (map && isMapLoaded) {
-      updateMarkers();
-    }
-  }, [showDrivers, showRiders, map, isMapLoaded]);
-
-  // Update map when market changes
-  useEffect(() => {
-    if (selectedMarket && map && isMapLoaded) {
-      updateMapForMarket();
-    }
-  }, [selectedMarket, map, isMapLoaded]);
-
-  // Update radius circle when radius changes
-  useEffect(() => {
-    if (map && isMapLoaded) {
-      updateRadiusCircle();
-    }
-  }, [marketRadius, selectedMarket, map, isMapLoaded]);
-
-  const initializeGoogleMaps = () => {
-    // Prevent multiple initializations during hot reload
-    if (map || (window.google && window.google.maps && isMapLoaded)) {
-      console.log('🗺️ Dashboard map already initialized - skipping');
-      return;
-    }
-
-    if (window.google && window.google.maps) {
-      initializeMap();
-      return;
-    }
-
-    // Remove any existing broken scripts first
-    const existingScripts = document.querySelectorAll('script[src*="maps.googleapis.com"]');
-    existingScripts.forEach(script => {
-      if (script.src.includes('%VITE_GMAPS_KEY%') || script.src.includes('YOUR_GOOGLE_MAPS_API_KEY')) {
-        console.log('🗺️ Removing broken Google Maps script');
-        script.remove();
+        });
       }
-    });
 
-    // Check if a valid script already exists
-    const validScript = document.querySelector('script[src*="maps.googleapis.com"][src*="AIza"]');
-    if (validScript) {
-      console.log('🗺️ Valid Google Maps script already loaded - waiting for initialization');
-      if (window.google && window.google.maps) {
-        initializeMap();
-      }
-      return;
-    }
+      // Add rider markers
+      if (showRiders) {
+        const { riders } = generateMockData(selectedMarket);
+        riders.forEach(rider => {
+          try {
+            const color = rider.status === 'waiting' ? '#ef4444' :
+                         rider.status === 'matched' ? '#f59e0b' : '#3b82f6';
 
-    const apiKey = process.env.GMAPS_KEY || import.meta.env.VITE_GMAPS_KEY;
+            const marker = new window.google.maps.Marker({
+              position: { lat: rider.lat, lng: rider.lng },
+              map: map,
+              title: `Rider: ${rider.name}`,
+              icon: {
+                url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+                  <svg width="24" height="30" viewBox="0 0 24 30" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 0C5.372 0 0 5.372 0 12c0 12 12 18 12 18s12-6 12-18C24 5.372 18.628 0 12 0z" fill="${color}"/>
+                    <circle cx="12" cy="12" r="6" fill="white"/>
+                  </svg>
+                `),
+                scaledSize: new window.google.maps.Size(24, 30),
+                anchor: new window.google.maps.Point(12, 30)
+              }
+            });
 
-    if (!apiKey || apiKey === 'YOUR_GOOGLE_MAPS_API_KEY') {
-      console.error('❌ Google Maps API key not found. Please check your Replit Secrets.');
-      setIsMapLoaded(false);
-      return;
-    }
+            const infoWindow = new window.google.maps.InfoWindow({
+              content: `
+                <div style="padding: 8px; font-family: Arial, sans-serif;">
+                  <div style="font-weight: bold; color: #1f2937;">👤 ${rider.name}</div>
+                  <div style="font-size: 12px; color: #6b7280; margin: 4px 0;">ID: ${rider.id}</div>
+                  <div style="font-size: 12px; margin: 2px 0;">
+                    <span style="color: ${color}; font-weight: bold;">●</span> ${rider.status.toUpperCase()}
+                  </div>
+                  <div style="font-size: 12px; margin: 2px 0;">
+                    📍 To: ${rider.destination}
+                  </div>
+                </div>
+              `
+            });
 
-    console.log('🗺️ Loading Google Maps API with key:', apiKey.substring(0, 10) + '...');
+            marker.addListener('click', () => {
+              infoWindow.open(map, marker);
+            });
 
-    const script = document.createElement('script');
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places,geometry,visualization&callback=initDashboardMap&loading=async`;
-    script.async = true;
-    script.defer = true;
-
-    window.initDashboardMap = () => {
-      console.log('✅ Google Maps API loaded successfully for dashboard');
-      initializeMap();
-    };
-
-    script.onerror = (error) => {
-      console.error('❌ Failed to load Google Maps API:', error);
-      setIsMapLoaded(false);
-    };
-
-    document.head.appendChild(script);
-  };
-
-  const initializeMap = () => {
-    if (!mapRef.current || !window.google || !window.google.maps) {
-      console.error('Map container or Google Maps API not available');
-      return;
-    }
-
-    try {
-      const mapInstance = new window.google.maps.Map(mapRef.current, {
-        center: selectedMarket ? selectedMarket.center : { lat: 37.0902, lng: -95.7129 }, // Default to center of US if no market selected
-        zoom: selectedMarket ? selectedMarket.zoom : 4,
-        mapTypeId: 'roadmap',
-        styles: [
-          {
-            "featureType": "poi",
-            "elementType": "labels",
-            "stylers": [{ "visibility": "off" }]
-          },
-          {
-            "featureType": "transit",
-            "elementType": "labels",
-            "stylers": [{ "visibility": "off" }]
+            newRiderMarkers.push(marker);
+          } catch (error) {
+            console.error('Error creating rider marker:', error);
           }
-        ],
-        disableDefaultUI: true,
-        zoomControl: true,
-        mapTypeControl: true,
-        streetViewControl: false,
-        fullscreenControl: true,
-        gestureHandling: 'cooperative',
-      });
+        });
+      }
 
-      setMap(mapInstance);
-      setIsMapLoaded(true);
-      console.log('Dashboard map initialized');
-
-      // Add initial markers
-      updateMarkers(mapInstance);
+      setDriverMarkers(newDriverMarkers);
+      setRiderMarkers(newRiderMarkers);
 
     } catch (error) {
-      console.error('Error initializing dashboard map:', error);
-      setIsMapLoaded(false);
+      console.error('Error updating markers:', error);
     }
-  };
-
-  const updateMarkers = (mapInstance?: any) => {
-    const currentMap = mapInstance || map;
-    if (!currentMap || !window.google) return;
-
-    // Clear existing markers
-    driverMarkers.forEach(marker => marker.setMap(null));
-    riderMarkers.forEach(marker => marker.setMap(null));
-
-    const newDriverMarkers: any[] = [];
-    const newRiderMarkers: any[] = [];
-
-    // Add driver markers
-    if (showDrivers && selectedMarket) {
-      const { drivers } = generateMockData(selectedMarket); // Use generated data for consistency
-      drivers.forEach(driver => {
-        const color = driver.status === 'available' ? '#10b981' :
-                     driver.status === 'busy' ? '#f59e0b' : '#6b7280';
-
-        const icon = {
-          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-            <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
-              <g transform="rotate(${driver.heading} 16 16)">
-                <circle cx="16" cy="16" r="14" fill="${color}" stroke="white" stroke-width="2"/>
-                <polygon points="16,8 20,20 16,16 12,20" fill="white"/>
-              </g>
-            </svg>
-          `),
-          scaledSize: new window.google.maps.Size(32, 32),
-          anchor: new window.google.maps.Point(16, 16)
-        };
-
-        const marker = new window.google.maps.Marker({
-          position: { lat: driver.lat, lng: driver.lng },
-          map: currentMap,
-          icon: icon,
-          title: `Driver: ${driver.name}`
-        });
-
-        const infoWindow = new window.google.maps.InfoWindow({
-          content: `
-            <div style="padding: 8px; font-family: Arial, sans-serif;">
-              <div style="font-weight: bold; color: #1f2937;">🚗 ${driver.name}</div>
-              <div style="font-size: 12px; color: #6b7280; margin: 4px 0;">ID: ${driver.id}</div>
-              <div style="font-size: 12px; margin: 2px 0;">
-                <span style="color: ${color}; font-weight: bold;">●</span> ${driver.status.toUpperCase()}
-              </div>
-              <div style="font-size: 12px; margin: 2px 0;">
-                ⭐ ${driver.rating} rating
-              </div>
-            </div>
-          `
-        });
-
-        marker.addListener('click', () => {
-          infoWindow.open(currentMap, marker);
-        });
-
-        newDriverMarkers.push(marker);
-      });
-    }
-
-    // Add rider markers
-    if (showRiders && selectedMarket) {
-      const { riders } = generateMockData(selectedMarket);
-      riders.forEach(rider => {
-        const color = rider.status === 'waiting' ? '#ef4444' :
-                     rider.status === 'matched' ? '#f59e0b' : '#3b82f6';
-
-        const icon = {
-          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-            <svg width="24" height="30" viewBox="0 0 24 30" xmlns="http://www.w3.org/2000/svg">
-              <path d="M12 0C5.372 0 0 5.372 0 12c0 12 12 18 12 18s12-6 12-18C24 5.372 18.628 0 12 0z" fill="${color}"/>
-              <circle cx="12" cy="12" r="6" fill="white"/>
-              <text x="12" y="16" text-anchor="middle" fill="${color}" font-size="8" font-weight="bold">👤</text>
-            </svg>
-          `),
-          scaledSize: new window.google.maps.Size(24, 30),
-          anchor: new window.google.maps.Point(12, 30)
-        };
-
-        const marker = new window.google.maps.Marker({
-          position: { lat: rider.lat, lng: rider.lng },
-          map: currentMap,
-          icon: icon,
-          title: `Rider: ${rider.name}`
-        });
-
-        const infoWindow = new window.google.maps.InfoWindow({
-          content: `
-            <div style="padding: 8px; font-family: Arial, sans-serif;">
-              <div style="font-weight: bold; color: #1f2937;">👤 ${rider.name}</div>
-              <div style="font-size: 12px; color: #6b7280; margin: 4px 0;">ID: ${rider.id}</div>
-              <div style="font-size: 12px; margin: 2px 0;">
-                <span style="color: ${color}; font-weight: bold;">●</span> ${rider.status.toUpperCase()}
-              </div>
-              <div style="font-size: 12px; margin: 2px 0;">
-                📍 To: ${rider.destination}
-              </div>
-            </div>
-          `
-        });
-
-        marker.addListener('click', () => {
-          infoWindow.open(currentMap, marker);
-        });
-
-        newRiderMarkers.push(marker);
-      });
-    }
-
-    setDriverMarkers(newDriverMarkers);
-    setRiderMarkers(newRiderMarkers);
-  };
-
-  const updateMapForMarket = () => {
-    if (!map || !window.google || !selectedMarket) return;
-
-    // Update map center and zoom
-    map.setCenter(selectedMarket.center);
-    map.setZoom(selectedMarket.zoom);
-
-    // Update radius
-    setMarketRadius(selectedMarket.radius);
-
-    // Clear and update markers for new market
-    updateMarkers();
-    updateRadiusCircle();
   };
 
   const updateRadiusCircle = () => {
     if (!map || !window.google || !selectedMarket) return;
 
-    // Remove existing circle
-    if (radiusCircle) {
-      radiusCircle.setMap(null);
+    try {
+      // Remove existing circle
+      if (radiusCircle) {
+        radiusCircle.setMap(null);
+      }
+
+      // Create new radius circle
+      const circle = new window.google.maps.Circle({
+        strokeColor: '#3b82f6',
+        strokeOpacity: 0.6,
+        strokeWeight: 2,
+        fillColor: '#3b82f6',
+        fillOpacity: 0.1,
+        map: map,
+        center: selectedMarket.center,
+        radius: marketRadius * 1609.34 // Convert miles to meters
+      });
+
+      setRadiusCircle(circle);
+    } catch (error) {
+      console.error('Error updating radius circle:', error);
     }
-
-    // Create new radius circle
-    const circle = new window.google.maps.Circle({
-      strokeColor: '#3b82f6',
-      strokeOpacity: 0.6,
-      strokeWeight: 2,
-      fillColor: '#3b82f6',
-      fillOpacity: 0.1,
-      map: map,
-      center: selectedMarket.center,
-      radius: marketRadius * 1609.34 // Convert miles to meters
-    });
-
-    setRadiusCircle(circle);
-  };
-
-  const handleMarketChange = (marketId: string) => {
-    const market = availableMarkets.find(m => m.id === marketId);
-    if (market) {
-      setSelectedMarket(market);
-    }
-  };
-
-  const handleRadiusChange = (radius: number) => {
-    setMarketRadius(radius);
-    setSelectedMarket(prev => prev ? { ...prev, radius } : null);
   };
 
   return (
@@ -737,8 +488,12 @@ const Dashboard: React.FC = () => {
             <select
               value={selectedMarket?.id || ''}
               onChange={(e) => {
-                const market = availableMarkets.find(m => m.id === e.target.value);
-                if (market) setSelectedMarket(market);
+                try {
+                  const market = availableMarkets.find(m => m.id === e.target.value);
+                  if (market) setSelectedMarket(market);
+                } catch (error) {
+                  console.error('Error changing market:', error);
+                }
               }}
               style={{
                 width: '100%',
@@ -776,7 +531,17 @@ const Dashboard: React.FC = () => {
               max="50"
               step="1"
               value={marketRadius}
-              onChange={(e) => handleRadiusChange(Number(e.target.value))}
+              onChange={(e) => {
+                try {
+                  const radius = Number(e.target.value);
+                  setMarketRadius(radius);
+                  if (selectedMarket) {
+                    setSelectedMarket(prev => prev ? { ...prev, radius } : null);
+                  }
+                } catch (error) {
+                  console.error('Error changing radius:', error);
+                }
+              }}
               style={{
                 width: '100%',
                 height: '6px',
@@ -905,7 +670,7 @@ const Dashboard: React.FC = () => {
         }}>
           <div ref={mapRef} style={{ width: '100%', height: '100%' }} />
 
-          {!isMapLoaded && (
+          {!isMapLoaded && !mapError && (
             <div style={{
               position: 'absolute',
               top: 0,
@@ -933,7 +698,7 @@ const Dashboard: React.FC = () => {
           )}
 
           {/* Map Legend */}
-          {isMapLoaded && (
+          {isMapLoaded && !mapError && (
             <div style={{
               position: 'absolute',
               bottom: '16px',
@@ -963,16 +728,12 @@ const Dashboard: React.FC = () => {
                   <div style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#3b82f6' }}></div>
                   <span>Active Rides</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <div style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#dc2626' }}></div>
-                  <span>Admin Location</span>
-                </div>
               </div>
             </div>
           )}
 
           {/* Live Stats Overlay */}
-          {isMapLoaded && (
+          {isMapLoaded && !mapError && (
             <div style={{
               position: 'absolute',
               top: '16px',
