@@ -143,6 +143,32 @@ export default function RiderApp() {
 
   // Initialize Google Maps and load data (auto-refresh paused)
   useEffect(() => {
+    console.log('🗺️ RiderApp initializing...');
+    
+    // Initialize with default data first to prevent blank page
+    const initializeDefaults = () => {
+      // Set default ride options immediately
+      if (rideOptions.length === 0) {
+        setRideOptions([
+          { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0, hasSurge: false, surgeMultiplier: 1.0 },
+          { id: 'standard', name: 'Standard', description: 'Mid-size sedans • Comfortable', icon: '🚙', price: 14.50, eta: 5, multiplier: 1.2, hasSurge: false, surgeMultiplier: 1.0 },
+          { id: 'xl', name: 'XL', description: 'SUVs & minivans • Up to 6 passengers', icon: '🚐', price: 18.75, eta: 10, multiplier: 1.5, hasSurge: false, surgeMultiplier: 1.0 },
+          { id: 'premium', name: 'Premium', description: 'Luxury vehicles • Premium experience', icon: '🚕', price: 22.90, eta: 7, multiplier: 1.8, hasSurge: false, surgeMultiplier: 1.0 }
+        ]);
+      }
+
+      // Set default payment method immediately
+      if (!selectedPaymentMethod) {
+        const defaultPayment = { id: 'demo_1', name: 'Visa ****1234', details: 'Expires 12/25', icon: '💳', isDefault: true, type: 'credit' };
+        setPaymentMethods([defaultPayment]);
+        setSelectedPaymentMethod(defaultPayment);
+      }
+    };
+
+    // Initialize defaults immediately
+    initializeDefaults();
+    
+    // Then try to load from APIs
     console.log('🗺️ RiderApp Google Maps initializing (auto-refresh paused)');
     initializeGoogleMaps();
     loadPaymentMethods();
@@ -822,13 +848,13 @@ export default function RiderApp() {
   const loadVehicleTypes = async () => {
     try {
       const response = await fetch('/api/settings/vehicle-types').catch(fetchError => {
-        console.warn('Vehicle types fetch failed:', fetchError);
+        console.warn('Vehicle types fetch failed, using defaults:', fetchError);
         return null;
       });
       
       if (response && response.ok) {
         const data = await response.json().catch(jsonError => {
-          console.warn('Vehicle types JSON parse failed:', jsonError);
+          console.warn('Vehicle types JSON parse failed, using defaults:', jsonError);
           return null;
         });
         
@@ -850,9 +876,23 @@ export default function RiderApp() {
         }
       }
       
-      console.log('🚗 Using default vehicle types');
+      // Always fall back to default vehicle types
+      console.log('🚗 Using default vehicle types (API unavailable)');
+      setRideOptions([
+        { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0, hasSurge: false, surgeMultiplier: 1.0 },
+        { id: 'standard', name: 'Standard', description: 'Mid-size sedans • Comfortable', icon: '🚙', price: 14.50, eta: 5, multiplier: 1.2, hasSurge: false, surgeMultiplier: 1.0 },
+        { id: 'xl', name: 'XL', description: 'SUVs & minivans • Up to 6 passengers', icon: '🚐', price: 18.75, eta: 10, multiplier: 1.5, hasSurge: false, surgeMultiplier: 1.0 },
+        { id: 'premium', name: 'Premium', description: 'Luxury vehicles • Premium experience', icon: '🚕', price: 22.90, eta: 7, multiplier: 1.8, hasSurge: false, surgeMultiplier: 1.0 }
+      ]);
     } catch (error) {
       console.warn('Error loading vehicle types, using defaults:', error);
+      // Ensure we always have default ride options
+      setRideOptions([
+        { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0, hasSurge: false, surgeMultiplier: 1.0 },
+        { id: 'standard', name: 'Standard', description: 'Mid-size sedans • Comfortable', icon: '🚙', price: 14.50, eta: 5, multiplier: 1.2, hasSurge: false, surgeMultiplier: 1.0 },
+        { id: 'xl', name: 'XL', description: 'SUVs & minivans • Up to 6 passengers', icon: '🚐', price: 18.75, eta: 10, multiplier: 1.5, hasSurge: false, surgeMultiplier: 1.0 },
+        { id: 'premium', name: 'Premium', description: 'Luxury vehicles • Premium experience', icon: '🚕', price: 22.90, eta: 7, multiplier: 1.8, hasSurge: false, surgeMultiplier: 1.0 }
+      ]);
     }
   };
 
@@ -864,13 +904,13 @@ export default function RiderApp() {
           'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
         }
       }).catch(fetchError => {
-        console.warn('Payment methods fetch failed:', fetchError);
+        console.warn('Payment methods fetch failed, using demo data:', fetchError);
         return null;
       });
 
       if (response && response.ok) {
         const data = await response.json().catch(jsonError => {
-          console.warn('Payment methods JSON parse failed:', jsonError);
+          console.warn('Payment methods JSON parse failed, using demo data:', jsonError);
           return null;
         });
         
@@ -892,12 +932,13 @@ export default function RiderApp() {
           } else if (formattedMethods.length > 0) {
             setSelectedPaymentMethod(formattedMethods[0]);
           }
+          console.log('✅ Payment methods loaded from API');
           return;
         }
       }
       
-      // Fallback to demo data
-      console.log('💳 Using demo payment methods');
+      // Always use fallback demo data if API fails
+      console.log('💳 Using demo payment methods (API unavailable)');
       const demoMethods = [
         { id: 'demo_1', name: 'Visa ****1234', details: 'Expires 12/25', icon: '💳', isDefault: true, type: 'credit' },
         { id: 'demo_2', name: 'Apple Pay', details: 'iPhone 15 Pro', icon: '🍎', isDefault: false, type: 'apple_pay' },
@@ -906,8 +947,8 @@ export default function RiderApp() {
       setPaymentMethods(demoMethods);
       setSelectedPaymentMethod(demoMethods[0]);
     } catch (error) {
-      console.warn('Error loading payment methods, using fallback:', error);
-      // Fallback to demo data
+      console.warn('Error loading payment methods, using demo fallback:', error);
+      // Always ensure we have payment methods
       const demoMethods = [
         { id: 'demo_1', name: 'Visa ****1234', details: 'Expires 12/25', icon: '💳', isDefault: true, type: 'credit' },
         { id: 'demo_2', name: 'Apple Pay', details: 'iPhone 15 Pro', icon: '🍎', isDefault: false, type: 'apple_pay' }
