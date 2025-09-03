@@ -105,9 +105,31 @@ const Dashboard: React.FC = () => {
           return;
         }
 
-        // For development, just show placeholder
-        console.log('Google Maps not available - showing placeholder');
-        setMapError('Google Maps integration disabled for development');
+        // Set timeout to show placeholder after 3 seconds
+        const timeout = setTimeout(() => {
+          console.log('Google Maps loading timeout - showing placeholder');
+          setMapError('Map service temporarily unavailable');
+          setIsMapLoaded(false);
+        }, 3000);
+
+        // Try to detect if Google Maps becomes available
+        const checkGoogleMaps = setInterval(() => {
+          if (window.google && window.google.maps) {
+            clearTimeout(timeout);
+            clearInterval(checkGoogleMaps);
+            console.log('Google Maps detected - initializing');
+            initializeMap();
+          }
+        }, 500);
+
+        // Clean up after 10 seconds
+        setTimeout(() => {
+          clearInterval(checkGoogleMaps);
+          clearTimeout(timeout);
+          if (!isMapLoaded) {
+            setMapError('Map service unavailable - using demo mode');
+          }
+        }, 10000);
 
       } catch (error) {
         console.error('Error loading Google Maps:', error);
@@ -120,8 +142,19 @@ const Dashboard: React.FC = () => {
 
   // Initialize map when Google Maps is available
   const initializeMap = () => {
-    if (!mapRef.current || !window.google || !window.google.maps || !selectedMarket) {
-      console.warn('Map initialization requirements not met');
+    if (!mapRef.current) {
+      console.warn('Map container not ready');
+      return;
+    }
+
+    if (!window.google || !window.google.maps) {
+      console.warn('Google Maps not available');
+      setMapError('Google Maps not loaded');
+      return;
+    }
+
+    if (!selectedMarket) {
+      console.warn('No market selected');
       return;
     }
 
@@ -145,11 +178,13 @@ const Dashboard: React.FC = () => {
 
       setMap(mapInstance);
       setIsMapLoaded(true);
-      console.log('Dashboard map initialized');
+      setMapError(null);
+      console.log('Dashboard map initialized successfully');
 
     } catch (error) {
       console.error('Error initializing dashboard map:', error);
-      setMapError('Failed to initialize map');
+      setMapError('Failed to initialize map: ' + error.message);
+      setIsMapLoaded(false);
     }
   };
 

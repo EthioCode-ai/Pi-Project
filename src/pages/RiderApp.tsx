@@ -1,5 +1,6 @@
+
 import React, { useState, useEffect, useRef } from 'react';
-import { MapPin, Navigation, Clock, Phone, MessageCircle, Star, User, CreditCard, Menu, Search, Mic } from 'lucide-react';
+import { MapPin, Navigation, Clock, Phone, MessageCircle, Star, User, CreditCard, Menu, Search, Mic, Eye, EyeOff, Settings, History, Heart, X } from 'lucide-react';
 
 declare global {
   interface Window {
@@ -63,10 +64,13 @@ export default function RiderApp() {
   const [showPaymentMethods, setShowPaymentMethods] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
-  const [activePanel, setActivePanel] = useState<'none' | 'trips' | 'places' | 'payments' | 'help' | 'settings'>('none');
+  const [activePanel, setActivePanel] = useState<'none' | 'trips' | 'places' | 'payments' | 'help' | 'settings' | 'surge'>('none');
   const [bookingStatus, setBookingStatus] = useState<'idle' | 'requesting' | 'matched' | 'booked' | 'cancelled'>('idle');
   const [currentRide, setCurrentRide] = useState<any>(null);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [surgeMultiplier, setSurgeMultiplier] = useState(1.0);
+  const [showSurgeInfo, setShowSurgeInfo] = useState(false);
 
   const [rideOptions, setRideOptions] = useState<RideOption[]>([
     { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0, hasSurge: false, surgeMultiplier: 1.0 },
@@ -82,6 +86,7 @@ export default function RiderApp() {
         await initializeGoogleMaps();
         loadPaymentMethods();
         getCurrentLocation();
+        detectSurge();
       } catch (error) {
         console.error('App initialization error:', error);
         // Continue with fallback behavior
@@ -107,15 +112,16 @@ export default function RiderApp() {
           return;
         }
 
-        // Use a demo/development key or skip maps entirely
-        console.log('Google Maps not available - using fallback UI');
-        setIsMapLoaded(false);
+        // Fallback to demo mode
+        console.log('Google Maps not available - using demo mode');
+        setIsMapLoaded(true);
+        setCurrentLocation({ lat: 36.3729, lng: -94.2088 });
         resolve();
 
       } catch (error) {
         console.error('Google Maps initialization error:', error);
-        setIsMapLoaded(false);
-        resolve(); // Don't reject, just continue without maps
+        setIsMapLoaded(true);
+        resolve();
       }
     });
   };
@@ -145,7 +151,7 @@ export default function RiderApp() {
 
     } catch (error) {
       console.error('Error initializing map:', error);
-      setIsMapLoaded(false);
+      setIsMapLoaded(true);
     }
   };
 
@@ -188,7 +194,6 @@ export default function RiderApp() {
 
   const loadPaymentMethods = () => {
     try {
-      // Set demo payment methods
       const demoMethods = [
         { id: 'demo_1', name: 'Visa ****1234', details: 'Expires 12/25', icon: '💳', isDefault: true, type: 'credit' as const },
         { id: 'demo_2', name: 'Apple Pay', details: 'iPhone 15 Pro', icon: '🍎', isDefault: false, type: 'apple_pay' as const },
@@ -200,6 +205,27 @@ export default function RiderApp() {
       console.log('Payment methods loaded');
     } catch (error) {
       console.error('Error loading payment methods:', error);
+    }
+  };
+
+  const detectSurge = () => {
+    // Simulate surge detection
+    const currentHour = new Date().getHours();
+    const isRushHour = (currentHour >= 7 && currentHour <= 9) || (currentHour >= 17 && currentHour <= 19);
+    const randomSurge = Math.random() > 0.7;
+    
+    if (isRushHour || randomSurge) {
+      const multiplier = 1.2 + Math.random() * 0.8; // 1.2x to 2.0x
+      setSurgeMultiplier(multiplier);
+      setShowSurgeInfo(true);
+      
+      // Update ride options with surge pricing
+      setRideOptions(prev => prev.map(option => ({
+        ...option,
+        hasSurge: true,
+        surgeMultiplier: multiplier,
+        price: Number((option.price * multiplier).toFixed(2))
+      })));
     }
   };
 
@@ -215,7 +241,18 @@ export default function RiderApp() {
   };
 
   const fetchSuggestions = (input: string) => {
-    if (!autocompleteService) return;
+    if (!autocompleteService) {
+      // Demo suggestions when Google Maps not available
+      const demoSuggestions = [
+        { place_id: '1', description: 'Starbucks Coffee - Main St', main_text: 'Starbucks Coffee', secondary_text: 'Main St' },
+        { place_id: '2', description: 'Walmart Supercenter - Pleasant St', main_text: 'Walmart Supercenter', secondary_text: 'Pleasant St' },
+        { place_id: '3', description: 'Airport Terminal - Highway 71', main_text: 'Airport Terminal', secondary_text: 'Highway 71' }
+      ].filter(s => s.description.toLowerCase().includes(input.toLowerCase()));
+      
+      setSuggestions(demoSuggestions);
+      setShowSuggestions(demoSuggestions.length > 0);
+      return;
+    }
 
     const request = {
       input: input,
@@ -244,18 +281,12 @@ export default function RiderApp() {
     setDestination(suggestion.description);
     setShowSuggestions(false);
 
-    if (map) {
-      const placesService = new window.google.maps.places.PlacesService(map);
-      placesService.getDetails({ placeId: suggestion.place_id, fields: ['geometry', 'name', 'formatted_address'] }, (place: any, status: any) => {
-        if (status === window.google.maps.places.PlacesServiceStatus.OK && place.geometry) {
-          const location = { lat: place.geometry.location.lat(), lng: place.geometry.location.lng() };
-          setDestinationCoords(location);
+    // Demo location coords
+    const demoCoords = { lat: 36.3729 + Math.random() * 0.01, lng: -94.2088 + Math.random() * 0.01 };
+    setDestinationCoords(demoCoords);
 
-          if (currentLocation) {
-            calculateFareEstimate(currentLocation, location, selectedRide);
-          }
-        }
-      });
+    if (currentLocation) {
+      calculateFareEstimate(currentLocation, demoCoords, selectedRide);
     }
   };
 
@@ -282,7 +313,7 @@ export default function RiderApp() {
       // Update ride options with calculated prices
       const updatedOptions = rideOptions.map((option) => ({
         ...option,
-        price: Number((estimate.total * option.multiplier).toFixed(2))
+        price: Number((estimate.total * option.multiplier * (option.hasSurge ? option.surgeMultiplier || 1 : 1)).toFixed(2))
       }));
 
       setRideOptions(updatedOptions);
@@ -305,6 +336,46 @@ export default function RiderApp() {
 
   const deg2rad = (deg: number) => {
     return deg * (Math.PI / 180);
+  };
+
+  const startVoiceSearch = () => {
+    setIsListening(true);
+    
+    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const recognition = new SpeechRecognition();
+      
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.lang = 'en-US';
+      
+      recognition.onstart = () => {
+        setIsListening(true);
+        showNotification('🎤 Listening... Say your destination', 'info');
+      };
+      
+      recognition.onresult = (event: any) => {
+        const transcript = event.results[0][0].transcript;
+        setDestination(transcript);
+        handleDestinationInput(transcript);
+        setIsListening(false);
+        showNotification(`📍 Searching for: ${transcript}`, 'success');
+      };
+      
+      recognition.onerror = () => {
+        setIsListening(false);
+        showNotification('❌ Voice search failed. Please try again.', 'error');
+      };
+      
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+      
+      recognition.start();
+    } else {
+      setIsListening(false);
+      showNotification('🎤 Voice search not supported in this browser', 'error');
+    }
   };
 
   const bookRide = async () => {
@@ -376,6 +447,12 @@ export default function RiderApp() {
     }, 4000);
   };
 
+  const togglePanel = (panel: typeof activePanel) => {
+    setActivePanel(activePanel === panel ? 'none' : panel);
+    setShowMenu(false);
+    setShowProfile(false);
+  };
+
   return (
     <div style={{ 
       maxWidth: '450px', 
@@ -384,7 +461,8 @@ export default function RiderApp() {
       backgroundColor: '#f8fafc', 
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
       display: 'flex',
-      flexDirection: 'column'
+      flexDirection: 'column',
+      position: 'relative'
     }}>
       {/* Header */}
       <div style={{ 
@@ -394,7 +472,9 @@ export default function RiderApp() {
         display: 'flex', 
         alignItems: 'center', 
         justifyContent: 'space-between',
-        flexShrink: 0
+        flexShrink: 0,
+        position: 'relative',
+        zIndex: 1000
       }}>
         <button 
           onClick={() => setShowMenu(!showMenu)}
@@ -404,7 +484,8 @@ export default function RiderApp() {
             borderRadius: '8px', 
             padding: '8px', 
             color: 'white', 
-            cursor: 'pointer'
+            cursor: 'pointer',
+            transition: 'all 0.2s'
           }}
         >
           <Menu size={20} />
@@ -425,15 +506,242 @@ export default function RiderApp() {
             alignItems: 'center', 
             justifyContent: 'center',
             color: 'white',
-            cursor: 'pointer'
+            cursor: 'pointer',
+            transition: 'all 0.2s'
           }}
         >
           <User size={18} />
         </button>
       </div>
 
+      {/* Slide-out Menu */}
+      {showMenu && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          zIndex: 2000
+        }} onClick={() => setShowMenu(false)}>
+          <div style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            width: '280px',
+            height: '100vh',
+            backgroundColor: 'white',
+            boxShadow: '2px 0 10px rgba(0,0,0,0.3)',
+            zIndex: 2001,
+            padding: '20px',
+            transform: showMenu ? 'translateX(0)' : 'translateX(-100%)',
+            transition: 'transform 0.3s ease'
+          }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ marginBottom: '30px', textAlign: 'center' }}>
+              <h2 style={{ fontSize: '24px', fontWeight: '700', margin: 0, color: '#1e293b' }}>π Menu</h2>
+              <p style={{ fontSize: '14px', color: '#64748b', margin: '4px 0 0 0' }}>Navigate your ride experience</p>
+            </div>
+            
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <button onClick={() => togglePanel('trips')} style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '16px',
+                backgroundColor: activePanel === 'trips' ? '#eff6ff' : 'transparent',
+                border: 'none',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                fontSize: '16px',
+                fontWeight: '500',
+                color: activePanel === 'trips' ? '#3b82f6' : '#374151',
+                transition: 'all 0.2s'
+              }}>
+                <History size={20} />
+                Your Trips
+              </button>
+              
+              <button onClick={() => togglePanel('payments')} style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '16px',
+                backgroundColor: activePanel === 'payments' ? '#eff6ff' : 'transparent',
+                border: 'none',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                fontSize: '16px',
+                fontWeight: '500',
+                color: activePanel === 'payments' ? '#3b82f6' : '#374151',
+                transition: 'all 0.2s'
+              }}>
+                <CreditCard size={20} />
+                Payment Methods
+              </button>
+              
+              <button onClick={() => togglePanel('surge')} style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '16px',
+                backgroundColor: activePanel === 'surge' ? '#eff6ff' : 'transparent',
+                border: 'none',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                fontSize: '16px',
+                fontWeight: '500',
+                color: activePanel === 'surge' ? '#3b82f6' : '#374151',
+                transition: 'all 0.2s'
+              }}>
+                <MapPin size={20} />
+                Surge Areas
+              </button>
+              
+              <button onClick={() => togglePanel('places')} style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '16px',
+                backgroundColor: activePanel === 'places' ? '#eff6ff' : 'transparent',
+                border: 'none',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                fontSize: '16px',
+                fontWeight: '500',
+                color: activePanel === 'places' ? '#3b82f6' : '#374151',
+                transition: 'all 0.2s'
+              }}>
+                <Heart size={20} />
+                Saved Places
+              </button>
+              
+              <button onClick={() => togglePanel('settings')} style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '16px',
+                backgroundColor: activePanel === 'settings' ? '#eff6ff' : 'transparent',
+                border: 'none',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                fontSize: '16px',
+                fontWeight: '500',
+                color: activePanel === 'settings' ? '#3b82f6' : '#374151',
+                transition: 'all 0.2s'
+              }}>
+                <Settings size={20} />
+                Settings
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Profile Panel */}
+      {showProfile && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          zIndex: 2000
+        }} onClick={() => setShowProfile(false)}>
+          <div style={{
+            position: 'fixed',
+            top: 0,
+            right: 0,
+            width: '280px',
+            height: '100vh',
+            backgroundColor: 'white',
+            boxShadow: '-2px 0 10px rgba(0,0,0,0.3)',
+            zIndex: 2001,
+            padding: '20px',
+            transform: showProfile ? 'translateX(0)' : 'translateX(100%)',
+            transition: 'transform 0.3s ease'
+          }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ marginBottom: '30px', textAlign: 'center' }}>
+              <div style={{
+                width: '80px',
+                height: '80px',
+                borderRadius: '50%',
+                backgroundColor: '#3b82f6',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '32px',
+                color: 'white',
+                margin: '0 auto 16px'
+              }}>
+                👤
+              </div>
+              <h2 style={{ fontSize: '20px', fontWeight: '700', margin: 0, color: '#1e293b' }}>John Rider</h2>
+              <p style={{ fontSize: '14px', color: '#64748b', margin: '4px 0 0 0' }}>⭐ 4.8 • Gold Member</p>
+            </div>
+            
+            <div style={{ 
+              display: 'grid', 
+              gridTemplateColumns: 'repeat(3, 1fr)', 
+              gap: '16px',
+              marginBottom: '30px'
+            }}>
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: '24px', fontWeight: '700', color: '#1e293b' }}>24</div>
+                <div style={{ fontSize: '12px', color: '#64748b' }}>Total Rides</div>
+              </div>
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: '24px', fontWeight: '700', color: '#1e293b' }}>$247</div>
+                <div style={{ fontSize: '12px', color: '#64748b' }}>This Month</div>
+              </div>
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: '24px', fontWeight: '700', color: '#1e293b' }}>4.8</div>
+                <div style={{ fontSize: '12px', color: '#64748b' }}>Rating</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Content */}
       <div style={{ flex: 1, padding: '16px', overflow: 'auto' }}>
+        {/* Surge Pricing Info */}
+        {showSurgeInfo && (
+          <div style={{ 
+            backgroundColor: '#fef3c7', 
+            padding: '12px', 
+            borderRadius: '12px', 
+            marginBottom: '16px',
+            border: '1px solid #f59e0b',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px'
+          }}>
+            <span style={{ fontSize: '20px' }}>🔥</span>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontWeight: '600', color: '#92400e' }}>
+                Surge Pricing Active
+              </div>
+              <div style={{ fontSize: '14px', color: '#b45309' }}>
+                {surgeMultiplier.toFixed(1)}x pricing due to high demand
+              </div>
+            </div>
+            <button
+              onClick={() => setShowSurgeInfo(false)}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: '#92400e',
+                cursor: 'pointer',
+                padding: '4px'
+              }}
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
+
         {/* Where to Section */}
         <div style={{ 
           backgroundColor: 'white', 
@@ -458,15 +766,37 @@ export default function RiderApp() {
               placeholder="Tell me where you'd like to go..."
               style={{
                 width: '100%',
-                padding: '12px 50px 12px 44px',
+                padding: '12px 80px 12px 44px',
                 border: '2px solid #e5e7eb',
                 borderRadius: '12px',
                 fontSize: '16px',
-                outline: 'none'
+                outline: 'none',
+                transition: 'border-color 0.2s'
               }}
               onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
               onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
             />
+            
+            <button
+              onClick={startVoiceSearch}
+              disabled={isListening}
+              style={{
+                position: 'absolute',
+                right: '44px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                background: isListening ? '#ef4444' : '#10b981',
+                color: 'white',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '8px',
+                cursor: 'pointer',
+                transition: 'all 0.2s'
+              }}
+            >
+              <Mic size={16} />
+            </button>
+            
             <Navigation 
               size={20} 
               style={{ 
@@ -507,7 +837,8 @@ export default function RiderApp() {
                       borderBottom: '1px solid #f3f4f6',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '12px'
+                      gap: '12px',
+                      transition: 'background-color 0.2s'
                     }}
                     onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f8fafc'}
                     onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'white'}
@@ -582,7 +913,8 @@ export default function RiderApp() {
                   borderRadius: '6px',
                   fontSize: '12px',
                   fontWeight: '600',
-                  cursor: 'pointer'
+                  cursor: 'pointer',
+                  transition: 'background-color 0.2s'
                 }}
               >
                 📍 Refresh
@@ -629,7 +961,8 @@ export default function RiderApp() {
                 borderRadius: '12px', 
                 marginBottom: '12px', 
                 cursor: 'pointer',
-                backgroundColor: selectedRide === option.id ? '#eff6ff' : 'white'
+                backgroundColor: selectedRide === option.id ? '#eff6ff' : 'white',
+                transition: 'all 0.2s'
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -646,7 +979,21 @@ export default function RiderApp() {
                   {option.icon}
                 </div>
                 <div>
-                  <div style={{ fontWeight: '600', color: '#1f2937' }}>{option.name}</div>
+                  <div style={{ fontWeight: '600', color: '#1f2937', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {option.name}
+                    {option.hasSurge && (
+                      <span style={{ 
+                        fontSize: '10px', 
+                        backgroundColor: '#f59e0b', 
+                        color: 'white', 
+                        padding: '2px 6px', 
+                        borderRadius: '4px',
+                        fontWeight: '600'
+                      }}>
+                        {option.surgeMultiplier?.toFixed(1)}x
+                      </span>
+                    )}
+                  </div>
                   <div style={{ fontSize: '12px', color: '#6b7280' }}>{option.description}</div>
                   <div style={{ fontSize: '12px', color: '#6b7280' }}>{option.eta} min away</div>
                 </div>
@@ -655,10 +1002,59 @@ export default function RiderApp() {
                 <div style={{ fontWeight: '700', color: '#1f2937', fontSize: '16px' }}>
                   ${option.price.toFixed(2)}
                 </div>
+                {option.hasSurge && (
+                  <div style={{ fontSize: '10px', color: '#f59e0b', fontWeight: '500' }}>
+                    Surge pricing
+                  </div>
+                )}
               </div>
             </div>
           ))}
         </div>
+
+        {/* Surge Pricing Info */}
+        {surgeMultiplier > 1.0 && (
+          <div style={{ 
+            backgroundColor: 'white', 
+            padding: '16px', 
+            borderRadius: '16px', 
+            marginBottom: '16px',
+            boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
+            border: '2px solid #f59e0b'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
+              <span style={{ fontSize: '24px' }}>🔥</span>
+              <div>
+                <div style={{ fontWeight: '600', color: '#92400e' }}>Surge Pricing Info</div>
+                <div style={{ fontSize: '14px', color: '#b45309' }}>Higher demand in your area</div>
+              </div>
+            </div>
+            
+            <div style={{ 
+              backgroundColor: '#fef3c7', 
+              padding: '12px', 
+              borderRadius: '8px',
+              marginBottom: '12px'
+            }}>
+              <div style={{ fontSize: '14px', color: '#92400e', marginBottom: '8px' }}>
+                <strong>Current Surge Level: {surgeMultiplier.toFixed(1)}x</strong>
+              </div>
+              <div style={{ fontSize: '12px', color: '#b45309' }}>
+                Base Rate (Economy): $2.50 → ${(2.50 * surgeMultiplier).toFixed(2)}
+              </div>
+              <div style={{ fontSize: '12px', color: '#b45309' }}>
+                Distance: $1.25/mi → ${(1.25 * surgeMultiplier).toFixed(2)}/mi
+              </div>
+              <div style={{ fontSize: '12px', color: '#b45309' }}>
+                Time: $0.35/min → ${(0.35 * surgeMultiplier).toFixed(2)}/min
+              </div>
+            </div>
+            
+            <div style={{ fontSize: '12px', color: '#6b7280', textAlign: 'center' }}>
+              Surge pricing helps ensure more drivers are available when demand is high
+            </div>
+          </div>
+        )}
 
         {/* Payment Method */}
         {selectedPaymentMethod && (
@@ -672,15 +1068,17 @@ export default function RiderApp() {
               display: 'flex',
               alignItems: 'center',
               gap: '12px',
-              cursor: 'pointer'
+              cursor: 'pointer',
+              transition: 'all 0.2s'
             }}
             onClick={() => setShowPaymentMethods(!showPaymentMethods)}
           >
             <span style={{ fontSize: '24px' }}>{selectedPaymentMethod.icon}</span>
-            <div>
+            <div style={{ flex: 1 }}>
               <div style={{ fontWeight: '600' }}>{selectedPaymentMethod.name}</div>
               <div style={{ fontSize: '14px', color: '#6b7280' }}>{selectedPaymentMethod.details}</div>
             </div>
+            <div style={{ color: '#3b82f6', fontSize: '12px', fontWeight: '600' }}>Change</div>
           </div>
         )}
 
@@ -704,7 +1102,8 @@ export default function RiderApp() {
             alignItems: 'center',
             justifyContent: 'center',
             gap: '8px',
-            marginTop: '16px'
+            marginTop: '16px',
+            transition: 'all 0.2s'
           }}
         >
           {isProcessingPayment || bookingStatus === 'requesting' ? (
