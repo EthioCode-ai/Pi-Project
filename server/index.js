@@ -3066,6 +3066,150 @@ app.delete('/api/settings/vehicle-types/:id', (req, res) => {
   }
 });
 
+// Surge Control API Routes
+app.post('/api/admin/surge/update', (req, res) => {
+  try {
+    const { zoneId, surgeMultiplier, isManualOverride } = req.body;
+
+    console.log(`🔥 Surge multiplier updated for zone ${zoneId}: ${surgeMultiplier}x (manual: ${isManualOverride})`);
+
+    // In production, you would:
+    // 1. Update surge settings in database
+    // 2. Broadcast to all connected clients via WebSocket
+    // 3. Update pricing calculations in real-time
+
+    // Broadcast to all connected clients
+    io.emit('surge-updated', {
+      zoneId,
+      surgeMultiplier,
+      isManualOverride,
+      timestamp: new Date().toISOString()
+    });
+
+    res.json({
+      success: true,
+      message: 'Surge multiplier updated successfully',
+      zoneId,
+      surgeMultiplier,
+      isManualOverride
+    });
+  } catch (error) {
+    console.error('Update surge error:', error);
+    res.status(500).json({ error: 'Failed to update surge multiplier' });
+  }
+});
+
+app.post('/api/admin/surge/reset', (req, res) => {
+  try {
+    const { zoneId } = req.body;
+
+    console.log(`🔄 Surge reset to automatic for zone ${zoneId}`);
+
+    // Reset to automatic surge calculation
+    io.emit('surge-reset', {
+      zoneId,
+      timestamp: new Date().toISOString()
+    });
+
+    res.json({
+      success: true,
+      message: 'Surge reset to automatic',
+      zoneId
+    });
+  } catch (error) {
+    console.error('Reset surge error:', error);
+    res.status(500).json({ error: 'Failed to reset surge' });
+  }
+});
+
+app.post('/api/admin/surge/global-toggle', (req, res) => {
+  try {
+    const { enabled } = req.body;
+
+    console.log(`🌍 Global surge pricing ${enabled ? 'enabled' : 'disabled'}`);
+
+    // Update global surge setting
+    pricingSettings.surgePricing = enabled;
+
+    // Broadcast to all connected clients
+    io.emit('global-surge-toggled', {
+      enabled,
+      timestamp: new Date().toISOString()
+    });
+
+    res.json({
+      success: true,
+      message: `Global surge pricing ${enabled ? 'enabled' : 'disabled'}`,
+      enabled
+    });
+  } catch (error) {
+    console.error('Global surge toggle error:', error);
+    res.status(500).json({ error: 'Failed to toggle global surge' });
+  }
+});
+
+app.post('/api/admin/surge/max-multiplier', (req, res) => {
+  try {
+    const { maxMultiplier } = req.body;
+
+    if (!maxMultiplier || maxMultiplier < 1.0 || maxMultiplier > 10.0) {
+      return res.status(400).json({ error: 'Invalid max multiplier value' });
+    }
+
+    console.log(`📈 Max surge multiplier updated to ${maxMultiplier}x`);
+
+    // Update max surge setting
+    pricingSettings.maxSurgeMultiplier = parseFloat(maxMultiplier);
+
+    // Broadcast to all connected clients
+    io.emit('max-surge-updated', {
+      maxMultiplier: parseFloat(maxMultiplier),
+      timestamp: new Date().toISOString()
+    });
+
+    res.json({
+      success: true,
+      message: 'Max surge multiplier updated successfully',
+      maxMultiplier: parseFloat(maxMultiplier)
+    });
+  } catch (error) {
+    console.error('Update max surge error:', error);
+    res.status(500).json({ error: 'Failed to update max surge multiplier' });
+  }
+});
+
+// Get current surge status
+app.get('/api/admin/surge/status', (req, res) => {
+  try {
+    // Mock current surge zones - in production this would come from database
+    const surgeZones = [
+      {
+        id: 'bentonville_downtown',
+        name: 'Downtown Bentonville',
+        marketId: 'bentonville',
+        coordinates: { lat: 36.3729, lng: -94.2088 },
+        radius: 2,
+        surgeMultiplier: 1.5,
+        isManualOverride: false,
+        demandLevel: 'medium',
+        activeDrivers: 12,
+        waitingRiders: 8,
+        lastUpdated: new Date()
+      }
+    ];
+
+    res.json({
+      success: true,
+      globalSurgeEnabled: pricingSettings.surgePricing,
+      maxSurgeMultiplier: pricingSettings.maxSurgeMultiplier,
+      surgeZones
+    });
+  } catch (error) {
+    console.error('Get surge status error:', error);
+    res.status(500).json({ error: 'Failed to get surge status' });
+  }
+});
+
 // Pricing Settings API Routes
 app.get('/api/settings/pricing', (req, res) => {
   try {

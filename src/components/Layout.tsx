@@ -13,7 +13,8 @@ import {
   Menu,
   X,
   Globe,
-  AlertTriangle
+  AlertTriangle,
+  TrendingUp
 } from 'lucide-react';
 
 export default function Layout() {
@@ -32,7 +33,9 @@ export default function Layout() {
     { icon: Settings, label: 'Settings', path: '/settings' },
     { icon: CreditCard, label: 'Payment', path: '/payment' },
     { icon: User, label: 'Profile', path: '/profile' },
-    { icon: Mail, label: 'Inbox', path: '/inbox' }
+    { icon: Mail, label: 'Inbox', path: '/inbox' },
+    { path: '/surge-map', name: 'Surge Map', icon: TrendingUp },
+    { path: '/surge-control', name: 'Surge Control', icon: Settings },
   ];
 
   return (
