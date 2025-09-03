@@ -197,6 +197,14 @@ export default function RiderApp() {
       }
     } catch (error) {
       console.warn('❌ Failed to load user profile, using defaults:', error);
+      // Ensure we always have valid profile data
+      setUserProfile(prev => ({
+        ...prev,
+        firstName: prev.firstName || 'Avi',
+        lastName: prev.lastName || 'Selassie',
+        email: prev.email || 'demo@rider.com',
+        phone: prev.phone || '+1 (555) 123-4567'
+      }));
     }
   };
 
@@ -850,8 +858,22 @@ export default function RiderApp() {
       }
       
       console.log('🚗 Using default vehicle types');
+      // Ensure we always have default options
+      if (rideOptions.length === 0) {
+        setRideOptions([
+          { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0, hasSurge: false, surgeMultiplier: 1.0 },
+          { id: 'standard', name: 'Standard', description: 'Mid-size sedans • Comfortable', icon: '🚘', price: 14.50, eta: 5, multiplier: 1.2, hasSurge: false, surgeMultiplier: 1.0 },
+          { id: 'xl', name: 'XL', description: 'SUVs & minivans • Up to 6 passengers', icon: '🚙', price: 18.75, eta: 10, multiplier: 1.5, hasSurge: false, surgeMultiplier: 1.0 },
+          { id: 'premium', name: 'Premium', description: 'Luxury vehicles • Premium experience', icon: '🚕', price: 22.90, eta: 7, multiplier: 1.8, hasSurge: false, surgeMultiplier: 1.0 }
+        ]);
+      }
     } catch (error) {
       console.warn('Error loading vehicle types, using defaults:', error);
+      // Set fallback data to prevent crashes
+      setRideOptions([
+        { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0, hasSurge: false, surgeMultiplier: 1.0 },
+        { id: 'standard', name: 'Standard', description: 'Mid-size sedans • Comfortable', icon: '🚘', price: 14.50, eta: 5, multiplier: 1.2, hasSurge: false, surgeMultiplier: 1.0 }
+      ]);
     }
   };
 
