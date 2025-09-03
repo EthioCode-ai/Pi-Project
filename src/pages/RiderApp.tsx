@@ -139,37 +139,71 @@ export default function RiderApp() {
         return;
       }
 
+      // Check if script is already being loaded
+      const existingScript = document.querySelector('script[src*="maps.googleapis.com"]');
+      if (existingScript) {
+        console.log('🗺️ Google Maps API script already loading, waiting...');
+        // Wait for existing script to load
+        existingScript.addEventListener('load', () => {
+          console.log('✅ Existing Google Maps script loaded');
+          if (window.google && window.google.maps) {
+            initializeMap();
+          }
+        });
+        return;
+      }
+
       const apiKey = process.env.GMAPS_KEY || import.meta.env.VITE_GMAPS_KEY;
 
       if (!apiKey || apiKey === 'YOUR_GOOGLE_MAPS_API_KEY') {
-        console.error('❌ Google Maps API key not found');
-        setIsMapLoaded(false);
+        console.warn('⚠️ Google Maps API key not found, using fallback');
+        setIsMapLoaded(true); // Allow app to continue without maps
         return;
       }
 
       console.log('🗺️ Loading Google Maps API...');
 
-      // Create script element
+      // Create script element with proper async loading
       const script = document.createElement('script');
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places,geometry&callback=initMap&loading=async`;
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places,geometry&loading=async`;
       script.async = true;
       script.defer = true;
 
-      // Set up callback
-      window.initMap = () => {
-        console.log('✅ Google Maps API loaded successfully');
-        initializeMap();
-      };
+      // Use Promise-based loading instead of global callback
+      return new Promise((resolve, reject) => {
+        script.onload = () => {
+          console.log('✅ Google Maps API loaded successfully');
+          if (window.google && window.google.maps) {
+            initializeMap();
+            resolve(true);
+          } else {
+            console.warn('⚠️ Google Maps API loaded but not available');
+            setIsMapLoaded(true); // Allow app to continue
+            resolve(false);
+          }
+        };
 
-      script.onerror = (error) => {
-        console.error('❌ Failed to load Google Maps API:', error);
-        setIsMapLoaded(false);
-      };
+        script.onerror = (error) => {
+          console.warn('⚠️ Failed to load Google Maps API, continuing without maps:', error);
+          setIsMapLoaded(true); // Allow app to continue without maps
+          resolve(false);
+        };
 
-      document.head.appendChild(script);
+        document.head.appendChild(script);
+
+        // Timeout fallback
+        setTimeout(() => {
+          if (!window.google || !window.google.maps) {
+            console.warn('⚠️ Google Maps loading timeout, continuing without maps');
+            setIsMapLoaded(true);
+            resolve(false);
+          }
+        }, 10000);
+      });
     } catch (error) {
-      console.error('❌ Google Maps initialization error:', error);
-      setIsMapLoaded(false);
+      console.warn('⚠️ Google Maps initialization error, continuing without maps:', error);
+      setIsMapLoaded(true); // Allow app to continue without maps
+      return false;
     }
   };
 
@@ -290,7 +324,15 @@ export default function RiderApp() {
 
   const loadVehicleTypes = async () => {
     try {
-      const response = await fetch('/api/settings/vehicle-types');
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      
+      const response = await fetch('/api/settings/vehicle-types', {
+        signal: controller.signal
+      });
+      
+      clearTimeout(timeoutId);
+      
       if (response.ok) {
         const data = await response.json();
         if (data.success && data.vehicleTypes) {
@@ -310,7 +352,11 @@ export default function RiderApp() {
         }
       }
     } catch (error) {
-      console.warn('⚠️ Vehicle types API error:', error);
+      if (error.name === 'AbortError') {
+        console.warn('⚠️ Vehicle types API timeout');
+      } else {
+        console.warn('⚠️ Vehicle types API error:', error);
+      }
       // Default options are already set in useEffect
     }
   };
@@ -318,11 +364,18 @@ export default function RiderApp() {
   const loadPaymentMethods = async () => {
     try {
       setIsLoadingPayments(true);
+      
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      
       const response = await fetch('/api/users/550e8400-e29b-41d4-a716-446655440000/payment-methods', {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
-        }
+        },
+        signal: controller.signal
       });
+
+      clearTimeout(timeoutId);
 
       if (response.ok) {
         const data = await response.json();
@@ -336,7 +389,11 @@ export default function RiderApp() {
         }
       }
     } catch (error) {
-      console.warn('⚠️ Payment methods API error:', error);
+      if (error.name === 'AbortError') {
+        console.warn('⚠️ Payment methods API timeout');
+      } else {
+        console.warn('⚠️ Payment methods API error:', error);
+      }
       // Default payment method is already set in useEffect
     } finally {
       setIsLoadingPayments(false);
@@ -345,11 +402,17 @@ export default function RiderApp() {
 
   const loadUserProfile = async () => {
     try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      
       const response = await fetch('/api/users/profile', {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
-        }
+        },
+        signal: controller.signal
       });
+
+      clearTimeout(timeoutId);
 
       if (response.ok) {
         const profileData = await response.json();
@@ -366,7 +429,11 @@ export default function RiderApp() {
         console.log('✅ User profile loaded');
       }
     } catch (error) {
-      console.warn('⚠️ User profile API error:', error);
+      if (error.name === 'AbortError') {
+        console.warn('⚠️ User profile API timeout');
+      } else {
+        console.warn('⚠️ User profile API error:', error);
+      }
       // Default profile is already set
     }
   };
@@ -402,7 +469,19 @@ export default function RiderApp() {
     }
   };
 
-  if (!isMapLoaded && !map) {
+  // Show loading only for a maximum of 8 seconds, then show app regardless
+  const [showAppTimeout, setShowAppTimeout] = useState(false);
+  
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setShowAppTimeout(true);
+      setIsMapLoaded(true);
+    }, 8000);
+    
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (!isMapLoaded && !map && !showAppTimeout) {
     return (
       <div style={{ 
         maxWidth: '450px', 
