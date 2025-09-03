@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { Car, Edit, Trash2, Plus, Save, X, DollarSign, Clock, MapPin, Globe } from 'lucide-react';
 import { marketService, Market } from '../utils/marketService';
@@ -72,7 +71,7 @@ export default function VehicleClassManagement() {
       const url = selectedMarket === 'global' 
         ? '/api/admin/vehicle-classes'
         : `/api/admin/vehicle-classes?market=${selectedMarket}`;
-      
+
       const response = await fetch(url);
       if (response.ok) {
         const data = await response.json();
@@ -234,7 +233,7 @@ export default function VehicleClassManagement() {
       const url = editingClass 
         ? `/api/admin/vehicle-classes/${editingClass.id}`
         : '/api/admin/vehicle-classes';
-      
+
       const method = editingClass ? 'PUT' : 'POST';
 
       const response = await fetch(url, {
@@ -693,7 +692,7 @@ export default function VehicleClassManagement() {
                   <p style={{ color: '#64748b', margin: '0 0 12px 0' }}>
                     {vehicleClass.description}
                   </p>
-                  
+
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px', marginBottom: '12px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <DollarSign size={14} color="#3b82f6" />
