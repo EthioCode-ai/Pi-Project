@@ -28,7 +28,6 @@ export default function Layout() {
     { icon: BarChart3, label: 'Analytics', path: '/analytics' },
     { icon: MapPin, label: 'Dispatch', path: '/dispatch' },
     { icon: Globe, label: 'Markets', path: '/markets' },
-    { icon: Car, label: 'Vehicle Classes', path: '/vehicle-classes' },
     { icon: AlertTriangle, label: 'Disputes', path: '/disputes' },
     { icon: Settings, label: 'Settings', path: '/settings' },
     { icon: CreditCard, label: 'Payment', path: '/payment' },
@@ -102,7 +101,7 @@ export default function Layout() {
         {/* Header */}
         <header className="header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-
+            
 
             <div>
               <h1 style={{ fontSize: '20px', fontWeight: '600', color: '#1e293b', margin: 0 }}>

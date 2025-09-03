@@ -1,5 +1,4 @@
 const { Pool } = require('pg');
-const { v4: uuidv4 } = require('uuid'); // Ensure uuid is imported
 
 // Database connection pool with Replit PostgreSQL integration
 const pool = new Pool({
@@ -15,11 +14,19 @@ const pool = new Pool({
   createRetryIntervalMillis: 2000,
 });
 
-// Function to create tables
-async function createTables() {
+// Database schema initialization
+const initializeDatabase = async () => {
+  console.log('🔄 Initializing database connection...');
+
+  if (!process.env.DATABASE_URL) {
+    console.log('⚠️  No DATABASE_URL found. Using development mode without database.');
+    return;
+  }
+
   let client;
   try {
     client = await pool.connect();
+    console.log('✅ Database connection established successfully');
 
     // Users table
     await client.query(`
@@ -337,21 +344,6 @@ async function createTables() {
       );
     `);
 
-    console.log('✅ Database schema created successfully');
-  } catch (error) {
-    console.error('❌ Error creating database tables:', error);
-    throw error;
-  } finally {
-    if (client) client.release();
-  }
-}
-
-// Function to insert demo data
-async function insertDemoData() {
-  let client;
-  try {
-    client = await pool.connect();
-
     // Create demo users for testing
     await client.query(`
       INSERT INTO users (id, email, password_hash, first_name, last_name, phone, user_type, is_verified, rating, total_rides)
@@ -395,44 +387,15 @@ async function insertDemoData() {
         updated_at = CURRENT_TIMESTAMP;
     `);
 
-    console.log('✅ Demo data inserted successfully');
+    console.log('✅ Database schema initialized successfully');
+    console.log('✅ Demo users created/verified');
   } catch (error) {
-    console.error('❌ Error inserting demo data:', error);
+    console.error('❌ Database initialization error:', error);
     throw error;
   } finally {
     if (client) client.release();
   }
 }
-
-// Function to initialize fallback data (in-memory)
-function initializeFallbackData() {
-  console.log('📋 Using in-memory fallback data');
-  global.fallbackData = {
-    users: [],
-    rides: [],
-    vehicles: []
-  };
-}
-
-// Main initialization function
-const initializeDatabase = async () => {
-  console.log('🔄 Initializing database connection...');
-
-  if (!process.env.DATABASE_URL) {
-    console.log('⚠️  No DATABASE_URL found. Using in-memory fallback.');
-    initializeFallbackData();
-    return;
-  }
-
-  try {
-    await createTables();
-    await insertDemoData();
-    console.log('✅ Database initialized successfully');
-  } catch (error) {
-    console.warn('⚠️ Database initialization failed, using in-memory fallback:', error.message);
-    initializeFallbackData();
-  }
-};
 
 // Database query helpers
 const db = {
@@ -442,38 +405,22 @@ const db = {
   // User operations
   async createUser(userData) {
     const { email, password_hash, first_name, last_name, phone, user_type } = userData;
-    try {
-      const result = await pool.query(
-        `INSERT INTO users (email, password_hash, first_name, last_name, phone, user_type) 
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-        [email, password_hash, first_name, last_name, phone, user_type]
-      );
-      return result.rows[0];
-    } catch (error) {
-      console.error('Database createUser error:', error);
-      // Handle error, perhaps return null or throw specific exception
-      return null;
-    }
+    const result = await pool.query(
+      `INSERT INTO users (email, password_hash, first_name, last_name, phone, user_type) 
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [email, password_hash, first_name, last_name, phone, user_type]
+    );
+    return result.rows[0];
   },
 
   async getUserByEmail(email) {
-    try {
-      const result = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
-      return result.rows[0];
-    } catch (error) {
-      console.error('Database getUserByEmail error:', error);
-      return null;
-    }
+    const result = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
+    return result.rows[0];
   },
 
   async getUserById(id) {
-    try {
-      const result = await pool.query('SELECT * FROM users WHERE id = $1', [id]);
-      return result.rows[0];
-    } catch (error) {
-      console.error('Database getUserById error:', error);
-      return null;
-    }
+    const result = await pool.query('SELECT * FROM users WHERE id = $1', [id]);
+    return result.rows[0];
   },
 
   // Ride operations
@@ -536,7 +483,7 @@ const db = {
       const result = await this.query(query, values);
       return result.rows[0];
     } catch (error) {
-      console.error('Database updateRideStatus error:', error);
+      console.error('updateRideStatus error:', error);
       // Return mock data for demo
       return {
         id: rideId,
@@ -548,38 +495,28 @@ const db = {
   },
 
   async getRidesByUser(userId) {
-    try {
-      const result = await this.query(
-        `SELECT * FROM rides WHERE rider_id = $1 OR driver_id = $1 
-         ORDER BY created_at DESC`,
-        [userId]
-      );
-      return result.rows;
-    } catch (error) {
-      console.error('Database getRidesByUser error:', error);
-      return [];
-    }
+    const result = await this.query(
+      `SELECT * FROM rides WHERE rider_id = $1 OR driver_id = $1 
+       ORDER BY created_at DESC`,
+      [userId]
+    );
+    return result.rows;
   },
 
   // Driver location operations
   async updateDriverLocation(driverId, locationData) {
     const { latitude, longitude, heading, speed, is_available } = locationData;
 
-    try {
-      const result = await pool.query(
-        `INSERT INTO driver_locations (driver_id, latitude, longitude, heading, speed, is_available)
-         VALUES ($1, $2, $3, $4, $5, $6)
-         ON CONFLICT (driver_id) 
-         DO UPDATE SET latitude = $2, longitude = $3, heading = $4, speed = $5, 
-                       is_available = $6, updated_at = CURRENT_TIMESTAMP
-         RETURNING *`,
-        [driverId, latitude, longitude, heading, speed, is_available]
-      );
-      return result.rows[0];
-    } catch (error) {
-      console.error('Database updateDriverLocation error:', error);
-      return null;
-    }
+    const result = await pool.query(
+      `INSERT INTO driver_locations (driver_id, latitude, longitude, heading, speed, is_available)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (driver_id) 
+       DO UPDATE SET latitude = $2, longitude = $3, heading = $4, speed = $5, 
+                     is_available = $6, updated_at = CURRENT_TIMESTAMP
+       RETURNING *`,
+      [driverId, latitude, longitude, heading, speed, is_available]
+    );
+    return result.rows[0];
   },
 
   async getNearbyDrivers(lat, lng, radiusKm = 10) {
@@ -610,7 +547,7 @@ const db = {
       const result = await this.query(query, [lat, lng, radiusKm]);
       return result.rows;
     } catch (error) {
-      console.error('Database getNearbyDrivers error:', error);
+      console.error('getNearbyDrivers error:', error);
       // Return empty array if no database connection
       console.log('⚠️ Database not available - no drivers found');
       return [];
@@ -624,36 +561,26 @@ const db = {
       platform_fee, surge_multiplier, total_earned
     } = earningData;
 
-    try {
-      const result = await pool.query(
-        `INSERT INTO driver_earnings (driver_id, ride_id, base_fare, tip_amount, 
-         bonus_amount, platform_fee, surge_multiplier, total_earned) 
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
-        [driver_id, ride_id, base_fare, tip_amount, bonus_amount, 
-         platform_fee, surge_multiplier, total_earned]
-      );
-      return result.rows[0];
-    } catch (error) {
-      console.error('Database recordDriverEarning error:', error);
-      return null;
-    }
+    const result = await pool.query(
+      `INSERT INTO driver_earnings (driver_id, ride_id, base_fare, tip_amount, 
+       bonus_amount, platform_fee, surge_multiplier, total_earned) 
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      [driver_id, ride_id, base_fare, tip_amount, bonus_amount, 
+       platform_fee, surge_multiplier, total_earned]
+    );
+    return result.rows[0];
   },
 
   async getDriverEarnings(driverId, startDate, endDate) {
-    try {
-      const result = await this.query(`
-        SELECT de.*, r.pickup_address, r.destination_address, r.completed_at
-        FROM driver_earnings de
-        JOIN rides r ON de.ride_id = r.id
-        WHERE de.driver_id = $1 
-        AND de.earned_at BETWEEN $2 AND $3
-        ORDER BY de.earned_at DESC
-      `, [driverId, startDate, endDate]);
-      return result.rows;
-    } catch (error) {
-      console.error('Database getDriverEarnings error:', error);
-      return [];
-    }
+    const result = await pool.query(`
+      SELECT de.*, r.pickup_address, r.destination_address, r.completed_at
+      FROM driver_earnings de
+      JOIN rides r ON de.ride_id = r.id
+      WHERE de.driver_id = $1 
+      AND de.earned_at BETWEEN $2 AND $3
+      ORDER BY de.earned_at DESC
+    `, [driverId, startDate, endDate]);
+    return result.rows;
   },
 
   async getDriverEarningsSummary(driverId, period) {
@@ -675,27 +602,19 @@ const db = {
         break;
     }
 
-    try {
-      const result = await this.query(`
-        SELECT 
-          COUNT(de.id) as total_rides,
-          COALESCE(SUM(de.base_fare), 0) as total_base_fare,
-          COALESCE(SUM(de.tip_amount), 0) as total_tips,
-          COALESCE(SUM(de.bonus_amount), 0) as total_bonuses,
-          COALESCE(SUM(de.platform_fee), 0) as total_fees,
-          COALESCE(SUM(de.total_earned), 0) as total_earnings,
-          COALESCE(AVG(de.total_earned), 0) as avg_per_ride
-        FROM driver_earnings de
-        WHERE de.driver_id = $1 ${dateFilter}
-      `, [driverId]);
-      return result.rows[0];
-    } catch (error) {
-      console.error('Database getDriverEarningsSummary error:', error);
-      return {
-        total_rides: 0, total_base_fare: 0, total_tips: 0,
-        total_bonuses: 0, total_fees: 0, total_earnings: 0, avg_per_ride: 0
-      };
-    }
+    const result = await pool.query(`
+      SELECT 
+        COUNT(de.id) as total_rides,
+        COALESCE(SUM(de.base_fare), 0) as total_base_fare,
+        COALESCE(SUM(de.tip_amount), 0) as total_tips,
+        COALESCE(SUM(de.bonus_amount), 0) as total_bonuses,
+        COALESCE(SUM(de.platform_fee), 0) as total_fees,
+        COALESCE(SUM(de.total_earned), 0) as total_earnings,
+        COALESCE(AVG(de.total_earned), 0) as avg_per_ride
+      FROM driver_earnings de
+      WHERE de.driver_id = $1 ${dateFilter}
+    `, [driverId]);
+    return result.rows[0];
   },
 
   // Payout operations
@@ -704,62 +623,47 @@ const db = {
       driver_id, amount, fee, net_amount, payout_method_id
     } = payoutData;
 
-    try {
-      const result = await pool.query(
-        `INSERT INTO driver_payouts (driver_id, amount, fee, net_amount, payout_method_id) 
-         VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-        [driver_id, amount, fee, net_amount, payout_method_id]
-      );
-      return result.rows[0];
-    } catch (error) {
-      console.error('Database createPayout error:', error);
-      return null;
-    }
+    const result = await pool.query(
+      `INSERT INTO driver_payouts (driver_id, amount, fee, net_amount, payout_method_id) 
+       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [driver_id, amount, fee, net_amount, payout_method_id]
+    );
+    return result.rows[0];
   },
 
   async getDriverPayouts(driverId) {
-    try {
-      const result = await this.query(`
-        SELECT dp.*, dpm.method_type, dpm.account_name, dpm.account_number_masked
-        FROM driver_payouts dp
-        LEFT JOIN driver_payout_methods dpm ON dp.payout_method_id = dpm.id
-        WHERE dp.driver_id = $1
-        ORDER BY dp.initiated_at DESC
-        LIMIT 50
-      `, [driverId]);
-      return result.rows;
-    } catch (error) {
-      console.error('Database getDriverPayouts error:', error);
-      return [];
-    }
+    const result = await pool.query(`
+      SELECT dp.*, dpm.method_type, dpm.account_name, dpm.account_number_masked
+      FROM driver_payouts dp
+      LEFT JOIN driver_payout_methods dpm ON dp.payout_method_id = dpm.id
+      WHERE dp.driver_id = $1
+      ORDER BY dp.initiated_at DESC
+      LIMIT 50
+    `, [driverId]);
+    return result.rows;
   },
 
   async getAvailableBalance(driverId) {
-    try {
-      const earningsResult = await pool.query(`
-        SELECT COALESCE(SUM(total_earned), 0) as total_earnings
-        FROM driver_earnings
-        WHERE driver_id = $1
-      `, [driverId]);
+    const earningsResult = await pool.query(`
+      SELECT COALESCE(SUM(total_earned), 0) as total_earnings
+      FROM driver_earnings
+      WHERE driver_id = $1
+    `, [driverId]);
 
-      const payoutsResult = await pool.query(`
-        SELECT COALESCE(SUM(amount), 0) as total_payouts
-        FROM driver_payouts
-        WHERE driver_id = $1 AND status = 'completed'
-      `, [driverId]);
+    const payoutsResult = await pool.query(`
+      SELECT COALESCE(SUM(amount), 0) as total_payouts
+      FROM driver_payouts
+      WHERE driver_id = $1 AND status = 'completed'
+    `, [driverId]);
 
-      const totalEarnings = parseFloat(earningsResult.rows[0].total_earnings);
-      const totalPayouts = parseFloat(payoutsResult.rows[0].total_payouts);
+    const totalEarnings = parseFloat(earningsResult.rows[0].total_earnings);
+    const totalPayouts = parseFloat(payoutsResult.rows[0].total_payouts);
 
-      return {
-        totalEarnings,
-        totalPayouts,
-        availableBalance: totalEarnings - totalPayouts
-      };
-    } catch (error) {
-      console.error('Database getAvailableBalance error:', error);
-      return { totalEarnings: 0, totalPayouts: 0, availableBalance: 0 };
-    }
+    return {
+      totalEarnings,
+      totalPayouts,
+      availableBalance: totalEarnings - totalPayouts
+    };
   },
 
   // Payout methods operations
@@ -769,32 +673,22 @@ const db = {
       routing_number_masked, external_account_id
     } = methodData;
 
-    try {
-      const result = await pool.query(
-        `INSERT INTO driver_payout_methods (driver_id, method_type, account_name, 
-         account_number_masked, routing_number_masked, external_account_id) 
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-        [driver_id, method_type, account_name, account_number_masked, 
-         routing_number_masked, external_account_id]
-      );
-      return result.rows[0];
-    } catch (error) {
-      console.error('Database addPayoutMethod error:', error);
-      return null;
-    }
+    const result = await pool.query(
+      `INSERT INTO driver_payout_methods (driver_id, method_type, account_name, 
+       account_number_masked, routing_number_masked, external_account_id) 
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [driver_id, method_type, account_name, account_number_masked, 
+       routing_number_masked, external_account_id]
+    );
+    return result.rows[0];
   },
 
   async getDriverPayoutMethods(driverId) {
-    try {
-      const result = await this.query(
-        'SELECT * FROM driver_payout_methods WHERE driver_id = $1 ORDER BY is_default DESC, created_at DESC',
-        [driverId]
-      );
-      return result.rows;
-    } catch (error) {
-      console.error('Database getDriverPayoutMethods error:', error);
-      return [];
-    }
+    const result = await pool.query(
+      'SELECT * FROM driver_payout_methods WHERE driver_id = $1 ORDER BY is_default DESC, created_at DESC',
+      [driverId]
+    );
+    return result.rows;
   },
 
   // Payment method operations
@@ -803,72 +697,43 @@ const db = {
       stripe_pm_id, type, brand, last4, exp_month, exp_year, is_default
     } = paymentMethodData;
 
-    try {
-      const result = await pool.query(
-        `INSERT INTO payment_methods (user_id, stripe_pm_id, type, brand, last4, exp_month, exp_year, is_default)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
-        [userId, stripe_pm_id, type, brand, last4, exp_month, exp_year, is_default]
-      );
-      return result.rows[0];
-    } catch (error) {
-      console.error('Database addPaymentMethod error:', error);
-      return null;
-    }
+    const result = await pool.query(
+      `INSERT INTO payment_methods (user_id, stripe_pm_id, type, brand, last4, exp_month, exp_year, is_default)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      [userId, stripe_pm_id, type, brand, last4, exp_month, exp_year, is_default]
+    );
+    return result.rows[0];
   },
 
   async getPaymentMethods(userId) {
-    try {
-      const result = await this.query(
-        'SELECT * FROM payment_methods WHERE user_id = $1 ORDER BY is_default DESC, created_at DESC',
-        [userId]
-      );
-      return result.rows;
-    } catch (error) {
-      console.error('Database getPaymentMethods error:', error);
-      return [];
-    }
+    const result = await pool.query(
+      'SELECT * FROM payment_methods WHERE user_id = $1 ORDER BY is_default DESC, created_at DESC',
+      [userId]
+    );
+    return result.rows;
   },
 
   async deletePaymentMethod(userId, stripePaymentMethodId) {
-    try {
-      const result = await this.query(
-        'DELETE FROM payment_methods WHERE user_id = $1 AND stripe_pm_id = $2 RETURNING *',
-        [userId, stripePaymentMethodId]
-      );
-      return result.rows[0];
-    } catch (error) {
-      console.error('Database deletePaymentMethod error:', error);
-      return null;
-    }
+    const result = await pool.query(
+      'DELETE FROM payment_methods WHERE user_id = $1 AND stripe_pm_id = $2 RETURNING *',
+      [userId, stripePaymentMethodId]
+    );
+    return result.rows[0];
   },
 
   async setDefaultPaymentMethod(userId, stripePaymentMethodId) {
-    let client;
-    try {
-      client = await pool.connect();
-      await client.query('BEGIN'); // Start transaction
+    // First, set all methods to non-default
+    await pool.query(
+      'UPDATE payment_methods SET is_default = false WHERE user_id = $1',
+      [userId]
+    );
 
-      // First, set all methods to non-default
-      await client.query(
-        'UPDATE payment_methods SET is_default = false WHERE user_id = $1',
-        [userId]
-      );
-
-      // Then set the selected one as default
-      const result = await client.query(
-        'UPDATE payment_methods SET is_default = true WHERE user_id = $1 AND stripe_pm_id = $2 RETURNING *',
-        [userId, stripePaymentMethodId]
-      );
-      
-      await client.query('COMMIT'); // Commit transaction
-      return result.rows[0];
-    } catch (error) {
-      if (client) await client.query('ROLLBACK'); // Rollback on error
-      console.error('Database setDefaultPaymentMethod error:', error);
-      return null;
-    } finally {
-      if (client) client.release();
-    }
+    // Then set the selected one as default
+    const result = await pool.query(
+      'UPDATE payment_methods SET is_default = true WHERE user_id = $1 AND stripe_pm_id = $2 RETURNING *',
+      [userId, stripePaymentMethodId]
+    );
+    return result.rows[0];
   }
 };
 

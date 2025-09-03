@@ -4,23 +4,38 @@ import react from '@vitejs/plugin-react'
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
+  define: {
+    'process.env.GMAPS_KEY': JSON.stringify(process.env.GMAPS_KEY),
+    'import.meta.env.VITE_GMAPS_KEY': JSON.stringify(process.env.GMAPS_KEY)
+  },
   server: {
-    port: 5173,
     host: '0.0.0.0',
+    port: 5173,
+    strictPort: true,
+    hmr: {
+      port: 5173,
+      host: '0.0.0.0'
+    },
+    watch: {
+      usePolling: true,
+      interval: 1000
+    },
     proxy: {
       '/api': {
-        target: 'http://0.0.0.0:3000',
+        target: 'http://localhost:3001',
         changeOrigin: true,
         secure: false,
-        rewrite: (path) => path
+        timeout: 60000
+      },
+      '/socket.io': {
+        target: 'http://localhost:3001',
+        changeOrigin: true,
+        ws: true
       }
     }
   },
-  build: {
-    outDir: 'dist',
-    sourcemap: true
-  },
-  define: {
-    'process.env': {}
+  preview: {
+    host: '0.0.0.0',
+    port: 5173
   }
-});
+})
