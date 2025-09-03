@@ -19,7 +19,7 @@ import { marketService, Market } from '../utils/marketService';
 interface SurgeZone {
   id: string;
   name: string;
-  marketId: string;
+  marketId?: string;
   coordinates: { lat: number; lng: number };
   radius: number;
   surgeMultiplier: number;
@@ -28,6 +28,10 @@ interface SurgeZone {
   activeDrivers: number;
   waitingRiders: number;
   lastUpdated: Date;
+  isAirport?: boolean;
+  airportCode?: string;
+  queueLength?: number;
+  avgWaitTime?: string;
 }
 
 const SurgeControl: React.FC = () => {
@@ -37,6 +41,7 @@ const SurgeControl: React.FC = () => {
   const [selectedMarket, setSelectedMarket] = useState<string>('all');
   const [maxSurgeMultiplier, setMaxSurgeMultiplier] = useState(3.0);
   const [autoRefresh, setAutoRefresh] = useState(true);
+  const [showAirportZones, setShowAirportZones] = useState(true);
 
   useEffect(() => {
     loadMarkets();
@@ -49,8 +54,8 @@ const SurgeControl: React.FC = () => {
   };
 
   const loadSurgeZones = () => {
-    // Mock surge zones data - in real app this would come from API
-    const mockZones: SurgeZone[] = [
+    // City zones
+    const cityZones: SurgeZone[] = [
       {
         id: 'bentonville_downtown',
         name: 'Downtown Bentonville',
@@ -62,7 +67,8 @@ const SurgeControl: React.FC = () => {
         demandLevel: 'medium',
         activeDrivers: 12,
         waitingRiders: 8,
-        lastUpdated: new Date()
+        lastUpdated: new Date(),
+        isAirport: false
       },
       {
         id: 'bentonville_walmart',
@@ -75,7 +81,8 @@ const SurgeControl: React.FC = () => {
         demandLevel: 'high',
         activeDrivers: 6,
         waitingRiders: 15,
-        lastUpdated: new Date()
+        lastUpdated: new Date(),
+        isAirport: false
       },
       {
         id: 'fayetteville_university',
@@ -88,10 +95,112 @@ const SurgeControl: React.FC = () => {
         demandLevel: 'high',
         activeDrivers: 8,
         waitingRiders: 12,
-        lastUpdated: new Date()
+        lastUpdated: new Date(),
+        isAirport: false
       }
     ];
-    setSurgeZones(mockZones);
+
+    // Airport zones from Surge Map
+    const airportZones: SurgeZone[] = [
+      {
+        id: 'atl',
+        name: 'Hartsfield-Jackson Atlanta International',
+        coordinates: { lat: 33.6407, lng: -84.4277 },
+        radius: 4.2,
+        surgeMultiplier: 1.6,
+        isManualOverride: false,
+        demandLevel: 'extreme',
+        activeDrivers: 52,
+        waitingRiders: 0,
+        lastUpdated: new Date(),
+        isAirport: true,
+        airportCode: 'ATL',
+        queueLength: 52,
+        avgWaitTime: '22 min'
+      },
+      {
+        id: 'lax',
+        name: 'Los Angeles International Airport',
+        coordinates: { lat: 33.9425, lng: -118.4081 },
+        radius: 3.8,
+        surgeMultiplier: 1.8,
+        isManualOverride: false,
+        demandLevel: 'extreme',
+        activeDrivers: 47,
+        waitingRiders: 0,
+        lastUpdated: new Date(),
+        isAirport: true,
+        airportCode: 'LAX',
+        queueLength: 47,
+        avgWaitTime: '23 min'
+      },
+      {
+        id: 'ord',
+        name: "O'Hare International Airport",
+        coordinates: { lat: 41.9742, lng: -87.9073 },
+        radius: 4.5,
+        surgeMultiplier: 1.7,
+        isManualOverride: false,
+        demandLevel: 'extreme',
+        activeDrivers: 45,
+        waitingRiders: 0,
+        lastUpdated: new Date(),
+        isAirport: true,
+        airportCode: 'ORD',
+        queueLength: 45,
+        avgWaitTime: '21 min'
+      },
+      {
+        id: 'xna',
+        name: 'Northwest Arkansas Regional',
+        coordinates: { lat: 36.2818, lng: -94.3068 },
+        radius: 2.2,
+        surgeMultiplier: 1.2,
+        isManualOverride: false,
+        demandLevel: 'medium',
+        activeDrivers: 12,
+        waitingRiders: 0,
+        lastUpdated: new Date(),
+        isAirport: true,
+        airportCode: 'XNA',
+        queueLength: 12,
+        avgWaitTime: '8 min'
+      },
+      {
+        id: 'dfw',
+        name: 'Dallas/Fort Worth International',
+        coordinates: { lat: 32.8998, lng: -97.0403 },
+        radius: 5.0,
+        surgeMultiplier: 1.5,
+        isManualOverride: false,
+        demandLevel: 'high',
+        activeDrivers: 38,
+        waitingRiders: 0,
+        lastUpdated: new Date(),
+        isAirport: true,
+        airportCode: 'DFW',
+        queueLength: 38,
+        avgWaitTime: '19 min'
+      },
+      {
+        id: 'den',
+        name: 'Denver International Airport',
+        coordinates: { lat: 39.8561, lng: -104.6737 },
+        radius: 4.8,
+        surgeMultiplier: 1.4,
+        isManualOverride: false,
+        demandLevel: 'high',
+        activeDrivers: 34,
+        waitingRiders: 0,
+        lastUpdated: new Date(),
+        isAirport: true,
+        airportCode: 'DEN',
+        queueLength: 34,
+        avgWaitTime: '17 min'
+      }
+    ];
+
+    setSurgeZones([...cityZones, ...airportZones]);
   };
 
   const updateSurgeMultiplier = async (zoneId: string, newMultiplier: number) => {
@@ -207,8 +316,8 @@ const SurgeControl: React.FC = () => {
   };
 
   const filteredZones = selectedMarket === 'all' 
-    ? surgeZones 
-    : surgeZones.filter(zone => zone.marketId === selectedMarket);
+    ? surgeZones.filter(zone => showAirportZones || !zone.isAirport)
+    : surgeZones.filter(zone => zone.marketId === selectedMarket && (showAirportZones || !zone.isAirport));
 
   return (
     <div>
@@ -278,7 +387,7 @@ const SurgeControl: React.FC = () => {
           Global Surge Settings
         </h3>
         
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '24px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '24px' }}>
           <div>
             <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
               Market Filter
@@ -303,6 +412,23 @@ const SurgeControl: React.FC = () => {
                 </option>
               ))}
             </select>
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
+              Zone Types
+            </label>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', height: '44px' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14px', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={showAirportZones}
+                  onChange={(e) => setShowAirportZones(e.target.checked)}
+                  style={{ width: '16px', height: '16px' }}
+                />
+                Show Airports
+              </label>
+            </div>
           </div>
 
           <div>
@@ -363,7 +489,7 @@ const SurgeControl: React.FC = () => {
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
                   <h4 style={{ fontSize: '18px', fontWeight: '600', color: '#1e293b', margin: 0 }}>
-                    {zone.name}
+                    {zone.isAirport ? `${zone.airportCode} - ${zone.name}` : zone.name}
                   </h4>
                   {zone.isManualOverride && (
                     <span style={{
@@ -377,12 +503,24 @@ const SurgeControl: React.FC = () => {
                       MANUAL
                     </span>
                   )}
+                  {zone.isAirport && (
+                    <span style={{
+                      padding: '4px 8px',
+                      backgroundColor: '#dbeafe',
+                      color: '#1d4ed8',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                      fontWeight: '600'
+                    }}>
+                      AIRPORT
+                    </span>
+                  )}
                 </div>
                 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px', fontSize: '14px', color: '#6b7280' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                     <MapPin size={14} />
-                    {markets.find(m => m.id === zone.marketId)?.city}
+                    {zone.isAirport ? `${zone.radius}km radius` : markets.find(m => m.id === zone.marketId)?.city}
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                     <Clock size={14} />
@@ -392,11 +530,18 @@ const SurgeControl: React.FC = () => {
 
                 <div style={{ display: 'flex', gap: '12px', marginTop: '12px' }}>
                   <div style={{ fontSize: '12px', padding: '4px 8px', backgroundColor: '#f1f5f9', borderRadius: '6px' }}>
-                    🚗 {zone.activeDrivers} drivers
+                    🚗 {zone.isAirport ? zone.queueLength : zone.activeDrivers} {zone.isAirport ? 'in queue' : 'drivers'}
                   </div>
-                  <div style={{ fontSize: '12px', padding: '4px 8px', backgroundColor: '#f1f5f9', borderRadius: '6px' }}>
-                    👤 {zone.waitingRiders} waiting
-                  </div>
+                  {zone.isAirport && zone.avgWaitTime && (
+                    <div style={{ fontSize: '12px', padding: '4px 8px', backgroundColor: '#f1f5f9', borderRadius: '6px' }}>
+                      ⏱️ {zone.avgWaitTime} avg wait
+                    </div>
+                  )}
+                  {!zone.isAirport && (
+                    <div style={{ fontSize: '12px', padding: '4px 8px', backgroundColor: '#f1f5f9', borderRadius: '6px' }}>
+                      👤 {zone.waitingRiders} waiting
+                    </div>
+                  )}
                   <div style={{ 
                     fontSize: '12px', 
                     padding: '4px 8px', 
