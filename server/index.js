@@ -152,6 +152,23 @@ app.use(cors({
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
+// Serve static files from the React build (if available)
+const path = require('path');
+if (process.env.NODE_ENV === 'production') {
+  app.use(express.static(path.join(__dirname, '../dist')));
+} else {
+  // In development, serve a simple response for root route
+  app.get('/', (req, res) => {
+    res.json({
+      message: 'π Rideshare Backend Server is running!',
+      frontend: 'Frontend is running on port 5173 (npm run dev)',
+      api: 'API endpoints available at /api/*',
+      status: 'Backend server operational',
+      timestamp: new Date().toISOString()
+    });
+  });
+}
+
 // JWT Secret (in production, use environment variable)
 const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
 
@@ -5309,6 +5326,13 @@ app.use((error, req, res, next) => {
   console.error(error);
   res.status(500).json({ error: 'Internal server error' });
 });
+
+// Catch-all handler for React SPA (only in production)
+if (process.env.NODE_ENV === 'production') {
+  app.get('*', (req, res) => {
+    res.sendFile(path.join(__dirname, '../dist/index.html'));
+  });
+}
 
 const PORT = process.env.PORT || 3001;
 

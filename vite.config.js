@@ -22,10 +22,15 @@ export default defineConfig({
     },
     proxy: {
       '/api': {
-        target: 'http://0.0.0.0:3001',
+        target: 'http://localhost:3001',
         changeOrigin: true,
         secure: false,
         timeout: 60000
+      },
+      '/socket.io': {
+        target: 'http://localhost:3001',
+        changeOrigin: true,
+        ws: true
       }
     }
   },
