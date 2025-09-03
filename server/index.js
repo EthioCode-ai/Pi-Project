@@ -2786,7 +2786,7 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
 
     // Tier 4: Major Regional & Secondary Airports
     { lat: 42.2124, lng: -83.3534, radius: 3.0, name: 'DTW', code: 'DTW', multiplier: 0.2, queueBonus: 0.15 },
-    { lat: 39.8719, lng: -75.2411, radius: 2.7, name: 'PHL', code: 'PHL', multiplier: 0.3, queueBonus: 0.2 },
+    { lat: 39.1754, lng: -76.6683, radius: 2.5, name: 'BWI', code: 'BWI', multiplier: 0.3, queueBonus: 0.2 },
     { lat: 28.4312, lng: -81.3081, radius: 2.8, name: 'MCO', code: 'MCO', multiplier: 0.4, queueBonus: 0.25 },
     { lat: 40.7884, lng: -111.9776, radius: 2.5, name: 'SLC', code: 'SLC', multiplier: 0.1, queueBonus: 0.1 },
     { lat: 26.0742, lng: -80.1506, radius: 2.3, name: 'FLL', code: 'FLL', multiplier: 0.3, queueBonus: 0.2 },
@@ -2800,31 +2800,18 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
     { lat: 45.5898, lng: -122.5951, radius: 2.3, name: 'PDX', code: 'PDX', multiplier: 0.2, queueBonus: 0.15 },
     { lat: 30.1975, lng: -97.6664, radius: 2.5, name: 'AUS', code: 'AUS', multiplier: 0.3, queueBonus: 0.2 },
     { lat: 29.9934, lng: -90.2580, radius: 2.2, name: 'MSY', code: 'MSY', multiplier: 0.2, queueBonus: 0.15 },
-    { lat: 38.7487, lng: -90.3700, radius: 2.4, name: 'STL', code: 'STL', multiplier: 0.1, queueBonus: 0.1 },
-    { lat: 39.1754, lng: -76.6683, radius: 2.5, name: 'BWI', code: 'BWI', multiplier: 0.3, queueBonus: 0.2 },
-    { lat: 37.7214, lng: -122.2208, radius: 2.1, name: 'OAK', code: 'OAK', multiplier: 0.4, queueBonus: 0.25 },
-    { lat: 37.3639, lng: -121.9289, radius: 2.0, name: 'SJC', code: 'SJC', multiplier: 0.3, queueBonus: 0.2 },
-    { lat: 39.0488, lng: -84.6678, radius: 2.3, name: 'CVG', code: 'CVG', multiplier: 0.1, queueBonus: 0.1 },
-    { lat: 39.7173, lng: -86.2944, radius: 2.2, name: 'IND', code: 'IND', multiplier: 0.1, queueBonus: 0.1 },
-    { lat: 39.9980, lng: -82.8919, radius: 2.1, name: 'CMH', code: 'CMH', multiplier: 0.1, queueBonus: 0.1 },
-
-    // Regional & Smaller Markets
-    { lat: 37.5052, lng: -77.3197, radius: 1.8, name: 'RIC', code: 'RIC', multiplier: 0.0, queueBonus: 0.05 },
-    { lat: 35.8776, lng: -78.7875, radius: 2.0, name: 'RDU', code: 'RDU', multiplier: 0.2, queueBonus: 0.15 },
-    { lat: 35.2140, lng: -80.9431, radius: 2.4, name: 'CLT', code: 'CLT', multiplier: 0.3, queueBonus: 0.2 },
-    { lat: 42.9472, lng: -87.8966, radius: 1.9, name: 'MKE', code: 'MKE', multiplier: 0.0, queueBonus: 0.05 },
-    { lat: 42.9405, lng: -78.7322, radius: 1.8, name: 'BUF', code: 'BUF', multiplier: 0.0, queueBonus: 0.05 },
-    { lat: 39.4991, lng: -119.7681, radius: 1.7, name: 'RNO', code: 'RNO', multiplier: 0.0, queueBonus: 0.05 },
-
-    // Arkansas & Regional
+    { lat: 38.1156, lng: -94.6384, radius: 2.4, name: 'MCI', code: 'MCI', multiplier: 0.1, queueBonus: 0.1 },
+    { lat: 35.3931,lng: -97.6007, radius: 1.9, name: 'OKC', code: 'OKC', multiplier: 0.1, queueBonus: 0.1 },
+    { lat: 36.1984, lng: -95.8881, radius: 1.8, name: 'TUL', code: 'TUL', multiplier: 0.0, queueBonus: 0.05 },
+    { lat: 35.0402,lng: -106.6091, radius: 1.9, name: 'ABQ', code: 'ABQ', multiplier: 0.0, queueBonus: 0.05 },
     { lat: 36.2818, lng: -94.3068, radius: 2.2, name: 'XNA', code: 'XNA', multiplier: 0.2, queueBonus: 0.15 },
     { lat: 34.7293,lng: -92.2241, radius: 2.0, name: 'LIT', code: 'LIT', multiplier: 0.1, queueBonus: 0.1 },
-
-    // Additional Key Markets
-    { lat: 35.0402, lng: -106.6091, radius: 1.9, name: 'ABQ', code: 'ABQ', multiplier: 0.0, queueBonus: 0.05 },
-    { lat: 36.1984, lng: -95.8881, radius: 1.8, name: 'TUL', code: 'TUL', multiplier: 0.0, queueBonus: 0.05 },
-    { lat: 35.3931, lng: -97.6007, radius: 1.9, name: 'OKC', code: 'OKC', multiplier: 0.1, queueBonus: 0.1 },
-    { lat: 39.2976, lng: -94.7139, radius: 2.1, name: 'MCI', code: 'MCI', multiplier: 0.1, queueBonus: 0.1 }
+    { lat: 37.5052,lng: -77.3197, radius: 1.8, name: 'RIC', code: 'RIC', multiplier: 0.0, queueBonus: 0.05 },
+    { lat: 35.8776,lng: -78.7875, radius: 2.0, name: 'RDU', code: 'RDU', multiplier: 0.2, queueBonus: 0.15 },
+    { lat: 35.2140,lng: -80.9431, radius: 2.4, name: 'CLT', code: 'CLT', multiplier: 0.3, queueBonus: 0.2 },
+    { lat: 42.9472,lng: -87.8966, radius: 1.9, name: 'MKE', code: 'MKE', multiplier: 0.0, queueBonus: 0.05 },
+    { lat: 42.9405,lng: -78.7322, radius: 1.8, name: 'BUF', code: 'BUF', multiplier: 0.0, queueBonus: 0.05 },
+    { lat: 39.4991,lng: -119.7681, radius: 1.7, name: 'RNO', code: 'RNO', multiplier: 0.0, queueBonus: 0.05 }
   ];
 
   // Enhanced area-based surge with city locations
@@ -2957,9 +2944,9 @@ let pricingSettings = {
   maxSurgeMultiplier: 3.0
 };
 
-// Vehicle Classes Management
-let vehicleClasses = {
-  'economy': {
+// Vehicle Classes Management - Global defaults
+const globalVehicleClasses = {
+  economy: {
     id: 'economy',
     name: 'Economy',
     description: 'Compact cars • Budget-friendly',
@@ -2975,7 +2962,7 @@ let vehicleClasses = {
     created: new Date(),
     updated: new Date()
   },
-  'standard': {
+  standard: {
     id: 'standard',
     name: 'Standard',
     description: 'Mid-size sedans • Comfortable',
@@ -2991,7 +2978,7 @@ let vehicleClasses = {
     created: new Date(),
     updated: new Date()
   },
-  'xl': {
+  xl: {
     id: 'xl',
     name: 'XL',
     description: 'SUVs & minivans • Up to 6 passengers',
@@ -3007,7 +2994,7 @@ let vehicleClasses = {
     created: new Date(),
     updated: new Date()
   },
-  'premium': {
+  premium: {
     id: 'premium',
     name: 'Premium',
     description: 'Luxury vehicles • Premium experience',
@@ -3025,13 +3012,40 @@ let vehicleClasses = {
   }
 };
 
-// Vehicle Classes API Endpoints
-app.get('/api/admin/vehicle-classes', (req, res) => {
+// Market-specific vehicle class overrides
+const marketVehicleClasses = {
+  // Each market can override specific vehicle classes
+  // Example: bentonville: { economy: { baseFare: 2.25, perMileRate: 1.20 } }
+};
+
+// Get vehicle classes (global or market-specific)
+app.get('/api/admin/vehicle-classes', authenticateToken, (req, res) => {
   try {
-    const classes = Object.values(vehicleClasses).sort((a, b) => a.sortOrder - b.sortOrder);
+    const { market } = req.query;
+    let vehicleClassData;
+
+    if (market && market !== 'global') {
+      // Return market-specific vehicle classes with global fallback
+      const marketOverrides = marketVehicleClasses[market] || {};
+      vehicleClassData = {};
+
+      Object.keys(globalVehicleClasses).forEach(classId => {
+        vehicleClassData[classId] = {
+          ...globalVehicleClasses[classId],
+          ...(marketOverrides[classId] || {}),
+          marketId: market
+        };
+      });
+    } else {
+      // Return global vehicle classes
+      vehicleClassData = globalVehicleClasses;
+    }
+
+    const vehicleClassArray = Object.values(vehicleClassData);
     res.json({
       success: true,
-      vehicleClasses: classes
+      vehicleClasses: vehicleClassArray,
+      market: market || 'global'
     });
   } catch (error) {
     console.error('Error fetching vehicle classes:', error);
@@ -3042,57 +3056,42 @@ app.get('/api/admin/vehicle-classes', (req, res) => {
   }
 });
 
-app.post('/api/admin/vehicle-classes', (req, res) => {
+// Create new vehicle class
+app.post('/api/admin/vehicle-classes', authenticateToken, (req, res) => {
   try {
-    const {
-      name,
-      description,
-      icon,
-      baseFare,
-      perMileRate,
-      perMinuteRate,
-      minimumFare,
-      capacity,
-      features,
-      isActive
-    } = req.body;
+    const vehicleClassData = req.body;
+    const { marketId, ...classData } = vehicleClassData;
+    const id = classData.name.toLowerCase().replace(/\s+/g, '-');
 
-    // Generate ID from name
-    const id = name.toLowerCase().replace(/[^a-z0-9]/g, '');
-
-    // Check if ID already exists
-    if (vehicleClasses[id]) {
-      return res.status(400).json({
-        success: false,
-        error: 'A vehicle class with this name already exists'
-      });
-    }
-
-    const newClass = {
+    const newVehicleClass = {
       id,
-      name: name.trim(),
-      description: description.trim(),
-      icon,
-      baseFare: parseFloat(baseFare),
-      perMileRate: parseFloat(perMileRate),
-      perMinuteRate: parseFloat(perMinuteRate),
-      minimumFare: parseFloat(minimumFare),
-      capacity: parseInt(capacity),
-      features: features || [],
-      isActive: isActive !== false,
-      sortOrder: Object.keys(vehicleClasses).length + 1,
+      ...classData,
       created: new Date(),
       updated: new Date()
     };
 
-    vehicleClasses[id] = newClass;
-
-    console.log(`✅ Created vehicle class: ${name}`);
+    if (marketId && marketId !== 'global') {
+      // Create/update market-specific vehicle class
+      if (!marketVehicleClasses[marketId]) {
+        marketVehicleClasses[marketId] = {};
+      }
+      marketVehicleClasses[marketId][id] = newVehicleClass;
+      newVehicleClass.marketId = marketId;
+    } else {
+      // Create/update global vehicle class
+      if (globalVehicleClasses[id]) {
+        return res.status(400).json({
+          success: false,
+          error: 'Global vehicle class with this name already exists'
+        });
+      }
+      globalVehicleClasses[id] = newVehicleClass;
+    }
 
     res.json({
       success: true,
-      vehicleClass: newClass,
-      message: 'Vehicle class created successfully'
+      message: `Vehicle class created successfully${marketId && marketId !== 'global' ? ` for ${marketId}` : ' globally'}`,
+      vehicleClass: newVehicleClass
     });
   } catch (error) {
     console.error('Error creating vehicle class:', error);
@@ -3103,87 +3102,69 @@ app.post('/api/admin/vehicle-classes', (req, res) => {
   }
 });
 
-app.put('/api/admin/vehicle-classes/:id', (req, res) => {
+// Update vehicle class
+app.put('/api/admin/vehicle-classes/:id', authenticateToken, (req, res) => {
   try {
     const { id } = req.params;
+    const vehicleClassData = req.body;
+    const { marketId, ...classData } = vehicleClassData;
 
-    if (!vehicleClasses[id]) {
-      return res.status(404).json({
-        success: false,
-        error: 'Vehicle class not found'
+    if (marketId && marketId !== 'global') {
+      // Update market-specific vehicle class
+      if (!marketVehicleClasses[marketId]) {
+        marketVehicleClasses[marketId] = {};
+      }
+
+      const existingClass = marketVehicleClasses[marketId][id] || globalVehicleClasses[id];
+      if (!existingClass) {
+        return res.status(404).json({
+          success: false,
+          error: 'Vehicle class not found'
+        });
+      }
+
+      const updatedVehicleClass = {
+        ...existingClass,
+        ...classData,
+        marketId,
+        updated: new Date()
+      };
+
+      marketVehicleClasses[marketId][id] = updatedVehicleClass;
+
+      res.json({
+        success: true,
+        message: `Vehicle class updated successfully for ${marketId}`,
+        vehicleClass: updatedVehicleClass
+      });
+    } else {
+      // Update global vehicle class
+      if (!globalVehicleClasses[id]) {
+        return res.status(404).json({
+          success: false,
+          error: 'Global vehicle class not found'
+        });
+      }
+
+      const updatedVehicleClass = {
+        ...globalVehicleClasses[id],
+        ...classData,
+        updated: new Date()
+      };
+
+      globalVehicleClasses[id] = updatedVehicleClass;
+
+      res.json({
+        success: true,
+        message: 'Global vehicle class updated successfully',
+        vehicleClass: updatedVehicleClass
       });
     }
-
-    const {
-      name,
-      description,
-      icon,
-      baseFare,
-      perMileRate,
-      perMinuteRate,
-      minimumFare,
-      capacity,
-      features,
-      isActive
-    } = req.body;
-
-    // Update the vehicle class
-    vehicleClasses[id] = {
-      ...vehicleClasses[id],
-      name: name.trim(),
-      description: description.trim(),
-      icon,
-      baseFare: parseFloat(baseFare),
-      perMileRate: parseFloat(perMileRate),
-      perMinuteRate: parseFloat(perMinuteRate),
-      minimumFare: parseFloat(minimumFare),
-      capacity: parseInt(capacity),
-      features: features || [],
-      isActive: isActive !== false,
-      updated: new Date()
-    };
-
-    console.log(`✅ Updated vehicle class: ${name}`);
-
-    res.json({
-      success: true,
-      vehicleClass: vehicleClasses[id],
-      message: 'Vehicle class updated successfully'
-    });
   } catch (error) {
     console.error('Error updating vehicle class:', error);
     res.status(500).json({
       success: false,
       error: 'Failed to update vehicle class'
-    });
-  }
-});
-
-app.delete('/api/admin/vehicle-classes/:id', (req, res) => {
-  try {
-    const { id } = req.params;
-
-    if (!vehicleClasses[id]) {
-      return res.status(404).json({
-        success: false,
-        error: 'Vehicle class not found'
-      });
-    }
-
-    const deletedClass = vehicleClasses[id];
-    delete vehicleClasses[id];
-
-    console.log(`✅ Deleted vehicle class: ${deletedClass.name}`);
-
-    res.json({
-      success: true,
-      message: 'Vehicle class deleted successfully'
-    });
-  } catch (error) {
-    console.error('Error deleting vehicle class:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Failed to delete vehicle class'
     });
   }
 });

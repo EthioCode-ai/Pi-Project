@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
-import { Car, Edit, Trash2, Plus, Save, X, DollarSign, Clock, MapPin } from 'lucide-react';
+import { Car, Edit, Trash2, Plus, Save, X, DollarSign, Clock, MapPin, Globe } from 'lucide-react';
+import { marketService, Market } from '../utils/marketService';
 
 interface VehicleClass {
   id: string;
@@ -37,6 +38,8 @@ export default function VehicleClassManagement() {
   const [isLoading, setIsLoading] = useState(true);
   const [editingClass, setEditingClass] = useState<VehicleClass | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
+  const [markets, setMarkets] = useState<Market[]>([]);
+  const [selectedMarket, setSelectedMarket] = useState<string>('global');
   const [formData, setFormData] = useState<VehicleClassFormData>({
     name: '',
     description: '',
@@ -52,11 +55,25 @@ export default function VehicleClassManagement() {
 
   useEffect(() => {
     loadVehicleClasses();
+    loadMarkets();
   }, []);
+
+  useEffect(() => {
+    loadVehicleClasses();
+  }, [selectedMarket]);
+
+  const loadMarkets = () => {
+    const allMarkets = marketService.getAllMarkets();
+    setMarkets(allMarkets);
+  };
 
   const loadVehicleClasses = async () => {
     try {
-      const response = await fetch('/api/admin/vehicle-classes');
+      const url = selectedMarket === 'global' 
+        ? '/api/admin/vehicle-classes'
+        : `/api/admin/vehicle-classes?market=${selectedMarket}`;
+      
+      const response = await fetch(url);
       if (response.ok) {
         const data = await response.json();
         setVehicleClasses(data.vehicleClasses || []);
@@ -209,6 +226,11 @@ export default function VehicleClassManagement() {
         return;
       }
 
+      const payload = {
+        ...vehicleClassData,
+        marketId: selectedMarket === 'global' ? null : selectedMarket
+      };
+
       const url = editingClass 
         ? `/api/admin/vehicle-classes/${editingClass.id}`
         : '/api/admin/vehicle-classes';
@@ -220,7 +242,7 @@ export default function VehicleClassManagement() {
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify(vehicleClassData)
+        body: JSON.stringify(payload)
       });
 
       if (response.ok) {
@@ -281,7 +303,35 @@ export default function VehicleClassManagement() {
             Configure vehicle types, pricing, and features
           </p>
         </div>
-        <button
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Globe size={16} color="#64748b" />
+            <label style={{ fontSize: '14px', fontWeight: '600', color: '#374151' }}>
+              Market:
+            </label>
+            <select
+              value={selectedMarket}
+              onChange={(e) => setSelectedMarket(e.target.value)}
+              style={{
+                padding: '8px 12px',
+                border: '1px solid #d1d5db',
+                borderRadius: '6px',
+                fontSize: '14px',
+                fontWeight: '600',
+                backgroundColor: 'white',
+                color: '#374151',
+                minWidth: '160px'
+              }}
+            >
+              <option value="global">🌍 Global (Default)</option>
+              {markets.map(market => (
+                <option key={market.id} value={market.id}>
+                  {market.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
           onClick={() => {
             resetForm();
             setShowAddForm(true);
@@ -318,6 +368,11 @@ export default function VehicleClassManagement() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
             <h2 style={{ fontSize: '20px', fontWeight: '600', margin: 0 }}>
               {editingClass ? 'Edit Vehicle Class' : 'Add New Vehicle Class'}
+              {selectedMarket !== 'global' && (
+                <span style={{ fontSize: '14px', fontWeight: '400', color: '#64748b', marginLeft: '8px' }}>
+                  for {markets.find(m => m.id === selectedMarket)?.name}
+                </span>
+              )}
             </h2>
             <button
               onClick={cancelEdit}
@@ -606,6 +661,22 @@ export default function VehicleClassManagement() {
                     <h3 style={{ fontSize: '20px', fontWeight: '600', margin: 0 }}>
                       {vehicleClass.name}
                     </h3>
+                    {selectedMarket !== 'global' && (
+                      <span style={{
+                        padding: '2px 8px',
+                        backgroundColor: '#eff6ff',
+                        color: '#1d4ed8',
+                        borderRadius: '4px',
+                        fontSize: '12px',
+                        fontWeight: '600',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px'
+                      }}>
+                        <Globe size={12} />
+                        {markets.find(m => m.id === selectedMarket)?.name}
+                      </span>
+                    )}
                     {!vehicleClass.isActive && (
                       <span style={{
                         padding: '2px 8px',

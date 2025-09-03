@@ -139,6 +139,7 @@ export default function RiderApp() {
     { id: 'xl', name: 'XL', description: 'SUVs & minivans • Up to 6 passengers', icon: '/vehicles/xl.png', price: 18.75, eta: 10, multiplier: 1.5, hasSurge: false, surgeMultiplier: 1.0 },
     { id: 'premium', name: 'Premium', description: 'Luxury vehicles • Premium experience', icon: '/vehicles/premium.png', price: 22.90, eta: 7, multiplier: 1.8, hasSurge: false, surgeMultiplier: 1.0 }
   ]);
+  const [currentMarket, setCurrentMarket] = useState<string>('bentonville');
 
   // Initialize Google Maps and load data (auto-refresh paused)
   useEffect(() => {
