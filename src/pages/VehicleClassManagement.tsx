@@ -331,27 +331,28 @@ export default function VehicleClassManagement() {
             </select>
           </div>
           <button
-          onClick={() => {
-            resetForm();
-            setShowAddForm(true);
-          }}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '12px 20px',
-            backgroundColor: '#3b82f6',
-            color: 'white',
-            border: 'none',
-            borderRadius: '8px',
-            fontSize: '14px',
-            fontWeight: '600',
-            cursor: 'pointer'
-          }}
-        >
-          <Plus size={16} />
-          Add Vehicle Class
-        </button>
+            onClick={() => {
+              resetForm();
+              setShowAddForm(true);
+            }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '12px 20px',
+              backgroundColor: '#3b82f6',
+              color: 'white',
+              border: 'none',
+              borderRadius: '8px',
+              fontSize: '14px',
+              fontWeight: '600',
+              cursor: 'pointer'
+            }}
+          >
+            <Plus size={16} />
+            Add Vehicle Class
+          </button>
+        </div>
       </div>
 
       {/* Add/Edit Form */}
