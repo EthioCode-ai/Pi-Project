@@ -47,6 +47,7 @@ interface LocationSuggestion {
 }
 
 export default function RiderApp() {
+  const [hasRenderError, setHasRenderError] = useState(false);
   const mapRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<any>(null);
   const [currentLocation, setCurrentLocation] = useState<Location | null>(null);
@@ -143,23 +144,34 @@ export default function RiderApp() {
   // Initialize Google Maps and load data (auto-refresh paused)
   useEffect(() => {
     console.log('🗺️ RiderApp Google Maps initializing (auto-refresh paused)');
-    initializeGoogleMaps();
-    loadPaymentMethods();
-    loadVehicleTypes();
-    initializeStripe();
-    loadUserProfile();
+    
+    const initializeApp = async () => {
+      try {
+        await initializeGoogleMaps();
+        await loadPaymentMethods();
+        await loadVehicleTypes();
+        await initializeStripe();
+        await loadUserProfile();
+      } catch (error) {
+        console.error('❌ App initialization error:', error);
+        showNotification('⚠️ App initialization failed, using defaults', 'warning');
+      }
+    };
+    
+    initializeApp();
   }, []);
 
   const loadUserProfile = async () => {
-    try {
-      const response = await fetch('/api/users/profile', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
-        }
-      }).catch(fetchError => {
-        console.warn('Profile fetch failed, using defaults:', fetchError);
-        return null;
-      });
+    return new Promise(async (resolve) => {
+      try {
+        const response = await fetch('/api/users/profile', {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+          }
+        }).catch(fetchError => {
+          console.warn('Profile fetch failed, using defaults:', fetchError);
+          return null;
+        });
 
       if (response && response.ok) {
         const profileData = await response.json().catch(jsonError => {
@@ -205,29 +217,62 @@ export default function RiderApp() {
         email: prev.email || 'demo@rider.com',
         phone: prev.phone || '+1 (555) 123-4567'
       }));
-    }
+      resolve();
+    });
   };
 
   const initializeStripe = async () => {
-    try {
-      // Load Stripe.js
-      if (!window.Stripe) {
-        const script = document.createElement('script');
-        script.src = 'https://js.stripe.com/v3/';
-        script.async = true;
-        document.head.appendChild(script);
-        
-        script.onload = () => {
-          // Initialize Stripe with publishable key
-          const publishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || 'pk_test_your_key_here';
-          window.stripe = window.Stripe(publishableKey);
-          console.log('✅ Stripe initialized successfully');
-        };
+    return new Promise((resolve) => {
+      try {
+        // Load Stripe.js
+        if (!window.Stripe) {
+          const script = document.createElement('script');
+          script.src = 'https://js.stripe.com/v3/';
+          script.async = true;
+          document.head.appendChild(script);
+          
+          script.onload = () => {
+            try {
+              // Initialize Stripe with publishable key
+              const publishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || 'pk_test_your_key_here';
+              window.stripe = window.Stripe(publishableKey);
+              console.log('✅ Stripe initialized successfully');
+              resolve();
+            } catch (stripeError) {
+              console.error('❌ Stripe initialization failed:', stripeError);
+              resolve(); // Don't block app startup
+            }
+          };
+          
+          script.onerror = (error) => {
+            console.error('❌ Failed to load Stripe script:', error);
+            resolve(); // Don't block app startup
+          };
+        } else {
+          console.log('✅ Stripe already loaded');
+          resolve();
+        }
+      } catch (error) {
+        console.error('❌ Failed to initialize Stripe:', error);
+        resolve(); // Don't block app startup
       }
-    } catch (error) {
-      console.error('❌ Failed to initialize Stripe:', error);
-    }
+    });
   };
+
+  // Global error handler for unhandled promise rejections
+  useEffect(() => {
+    const handleUnhandledRejection = (event) => {
+      console.error('❌ Unhandled promise rejection in RiderApp:', event.reason);
+      event.preventDefault(); // Prevent the error from crashing the app
+      showNotification('⚠️ Background process failed, but app continues', 'warning');
+    };
+
+    window.addEventListener('unhandledrejection', handleUnhandledRejection);
+    
+    return () => {
+      window.removeEventListener('unhandledrejection', handleUnhandledRejection);
+    };
+  }, []);
 
   // Set initial selected vehicle when ride options are available
   useEffect(() => {
@@ -240,58 +285,86 @@ export default function RiderApp() {
     }
   }, [rideOptions, selectedRide, selectedVehicle]);
 
-  const initializeGoogleMaps = () => {
-    // Prevent duplicate script loading during hot reloads
-    if (window.google && window.google.maps) {
-      console.log('🗺️ Google Maps API already loaded - reusing existing instance');
-      initializeMap();
-      return;
-    }
+  const initializeGoogleMaps = async () => {
+    return new Promise((resolve, reject) => {
+      try {
+        // Prevent duplicate script loading during hot reloads
+        if (window.google && window.google.maps) {
+          console.log('🗺️ Google Maps API already loaded - reusing existing instance');
+          initializeMap();
+          resolve();
+          return;
+        }
 
-    // Remove any existing broken scripts first
-    const existingScripts = document.querySelectorAll('script[src*="maps.googleapis.com"]');
-    existingScripts.forEach(script => {
-      if (script.src.includes('%VITE_GMAPS_KEY%') || script.src.includes('YOUR_GOOGLE_MAPS_API_KEY')) {
-        console.log('🗺️ Removing broken Google Maps script from RiderApp');
-        script.remove();
+        // Remove any existing broken scripts first
+        const existingScripts = document.querySelectorAll('script[src*="maps.googleapis.com"]');
+        existingScripts.forEach(script => {
+          if (script.src.includes('%VITE_GMAPS_KEY%') || script.src.includes('YOUR_GOOGLE_MAPS_API_KEY')) {
+            console.log('🗺️ Removing broken Google Maps script from RiderApp');
+            script.remove();
+          }
+        });
+
+        // Check if a valid script already exists
+        const validScript = document.querySelector('script[src*="maps.googleapis.com"][src*="AIza"]');
+        if (validScript) {
+          console.log('🗺️ Valid Google Maps script already exists - waiting for load');
+          if (window.google && window.google.maps) {
+            initializeMap();
+            resolve();
+          } else {
+            // Wait for existing script to load
+            setTimeout(() => {
+              if (window.google && window.google.maps) {
+                initializeMap();
+                resolve();
+              } else {
+                reject(new Error('Google Maps failed to load from existing script'));
+              }
+            }, 2000);
+          }
+          return;
+        }
+
+        const apiKey = process.env.GMAPS_KEY || import.meta.env.VITE_GMAPS_KEY || 'AIzaSyCYJnVS_4EdeLrxACl4W5eTOCQiwgYTk28';
+
+        if (!apiKey || apiKey === 'YOUR_GOOGLE_MAPS_API_KEY') {
+          console.error('❌ Google Maps API key not found in RiderApp. Using fallback.');
+          setIsMapLoaded(false);
+          resolve(); // Don't reject, just continue without maps
+          return;
+        }
+
+        console.log('🗺️ Loading Google Maps API for RiderApp');
+        const script = document.createElement('script');
+        script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places,geometry&callback=initMap&loading=async`;
+        script.async = true;
+        script.defer = true;
+
+        window.initMap = () => {
+          console.log('✅ Google Maps API loaded successfully for RiderApp');
+          try {
+            initializeMap();
+            resolve();
+          } catch (error) {
+            console.error('❌ Map initialization failed:', error);
+            reject(error);
+          }
+        };
+
+        script.onerror = (error) => {
+          console.error('❌ Failed to load Google Maps API in RiderApp:', error);
+          setIsMapLoaded(false);
+          resolve(); // Don't reject, continue without maps
+        };
+
+        document.head.appendChild(script);
+      } catch (error) {
+        console.error('❌ Google Maps setup error:', error);
+        setIsMapLoaded(false);
+        resolve(); // Don't reject, continue without maps
       }
     });
-
-    // Check if a valid script already exists
-    const validScript = document.querySelector('script[src*="maps.googleapis.com"][src*="AIza"]');
-    if (validScript) {
-      console.log('🗺️ Valid Google Maps script already exists - waiting for load');
-      if (window.google && window.google.maps) {
-        initializeMap();
-      }
-      return;
-    }
-
-    const apiKey = process.env.GMAPS_KEY || import.meta.env.VITE_GMAPS_KEY;
-
-    if (!apiKey || apiKey === 'YOUR_GOOGLE_MAPS_API_KEY') {
-      console.error('❌ Google Maps API key not found in RiderApp. Please check your Replit Secrets.');
-      setIsMapLoaded(false);
-      return;
-    }
-
-    console.log('🗺️ Loading Google Maps API for RiderApp with key:', apiKey.substring(0, 10) + '...');
-    const script = document.createElement('script');
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places,geometry&callback=initMap&loading=async`;
-    script.async = true;
-    script.defer = true;
-
-    window.initMap = () => {
-      console.log('✅ Google Maps API loaded successfully for RiderApp');
-      initializeMap();
-    };
-
-    script.onerror = (error) => {
-      console.error('❌ Failed to load Google Maps API in RiderApp:', error);
-      setIsMapLoaded(false);
-    };
-
-    document.head.appendChild(script);
   };
 
   const initializeMap = () => {
@@ -827,11 +900,12 @@ export default function RiderApp() {
   };
 
   const loadVehicleTypes = async () => {
-    try {
-      const response = await fetch('/api/settings/vehicle-types').catch(fetchError => {
-        console.warn('Vehicle types fetch failed:', fetchError);
-        return null;
-      });
+    return new Promise(async (resolve) => {
+      try {
+        const response = await fetch('/api/settings/vehicle-types').catch(fetchError => {
+          console.warn('Vehicle types fetch failed:', fetchError);
+          return null;
+        });
       
       if (response && response.ok) {
         const data = await response.json().catch(jsonError => {
@@ -874,20 +948,22 @@ export default function RiderApp() {
         { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0, hasSurge: false, surgeMultiplier: 1.0 },
         { id: 'standard', name: 'Standard', description: 'Mid-size sedans • Comfortable', icon: '🚘', price: 14.50, eta: 5, multiplier: 1.2, hasSurge: false, surgeMultiplier: 1.0 }
       ]);
-    }
+      resolve();
+    });
   };
 
   const loadPaymentMethods = async () => {
-    setIsLoadingPayments(true);
-    try {
-      const response = await fetch('/api/users/550e8400-e29b-41d4-a716-446655440000/payment-methods', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
-        }
-      }).catch(fetchError => {
-        console.warn('Payment methods fetch failed:', fetchError);
-        return null;
-      });
+    return new Promise(async (resolve) => {
+      setIsLoadingPayments(true);
+      try {
+        const response = await fetch('/api/users/550e8400-e29b-41d4-a716-446655440000/payment-methods', {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+          }
+        }).catch(fetchError => {
+          console.warn('Payment methods fetch failed:', fetchError);
+          return null;
+        });
 
       if (response && response.ok) {
         const data = await response.json().catch(jsonError => {
@@ -937,7 +1013,9 @@ export default function RiderApp() {
       setSelectedPaymentMethod(demoMethods[0]);
     } finally {
       setIsLoadingPayments(false);
+      resolve();
     }
+    });
   };
 
   const getPaymentIcon = (brand) => {
@@ -1780,16 +1858,55 @@ export default function RiderApp() {
     }
   };
 
-  return (
-    <div style={{ 
-      maxWidth: '450px', 
-      margin: '0 auto', 
-      height: '100vh', 
-      backgroundColor: '#f8fafc', 
-      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-      display: 'flex',
-      flexDirection: 'column'
-    }}>
+  // Error boundary
+  if (hasRenderError) {
+    return (
+      <div style={{ 
+        maxWidth: '450px', 
+        margin: '0 auto', 
+        height: '100vh', 
+        backgroundColor: '#f8fafc', 
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexDirection: 'column',
+        gap: '20px',
+        padding: '20px'
+      }}>
+        <div style={{ fontSize: '48px' }}>⚠️</div>
+        <h2 style={{ color: '#ef4444' }}>App Error</h2>
+        <p style={{ textAlign: 'center', color: '#6b7280' }}>
+          The Rider App encountered an error. Please refresh the page.
+        </p>
+        <button 
+          onClick={() => window.location.reload()} 
+          style={{
+            padding: '12px 24px',
+            backgroundColor: '#3b82f6',
+            color: 'white',
+            border: 'none',
+            borderRadius: '8px',
+            fontWeight: '600',
+            cursor: 'pointer'
+          }}
+        >
+          Refresh App
+        </button>
+      </div>
+    );
+  }
+
+  try {
+    return (
+      <div style={{ 
+        maxWidth: '450px', 
+        margin: '0 auto', 
+        height: '100vh', 
+        backgroundColor: '#f8fafc', 
+        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        display: 'flex',
+        flexDirection: 'column'
+      }}>
       {/* Header */}
       <div style={{ 
         background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)', 
@@ -4989,6 +5106,11 @@ export default function RiderApp() {
           }
         `}
       </style>
-    </div>
-  );
+      </div>
+    );
+  } catch (renderError) {
+    console.error('❌ Render error:', renderError);
+    setHasRenderError(true);
+    return null;
+  }
 }
