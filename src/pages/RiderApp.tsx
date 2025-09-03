@@ -65,7 +65,7 @@ export default function RiderApp() {
   const [showPaymentMethods, setShowPaymentMethods] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
-  const [activePanel, setActivePanel] = useState<'none' | 'trips' | 'places' | 'payments' | 'help' | 'settings' | 'add-place' | 'add-payment' | 'edit-profile' | 'booking' | 'tracking' | 'add-card' | 'add-wallet' | 'trip-complete'>('none');
+  const [activePanel, setActivePanel] = useState<'none' | 'trips' | 'places' | 'payments' | 'help' | 'settings' | 'add-place' | 'add-payment' | 'edit-profile' | 'booking' | 'tracking' | 'add-card' | 'add-wallet' | 'trip-complete' | 'surge' | 'menu' | 'profile'>('none');
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [pickupLocation, setPickupLocation] = useState<Location | null>(null);
   const [destinationLocation, setDestinationLocation] = useState<Location | null>(null);
@@ -195,7 +195,7 @@ export default function RiderApp() {
 
       // Create script element with proper async loading
       const script = document.createElement('script');
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places,geometry&loading=async&callback=initRiderMap`;
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places,geometry&callback=initRiderMap`;
       script.async = true;
       script.defer = true;
 
@@ -536,15 +536,28 @@ export default function RiderApp() {
   }
 
   return (
-    <div style={{ 
-      maxWidth: '450px', 
-      margin: '0 auto', 
-      height: '100vh', 
-      backgroundColor: '#f8fafc', 
-      fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-      display: 'flex',
-      flexDirection: 'column'
-    }}>
+    <>
+      <style>
+        {`
+          @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+          }
+          @keyframes slideIn {
+            from { transform: translateX(-100%); }
+            to { transform: translateX(0); }
+          }
+        `}
+      </style>
+      <div style={{ 
+        maxWidth: '450px', 
+        margin: '0 auto', 
+        height: '100vh', 
+        backgroundColor: '#f8fafc', 
+        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        display: 'flex',
+        flexDirection: 'column'
+      }}>
       {/* Header */}
       <div style={{ 
         background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)', 
@@ -836,6 +849,28 @@ export default function RiderApp() {
           </div>
         )}
 
+        {/* Surge Pricing Alert */}
+        {rideOptions.some(option => option.hasSurge && option.surgeMultiplier && option.surgeMultiplier > 1.0) && (
+          <div style={{ 
+            backgroundColor: '#fef3c7', 
+            padding: '16px', 
+            borderRadius: '16px', 
+            marginBottom: '16px',
+            border: '2px solid #f59e0b',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px'
+          }}>
+            <span style={{ fontSize: '24px' }}>⚡</span>
+            <div>
+              <div style={{ fontWeight: '600', color: '#92400e', fontSize: '14px' }}>Surge Pricing Active</div>
+              <div style={{ fontSize: '12px', color: '#78350f' }}>
+                High demand in your area - prices are {rideOptions.find(o => o.hasSurge)?.surgeMultiplier?.toFixed(1)}x higher
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Book Ride Button */}
         <button
           style={{
@@ -852,12 +887,356 @@ export default function RiderApp() {
           }}
           onClick={() => {
             console.log('Book ride clicked');
-            alert('Ride booking functionality will be implemented!');
+            setActivePanel('booking');
           }}
         >
           Request {selectedVehicle?.name || 'Ride'}
         </button>
       </div>
-    </div>
+
+      {/* Side Menu Overlay */}
+      {showMenu && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          zIndex: 1000,
+          display: 'flex'
+        }} onClick={() => setShowMenu(false)}>
+          <div style={{
+            width: '280px',
+            backgroundColor: 'white',
+            height: '100%',
+            padding: '0',
+            boxShadow: '2px 0 10px rgba(0,0,0,0.1)'
+          }} onClick={(e) => e.stopPropagation()}>
+            {/* Menu Header */}
+            <div style={{
+              background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)',
+              color: 'white',
+              padding: '24px 20px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px'
+            }}>
+              <div style={{
+                width: '48px',
+                height: '48px',
+                borderRadius: '50%',
+                backgroundColor: 'rgba(255,255,255,0.2)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '20px',
+                fontWeight: '700'
+              }}>
+                {userProfile.firstName.charAt(0)}
+              </div>
+              <div>
+                <div style={{ fontWeight: '600', fontSize: '16px' }}>
+                  {userProfile.firstName} {userProfile.lastName}
+                </div>
+                <div style={{ fontSize: '12px', opacity: 0.8 }}>
+                  ⭐ {userProfile.rating} • {userProfile.totalRides} trips
+                </div>
+              </div>
+            </div>
+
+            {/* Menu Items */}
+            <div style={{ padding: '20px 0' }}>
+              {[
+                { icon: '🚗', label: 'Your Trips', action: () => setActivePanel('trips') },
+                { icon: '📍', label: 'Saved Places', action: () => setActivePanel('places') },
+                { icon: '💳', label: 'Payment', action: () => setActivePanel('payments') },
+                { icon: '⚡', label: 'Surge Areas', action: () => setActivePanel('surge') },
+                { icon: '🎁', label: 'Promotions', action: () => alert('Promotions coming soon!') },
+                { icon: '⚙️', label: 'Settings', action: () => setActivePanel('settings') },
+                { icon: '❓', label: 'Help', action: () => setActivePanel('help') },
+              ].map((item, index) => (
+                <div key={index}
+                  onClick={() => {
+                    item.action();
+                    setShowMenu(false);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '16px',
+                    padding: '16px 20px',
+                    cursor: 'pointer',
+                    borderBottom: '1px solid #f1f5f9',
+                    fontSize: '14px',
+                    fontWeight: '500'
+                  }}
+                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f8fafc'}
+                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'white'}
+                >
+                  <span style={{ fontSize: '20px' }}>{item.icon}</span>
+                  {item.label}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Profile Panel */}
+      {showProfile && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          zIndex: 1000,
+          display: 'flex',
+          justifyContent: 'flex-end'
+        }} onClick={() => setShowProfile(false)}>
+          <div style={{
+            width: '300px',
+            backgroundColor: 'white',
+            height: '100%',
+            padding: '0',
+            boxShadow: '-2px 0 10px rgba(0,0,0,0.1)'
+          }} onClick={(e) => e.stopPropagation()}>
+            {/* Profile Header */}
+            <div style={{
+              background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
+              color: 'white',
+              padding: '24px 20px',
+              textAlign: 'center'
+            }}>
+              <div style={{
+                width: '80px',
+                height: '80px',
+                borderRadius: '50%',
+                backgroundColor: 'rgba(255,255,255,0.2)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '32px',
+                fontWeight: '700',
+                margin: '0 auto 16px'
+              }}>
+                {userProfile.firstName.charAt(0)}
+              </div>
+              <div style={{ fontWeight: '600', fontSize: '18px', marginBottom: '4px' }}>
+                {userProfile.firstName} {userProfile.lastName}
+              </div>
+              <div style={{ fontSize: '14px', opacity: 0.9 }}>
+                ⭐ {userProfile.rating} rating
+              </div>
+            </div>
+
+            {/* Profile Stats */}
+            <div style={{ padding: '20px' }}>
+              <div style={{ 
+                display: 'grid', 
+                gridTemplateColumns: '1fr 1fr', 
+                gap: '16px',
+                marginBottom: '24px'
+              }}>
+                <div style={{ textAlign: 'center', padding: '16px', backgroundColor: '#f8fafc', borderRadius: '12px' }}>
+                  <div style={{ fontSize: '24px', fontWeight: '700', color: '#1e293b' }}>
+                    {userProfile.totalRides}
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#6b7280' }}>Total Trips</div>
+                </div>
+                <div style={{ textAlign: 'center', padding: '16px', backgroundColor: '#f8fafc', borderRadius: '12px' }}>
+                  <div style={{ fontSize: '24px', fontWeight: '700', color: '#1e293b' }}>
+                    ${userProfile.monthlySpending}
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#6b7280' }}>This Month</div>
+                </div>
+              </div>
+
+              {/* Profile Actions */}
+              {[
+                { icon: '✏️', label: 'Edit Profile', action: () => setActivePanel('edit-profile') },
+                { icon: '💳', label: 'Payment Methods', action: () => setActivePanel('payments') },
+                { icon: '🎁', label: 'Referral Code', action: () => alert('Referral: RIDE123') },
+                { icon: '🔔', label: 'Notifications', action: () => setActivePanel('settings') },
+              ].map((item, index) => (
+                <div key={index}
+                  onClick={() => {
+                    item.action();
+                    setShowProfile(false);
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '16px',
+                    padding: '16px',
+                    cursor: 'pointer',
+                    borderRadius: '8px',
+                    marginBottom: '8px',
+                    fontSize: '14px',
+                    fontWeight: '500'
+                  }}
+                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f8fafc'}
+                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'white'}
+                >
+                  <span style={{ fontSize: '20px' }}>{item.icon}</span>
+                  {item.label}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Surge Areas Panel */}
+      {activePanel === 'surge' && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          zIndex: 1000,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }} onClick={() => setActivePanel('none')}>
+          <div style={{
+            width: '90%',
+            maxWidth: '400px',
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            padding: '24px',
+            maxHeight: '80vh',
+            overflow: 'auto'
+          }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <h3 style={{ fontSize: '20px', fontWeight: '600', margin: 0 }}>⚡ Surge Areas</h3>
+              <button 
+                onClick={() => setActivePanel('none')}
+                style={{ background: 'none', border: 'none', fontSize: '24px', cursor: 'pointer' }}
+              >
+                ×
+              </button>
+            </div>
+
+            {/* Mock surge data */}
+            {[
+              { area: 'Downtown', multiplier: 1.8, color: '#f59e0b' },
+              { area: 'Airport', multiplier: 2.2, color: '#ef4444' },
+              { area: 'University District', multiplier: 1.5, color: '#10b981' },
+              { area: 'Business Center', multiplier: 1.3, color: '#10b981' }
+            ].map((surge, index) => (
+              <div key={index} style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '16px',
+                backgroundColor: '#f8fafc',
+                borderRadius: '12px',
+                marginBottom: '12px',
+                border: `2px solid ${surge.color}20`
+              }}>
+                <div>
+                  <div style={{ fontWeight: '600', fontSize: '16px' }}>{surge.area}</div>
+                  <div style={{ fontSize: '12px', color: '#6b7280' }}>Higher demand</div>
+                </div>
+                <div style={{
+                  padding: '8px 12px',
+                  backgroundColor: surge.color,
+                  color: 'white',
+                  borderRadius: '8px',
+                  fontWeight: '700'
+                }}>
+                  {surge.multiplier}x
+                </div>
+              </div>
+            ))}
+
+            <div style={{
+              padding: '16px',
+              backgroundColor: '#eff6ff',
+              borderRadius: '12px',
+              border: '2px solid #3b82f6',
+              marginTop: '16px'
+            }}>
+              <div style={{ fontSize: '14px', fontWeight: '600', color: '#1e40af', marginBottom: '8px' }}>
+                💡 Surge Pricing Info
+              </div>
+              <div style={{ fontSize: '12px', color: '#1e40af' }}>
+                Prices increase during high demand to encourage more drivers to the area. You'll always see the upfront price before booking.
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Booking Status Panel */}
+      {activePanel === 'booking' && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0,0,0,0.5)',
+          zIndex: 1000,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }} onClick={() => setActivePanel('none')}>
+          <div style={{
+            width: '90%',
+            maxWidth: '400px',
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            padding: '24px',
+            textAlign: 'center'
+          }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ fontSize: '48px', marginBottom: '16px' }}>🚗</div>
+            <h3 style={{ fontSize: '20px', fontWeight: '600', marginBottom: '12px' }}>Finding Your Driver</h3>
+            <p style={{ fontSize: '14px', color: '#6b7280', marginBottom: '20px' }}>
+              We're connecting you with a nearby {selectedVehicle?.name} driver...
+            </p>
+            
+            <div style={{
+              width: '100%',
+              height: '4px',
+              backgroundColor: '#e5e7eb',
+              borderRadius: '2px',
+              overflow: 'hidden',
+              marginBottom: '20px'
+            }}>
+              <div style={{
+                width: '60%',
+                height: '100%',
+                backgroundColor: '#3b82f6',
+                borderRadius: '2px',
+                animation: 'pulse 2s infinite'
+              }} />
+            </div>
+
+            <button
+              onClick={() => setActivePanel('none')}
+              style={{
+                padding: '12px 24px',
+                backgroundColor: '#ef4444',
+                color: 'white',
+                border: 'none',
+                borderRadius: '8px',
+                fontSize: '14px',
+                fontWeight: '600',
+                cursor: 'pointer'
+              }}
+            >
+              Cancel Request
+            </button>
+          </div>
+        </div>
+      )}
+      </div>
+    </>
   );
 }
