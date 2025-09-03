@@ -2302,6 +2302,185 @@ app.post('/api/payments/webhook', express.raw({type: 'application/json'}), async
   }
 });
 
+// Plaid Integration Routes
+const { Configuration, PlaidApi, PlaidEnvironments } = require('plaid');
+
+const plaidConfiguration = new Configuration({
+  basePath: process.env.PLAID_ENV === 'production' ? PlaidEnvironments.production : PlaidEnvironments.sandbox,
+  baseOptions: {
+    headers: {
+      'PLAID-CLIENT-ID': process.env.PLAID_CLIENT_ID,
+      'PLAID-SECRET': process.env.PLAID_SECRET,
+    },
+  },
+});
+
+const plaidClient = new PlaidApi(plaidConfiguration);
+
+// Create link token for Plaid Link
+app.post('/api/plaid/create-link-token', authenticateToken, async (req, res) => {
+  try {
+    const { userId } = req.body;
+    
+    const request = {
+      user: {
+        client_user_id: userId || req.user.userId
+      },
+      client_name: 'π Ride App',
+      products: ['auth', 'identity'],
+      country_codes: ['US'],
+      language: 'en',
+      redirect_uri: process.env.PLAID_REDIRECT_URI,
+    };
+
+    const response = await plaidClient.linkTokenCreate(request);
+    res.json({ link_token: response.data.link_token });
+  } catch (error) {
+    console.error('Plaid link token creation failed:', error);
+    res.status(500).json({ error: 'Failed to create link token' });
+  }
+});
+
+// Exchange public token for access token
+app.post('/api/plaid/exchange-public-token', authenticateToken, async (req, res) => {
+  try {
+    const { public_token, metadata } = req.body;
+
+    const response = await plaidClient.linkTokenExchange({
+      public_token: public_token,
+    });
+
+    const { access_token, item_id } = response.data;
+
+    // Store access token securely in database
+    await db.query(
+      `INSERT INTO plaid_accounts (user_id, access_token, item_id, institution_id, institution_name, account_metadata)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        req.user.userId,
+        access_token, // In production, encrypt this
+        item_id,
+        metadata.institution.institution_id,
+        metadata.institution.name,
+        JSON.stringify(metadata)
+      ]
+    );
+
+    res.json({ 
+      success: true, 
+      institution: metadata.institution.name,
+      accounts: metadata.accounts.length 
+    });
+  } catch (error) {
+    console.error('Plaid token exchange failed:', error);
+    res.status(500).json({ error: 'Failed to exchange token' });
+  }
+});
+
+// Get account info for verification
+app.get('/api/plaid/accounts', authenticateToken, async (req, res) => {
+  try {
+    const userAccounts = await db.query(
+      'SELECT * FROM plaid_accounts WHERE user_id = $1',
+      [req.user.userId]
+    );
+
+    if (userAccounts.rows.length === 0) {
+      return res.json({ accounts: [] });
+    }
+
+    const account = userAccounts.rows[0];
+    
+    // Get account details from Plaid
+    const response = await plaidClient.accountsGet({
+      access_token: account.access_token
+    });
+
+    const formattedAccounts = response.data.accounts.map(acc => ({
+      id: acc.account_id,
+      name: acc.name,
+      type: acc.type,
+      subtype: acc.subtype,
+      mask: acc.mask,
+      institution: account.institution_name
+    }));
+
+    res.json({ accounts: formattedAccounts });
+  } catch (error) {
+    console.error('Plaid accounts fetch failed:', error);
+    res.status(500).json({ error: 'Failed to fetch accounts' });
+  }
+});
+
+// Verify bank account for payments
+app.post('/api/plaid/verify-account', authenticateToken, async (req, res) => {
+  try {
+    const { accountId } = req.body;
+    
+    const userAccount = await db.query(
+      'SELECT * FROM plaid_accounts WHERE user_id = $1',
+      [req.user.userId]
+    );
+
+    if (userAccount.rows.length === 0) {
+      return res.status(404).json({ error: 'No linked accounts found' });
+    }
+
+    const account = userAccount.rows[0];
+
+    // Get account and routing numbers
+    const authResponse = await plaidClient.authGet({
+      access_token: account.access_token
+    });
+
+    const selectedAccount = authResponse.data.accounts.find(acc => acc.account_id === accountId);
+    const numbers = authResponse.data.numbers.ach.find(num => num.account_id === accountId);
+
+    if (!selectedAccount || !numbers) {
+      return res.status(404).json({ error: 'Account not found' });
+    }
+
+    // Create Stripe payment method for ACH
+    const paymentMethod = await stripe.paymentMethods.create({
+      type: 'us_bank_account',
+      us_bank_account: {
+        routing_number: numbers.routing,
+        account_number: numbers.account,
+        account_holder_type: 'individual',
+        account_type: selectedAccount.subtype === 'checking' ? 'checking' : 'savings'
+      }
+    });
+
+    // Store payment method
+    await db.query(
+      `INSERT INTO payment_methods (user_id, stripe_pm_id, type, brand, last4, is_default)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        req.user.userId,
+        paymentMethod.id,
+        'bank_account',
+        selectedAccount.subtype,
+        numbers.account.slice(-4),
+        false
+      ]
+    );
+
+    res.json({
+      success: true,
+      paymentMethod: {
+        id: paymentMethod.id,
+        type: 'bank_account',
+        name: `${selectedAccount.name} ****${numbers.account.slice(-4)}`,
+        details: `${selectedAccount.subtype} account`,
+        institution: account.institution_name
+      }
+    });
+  } catch (error) {
+    console.error('Bank account verification failed:', error);
+    res.status(500).json({ error: 'Failed to verify bank account' });
+  }
+});
+
 // Driver Verification Routes
 
 // Submit driver application

@@ -109,6 +109,21 @@ const initializeDatabase = async () => {
         net_amount DECIMAL(10,2),
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    // Plaid accounts table for bank verification
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS plaid_accounts (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id UUID REFERENCES users(id),
+        access_token TEXT NOT NULL,
+        item_id VARCHAR(255) NOT NULL,
+        institution_id VARCHAR(255) NOT NULL,
+        institution_name VARCHAR(255) NOT NULL,
+        account_metadata JSONB,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `);
 

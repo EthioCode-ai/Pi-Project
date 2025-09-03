@@ -9,6 +9,7 @@ declare global {
     webkitSpeechRecognition: any;
     ApplePaySession: any;
     payments: any;
+    Stripe: any;
   }
 }
 
@@ -131,7 +132,29 @@ export default function RiderApp() {
     initializeGoogleMaps();
     loadPaymentMethods();
     loadVehicleTypes();
+    initializeStripe();
   }, []);
+
+  const initializeStripe = async () => {
+    try {
+      // Load Stripe.js
+      if (!window.Stripe) {
+        const script = document.createElement('script');
+        script.src = 'https://js.stripe.com/v3/';
+        script.async = true;
+        document.head.appendChild(script);
+        
+        script.onload = () => {
+          // Initialize Stripe with publishable key
+          const publishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || 'pk_test_your_key_here';
+          window.stripe = window.Stripe(publishableKey);
+          console.log('✅ Stripe initialized successfully');
+        };
+      }
+    } catch (error) {
+      console.error('❌ Failed to initialize Stripe:', error);
+    }
+  };
 
   // Set initial selected vehicle when ride options are available
   useEffect(() => {
@@ -821,19 +844,68 @@ export default function RiderApp() {
     setIsLoadingPayments(true);
 
     try {
-      // Simulate adding card via Stripe Elements (in real implementation)
-      // For demo purposes, we'll add a mock card
-      const mockPaymentMethod = {
-        id: `pm_${Date.now()}`,
-        name: `${getCardBrand(newPaymentForm.cardNumber)} ****${newPaymentForm.cardNumber.slice(-4)}`,
-        details: `Expires ${newPaymentForm.expiryDate}`,
-        icon: getPaymentIcon(getCardBrand(newPaymentForm.cardNumber)),
-        isDefault: paymentMethods.length === 0,
-        type: newPaymentForm.type
-      };
+      if (!window.stripe) {
+        throw new Error('Stripe not initialized');
+      }
+
+      // Create setup intent for the card
+      const response = await fetch('/api/users/550e8400-e29b-41d4-a716-446655440000/setup-intent', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+        },
+        body: JSON.stringify({
+          paymentMethodTypes: ['card']
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to create setup intent');
+      }
+
+      const { client_secret } = await response.json();
+
+      // Use Stripe Elements to securely collect payment info
+      const { setupIntent, error } = await window.stripe.confirmCardSetup(client_secret, {
+        payment_method: {
+          card: {
+            number: newPaymentForm.cardNumber.replace(/\s/g, ''),
+            exp_month: parseInt(newPaymentForm.expiryDate.split('/')[0]),
+            exp_year: parseInt('20' + newPaymentForm.expiryDate.split('/')[1]),
+            cvc: newPaymentForm.cvv
+          },
+          billing_details: {
+            name: newPaymentForm.name
+          }
+        }
+      });
+
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      // Add payment method to backend
+      const addResponse = await fetch('/api/users/550e8400-e29b-41d4-a716-446655440000/payment-methods', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+        },
+        body: JSON.stringify({
+          paymentMethodId: setupIntent.payment_method,
+          isDefault: paymentMethods.length === 0
+        })
+      });
+
+      if (!addResponse.ok) {
+        throw new Error('Failed to save payment method');
+      }
+
+      const paymentMethodData = await addResponse.json();
 
       // Add to state
-      setPaymentMethods(prev => [...prev, mockPaymentMethod]);
+      setPaymentMethods(prev => [...prev, paymentMethodData.paymentMethod]);
 
       // Reset form
       setNewPaymentForm({
@@ -848,7 +920,7 @@ export default function RiderApp() {
       showNotification('💳 Card added successfully!', 'success');
     } catch (error) {
       console.error('Error adding card:', error);
-      showNotification('❌ Failed to add card. Please try again.', 'error');
+      showNotification('❌ Failed to add card: ' + error.message, 'error');
     } finally {
       setIsLoadingPayments(false);
     }
