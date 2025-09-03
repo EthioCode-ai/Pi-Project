@@ -422,10 +422,15 @@ process.env.VITE_GMAPS_KEY = process.env.GMaps_Key;
 
 // Serve Google Maps API key endpoint for frontend
 app.get('/api/config/maps-key', (req, res) => {
-  res.json({
-    key: process.env.GMaps_Key || '',
-    configured: !!process.env.GMaps_Key
-  });
+  const key = process.env.GMAPS_KEY || process.env.VITE_GMAPS_KEY;
+  if (!key || key === 'YOUR_GOOGLE_MAPS_API_KEY') {
+    res.json({
+      key: null,
+      error: 'Google Maps API key not configured. Please add GMaps_Key to your environment variables.'
+    });
+  } else {
+    res.json({ key });
+  }
 });
 
 // Authentication middleware
@@ -2800,9 +2805,9 @@ function calculateSurgeMultiplier(pickupLat, pickupLng) {
     { lat: 45.5898, lng: -122.5951, radius: 2.3, name: 'PDX', code: 'PDX', multiplier: 0.2, queueBonus: 0.15 },
     { lat: 30.1975, lng: -97.6664, radius: 2.5, name: 'AUS', code: 'AUS', multiplier: 0.3, queueBonus: 0.2 },
     { lat: 29.9934, lng: -90.2580, radius: 2.2, name: 'MSY', code: 'MSY', multiplier: 0.2, queueBonus: 0.15 },
-    { lat: 38.1156, lng: -94.6384, radius: 2.4, name: 'MCI', code: 'MCI', multiplier: 0.1, queueBonus: 0.1 },
+    { lat: 38.1156,lng: -94.6384, radius: 2.4, name: 'MCI', code: 'MCI', multiplier: 0.1, queueBonus: 0.1 },
     { lat: 35.3931,lng: -106.6091, radius: 1.9, name: 'ABQ', code: 'ABQ', multiplier: 0.0, queueBonus: 0.05 },
-    { lat: 36.2818, lng: -94.3068, radius: 2.2, name: 'XNA', code: 'XNA', multiplier: 0.2, queueBonus: 0.15 },
+    { lat: 36.2818,lng: -94.3068, radius: 2.2, name: 'XNA', code: 'XNA', multiplier: 0.2, queueBonus: 0.15 },
     { lat: 34.7293,lng: -92.2241, radius: 2.0, name: 'LIT', code: 'LIT', multiplier: 0.1, queueBonus: 0.1 },
     { lat: 37.5052,lng: -77.3197, radius: 1.8, name: 'RIC', code: 'RIC', multiplier: 0.0, queueBonus: 0.05 },
     { lat: 35.8776,lng: -78.7875, radius: 2.0, name: 'RDU', code: 'RDU', multiplier: 0.2, queueBonus: 0.15 },

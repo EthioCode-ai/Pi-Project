@@ -5,6 +5,7 @@ declare global {
   interface Window {
     google: any;
     initMap: () => void;
+    initRiderMap: () => void;
     SpeechRecognition: any;
     webkitSpeechRecognition: any;
     ApplePaySession: any;
@@ -87,6 +88,8 @@ export default function RiderApp() {
   useEffect(() => {
     console.log('🗺️ RiderApp initializing...');
 
+    let isMounted = true;
+
     // Set default ride options immediately to prevent blank screen
     setRideOptions([
       { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0, hasSurge: false, surgeMultiplier: 1.0 },
@@ -107,16 +110,35 @@ export default function RiderApp() {
     setPaymentMethods([defaultPayment]);
     setSelectedPaymentMethod(defaultPayment);
 
-    // Initialize map safely
-    initializeGoogleMaps().catch(error => {
-      console.warn('Maps initialization failed:', error);
-      setIsMapLoaded(false);
-    });
+    // Initialize map safely with error handling
+    const initMaps = async () => {
+      try {
+        if (isMounted) {
+          await initializeGoogleMaps();
+        }
+      } catch (error) {
+        console.warn('Maps initialization failed:', error);
+        if (isMounted) {
+          setIsMapLoaded(true); // Show fallback
+        }
+      }
+    };
+
+    initMaps();
 
     // Load additional data asynchronously
     loadVehicleTypes().catch(console.warn);
     loadPaymentMethods().catch(console.warn);
     loadUserProfile().catch(console.warn);
+
+    // Cleanup function
+    return () => {
+      isMounted = false;
+      // Clean up global callback
+      if (window.initRiderMap) {
+        delete window.initRiderMap;
+      }
+    };
   }, []);
 
   // Set initial selected vehicle when ride options are available
@@ -136,56 +158,69 @@ export default function RiderApp() {
       if (window.google && window.google.maps) {
         console.log('🗺️ Google Maps API already loaded');
         initializeMap();
-        return;
+        return Promise.resolve(true);
       }
 
-      // Check if script is already being loaded
-      const existingScript = document.querySelector('script[src*="maps.googleapis.com"]');
-      if (existingScript) {
-        console.log('🗺️ Google Maps API script already loading, waiting...');
-        // Wait for existing script to load
-        existingScript.addEventListener('load', () => {
-          console.log('✅ Existing Google Maps script loaded');
-          if (window.google && window.google.maps) {
-            initializeMap();
+      // Remove any broken scripts first
+      const existingScripts = document.querySelectorAll('script[src*="maps.googleapis.com"]');
+      existingScripts.forEach(script => {
+        if (script.src.includes('undefined') || script.src.includes('YOUR_GOOGLE_MAPS_API_KEY')) {
+          script.remove();
+        }
+      });
+
+      // Get API key from environment or use demo key
+      let apiKey = process.env.GMAPS_KEY || import.meta.env.VITE_GMAPS_KEY;
+      
+      // If no key found, try to get from server
+      if (!apiKey || apiKey === 'YOUR_GOOGLE_MAPS_API_KEY') {
+        try {
+          const response = await fetch('/api/config/maps-key');
+          if (response.ok) {
+            const data = await response.json();
+            apiKey = data.key;
           }
-        });
-        return;
+        } catch (error) {
+          console.warn('⚠️ Could not fetch API key from server');
+        }
       }
-
-      const apiKey = process.env.GMAPS_KEY || import.meta.env.VITE_GMAPS_KEY;
 
       if (!apiKey || apiKey === 'YOUR_GOOGLE_MAPS_API_KEY') {
-        console.warn('⚠️ Google Maps API key not found, using fallback');
-        setIsMapLoaded(true); // Allow app to continue without maps
-        return;
+        console.warn('⚠️ Google Maps API key not configured');
+        setIsMapLoaded(true); // Show fallback map
+        return Promise.resolve(false);
       }
 
-      console.log('🗺️ Loading Google Maps API...');
+      console.log('🗺️ Loading Google Maps API with key:', apiKey.substring(0, 10) + '...');
 
       // Create script element with proper async loading
       const script = document.createElement('script');
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places,geometry&loading=async`;
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places,geometry&loading=async&callback=initRiderMap`;
       script.async = true;
       script.defer = true;
 
-      // Use Promise-based loading instead of global callback
-      return new Promise((resolve, reject) => {
+      // Set up global callback
+      window.initRiderMap = () => {
+        console.log('✅ Google Maps API loaded via callback');
+        if (window.google && window.google.maps) {
+          initializeMap();
+        } else {
+          console.warn('⚠️ Google Maps API callback fired but not available');
+          setIsMapLoaded(true);
+        }
+      };
+
+      // Use Promise-based loading with timeout
+      return new Promise((resolve) => {
         script.onload = () => {
-          console.log('✅ Google Maps API loaded successfully');
-          if (window.google && window.google.maps) {
-            initializeMap();
-            resolve(true);
-          } else {
-            console.warn('⚠️ Google Maps API loaded but not available');
-            setIsMapLoaded(true); // Allow app to continue
-            resolve(false);
-          }
+          console.log('✅ Google Maps script loaded');
+          // Callback will handle actual initialization
+          resolve(true);
         };
 
         script.onerror = (error) => {
-          console.warn('⚠️ Failed to load Google Maps API, continuing without maps:', error);
-          setIsMapLoaded(true); // Allow app to continue without maps
+          console.warn('⚠️ Failed to load Google Maps API:', error);
+          setIsMapLoaded(true); // Show fallback
           resolve(false);
         };
 
@@ -194,16 +229,16 @@ export default function RiderApp() {
         // Timeout fallback
         setTimeout(() => {
           if (!window.google || !window.google.maps) {
-            console.warn('⚠️ Google Maps loading timeout, continuing without maps');
+            console.warn('⚠️ Google Maps loading timeout');
             setIsMapLoaded(true);
             resolve(false);
           }
-        }, 10000);
+        }, 15000);
       });
     } catch (error) {
-      console.warn('⚠️ Google Maps initialization error, continuing without maps:', error);
-      setIsMapLoaded(true); // Allow app to continue without maps
-      return false;
+      console.error('❌ Google Maps initialization error:', error);
+      setIsMapLoaded(true); // Show fallback
+      return Promise.resolve(false);
     }
   };
 
@@ -660,7 +695,8 @@ export default function RiderApp() {
           borderRadius: '16px', 
           marginBottom: '16px',
           overflow: 'hidden',
-          position: 'relative'
+          position: 'relative',
+          border: '2px solid #d1d5db'
         }}>
           <div ref={mapRef} style={{ width: '100%', height: '100%' }} />
           {!isMapLoaded && (
@@ -675,12 +711,48 @@ export default function RiderApp() {
               alignItems: 'center', 
               justifyContent: 'center', 
               color: 'white', 
-              textAlign: 'center' 
+              textAlign: 'center',
+              flexDirection: 'column',
+              padding: '20px'
             }}>
-              <div>
-                <div style={{ fontSize: '48px', marginBottom: '16px' }}>🗺️</div>
-                <div>Loading Map...</div>
+              <div style={{ fontSize: '48px', marginBottom: '16px' }}>🗺️</div>
+              <div style={{ fontSize: '16px', fontWeight: '600', marginBottom: '8px' }}>Map Loading...</div>
+              <div style={{ fontSize: '12px', opacity: 0.8 }}>Connecting to Google Maps</div>
+              
+              {/* Fallback map placeholder */}
+              <div style={{ 
+                marginTop: '20px',
+                padding: '12px',
+                backgroundColor: 'rgba(255,255,255,0.1)',
+                borderRadius: '8px',
+                fontSize: '12px'
+              }}>
+                <div>📍 Current: Bentonville, AR</div>
+                <div>🎯 Ready to navigate</div>
               </div>
+            </div>
+          )}
+          
+          {/* Show error message if map fails to load after timeout */}
+          {isMapLoaded && !map && (
+            <div style={{ 
+              position: 'absolute', 
+              top: 0, 
+              left: 0, 
+              right: 0, 
+              bottom: 0, 
+              background: 'linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%)', 
+              display: 'flex', 
+              alignItems: 'center', 
+              justifyContent: 'center', 
+              color: '#374151', 
+              textAlign: 'center',
+              flexDirection: 'column',
+              padding: '20px'
+            }}>
+              <div style={{ fontSize: '48px', marginBottom: '16px' }}>🗺️</div>
+              <div style={{ fontSize: '14px', fontWeight: '600', marginBottom: '8px' }}>Map Unavailable</div>
+              <div style={{ fontSize: '12px', color: '#6b7280' }}>Using location services only</div>
             </div>
           )}
         </div>
