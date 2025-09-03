@@ -3170,7 +3170,7 @@ app.put('/api/admin/vehicle-classes/:id', authenticateToken, (req, res) => {
 // Get vehicle types for rider app
 app.get('/api/settings/vehicle-types', (req, res) => {
   try {
-    const activeClasses = Object.values(vehicleClasses)
+    const activeClasses = Object.values(globalVehicleClasses)
       .filter(vc => vc.isActive)
       .sort((a, b) => a.sortOrder - b.sortOrder);
 
