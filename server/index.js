@@ -385,6 +385,21 @@ app.use(requestLogger);
 // Initialize database
 initializeDatabase().catch(console.error);
 
+// Global error handlers to prevent unhandled promise rejections
+process.on('unhandledRejection', (reason, promise) => {
+  console.warn('⚠️ Unhandled Promise Rejection:', reason);
+  // Log the promise that was rejected
+  console.warn('Promise:', promise);
+});
+
+process.on('uncaughtException', (error) => {
+  console.error('❌ Uncaught Exception:', error);
+  // Don't exit the process in development
+  if (process.env.NODE_ENV === 'production') {
+    process.exit(1);
+  }
+});
+
 // Make Google Maps API key available to frontend
 process.env.VITE_GMAPS_KEY = process.env.GMaps_Key;
 
@@ -990,9 +1005,10 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
         pickup_address: ride.pickup_address,
         destination_address: ride.destination_address,
         ride_type: ride.ride_type,
-        status: ride.status,
+        status: ride.status || 'requested',
         created_at: ride.created_at,
-        estimated_fare: fareData.total || fareData
+        estimated_fare: fareData.total || fareData,
+        estimatedFare: fareData.total || fareData // Include both formats for compatibility
       },
       surgeInfo: {
         isActive: fareData.surge?.isActive || false,
@@ -1007,17 +1023,8 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
     console.log('✅ Sending ride request response:', response);
     
     // Send response with proper error handling
-    try {
+    if (!res.headersSent) {
       res.status(201).json(response);
-    } catch (responseError) {
-      console.error('Response sending error:', responseError);
-      if (!res.headersSent) {
-        res.status(500).json({ 
-          success: false,
-          error: 'Response formatting error',
-          message: 'Failed to format response properly'
-        });
-      }
     }
   } catch (error) {
     console.error('❌ Ride request error:', error);

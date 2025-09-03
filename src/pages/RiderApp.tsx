@@ -156,36 +156,47 @@ export default function RiderApp() {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
         }
+      }).catch(fetchError => {
+        console.warn('Profile fetch failed, using defaults:', fetchError);
+        return null;
       });
 
-      if (response.ok) {
-        const profileData = await response.json();
-        console.log('👤 Loaded user profile:', profileData);
-        
-        setUserProfile({
-          firstName: profileData.firstName,
-          lastName: profileData.lastName,
-          email: profileData.email,
-          phone: profileData.phone,
-          rating: profileData.rating,
-          totalRides: profileData.totalRides,
-          monthlySpending: profileData.monthlySpending,
-          dateOfBirth: editProfile.dateOfBirth,
-          emergencyContact: editProfile.emergencyContact,
-          music: editProfile.music,
-          conversation: editProfile.conversation
+      if (response && response.ok) {
+        const profileData = await response.json().catch(jsonError => {
+          console.warn('Profile JSON parse failed:', jsonError);
+          return null;
         });
+        
+        if (profileData) {
+          console.log('👤 Loaded user profile:', profileData);
+          
+          setUserProfile({
+            firstName: profileData.firstName || 'Avi',
+            lastName: profileData.lastName || 'Selassie',
+            email: profileData.email || 'demo@rider.com',
+            phone: profileData.phone || '+1 (555) 123-4567',
+            rating: profileData.rating || 4.8,
+            totalRides: profileData.totalRides || 47,
+            monthlySpending: profileData.monthlySpending || 247,
+            dateOfBirth: editProfile.dateOfBirth,
+            emergencyContact: editProfile.emergencyContact,
+            music: editProfile.music,
+            conversation: editProfile.conversation
+          });
 
-        setEditProfile(prev => ({
-          ...prev,
-          firstName: profileData.firstName,
-          lastName: profileData.lastName,
-          email: profileData.email,
-          phone: profileData.phone
-        }));
+          setEditProfile(prev => ({
+            ...prev,
+            firstName: profileData.firstName || 'Avi',
+            lastName: profileData.lastName || 'Selassie',
+            email: profileData.email || 'demo@rider.com',
+            phone: profileData.phone || '+1 (555) 123-4567'
+          }));
+        }
+      } else {
+        console.log('👤 Using default profile data');
       }
     } catch (error) {
-      console.error('❌ Failed to load user profile:', error);
+      console.warn('❌ Failed to load user profile, using defaults:', error);
     }
   };
 
@@ -638,39 +649,51 @@ export default function RiderApp() {
           destination,
           rideType
         }),
+      }).catch(fetchError => {
+        console.warn('Fare estimate fetch failed:', fetchError);
+        return null;
       });
 
-      const data = await response.json();
+      if (response && response.ok) {
+        const data = await response.json().catch(jsonError => {
+          console.warn('Fare estimate JSON parse failed:', jsonError);
+          return null;
+        });
 
-      if (data.success) {
-        // Set fare estimate for the SELECTED vehicle type
-        setFareEstimate(data.fareEstimate);
-        // Update all ride options with calculated fares ONCE
-        updateRideOptionPrices(pickup, destination);
-      } else {
-        // Fallback calculation for selected vehicle type
-        const distance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
-        const distanceMiles = distance * 0.621371;
-        const estimatedMinutes = Math.max(5, Math.round(distanceMiles / 0.5 + 3));
-
-        // Use selected vehicle's pricing for fallback
-        const selectedOption = rideOptions.find(option => option.id === rideType);
-        const baseFare = selectedOption?.multiplier ? 2.50 * selectedOption.multiplier : 2.50;
-
-        const fallbackEstimate = {
-          baseFare: baseFare,
-          distanceFare: distanceMiles * 1.25,
-          timeFare: estimatedMinutes * 0.35,
-          total: baseFare + (distanceMiles * 1.25) + (estimatedMinutes * 0.35),
-          estimatedMinutes,
-          distanceMiles
-        };
-
-        setFareEstimate(fallbackEstimate);
-        updateRideOptionPrices(pickup, destination);
+        if (data && data.success && data.fareEstimate) {
+          // Set fare estimate for the SELECTED vehicle type
+          setFareEstimate(data.fareEstimate);
+          // Update all ride options with calculated fares ONCE
+          updateRideOptionPrices(pickup, destination);
+          return;
+        }
       }
+
+      // Fallback calculation for selected vehicle type
+      console.log('💰 Using fallback fare calculation');
+      const distance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
+      const distanceMiles = distance * 0.621371;
+      const estimatedMinutes = Math.max(5, Math.round(distanceMiles / 0.5 + 3));
+
+      // Use selected vehicle's pricing for fallback
+      const selectedOption = rideOptions.find(option => option.id === rideType);
+      const baseFare = selectedOption?.multiplier ? 2.50 * selectedOption.multiplier : 2.50;
+
+      const fallbackEstimate = {
+        baseFare: baseFare,
+        distanceFare: distanceMiles * 1.25,
+        timeFare: estimatedMinutes * 0.35,
+        total: baseFare + (distanceMiles * 1.25) + (estimatedMinutes * 0.35),
+        estimatedMinutes,
+        distanceMiles,
+        estimatedDistance: distanceMiles,
+        estimatedTravelTime: estimatedMinutes
+      };
+
+      setFareEstimate(fallbackEstimate);
+      updateRideOptionPrices(pickup, destination);
     } catch (error) {
-      console.error('Fare calculation error:', error);
+      console.warn('Fare calculation error, using fallback:', error);
       updateRideOptionPrices(pickup, destination);
     }
   };
@@ -797,10 +820,18 @@ export default function RiderApp() {
 
   const loadVehicleTypes = async () => {
     try {
-      const response = await fetch('/api/settings/vehicle-types');
-      if (response.ok) {
-        const data = await response.json();
-        if (data.success && data.vehicleTypes) {
+      const response = await fetch('/api/settings/vehicle-types').catch(fetchError => {
+        console.warn('Vehicle types fetch failed:', fetchError);
+        return null;
+      });
+      
+      if (response && response.ok) {
+        const data = await response.json().catch(jsonError => {
+          console.warn('Vehicle types JSON parse failed:', jsonError);
+          return null;
+        });
+        
+        if (data && data.success && data.vehicleTypes) {
           const formattedOptions = data.vehicleTypes.map(vt => ({
             id: vt.id,
             name: vt.name,
@@ -808,13 +839,19 @@ export default function RiderApp() {
             icon: vt.icon,
             price: vt.baseFare,
             eta: 5 + Math.floor(Math.random() * 10),
-            multiplier: vt.baseFare / 2.50
+            multiplier: vt.baseFare / 2.50,
+            hasSurge: false,
+            surgeMultiplier: 1.0
           }));
           setRideOptions(formattedOptions);
+          console.log('✅ Loaded vehicle types from API');
+          return;
         }
       }
+      
+      console.log('🚗 Using default vehicle types');
     } catch (error) {
-      console.error('Error loading vehicle types:', error);
+      console.warn('Error loading vehicle types, using defaults:', error);
     }
   };
 
@@ -825,34 +862,57 @@ export default function RiderApp() {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
         }
+      }).catch(fetchError => {
+        console.warn('Payment methods fetch failed:', fetchError);
+        return null;
       });
 
-      if (response.ok) {
-        const data = await response.json();
-        const formattedMethods = data.paymentMethods.map(pm => ({
-          id: pm.id,
-          name: `${pm.brand.toUpperCase()} ****${pm.last4}`,
-          details: `Expires ${pm.exp_month}/${pm.exp_year}`,
-          icon: getPaymentIcon(pm.brand),
-          isDefault: pm.isDefault,
-          type: pm.type
-        }));
-        setPaymentMethods(formattedMethods);
+      if (response && response.ok) {
+        const data = await response.json().catch(jsonError => {
+          console.warn('Payment methods JSON parse failed:', jsonError);
+          return null;
+        });
+        
+        if (data && data.paymentMethods) {
+          const formattedMethods = data.paymentMethods.map(pm => ({
+            id: pm.id,
+            name: `${(pm.brand || 'Card').toUpperCase()} ****${pm.last4 || '****'}`,
+            details: `Expires ${pm.exp_month || '12'}/${pm.exp_year || '25'}`,
+            icon: getPaymentIcon(pm.brand),
+            isDefault: pm.isDefault || false,
+            type: pm.type || 'credit'
+          }));
+          setPaymentMethods(formattedMethods);
 
-        // Set default payment method
-        const defaultMethod = formattedMethods.find(m => m.isDefault);
-        if (defaultMethod) {
-          setSelectedPaymentMethod(defaultMethod);
+          // Set default payment method
+          const defaultMethod = formattedMethods.find(m => m.isDefault);
+          if (defaultMethod) {
+            setSelectedPaymentMethod(defaultMethod);
+          } else if (formattedMethods.length > 0) {
+            setSelectedPaymentMethod(formattedMethods[0]);
+          }
+          return;
         }
       }
-    } catch (error) {
-      console.error('Error loading payment methods:', error);
+      
       // Fallback to demo data
-      setPaymentMethods([
+      console.log('💳 Using demo payment methods');
+      const demoMethods = [
         { id: 'demo_1', name: 'Visa ****1234', details: 'Expires 12/25', icon: '💳', isDefault: true, type: 'credit' },
         { id: 'demo_2', name: 'Apple Pay', details: 'iPhone 15 Pro', icon: '🍎', isDefault: false, type: 'apple_pay' },
         { id: 'demo_3', name: 'Google Pay', details: 'Gmail Account', icon: '🔵', isDefault: false, type: 'google_pay' }
-      ]);
+      ];
+      setPaymentMethods(demoMethods);
+      setSelectedPaymentMethod(demoMethods[0]);
+    } catch (error) {
+      console.warn('Error loading payment methods, using fallback:', error);
+      // Fallback to demo data
+      const demoMethods = [
+        { id: 'demo_1', name: 'Visa ****1234', details: 'Expires 12/25', icon: '💳', isDefault: true, type: 'credit' },
+        { id: 'demo_2', name: 'Apple Pay', details: 'iPhone 15 Pro', icon: '🍎', isDefault: false, type: 'apple_pay' }
+      ];
+      setPaymentMethods(demoMethods);
+      setSelectedPaymentMethod(demoMethods[0]);
     } finally {
       setIsLoadingPayments(false);
     }
@@ -1174,14 +1234,18 @@ export default function RiderApp() {
       console.log('📡 Ride request response status:', rideRequestResponse.status);
 
       // Check if response has content
-      const responseText = await rideRequestResponse.text();
+      const responseText = await rideRequestResponse.text().catch(textError => {
+        console.error('Failed to read response text:', textError);
+        throw new Error('Invalid server response');
+      });
+      
       console.log('📡 Raw response:', responseText);
 
       if (!rideRequestResponse.ok) {
         let errorMessage = 'Failed to request ride';
         try {
           const errorData = JSON.parse(responseText);
-          errorMessage = errorData.message || errorMessage;
+          errorMessage = errorData.message || errorData.error || errorMessage;
         } catch (parseError) {
           console.error('Failed to parse error response:', parseError);
           errorMessage = `Server error (${rideRequestResponse.status})`;
@@ -1201,27 +1265,32 @@ export default function RiderApp() {
       // Handle different payment methods for ride payment
       let paymentResult = null;
 
-      if (selectedPaymentMethod?.type === 'apple_pay') {
-        paymentResult = await processApplePayPayment(rideData.ride.estimatedFare);
-      } else if (selectedPaymentMethod?.type === 'google_pay') {
-        paymentResult = await processGooglePayPayment(rideData.ride.estimatedFare);
-      } else {
-        // Traditional card payment
-        console.log('Processing traditional card payment...');
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        paymentResult = { success: true, paymentId: 'pm_' + Date.now() };
+      try {
+        if (selectedPaymentMethod?.type === 'apple_pay') {
+          paymentResult = await processApplePayPayment(rideData.ride?.estimatedFare || rideData.ride?.estimated_fare || selectedVehicle.price);
+        } else if (selectedPaymentMethod?.type === 'google_pay') {
+          paymentResult = await processGooglePayPayment(rideData.ride?.estimatedFare || rideData.ride?.estimated_fare || selectedVehicle.price);
+        } else {
+          // Traditional card payment
+          console.log('Processing traditional card payment...');
+          await new Promise(resolve => setTimeout(resolve, 1500));
+          paymentResult = { success: true, paymentId: 'pm_' + Date.now() };
+        }
+      } catch (paymentError) {
+        console.error('Payment processing error:', paymentError);
+        paymentResult = { success: false, error: paymentError.message };
       }
 
       if (!paymentResult || !paymentResult.success) {
-        throw new Error('Payment failed');
+        throw new Error('Payment failed: ' + (paymentResult?.error || 'Unknown payment error'));
       }
 
       const newRide = {
-        id: rideData.ride.id,
+        id: rideData.ride?.id || `ride_${Date.now()}`,
         pickup: pickupLocation,
         destination: destinationLocation,
         vehicle: selectedVehicle,
-        fare: rideData.ride.estimated_fare || rideData.ride.estimatedFare,
+        fare: rideData.ride?.estimated_fare || rideData.ride?.estimatedFare || selectedVehicle.price,
         paymentMethod: selectedPaymentMethod?.type || selectedPaymentType,
         paymentId: paymentResult.paymentId,
         status: 'requested',
@@ -1241,28 +1310,22 @@ export default function RiderApp() {
       }));
 
       showNotification('🚗 Ride requested successfully! Finding driver...', 'success');
-      console.log('✅ Real ride created in database:', rideData.ride.id);
+      console.log('✅ Ride created:', newRide.id);
     } catch (error) {
       console.error('Booking error:', error);
       
       // Provide more specific error messages
-      let errorMessage = error.message;
-      if (errorMessage.includes('Failed to fetch')) {
+      let errorMessage = error.message || 'Unknown error occurred';
+      if (errorMessage.includes('Failed to fetch') || errorMessage.includes('Network connection failed')) {
         errorMessage = 'Cannot connect to server. Please check your connection.';
-      } else if (errorMessage.includes('JSON')) {
+      } else if (errorMessage.includes('JSON') || errorMessage.includes('Invalid response')) {
         errorMessage = 'Server communication error. Please try again.';
+      } else if (errorMessage.includes('500')) {
+        errorMessage = 'Server error. Please try again in a moment.';
       }
       
       showNotification('❌ Booking failed: ' + errorMessage, 'error');
       setBookingStatus('idle');
-      
-      // Reset booking status on error
-      if (error.message.includes('Failed to fetch') || error.message.includes('Server error') || error.message.includes('500')) {
-        console.log('❌ Backend connection failed');
-        showNotification('❌ Cannot connect to server. Please try again later.', 'error');
-        setBookingStatus('idle');
-        return;
-            p}
     } finally {
       setIsProcessingPayment(false);
     }
@@ -1535,113 +1598,141 @@ export default function RiderApp() {
   };
 
   const processApplePayPayment = async (amount) => {
-    if (!window.ApplePaySession) {
-      throw new Error('Apple Pay not available');
-    }
-
-    const paymentRequest = {
-      countryCode: 'US',
-      currencyCode: 'USD',
-      supportedNetworks: ['visa', 'masterCard', 'amex'],
-      merchantCapabilities: ['supports3DS'],
-      total: {
-        label: 'Ride Payment',
-        amount: amount.toString()
+    try {
+      if (!window.ApplePaySession) {
+        throw new Error('Apple Pay not available on this device');
       }
-    };
 
-    const session = new ApplePaySession(3, paymentRequest);
+      const paymentRequest = {
+        countryCode: 'US',
+        currencyCode: 'USD',
+        supportedNetworks: ['visa', 'masterCard', 'amex'],
+        merchantCapabilities: ['supports3DS'],
+        total: {
+          label: 'Ride Payment',
+          amount: (amount || 0).toString()
+        }
+      };
 
-    return new Promise((resolve, reject) => {
-      session.onvalidatemerchant = async (event) => {
-        try {
-          // In production, validate with your server
-          const merchantSession = await fetch('/api/payments/apple-pay/validate', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ validationURL: event.validationURL })
-          }).then(res => res.json());
+      const session = new ApplePaySession(3, paymentRequest);
 
-          session.completeMerchantValidation(merchantSession);
-        } catch (error) {
+      return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
           session.abort();
-          reject(error);
-        }
-      };
+          reject(new Error('Apple Pay timeout'));
+        }, 30000);
 
-      session.onpaymentauthorized = async (event) => {
-        try {
-          // Process payment with your backend
-          const result = await fetch('/api/payments/apple-pay/process', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              payment: event.payment,
-              amount: amount
-            })
-          }).then(res => res.json());
+        session.onvalidatemerchant = async (event) => {
+          try {
+            // In production, validate with your server
+            const merchantSession = await fetch('/api/payments/apple-pay/validate', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ validationURL: event.validationURL })
+            }).then(res => res.json()).catch(err => {
+              console.warn('Apple Pay validation failed:', err);
+              return { success: false };
+            });
 
-          if (result.success) {
-            session.completePayment(ApplePaySession.STATUS_SUCCESS);
-            resolve(result);
-          } else {
-            session.completePayment(ApplePaySession.STATUS_FAILURE);
-            reject(new Error('Payment failed'));
+            if (merchantSession.success !== false) {
+              session.completeMerchantValidation(merchantSession);
+            } else {
+              session.abort();
+              reject(new Error('Merchant validation failed'));
+            }
+          } catch (error) {
+            session.abort();
+            reject(error);
           }
-        } catch (error) {
-          session.completePayment(ApplePaySession.STATUS_FAILURE);
-          reject(error);
-        }
-      };
+        };
 
-      session.oncancel = () => {
-        reject(new Error('Payment cancelled'));
-      };
+        session.onpaymentauthorized = async (event) => {
+          try {
+            // Process payment with your backend
+            const result = await fetch('/api/payments/apple-pay/process', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                payment: event.payment,
+                amount: amount
+              })
+            }).then(res => res.json()).catch(err => {
+              console.warn('Apple Pay processing failed:', err);
+              return { success: false, error: 'Processing failed' };
+            });
 
-      session.begin();
-    });
+            clearTimeout(timeout);
+
+            if (result.success) {
+              session.completePayment(ApplePaySession.STATUS_SUCCESS);
+              resolve(result);
+            } else {
+              session.completePayment(ApplePaySession.STATUS_FAILURE);
+              reject(new Error(result.error || 'Payment failed'));
+            }
+          } catch (error) {
+            clearTimeout(timeout);
+            session.completePayment(ApplePaySession.STATUS_FAILURE);
+            reject(error);
+          }
+        };
+
+        session.oncancel = () => {
+          clearTimeout(timeout);
+          reject(new Error('Payment cancelled by user'));
+        };
+
+        session.begin();
+      });
+    } catch (error) {
+      console.error('Apple Pay error:', error);
+      throw error;
+    }
   };
 
   const processGooglePayPayment = async (amount) => {
-    if (!window.google || !window.google.payments) {
-      throw new Error('Google Pay not available');
-    }
-
-    const paymentsClient = new google.payments.api.PaymentsClient({
-      environment: 'TEST' // Change to 'PRODUCTION' for live
-    });
-
-    const paymentDataRequest = {
-      apiVersion: 2,
-      apiVersionMinor: 0,
-      allowedPaymentMethods: [{
-        type: 'CARD',
-        parameters: {
-          allowedAuthMethods: ['PAN_ONLY', 'CRYPTOGRAM_3DS'],
-          allowedCardNetworks: ['VISA', 'MASTERCARD', 'AMEX']
-        },
-        tokenizationSpecification: {
-          type: 'PAYMENT_GATEWAY',
-          parameters: {
-            gateway: 'stripe',
-            'stripe:version': '2020-08-27',
-            'stripe:publishableKey': 'pk_test_your_stripe_key_here'
-          }
-        }
-      }],
-      merchantInfo: {
-        merchantId: 'your-merchant-id',
-        merchantName: 'Your Ride App'
-      },
-      transactionInfo: {
-        totalPriceStatus: 'FINAL',
-        totalPrice: amount.toString(),
-        currencyCode: 'USD'
-      }
-    };
-
     try {
-      const paymentData = await paymentsClient.loadPaymentData(paymentDataRequest);
+      if (!window.google || !window.google.payments) {
+        throw new Error('Google Pay not available on this device');
+      }
+
+      const paymentsClient = new google.payments.api.PaymentsClient({
+        environment: 'TEST' // Change to 'PRODUCTION' for live
+      });
+
+      const paymentDataRequest = {
+        apiVersion: 2,
+        apiVersionMinor: 0,
+        allowedPaymentMethods: [{
+          type: 'CARD',
+          parameters: {
+            allowedAuthMethods: ['PAN_ONLY', 'CRYPTOGRAM_3DS'],
+            allowedCardNetworks: ['VISA', 'MASTERCARD', 'AMEX']
+          },
+          tokenizationSpecification: {
+            type: 'PAYMENT_GATEWAY',
+            parameters: {
+              gateway: 'stripe',
+              'stripe:version': '2020-08-27',
+              'stripe:publishableKey': import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || 'pk_test_demo'
+            }
+          }
+        }],
+        merchantInfo: {
+          merchantId: 'merchant-id',
+          merchantName: 'π Ride App'
+        },
+        transactionInfo: {
+          totalPriceStatus: 'FINAL',
+          totalPrice: (amount || 0).toString(),
+          currencyCode: 'USD'
+        }
+      };
+
+      const paymentData = await paymentsClient.loadPaymentData(paymentDataRequest).catch(loadError => {
+        console.warn('Google Pay load failed:', loadError);
+        throw new Error('Failed to load Google Pay');
+      });
 
       // Process with your backend
       const result = await fetch('/api/payments/google-pay/process', {
@@ -1651,7 +1742,14 @@ export default function RiderApp() {
           paymentData: paymentData,
           amount: amount
         })
-      }).then(res => res.json());
+      }).then(res => res.json()).catch(processError => {
+        console.warn('Google Pay processing failed:', processError);
+        return { success: false, error: 'Processing failed' };
+      });
+
+      if (!result.success) {
+        throw new Error(result.error || 'Google Pay processing failed');
+      }
 
       return result;
     } catch (error) {
