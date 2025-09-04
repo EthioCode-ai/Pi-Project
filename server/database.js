@@ -145,7 +145,7 @@ const initializeDatabase = async () => {
     await client.query(`
       CREATE TABLE IF NOT EXISTS driver_locations (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        driver_id UUID REFERENCES users(id),
+        driver_id UUID REFERENCES users(id) UNIQUE,
         latitude DECIMAL(10,8) NOT NULL,
         longitude DECIMAL(11,8) NOT NULL,
         heading DECIMAL(6,3),
