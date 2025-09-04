@@ -370,7 +370,7 @@ const DriverApp: React.FC = () => {
       if (mapRef.current && window.google && !map) {
         console.log('🗺️ Initializing Google Maps...');
 
-        const mapInstance = new window.google.maps.Map(mapRefRef.current, {
+        const mapInstance = new window.google.maps.Map(mapRef.current, {
           zoom: 16,
           center: { lat: 36.3729, lng: -94.2088 }, // Bentonville, AR
           styles: [
