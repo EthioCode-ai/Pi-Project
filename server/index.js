@@ -418,13 +418,14 @@ process.on('uncaughtException', (error) => {
 });
 
 // Make Google Maps API key available to frontend
-process.env.VITE_GMAPS_KEY = process.env.GMaps_Key;
+process.env.VITE_GMAPS_KEY = process.env.GMAPS_KEY || process.env.GMaps_Key;
 
 // Serve Google Maps API key endpoint for frontend
 app.get('/api/config/maps-key', (req, res) => {
+  const mapsKey = process.env.GMAPS_KEY || process.env.GMaps_Key || '';
   res.json({ 
-    key: process.env.GMaps_Key || '',
-    configured: !!process.env.GMaps_Key
+    key: mapsKey,
+    configured: !!mapsKey
   });
 });
 
