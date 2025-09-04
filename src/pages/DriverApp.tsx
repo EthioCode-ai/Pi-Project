@@ -126,31 +126,6 @@ const DriverApp: React.FC = () => {
   const [showChat, setShowChat] = useState(false);
   const [newMessage, setNewMessage] = useState('');
 
-  // Wake Lock state and functions
-  const [wakeLock, setWakeLock] = useState<WakeLockSentinel | null>(null);
-
-  const requestWakeLock = async () => {
-    if (!('wakeLock' in navigator)) {
-      console.warn('Wake Lock API not supported in this browser.');
-      return;
-    }
-    try {
-      const lock = await navigator.wakeLock.request('screen');
-      setWakeLock(lock);
-      console.log('💡 Screen Wake Lock acquired');
-    } catch (error) {
-      console.error('❌ Failed to acquire screen Wake Lock:', error);
-    }
-  };
-
-  const releaseWakeLock = () => {
-    if (wakeLock) {
-      wakeLock.release();
-      setWakeLock(null);
-      console.log('💡 Screen Wake Lock released');
-    }
-  };
-
   // Request notification permission on component mount
   useEffect(() => {
     if ('Notification' in window) {
@@ -279,7 +254,6 @@ const DriverApp: React.FC = () => {
   const [batteryLevel, setBatteryLevel] = useState(85);
   const [fuelLevel, setFuelLevel] = useState(75);
   const [showStatsOverlay, setShowStatsOverlay] = useState(true);
-  const [isLowerPanelCollapsed, setIsLowerPanelCollapsed] = useState(false);
 
   // Enhanced Navigation State
   const [driverMarker, setDriverMarker] = useState<any>(null);
@@ -503,8 +477,6 @@ const DriverApp: React.FC = () => {
 
     console.log('🧭 Starting navigation to:', address);
     setIsNavigating(true);
-    setIsLowerPanelCollapsed(true); // Collapse lower panel when navigation starts
-    requestWakeLock(); // Acquire wake lock when navigation starts
 
     const request = {
       origin: currentLocation,
@@ -536,7 +508,6 @@ const DriverApp: React.FC = () => {
       } else {
         console.error('Directions request failed:', status);
         setIsNavigating(false);
-        releaseWakeLock(); // Release wake lock if navigation fails
       }
     });
   };
@@ -587,17 +558,17 @@ const DriverApp: React.FC = () => {
             <svg width="80" height="40" viewBox="0 0 80 40" xmlns="http://www.w3.org/2000/svg">
               <!-- Background bubble -->
               <rect x="5" y="5" width="70" height="25" rx="12" fill="#3b82f6" stroke="white" stroke-width="2"/>
-
+              
               <!-- Person icon -->
               <circle cx="18" cy="17" r="6" fill="white"/>
               <circle cx="18" cy="15" r="2.5" fill="#3b82f6"/>
               <path d="M 12 22 Q 12 19 15 19 L 21 19 Q 24 19 24 22" fill="#3b82f6"/>
-
+              
               <!-- Rider name text -->
               <text x="30" y="19" fill="white" font-family="Arial, sans-serif" font-size="9" font-weight="600" text-anchor="start">
-                ${currentTrip.rider.name}
+                ${currentTrip.rider.name.split(' ')[0]}
               </text>
-
+              
               <!-- Pointer -->
               <polygon points="40,30 35,35 45,35" fill="#3b82f6" stroke="white" stroke-width="1"/>
             </svg>
@@ -732,8 +703,6 @@ const DriverApp: React.FC = () => {
     }
 
     setIsNavigating(false);
-    setIsLowerPanelCollapsed(false); // Expand lower panel when navigation stops
-    releaseWakeLock(); // Release wake lock when navigation stops
     setRouteDistance('');
     setRouteDuration('');
     setNextTurn('');
@@ -1067,7 +1036,7 @@ const DriverApp: React.FC = () => {
         if (watchId) navigator.geolocation.clearWatch(watchId);
       };
     }
-  }, [map, driverMarker, driverStatus, isNavigating, driverHeading, currentLocation]);
+  }, [map, driverMarker, driverStatus, isNavigating]);
 
   // WebSocket connection for real-time ride requests
   useEffect(() => {
@@ -1143,24 +1112,6 @@ const DriverApp: React.FC = () => {
     return () => clearInterval(interval);
   }, [requestTimeout]);
 
-  // Handle page visibility change to reacquire wake lock if needed
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible' && (driverStatus === 'online' || driverStatus === 'busy') && !wakeLock) {
-        // Reacquire wake lock when page becomes visible and driver is active
-        requestWakeLock();
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      // Clean up wake lock on unmount
-      releaseWakeLock();
-    };
-  }, [driverStatus, wakeLock]);
-
   const toggleDriverStatus = () => {
     const newStatus = driverStatus === 'offline' ? 'online' : 'offline';
     setDriverStatus(newStatus);
@@ -1169,7 +1120,6 @@ const DriverApp: React.FC = () => {
       // Start tracking online time
       setOnlineStartTime(new Date());
       setDriverSettings(prev => ({ ...prev, isOnline: true }));
-      requestWakeLock(); // Acquire wake lock when going online
 
       // Live test mode notification
       showNotification('🚗 Driver Online', 'Live test mode - Ready for airport rides!', 'success');
@@ -1196,7 +1146,6 @@ const DriverApp: React.FC = () => {
       setRequestTimeout(0);
       clearNavigation();
       setDriverSettings(prev => ({ ...prev, isOnline: false }));
-      releaseWakeLock(); // Release wake lock when going offline
 
       // Clear rider marker when going offline
       if (riderMarker) {
@@ -1834,25 +1783,6 @@ const DriverApp: React.FC = () => {
                 {fuelLevel}%
               </span>
             </div>
-            {wakeLock && (
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                padding: '4px 8px',
-                backgroundColor: '#f0f9ff',
-                borderRadius: '6px'
-              }}>
-                <span style={{ fontSize: '12px' }}>🔆</span>
-                <span style={{
-                  fontSize: '11px',
-                  fontWeight: '600',
-                  color: '#3b82f6'
-                }}>
-                  ON
-                </span>
-              </div>
-            )}
           </div>
         </div>
       </div>
@@ -2288,12 +2218,11 @@ const DriverApp: React.FC = () => {
           right: 0,
           background: 'white',
           borderRadius: '20px 20px 0 0',
-          padding: isLowerPanelCollapsed ? '12px 20px' : '20px',
+          padding: '20px',
           boxShadow: '0 -4px 6px -1px rgba(0, 0, 0, 0.1)',
           zIndex: 1000,
-          maxHeight: isLowerPanelCollapsed ? '120px' : '40vh',
-          overflow: 'auto',
-          transition: 'all 0.3s ease'
+          maxHeight: '40vh',
+          overflow: 'auto'
         }}>
           <div style={{
             width: '40px',
@@ -2303,63 +2232,11 @@ const DriverApp: React.FC = () => {
             margin: '0 auto 16px'
           }} />
 
-          {isLowerPanelCollapsed ? (
-            // Collapsed view - just show rider name and expand button
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '8px'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <div style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '50%',
-                  backgroundColor: '#e5e7eb',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '14px'
-                }}>
-                  👤
-                </div>
-                <div>
-                  <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '14px' }}>
-                    {currentTrip.rider.name}
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#6b7280' }}>
-                    Navigation active • {formatCurrency(currentTrip.fare)}
-                  </div>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsLowerPanelCollapsed(false)}
-                style={{
-                  background: '#f3f4f6',
-                  border: 'none',
-                  borderRadius: '50%',
-                  width: '32px',
-                  height: '32px',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#6b7280'
-                }}
-                title="Expand panel"
-              >
-                ↑
-              </button>
-            </div>
-          ) : (
-            // Full view
-            <>
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                marginBottom: '16px'
-              }}>
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            marginBottom: '16px'
+          }}>
             <div style={{
               display: 'flex',
               alignItems: 'center',
@@ -2647,279 +2524,7 @@ const DriverApp: React.FC = () => {
               <div style={{ fontSize: '16px', color: '#10b981', fontWeight: '600' }}>
                 {formatCurrency(currentTrip.fare)} earned
               </div>
-
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                marginBottom: '16px'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <div style={{
-                    width: '40px',
-                    height: '40px',
-                    borderRadius: '50%',
-                    backgroundColor: '#e5e7eb',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '16px'
-                  }}>
-                    👤
-                  </div>
-                  <div>
-                    <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '14px' }}>
-                      {currentTrip.rider.name}
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <Star size={12} fill="#fbbf24" color="#fbbf24" />
-                      <span style={{ fontSize: '12px', color: '#6b7280' }}>
-                        {currentTrip.rider.rating}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  {isNavigating && (
-                    <button
-                      onClick={() => setIsLowerPanelCollapsed(true)}
-                      style={{
-                        background: '#f3f4f6',
-                        border: 'none',
-                        borderRadius: '50%',
-                        width: '32px',
-                        height: '32px',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: '#6b7280'
-                      }}
-                      title="Collapse panel for better map view"
-                    >
-                      ↓
-                    </button>
-                  )}
-                  <button 
-                    onClick={() => {
-                      if (currentTrip?.rider?.phone) {
-                        window.open(`tel:${currentTrip.rider.phone}`, '_self');
-                      }
-                    }}
-                    style={{
-                      background: '#10b981',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: '8px',
-                      padding: '10px',
-                      cursor: 'pointer',
-                      position: 'relative'
-                    }}
-                    title="Call Rider"
-                  >
-                    <Phone size={16} />
-                  </button>
-                  <button 
-                    onClick={() => setShowChat(true)}
-                    style={{
-                      background: '#3b82f6',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: '8px',
-                      padding: '10px',
-                      cursor: 'pointer',
-                      position: 'relative'
-                    }}
-                    title="Chat with Rider"
-                  >
-                    <MessageCircle size={16} />
-                    {messages.filter(m => m.senderType === 'rider' && !m.read).length > 0 && (
-                      <div style={{
-                        position: 'absolute',
-                        top: '-4px',
-                        right: '-4px',
-                        width: '12px',
-                        height: '12px',
-                        backgroundColor: '#ef4444',
-                        borderRadius: '50%',
-                        fontSize: '8px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: 'white',
-                        fontWeight: '600'
-                      }}>
-                        !
-                      </div>
-                    )}
-                  </button>
-                  <button 
-                    onClick={() => {
-                      if (confirm('🚨 Are you sure you want to send an emergency alert?')) {
-                        // Send emergency alert
-                        if (socketRef.current) {
-                          socketRef.current.emit('emergency-alert', {
-                            userId: 'demo-driver-456',
-                            userType: 'driver',
-                            location: currentLocation,
-                            message: 'Emergency assistance needed',
-                            rideId: currentTrip?.id
-                          });
-                        }
-
-                        sendPushNotification(
-                          '🚨 Emergency Alert Sent',
-                          'Emergency services and nearby drivers have been notified',
-                          { 
-                            requireInteraction: true,
-                            tag: 'emergency'
-                          }
-                        );
-                      }
-                    }}
-                    style={{
-                      background: '#ef4444',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: '8px',
-                      padding: '10px',
-                      cursor: 'pointer'
-                    }}
-                    title="Emergency Alert"
-                  >
-                    🚨
-                  </button>
-                </div>
-              </div>
-
-              {currentTrip.status === 'accepted' && (
-                <div style={{ display: 'flex', gap: '12px' }}>
-                  <button
-                    onClick={() => updateTripStatus('pickup')}
-                    style={{
-                      flex: 1,
-                      background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: '12px',
-                      padding: '14px',
-                      fontSize: '14px',
-                      fontWeight: '600',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px'
-                    }}
-                  >
-                    <Navigation size={16} />
-                    Navigate to Pickup
-                  </button>
-                </div>
-              )}
-
-              {currentTrip.status === 'pickup' && (
-                <div style={{ display: 'flex', gap: '12px' }}>
-                  <button
-                    onClick={() => {
-                      if (rideRequest) {
-                        navigateToDestination(rideRequest.pickup.coordinates, rideRequest.pickup.address);
-                      }
-                    }}
-                    style={{
-                      flex: '0 0 auto',
-                      background: '#f3f4f6',
-                      color: '#374151',
-                      border: 'none',
-                      borderRadius: '12px',
-                      padding: '14px 16px',
-                      fontSize: '13px',
-                      fontWeight: '600',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px'
-                    }}
-                  >
-                    <Route size={14} />
-                    Navigate
-                  </button>
-                  <button
-                    onClick={() => updateTripStatus('enroute')}
-                    style={{
-                      flex: 1,
-                      background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: '12px',
-                      padding: '14px',
-                      fontSize: '14px',
-                      fontWeight: '600',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Picked Up - Start Trip
-                  </button>
-                </div>
-              )}
-
-              {currentTrip.status === 'enroute' && (
-                <div style={{ display: 'flex', gap: '12px' }}>
-                  <button
-                    onClick={() => {
-                      if (rideRequest) {
-                        navigateToDestination(rideRequest.destination.coordinates, rideRequest.destination.address);
-                      }
-                    }}
-                    style={{
-                      flex: '0 0 auto',
-                      background: '#f3f4f6',
-                      color: '#374151',
-                      border: 'none',
-                      borderRadius: '12px',
-                      padding: '14px 16px',
-                      fontSize: '13px',
-                      fontWeight: '600',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px'
-                    }}
-                  >
-                    <Route size={14} />
-                    Navigate
-                  </button>
-                  <button
-                    onClick={() => updateTripStatus('completed')}
-                    style={{
-                      flex: 1,
-                      background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: '12px',
-                      padding: '14px',
-                      fontSize: '14px',
-                      fontWeight: '600',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Complete Trip - {formatCurrency(currentTrip.fare)}
-                  </button>
-                </div>
-              )}
-
-              {currentTrip.status === 'completed' && (
-                <div style={{ textAlign: 'center', padding: '20px 0' }}>
-                  <CheckCircle size={48} color="#10b981" style={{ margin: '0 auto 12px' }} />
-                  <div style={{ fontSize: '20px', fontWeight: '700', color: '#1f2937' }}>
-                    Trip Completed!
-                  </div>
-                  <div style={{ fontSize: '16px', color: '#10b981', fontWeight: '600' }}>
-                    {formatCurrency(currentTrip.fare)} earned
-                  </div>
-                </div>
-              )}
-            </>
+            </div>
           )}
         </div>
       )}

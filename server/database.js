@@ -365,10 +365,10 @@ const initializeDatabase = async () => {
         id, rider_id, pickup_address, destination_address, pickup_lat, pickup_lng, 
         destination_lat, destination_lng, ride_type, status, final_fare, completed_at
       ) VALUES 
-        ('ride_001_jan', '550e8400-e29b-41d4-a716-446655440000', 'Home', 'Downtown', 36.3729, -94.2088, 36.3818, -94.2087, 'standard', 'completed', 18.50, '2024-01-15 14:30:00'),
-        ('ride_002_jan', '550e8400-e29b-41d4-a716-446655440000', 'Office', 'Mall', 36.3650, -94.2100, 36.3818, -94.2087, 'economy', 'completed', 12.75, '2024-01-18 09:15:00'),
-        ('ride_003_jan', '550e8400-e29b-41d4-a716-446655440000', 'Restaurant', 'Home', 36.3818, -94.2087, 36.3729, -94.2088, 'standard', 'completed', 22.30, '2024-01-22 23:45:00'),
-        ('ride_004_jan', '550e8400-e29b-41d4-a716-446655440000', 'Airport', 'Hotel', 36.2818, -94.3068, 36.3729, -94.2088, 'xl', 'completed', 45.80, '2024-01-25 18:20:00')
+        ('550e8400-e29b-41d4-a716-446655440011', '550e8400-e29b-41d4-a716-446655440000', 'Home', 'Downtown', 36.3729, -94.2088, 36.3818, -94.2087, 'standard', 'completed', 18.50, '2024-01-15 14:30:00'),
+        ('550e8400-e29b-41d4-a716-446655440012', '550e8400-e29b-41d4-a716-446655440000', 'Office', 'Mall', 36.3650, -94.2100, 36.3818, -94.2087, 'economy', 'completed', 12.75, '2024-01-18 09:15:00'),
+        ('550e8400-e29b-41d4-a716-446655440013', '550e8400-e29b-41d4-a716-446655440000', 'Restaurant', 'Home', 36.3818, -94.2087, 36.3729, -94.2088, 'standard', 'completed', 22.30, '2024-01-22 23:45:00'),
+        ('550e8400-e29b-41d4-a716-446655440014', '550e8400-e29b-41d4-a716-446655440000', 'Airport', 'Hotel', 36.2818, -94.3068, 36.3729, -94.2088, 'xl', 'completed', 45.80, '2024-01-25 18:20:00')
       ON CONFLICT (id) DO NOTHING;
     `);
 

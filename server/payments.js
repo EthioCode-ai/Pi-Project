@@ -4,20 +4,30 @@ const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY || 'sk_test_...')
 // Payment service for handling Stripe operations
 const paymentService = {
   async createCustomer(email, name, phone) {
-    return await stripe.customers.create({
-      email,
-      name,
-      phone,
-      metadata: { platform: 'rideshare' }
-    });
+    try {
+      return await stripe.customers.create({
+        email,
+        name,
+        phone,
+        metadata: { platform: 'rideshare' }
+      });
+    } catch (error) {
+      console.error('Stripe createCustomer error:', error);
+      throw new Error(`Failed to create customer: ${error.message}`);
+    }
   },
 
   async createSetupIntent(customerId, paymentMethodTypes = ['card']) {
-    return await stripe.setupIntents.create({
-      customer: customerId,
-      payment_method_types: paymentMethodTypes,
-      usage: 'off_session'
-    });
+    try {
+      return await stripe.setupIntents.create({
+        customer: customerId,
+        payment_method_types: paymentMethodTypes,
+        usage: 'off_session'
+      });
+    } catch (error) {
+      console.error('Stripe createSetupIntent error:', error);
+      throw new Error(`Failed to create setup intent: ${error.message}`);
+    }
   },
 
   async createSetupIntentForWallet(customerId, walletType) {
@@ -34,87 +44,112 @@ const paymentService = {
         paymentMethodTypes.push('card');
     }
 
-    return await stripe.setupIntents.create({
-      customer: customerId,
-      payment_method_types: paymentMethodTypes,
-      usage: 'off_session',
-      metadata: { wallet_type: walletType }
-    });
+    try {
+      return await stripe.setupIntents.create({
+        customer: customerId,
+        payment_method_types: paymentMethodTypes,
+        usage: 'off_session',
+        metadata: { wallet_type: walletType }
+      });
+    } catch (error) {
+      console.error('Stripe createSetupIntentForWallet error:', error);
+      throw new Error(`Failed to create wallet setup intent: ${error.message}`);
+    }
   },
 
   async attachPaymentMethod(paymentMethodId, customerId) {
-    return await stripe.paymentMethods.attach(paymentMethodId, {
-      customer: customerId,
-    });
+    try {
+      return await stripe.paymentMethods.attach(paymentMethodId, {
+        customer: customerId,
+      });
+    } catch (error) {
+      console.error('Stripe attachPaymentMethod error:', error);
+      throw new Error(`Failed to attach payment method: ${error.message}`);
+    }
   },
 
   async getCustomerPaymentMethods(customerId) {
-    const paymentMethods = await stripe.paymentMethods.list({
-      customer: customerId,
-      type: 'card',
-    });
+    try {
+      const paymentMethods = await stripe.paymentMethods.list({
+        customer: customerId,
+        type: 'card',
+      });
 
-    return paymentMethods.data.map(pm => ({
-      id: pm.id,
-      type: pm.type,
-      brand: pm.card.brand,
-      last4: pm.card.last4,
-      exp_month: pm.card.exp_month,
-      exp_year: pm.card.exp_year
-    }));
+      return paymentMethods.data.map(pm => ({
+        id: pm.id,
+        type: pm.type,
+        brand: pm.card.brand,
+        last4: pm.card.last4,
+        exp_month: pm.card.exp_month,
+        exp_year: pm.card.exp_year
+      }));
+    } catch (error) {
+      console.error('Stripe getCustomerPaymentMethods error:', error);
+      throw new Error(`Failed to get payment methods: ${error.message}`);
+    }
   },
 
   async processRidePayment(rideId, paymentMethodId, amount, customerId, driverId) {
-    const amountCents = Math.round(amount * 100);
-    const platformFee = Math.round(amountCents * 0.25); // 25% platform fee
-    const driverEarnings = amountCents - platformFee;
+    try {
+      const amountCents = Math.round(amount * 100);
+      const platformFee = Math.round(amountCents * 0.25); // 25% platform fee
+      const driverEarnings = amountCents - platformFee;
 
-    const paymentIntent = await stripe.paymentIntents.create({
-      amount: amountCents,
-      currency: 'usd',
-      customer: customerId,
-      payment_method: paymentMethodId,
-      confirm: true,
-      return_url: process.env.FRONTEND_URL || 'https://your-repl-name.replit.app',
-      metadata: {
-        rideId,
-        driverId,
-        type: 'ride_payment'
-      }
-    });
+      const paymentIntent = await stripe.paymentIntents.create({
+        amount: amountCents,
+        currency: 'usd',
+        customer: customerId,
+        payment_method: paymentMethodId,
+        confirm: true,
+        return_url: process.env.FRONTEND_URL || 'https://your-repl-name.replit.app',
+        metadata: {
+          rideId,
+          driverId,
+          type: 'ride_payment'
+        }
+      });
 
-    return {
-      paymentIntent,
-      driverEarnings: driverEarnings / 100,
-      platformFee: platformFee / 100
-    };
+      return {
+        paymentIntent,
+        driverEarnings: driverEarnings / 100,
+        platformFee: platformFee / 100
+      };
+    } catch (error) {
+      console.error('Stripe processRidePayment error:', error);
+      throw new Error(`Failed to process ride payment: ${error.message}`);
+    }
   },
 
   async processTip(rideId, driverId, customerId, paymentMethodId, tipAmount) {
-    const amountCents = Math.round(tipAmount * 100);
+    try {
+      const amountCents = Math.round(tipAmount * 100);
 
-    const paymentIntent = await stripe.paymentIntents.create({
-      amount: amountCents,
-      currency: 'usd',
-      customer: customerId,
-      payment_method: paymentMethodId,
-      confirm: true,
-      return_url: process.env.FRONTEND_URL || 'https://your-repl-name.replit.app',
-      metadata: {
-        rideId,
-        driverId,
-        type: 'tip'
-      },
-      description: `Tip for ride ${rideId}`,
-      application_fee_amount: Math.round(amountCents * 0.03) // 3% platform fee on tips
-    });
+      const paymentIntent = await stripe.paymentIntents.create({
+        amount: amountCents,
+        currency: 'usd',
+        customer: customerId,
+        payment_method: paymentMethodId,
+        confirm: true,
+        return_url: process.env.FRONTEND_URL || 'https://your-repl-name.replit.app',
+        metadata: {
+          rideId,
+          driverId,
+          type: 'tip'
+        },
+        description: `Tip for ride ${rideId}`,
+        application_fee_amount: Math.round(amountCents * 0.03) // 3% platform fee on tips
+      });
 
-    // Create transfer to driver (in production)
-    if (process.env.NODE_ENV === 'production') {
-      await this.createDriverTransfer(driverId, amountCents * 0.97, `Tip for ride ${rideId}`);
+      // Create transfer to driver (in production)
+      if (process.env.NODE_ENV === 'production') {
+        await this.createDriverTransfer(driverId, amountCents * 0.97, `Tip for ride ${rideId}`);
+      }
+
+      return { paymentIntent };
+    } catch (error) {
+      console.error('Stripe processTip error:', error);
+      throw new Error(`Failed to process tip: ${error.message}`);
     }
-
-    return { paymentIntent };
   },
 
   async createDriverTransfer(driverId, amount, description) {
@@ -122,12 +157,17 @@ const paymentService = {
     const driver = await db.getUserById(driverId);
     
     if (driver.stripe_account_id) {
-      return await stripe.transfers.create({
-        amount: Math.round(amount),
-        currency: 'usd',
-        destination: driver.stripe_account_id,
-        description
-      });
+      try {
+        return await stripe.transfers.create({
+          amount: Math.round(amount),
+          currency: 'usd',
+          destination: driver.stripe_account_id,
+          description
+        });
+      } catch (error) {
+        console.error('Stripe transfer error:', error);
+        throw new Error(`Failed to create transfer: ${error.message}`);
+      }
     } else {
       // Store pending transfer for manual processing
       await db.query(
@@ -139,13 +179,18 @@ const paymentService = {
   },
 
   async processRefund(paymentIntentId, amount, reason) {
-    const amountCents = amount ? Math.round(amount * 100) : undefined;
+    try {
+      const amountCents = amount ? Math.round(amount * 100) : undefined;
 
-    return await stripe.refunds.create({
-      payment_intent: paymentIntentId,
-      amount: amountCents,
-      reason: reason || 'requested_by_customer'
-    });
+      return await stripe.refunds.create({
+        payment_intent: paymentIntentId,
+        amount: amountCents,
+        reason: reason || 'requested_by_customer'
+      });
+    } catch (error) {
+      console.error('Stripe processRefund error:', error);
+      throw new Error(`Failed to process refund: ${error.message}`);
+    }
   },
 
   async handleWebhook(event) {
@@ -318,14 +363,19 @@ const paymentService = {
   async handlePaymentMethodAttached(paymentMethod) {
     console.log('💳 Payment method attached to customer:', paymentMethod.customer);
     
-    // Update payment method in database if needed
-    const customer = await stripe.customers.retrieve(paymentMethod.customer);
-    if (customer.metadata.user_id) {
-      await db.query(
-        `UPDATE payment_methods SET attached_at = CURRENT_TIMESTAMP 
-         WHERE user_id = $1 AND stripe_pm_id = $2`,
-        [customer.metadata.user_id, paymentMethod.id]
-      );
+    try {
+      // Update payment method in database if needed
+      const customer = await stripe.customers.retrieve(paymentMethod.customer);
+      if (customer.metadata.user_id) {
+        await db.query(
+          `UPDATE payment_methods SET attached_at = CURRENT_TIMESTAMP 
+           WHERE user_id = $1 AND stripe_pm_id = $2`,
+          [customer.metadata.user_id, paymentMethod.id]
+        );
+      }
+    } catch (error) {
+      console.error('Error handling payment method attached:', error);
+      // Don't throw here as this is a webhook handler
     }
   },
 

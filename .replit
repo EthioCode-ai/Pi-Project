@@ -24,11 +24,11 @@ localPort = 3001
 externalPort = 80
 
 [[ports]]
-localPort = 5173
-externalPort = 5173
+localPort = 5000
+externalPort = 80
 
 [workflows]
-runButton = "Fixed Development"
+runButton = "Project"
 
 [[workflows.workflow]]
 name = "Development Server"
@@ -193,6 +193,27 @@ args = "cd server && node index.js"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "npm run dev"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "RideShare App"
+
+[[workflows.workflow]]
+name = "RideShare App"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "bash -c \"sleep 2 && NODE_ENV=development node server/index.js & sleep 3 && npm run dev\""
+waitForPort = 5000
+
+[workflows.workflow.metadata]
+outputType = "webview"
 
 [agent]
 expertMode = true
