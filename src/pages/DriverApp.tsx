@@ -126,6 +126,31 @@ const DriverApp: React.FC = () => {
   const [showChat, setShowChat] = useState(false);
   const [newMessage, setNewMessage] = useState('');
 
+  // Wake Lock state and functions
+  const [wakeLock, setWakeLock] = useState<WakeLockSentinel | null>(null);
+
+  const requestWakeLock = async () => {
+    if (!('wakeLock' in navigator)) {
+      console.warn('Wake Lock API not supported in this browser.');
+      return;
+    }
+    try {
+      const lock = await navigator.wakeLock.request('screen');
+      setWakeLock(lock);
+      console.log('💡 Screen Wake Lock acquired');
+    } catch (error) {
+      console.error('❌ Failed to acquire screen Wake Lock:', error);
+    }
+  };
+
+  const releaseWakeLock = () => {
+    if (wakeLock) {
+      wakeLock.release();
+      setWakeLock(null);
+      console.log('💡 Screen Wake Lock released');
+    }
+  };
+
   // Request notification permission on component mount
   useEffect(() => {
     if ('Notification' in window) {
@@ -345,7 +370,7 @@ const DriverApp: React.FC = () => {
       if (mapRef.current && window.google && !map) {
         console.log('🗺️ Initializing Google Maps...');
 
-        const mapInstance = new window.google.maps.Map(mapRef.current, {
+        const mapInstance = new window.google.maps.Map(mapRefRef.current, {
           zoom: 16,
           center: { lat: 36.3729, lng: -94.2088 }, // Bentonville, AR
           styles: [
@@ -477,6 +502,7 @@ const DriverApp: React.FC = () => {
 
     console.log('🧭 Starting navigation to:', address);
     setIsNavigating(true);
+    requestWakeLock(); // Acquire wake lock when navigation starts
 
     const request = {
       origin: currentLocation,
@@ -508,6 +534,7 @@ const DriverApp: React.FC = () => {
       } else {
         console.error('Directions request failed:', status);
         setIsNavigating(false);
+        releaseWakeLock(); // Release wake lock if navigation fails
       }
     });
   };
@@ -558,17 +585,17 @@ const DriverApp: React.FC = () => {
             <svg width="80" height="40" viewBox="0 0 80 40" xmlns="http://www.w3.org/2000/svg">
               <!-- Background bubble -->
               <rect x="5" y="5" width="70" height="25" rx="12" fill="#3b82f6" stroke="white" stroke-width="2"/>
-              
+
               <!-- Person icon -->
               <circle cx="18" cy="17" r="6" fill="white"/>
               <circle cx="18" cy="15" r="2.5" fill="#3b82f6"/>
               <path d="M 12 22 Q 12 19 15 19 L 21 19 Q 24 19 24 22" fill="#3b82f6"/>
-              
+
               <!-- Rider name text -->
               <text x="30" y="19" fill="white" font-family="Arial, sans-serif" font-size="9" font-weight="600" text-anchor="start">
-                ${currentTrip.rider.name.split(' ')[0]}
+                ${currentTrip.rider.name}
               </text>
-              
+
               <!-- Pointer -->
               <polygon points="40,30 35,35 45,35" fill="#3b82f6" stroke="white" stroke-width="1"/>
             </svg>
@@ -703,6 +730,7 @@ const DriverApp: React.FC = () => {
     }
 
     setIsNavigating(false);
+    releaseWakeLock(); // Release wake lock when navigation stops
     setRouteDistance('');
     setRouteDuration('');
     setNextTurn('');
@@ -1036,7 +1064,7 @@ const DriverApp: React.FC = () => {
         if (watchId) navigator.geolocation.clearWatch(watchId);
       };
     }
-  }, [map, driverMarker, driverStatus, isNavigating]);
+  }, [map, driverMarker, driverStatus, isNavigating, driverHeading, currentLocation]);
 
   // WebSocket connection for real-time ride requests
   useEffect(() => {
@@ -1112,6 +1140,24 @@ const DriverApp: React.FC = () => {
     return () => clearInterval(interval);
   }, [requestTimeout]);
 
+  // Handle page visibility change to reacquire wake lock if needed
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && (driverStatus === 'online' || driverStatus === 'busy') && !wakeLock) {
+        // Reacquire wake lock when page becomes visible and driver is active
+        requestWakeLock();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      // Clean up wake lock on unmount
+      releaseWakeLock();
+    };
+  }, [driverStatus, wakeLock]);
+
   const toggleDriverStatus = () => {
     const newStatus = driverStatus === 'offline' ? 'online' : 'offline';
     setDriverStatus(newStatus);
@@ -1120,6 +1166,7 @@ const DriverApp: React.FC = () => {
       // Start tracking online time
       setOnlineStartTime(new Date());
       setDriverSettings(prev => ({ ...prev, isOnline: true }));
+      requestWakeLock(); // Acquire wake lock when going online
 
       // Live test mode notification
       showNotification('🚗 Driver Online', 'Live test mode - Ready for airport rides!', 'success');
@@ -1146,6 +1193,7 @@ const DriverApp: React.FC = () => {
       setRequestTimeout(0);
       clearNavigation();
       setDriverSettings(prev => ({ ...prev, isOnline: false }));
+      releaseWakeLock(); // Release wake lock when going offline
 
       // Clear rider marker when going offline
       if (riderMarker) {
@@ -1783,6 +1831,25 @@ const DriverApp: React.FC = () => {
                 {fuelLevel}%
               </span>
             </div>
+            {wakeLock && (
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '4px 8px',
+                backgroundColor: '#f0f9ff',
+                borderRadius: '6px'
+              }}>
+                <span style={{ fontSize: '12px' }}>🔆</span>
+                <span style={{
+                  fontSize: '11px',
+                  fontWeight: '600',
+                  color: '#3b82f6'
+                }}>
+                  ON
+                </span>
+              </div>
+            )}
           </div>
         </div>
       </div>
