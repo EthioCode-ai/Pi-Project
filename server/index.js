@@ -899,6 +899,70 @@ app.post('/api/auth/verify-email', async (req, res) => {
 });
 
 // Ride Routes
+// Get active ride requests for Dashboard (Admin view)
+app.get('/api/rides/active', authenticateToken, async (req, res) => {
+  try {
+    const query = `
+      SELECT 
+        r.id,
+        r.pickup_address,
+        r.destination_address,
+        r.pickup_lat,
+        r.pickup_lng,
+        r.destination_lat,
+        r.destination_lng,
+        r.status,
+        r.ride_type,
+        r.estimated_fare,
+        r.requested_at,
+        u.first_name || ' ' || u.last_name as rider_name,
+        u.email as rider_email
+      FROM rides r
+      JOIN users u ON r.rider_id = u.id
+      WHERE r.status IN ('requested', 'accepted', 'en_route', 'arrived')
+      ORDER BY r.requested_at DESC
+    `;
+    
+    const result = await db.query(query);
+    res.json({ success: true, rides: result.rows });
+  } catch (error) {
+    console.error('Get active rides error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Get available ride requests for Driver app
+app.get('/api/driver/ride-requests', authenticateToken, async (req, res) => {
+  try {
+    const query = `
+      SELECT 
+        r.id,
+        r.pickup_address,
+        r.destination_address,
+        r.pickup_lat,
+        r.pickup_lng,
+        r.destination_lat,
+        r.destination_lng,
+        r.ride_type,
+        r.estimated_fare,
+        r.requested_at,
+        u.first_name || ' ' || u.last_name as rider_name,
+        u.phone as rider_phone
+      FROM rides r
+      JOIN users u ON r.rider_id = u.id
+      WHERE r.status = 'requested'
+      ORDER BY r.requested_at ASC
+      LIMIT 10
+    `;
+    
+    const result = await db.query(query);
+    res.json({ success: true, requests: result.rows });
+  } catch (error) {
+    console.error('Get ride requests error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) => {
   try {
     console.log('🚗 Ride request received:', req.body);
