@@ -798,6 +798,28 @@ app.get('/api/users/profile', authenticateToken, async (req, res) => {
 
     const monthlyData = monthlySpendingResult.rows[0];
 
+    // Get corporate discount information
+    let corporateDiscount = null;
+    if (user.active_corporate_discount) {
+      const corporateResult = await db.query(`
+        SELECT ca.*, c.company_name, c.discount_value,
+               ca.discount_end_date > NOW() as is_active
+        FROM corporate_applications ca
+        JOIN corporations c ON ca.corporation_id = c.id
+        WHERE ca.id = $1 AND ca.status = 'approved'
+      `, [user.active_corporate_discount]);
+      
+      if (corporateResult.rows.length > 0) {
+        const corp = corporateResult.rows[0];
+        corporateDiscount = {
+          isActive: corp.is_active,
+          companyName: corp.company_name,
+          discountPercentage: corp.discount_value,
+          expiryDate: corp.discount_end_date
+        };
+      }
+    }
+
     res.json({
       id: user.id,
       email: user.email,
@@ -809,6 +831,7 @@ app.get('/api/users/profile', authenticateToken, async (req, res) => {
       totalRides: user.total_rides || 0,
       monthlySpending: parseFloat(monthlyData.monthly_spending || 0),
       monthlyRides: parseInt(monthlyData.monthly_rides || 0),
+      corporateDiscount: corporateDiscount,
       createdAt: user.created_at,
       updatedAt: user.updated_at
     });

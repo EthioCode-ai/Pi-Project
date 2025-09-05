@@ -140,7 +140,8 @@ export default function RiderApp() {
     emergencyContact: 'Jane Doe - +1 (555) 987-6543',
     music: true,
     conversation: false,
-    temperature: 'cool' // cool, warm, no-preference
+    temperature: 'cool', // cool, warm, no-preference
+    corporateDiscount: null // Will hold corporate discount info if active
   });
 
   const [editProfile, setEditProfile] = useState({
@@ -234,7 +235,8 @@ export default function RiderApp() {
             emergencyContact: editProfile.emergencyContact,
             music: editProfile.music,
             conversation: editProfile.conversation,
-            temperature: editProfile.temperature
+            temperature: editProfile.temperature,
+            corporateDiscount: profileData.corporateDiscount || null
           });
 
           setEditProfile(prev => ({
@@ -2350,6 +2352,12 @@ export default function RiderApp() {
                     <span>+${fareEstimate.surge.amount?.toFixed(2)}</span>
                   </div>
                 )}
+                {userProfile.corporateDiscount && userProfile.corporateDiscount.isActive && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px', color: '#10b981' }}>
+                    <span>Corporate Discount ({userProfile.corporateDiscount.discountPercentage}%):</span>
+                    <span>-${((fareEstimate.total || 0) * (userProfile.corporateDiscount.discountPercentage / 100)).toFixed(2)}</span>
+                  </div>
+                )}
                 <div style={{ 
                   borderTop: '1px solid #e5e7eb', 
                   paddingTop: '8px', 
@@ -2359,7 +2367,13 @@ export default function RiderApp() {
                   fontWeight: '700' 
                 }}>
                   <span>Total Estimated Fare:</span>
-                  <span>${rideOptions.find(r => r.id === selectedRide)?.price?.toFixed(2) || fareEstimate.total?.toFixed(2)}</span>
+                  <span>${(() => {
+                    const baseTotal = rideOptions.find(r => r.id === selectedRide)?.price || fareEstimate.total || 0;
+                    const discountAmount = userProfile.corporateDiscount?.isActive 
+                      ? (baseTotal * (userProfile.corporateDiscount.discountPercentage / 100))
+                      : 0;
+                    return (baseTotal - discountAmount).toFixed(2);
+                  })()}</span>
                 </div>
               </div>
             ) : (
