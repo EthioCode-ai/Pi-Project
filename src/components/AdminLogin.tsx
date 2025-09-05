@@ -252,7 +252,7 @@ const AdminLogin: React.FC<AdminLoginProps> = ({ onLogin }) => {
             color: '#6B7280',
             margin: '0 0 8px 0'
           }}>
-            Use these credentials to test the admin panel:
+            Use these ADMIN credentials to test the admin panel:
           </p>
           <div style={{
             fontFamily: 'monospace',
