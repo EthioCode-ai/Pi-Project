@@ -60,7 +60,7 @@ const DriverDocumentUpload = () => {
       const response = await fetch('/api/driver/upload-document', {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-driver-token'}`
         },
         body: formData
       });

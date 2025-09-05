@@ -22,14 +22,14 @@ const RiderBadgeUpload = () => {
 
   const fetchCorporations = async () => {
     try {
-      const response = await fetch('/api/corporations', {
+      const response = await fetch('/api/corporations/available', {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
         }
       });
       if (response.ok) {
         const data = await response.json();
-        setCorporations(data);
+        setCorporations(data.corporations || []);
       }
     } catch (error) {
       console.error('Error fetching corporations:', error);
@@ -89,7 +89,7 @@ const RiderBadgeUpload = () => {
       const response = await fetch('/api/corporate/upload-badge', {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
         },
         body: uploadFormData
       });
@@ -242,7 +242,7 @@ const RiderBadgeUpload = () => {
             <option value="">Choose your company...</option>
             {corporations.map(corp => (
               <option key={corp.id} value={corp.id}>
-                {corp.company_name} - {corp.discount_percentage ? `${corp.discount_percentage}% off` : `$${corp.discount_fixed_amount} off`}
+                {corp.company_name} - {corp.discount_type === 'percentage' ? `${corp.discount_value}% off` : `$${corp.discount_value} off`}
               </option>
             ))}
           </select>
