@@ -441,6 +441,29 @@ const initializeDatabase = async () => {
       );
     `);
 
+    // Badge Verification Records table
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS badge_verifications (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        corporate_application_id UUID REFERENCES corporate_applications(id) NOT NULL,
+        rider_id UUID REFERENCES users(id) NOT NULL,
+        driver_id UUID REFERENCES users(id) NOT NULL,
+        ride_id UUID REFERENCES rides(id),
+        
+        -- Verification Details
+        verification_status VARCHAR(20) DEFAULT 'verified', -- 'verified', 'failed'
+        badge_photo_verified BOOLEAN DEFAULT true,
+        verification_notes TEXT,
+        
+        -- Expiry Extension
+        previous_expiry_date DATE,
+        new_expiry_date DATE NOT NULL,
+        days_extended INTEGER NOT NULL,
+        
+        verified_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
     // Create demo users for testing
     await client.query(`
       INSERT INTO users (id, email, password_hash, first_name, last_name, phone, user_type, is_verified, rating, total_rides)

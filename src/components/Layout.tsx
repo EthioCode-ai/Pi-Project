@@ -17,7 +17,8 @@ import {
   AlertTriangle,
   TrendingUp,
   Building2,
-  FileText
+  FileText,
+  Camera
 } from 'lucide-react';
 
 export default function Layout() {
@@ -84,6 +85,7 @@ export default function Layout() {
     { icon: MapPin, label: 'Dispatch', path: '/dispatch' },
     { icon: Building2, label: 'Corporations', path: '/corporations' },
     { icon: FileText, label: 'Corp Applications', path: '/corporate-applications' },
+    { icon: Camera, label: 'Badge Verification', path: '/driver-badge-verification' },
     { icon: Globe, label: 'Markets', path: '/markets' },
     { icon: AlertTriangle, label: 'Disputes', path: '/disputes' },
     { icon: Settings, label: 'Settings', path: '/settings' },

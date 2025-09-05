@@ -23,6 +23,7 @@ import MarketManagement from './pages/MarketManagement';
 import DisputeResolution from './pages/DisputeResolution';
 import CorporateManagement from './pages/CorporateManagement';
 import CorporateApplications from './pages/CorporateApplications';
+import DriverBadgeVerification from './pages/DriverBadgeVerification';
 import CarDemo from './pages/CarDemo';
 
 export default function App() {
@@ -57,6 +58,7 @@ export default function App() {
           <Route path="disputes" element={<DisputeResolution />} />
           <Route path="corporations" element={<CorporateManagement />} />
           <Route path="corporate-applications" element={<CorporateApplications />} />
+          <Route path="driver-badge-verification" element={<DriverBadgeVerification />} />
         </Route>
       </Routes>
     </Router>

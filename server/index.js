@@ -39,6 +39,9 @@ const rateLimit = require('express-rate-limit');
 const helmet = require('helmet');
 const slowDown = require('express-slow-down');
 const googleAuthRoutes = require('./google-auth'); // Added for Google OAuth routes
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs').promises;
 
 const app = express();
 
@@ -5851,6 +5854,182 @@ app.get('/api/airports/driver-status/:driverId', authenticateToken, (req, res) =
     res.status(500).json({ error: 'Server error' });
   }
 });
+
+// Configure multer for photo uploads
+const storage = multer.diskStorage({
+  destination: async (req, file, cb) => {
+    let uploadDir;
+    if (req.route.path.includes('corporate')) {
+      uploadDir = `uploads/corporate/${req.user.userId}`;
+    } else if (req.route.path.includes('driver')) {
+      uploadDir = `uploads/drivers/${req.user.userId}`;
+    } else {
+      uploadDir = `uploads/general/${req.user.userId}`;
+    }
+    
+    try {
+      await fs.mkdir(uploadDir, { recursive: true });
+      cb(null, uploadDir);
+    } catch (error) {
+      cb(error);
+    }
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
+  }
+});
+
+const fileFilter = (req, file, cb) => {
+  if (file.mimetype.startsWith('image/')) {
+    cb(null, true);
+  } else {
+    cb(new Error('Only image files are allowed!'), false);
+  }
+};
+
+const upload = multer({ 
+  storage: storage,
+  fileFilter: fileFilter,
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB limit
+  }
+});
+
+// Corporate work badge photo upload
+app.post('/api/corporate/upload-badge', authenticateToken, upload.single('workBadge'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No file uploaded' });
+    }
+
+    const { corporationId, workEmail, employeeId, department } = req.body;
+    
+    // Save to corporate applications
+    const result = await db.query(`
+      INSERT INTO corporate_applications (
+        rider_id, corporation_id, work_email, employee_id, department, work_id_image_url, status
+      ) VALUES ($1, $2, $3, $4, $5, $6, 'pending')
+      RETURNING *
+    `, [req.user.userId, corporationId, workEmail, employeeId, department, req.file.path]);
+
+    res.json({
+      success: true,
+      application: result.rows[0],
+      fileUrl: req.file.path
+    });
+  } catch (error) {
+    console.error('Badge upload error:', error);
+    res.status(500).json({ error: 'Failed to upload work badge' });
+  }
+});
+
+// Driver document upload (insurance/registration)
+app.post('/api/driver/upload-document', authenticateToken, upload.single('document'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No file uploaded' });
+    }
+
+    const { documentType } = req.body; // 'insurance' or 'registration'
+    
+    // Save to driver documents
+    const result = await db.query(`
+      INSERT INTO driver_application_documents (
+        application_id, document_type, file_url, file_name, file_size, mime_type
+      ) VALUES (
+        (SELECT id FROM driver_applications WHERE user_id = $1 LIMIT 1),
+        $2, $3, $4, $5, $6
+      )
+      RETURNING *
+    `, [req.user.userId, documentType, req.file.path, req.file.filename, req.file.size, req.file.mimetype]);
+
+    res.json({
+      success: true,
+      document: result.rows[0],
+      fileUrl: req.file.path
+    });
+  } catch (error) {
+    console.error('Document upload error:', error);
+    res.status(500).json({ error: 'Failed to upload document' });
+  }
+});
+
+// Driver badge verification endpoint
+app.post('/api/driver/verify-badge', authenticateToken, async (req, res) => {
+  try {
+    const { riderId, corporateApplicationId, verificationStatus, notes } = req.body;
+    
+    // Get current expiry date
+    const currentApp = await db.query(`
+      SELECT discount_end_date FROM corporate_applications WHERE id = $1
+    `, [corporateApplicationId]);
+    
+    if (currentApp.rows.length === 0) {
+      return res.status(404).json({ error: 'Corporate application not found' });
+    }
+    
+    const currentExpiry = currentApp.rows[0].discount_end_date;
+    const extensionDays = Math.floor(Math.random() * 90) + 30; // 30-120 days
+    const newExpiry = new Date();
+    newExpiry.setDate(newExpiry.getDate() + extensionDays);
+    
+    // Record verification
+    const verificationResult = await db.query(`
+      INSERT INTO badge_verifications (
+        corporate_application_id, rider_id, driver_id, verification_status,
+        verification_notes, previous_expiry_date, new_expiry_date, days_extended
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      RETURNING *
+    `, [corporateApplicationId, riderId, req.user.userId, verificationStatus, notes, currentExpiry, newExpiry, extensionDays]);
+    
+    // Update expiry date if verification successful
+    if (verificationStatus === 'verified') {
+      await db.query(`
+        UPDATE corporate_applications 
+        SET discount_end_date = $1, updated_at = CURRENT_TIMESTAMP
+        WHERE id = $2
+      `, [newExpiry, corporateApplicationId]);
+    }
+    
+    res.json({
+      success: true,
+      verification: verificationResult.rows[0],
+      newExpiryDate: verificationStatus === 'verified' ? newExpiry : currentExpiry
+    });
+  } catch (error) {
+    console.error('Badge verification error:', error);
+    res.status(500).json({ error: 'Failed to verify badge' });
+  }
+});
+
+// Get rider's corporate application for verification
+app.get('/api/driver/rider-corporate-info/:riderId', authenticateToken, async (req, res) => {
+  try {
+    const { riderId } = req.params;
+    
+    const result = await db.query(`
+      SELECT ca.*, c.company_name, c.discount_percentage, c.discount_fixed_amount
+      FROM corporate_applications ca
+      JOIN corporations c ON ca.corporation_id = c.id
+      WHERE ca.rider_id = $1 AND ca.status = 'approved'
+      ORDER BY ca.created_at DESC
+      LIMIT 1
+    `, [riderId]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'No corporate discount found for this rider' });
+    }
+    
+    res.json(result.rows[0]);
+  } catch (error) {
+    console.error('Error fetching rider corporate info:', error);
+    res.status(500).json({ error: 'Failed to fetch rider corporate information' });
+  }
+});
+
+// Serve static files from uploads directory
+app.use('/uploads', express.static('uploads'));
 
 // Error handling middleware
 app.use((error, req, res, next) => {
