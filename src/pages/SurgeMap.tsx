@@ -597,11 +597,11 @@ const SurgeMap: React.FC = () => {
       avgFare: 22.30
     },
     {
-      id: 'times_square',
-      name: 'Times Square NYC',
-      coordinates: { lat: 40.7580, lng: -73.9855 },
-      surgeMultiplier: 1.9,
-      demandLevel: 'extreme',
+      id: 'bentonville_square',
+      name: 'Bentonville Town Square',
+      coordinates: { lat: 36.3729, lng: -94.2088 },
+      surgeMultiplier: 1.2,
+      demandLevel: 'medium',
       estimatedRides: 67,
       avgFare: 28.50
     },

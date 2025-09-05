@@ -445,16 +445,16 @@ const DriverApp: React.FC = () => {
   const [onlineStartTime, setOnlineStartTime] = useState<Date | null>(null);
   const [totalOnlineTime, setTotalOnlineTime] = useState<number>(8.5); // Start with existing hours
 
-  // Force different initial values to test if UI updates
+  // Initialize with loading placeholders - will be replaced by API data
   const [earnings, setEarnings] = useState<EarningsData>({
-    today: 888.88,
-    week: 2222.22, 
-    month: 5555.55,
-    trips: 77,
-    hours: 13.5,
-    rating: 4.5,
-    lastRide: 44.44,
-    miles: 333
+    today: 0,
+    week: 0,
+    month: 0,
+    trips: 0,
+    hours: 0,
+    rating: 0,
+    lastRide: 0,
+    miles: 0
   });
   
   // Loading state to show when data is being fetched
@@ -462,13 +462,20 @@ const DriverApp: React.FC = () => {
 
   // Load driver earnings data on component mount and when status changes
   useEffect(() => {
+    // Clear any cached localStorage values that might interfere
+    console.log('🧹 Clearing any cached driver data...');
+    localStorage.removeItem('driverEarnings');
+    localStorage.removeItem('driverLocation');
+    localStorage.removeItem('driverStats');
+    
     const loadDriverEarnings = async () => {
       setEarningsLoading(true);
       try {
         const driverId = '550e8400-e29b-41d4-a716-446655440001';
         console.log('🔄 Loading earnings for driver:', driverId);
         
-        const response = await fetch(`${window.location.origin}/api/driver/earnings/${driverId}`, {
+        const cacheBuster = Date.now();
+        const response = await fetch(`${window.location.origin}/api/driver/earnings/${driverId}?v=${cacheBuster}`, {
           method: 'GET',
           cache: 'no-store',
           headers: {
@@ -480,8 +487,18 @@ const DriverApp: React.FC = () => {
         if (response.ok) {
           const data = await response.json();
           console.log('✅ API returned data:', data);
+          console.log('📊 About to update state from', earnings, 'to', data);
           setEarnings(data);
-          console.log('📊 State should update to:', data);
+          console.log('📊 State updated! Current earnings:', data);
+          
+          // Force a re-render and verify state change
+          setTimeout(() => {
+            console.log('🔄 FINAL STATE CHECK - earnings should now be:', data);
+            const todayElement = document.querySelector('[data-testid="today-earnings"]');
+            if (todayElement) {
+              console.log('💰 UI currently shows:', todayElement.textContent);
+            }
+          }, 100);
         } else {
           console.error('❌ API returned status:', response.status);
           throw new Error(`HTTP ${response.status}`);
@@ -507,6 +524,7 @@ const DriverApp: React.FC = () => {
     };
 
     console.log('🚀 useEffect triggered - loading earnings');
+    console.log('📊 Current earnings state before API call:', earnings);
     loadDriverEarnings();
   }, [driverStatus]); // Reload when driver status changes
 
@@ -2205,7 +2223,7 @@ const DriverApp: React.FC = () => {
               textAlign: 'center'
             }}>
               <div>
-                <div style={{ fontSize: '14px', fontWeight: '700', color: '#10b981' }}>
+                <div style={{ fontSize: '14px', fontWeight: '700', color: '#10b981' }} data-testid="today-earnings">
                   {formatCurrency(earnings.today)}
                 </div>
                 <div style={{ fontSize: '9px', color: '#6b7280' }}>Today</div>
@@ -3319,7 +3337,7 @@ const DriverApp: React.FC = () => {
                 borderRadius: '12px',
                 textAlign: 'center'
               }}>
-                <div style={{ fontSize: '32px', fontWeight: '700', color: '#0284c7' }}>
+                <div style={{ fontSize: '32px', fontWeight: '700', color: '#0284c7' }} data-testid="stats-overlay-today">
                   {formatCurrency(earnings.today)}
                 </div>
                 <div style={{ color: '#6b7280' }}>Today's Earnings</div>

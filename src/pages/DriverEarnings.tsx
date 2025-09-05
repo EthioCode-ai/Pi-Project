@@ -65,7 +65,7 @@ const DriverEarnings: React.FC = () => {
   const earningsData: Record<string, EarningsData> = {
     today: {
       period: 'Today',
-      totalEarnings: 247.50,
+      totalEarnings: 0, // Will be loaded from API
       rideFare: 210.00,
       tips: 32.50,
       bonuses: 15.00,
