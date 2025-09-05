@@ -21,7 +21,7 @@ to = "/index.html"
 
 [[ports]]
 localPort = 3001
-externalPort = 80
+externalPort = 3001
 
 [[ports]]
 localPort = 5000
@@ -68,15 +68,6 @@ mode = "sequential"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "npm run dev"
-
-[[workflows.workflow]]
-name = "Backend Server"
-author = 46760603
-mode = "sequential"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "cd server && npm start"
 
 [[workflows.workflow]]
 name = "Full Stack"
@@ -207,13 +198,13 @@ args = "RideShare App"
 name = "RideShare App"
 author = "agent"
 
-[workflows.workflow.metadata]
-outputType = "webview"
-
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "bash -c \"NODE_ENV=development node server/index.js & sleep 2 && npm run dev\""
+args = "bash -c \"NODE_ENV=development node server/index.js & sleep 3 && npm run dev\""
 waitForPort = 5000
+
+[workflows.workflow.metadata]
+outputType = "webview"
 
 [agent]
 expertMode = true

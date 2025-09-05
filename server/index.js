@@ -156,7 +156,6 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Serve static files from the React build (if available)
-const path = require('path');
 if (process.env.NODE_ENV === 'production') {
   app.use(express.static(path.join(__dirname, '../dist')));
 } else {
@@ -5888,7 +5887,7 @@ const fileFilter = (req, file, cb) => {
   }
 };
 
-const upload = multer({ 
+const photoUpload = multer({ 
   storage: storage,
   fileFilter: fileFilter,
   limits: {
@@ -5897,7 +5896,7 @@ const upload = multer({
 });
 
 // Corporate work badge photo upload
-app.post('/api/corporate/upload-badge', authenticateToken, upload.single('workBadge'), async (req, res) => {
+app.post('/api/corporate/upload-badge', authenticateToken, photoUpload.single('workBadge'), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'No file uploaded' });
@@ -5925,7 +5924,7 @@ app.post('/api/corporate/upload-badge', authenticateToken, upload.single('workBa
 });
 
 // Driver document upload (insurance/registration)
-app.post('/api/driver/upload-document', authenticateToken, upload.single('document'), async (req, res) => {
+app.post('/api/driver/upload-document', authenticateToken, photoUpload.single('document'), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'No file uploaded' });
