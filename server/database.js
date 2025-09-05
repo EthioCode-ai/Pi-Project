@@ -445,15 +445,16 @@ const initializeDatabase = async () => {
     await client.query(`
       INSERT INTO users (id, email, password_hash, first_name, last_name, phone, user_type, is_verified, rating, total_rides)
       VALUES 
-        ('550e8400-e29b-41d4-a716-446655440000', 'demo@rider.com', '$2a$10$demohashedpassword', 'Avi', 'Selassie', '+1234567890', 'rider', true, 4.8, 47),
-        ('550e8400-e29b-41d4-a716-446655440001', 'demo@driver.com', '$2a$10$demohashedpassword', 'Demo', 'Driver', '+1234567891', 'driver', true, 4.9, 156),
-        ('550e8400-e29b-41d4-a716-446655440002', 'test@rider.com', '$2a$10$demohashedpassword', 'Test', 'Rider', '+1234567892', 'rider', true, 4.6, 23),
-        ('550e8400-e29b-41d4-a716-446655440003', 'test@driver.com', '$2a$10$demohashedpassword', 'Test', 'Driver', '+1234567893', 'driver', true, 4.7, 89)
+        ('550e8400-e29b-41d4-a716-446655440000', 'demo@rider.com', '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Avi', 'Selassie', '+1234567890', 'rider', true, 4.8, 47),
+        ('550e8400-e29b-41d4-a716-446655440001', 'demo@driver.com', '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Demo', 'Driver', '+1234567891', 'driver', true, 4.9, 156),
+        ('550e8400-e29b-41d4-a716-446655440002', 'test@rider.com', '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Test', 'Rider', '+1234567892', 'rider', true, 4.6, 23),
+        ('550e8400-e29b-41d4-a716-446655440003', 'test@driver.com', '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Test', 'Driver', '+1234567893', 'driver', true, 4.7, 89)
       ON CONFLICT (id) DO UPDATE SET
         first_name = EXCLUDED.first_name,
         last_name = EXCLUDED.last_name,
         rating = EXCLUDED.rating,
-        total_rides = EXCLUDED.total_rides;
+        total_rides = EXCLUDED.total_rides,
+        password_hash = EXCLUDED.password_hash;
     `);
 
     // Add monthly spending calculation for Avi Selassie
