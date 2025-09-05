@@ -28,6 +28,8 @@ import RiderBadgeUpload from './components/RiderBadgeUpload';
 import DriverDocumentUpload from './components/DriverDocumentUpload';
 import CarDemo from './pages/CarDemo';
 import AppSelector from './pages/AppSelector';
+import DownloadRider from './pages/DownloadRider';
+import DownloadDriver from './pages/DownloadDriver';
 
 export default function App() {
   return (
@@ -35,6 +37,10 @@ export default function App() {
       <Routes>
         {/* App Selection */}
         <Route path="/" element={<AppSelector />} />
+        
+        {/* Download/Install Pages */}
+        <Route path="/download-rider" element={<DownloadRider />} />
+        <Route path="/download-driver" element={<DownloadDriver />} />
         
         {/* Public routes */}
         <Route path="/rider" element={<RiderApp />} />
