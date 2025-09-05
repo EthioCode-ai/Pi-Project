@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Upload, Camera, Check, AlertCircle, Building2, User, Mail, FileImage } from 'lucide-react';
+import { Upload, Camera, Check, AlertCircle, Building2, User, Mail, FileImage, ArrowLeft, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 const RiderBadgeUpload = () => {
+  const navigate = useNavigate();
   const [selectedFile, setSelectedFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -123,65 +125,168 @@ const RiderBadgeUpload = () => {
   if (uploadSuccess) {
     return (
       <div style={{
-        maxWidth: '600px',
-        margin: '40px auto',
-        padding: '40px',
-        background: 'linear-gradient(135deg, #D6F5D6 0%, #A8E6A8 100%)',
-        borderRadius: '20px',
-        textAlign: 'center',
-        border: '2px solid #68D391'
+        minHeight: '100vh',
+        background: 'linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%)'
       }}>
+        {/* Navigation Header */}
         <div style={{
-          fontSize: '80px',
-          marginBottom: '20px'
+          background: 'white',
+          borderBottom: '1px solid #e2e8f0',
+          padding: '16px 20px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '16px',
+          boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
         }}>
-          ✅
+          <button
+            onClick={() => navigate('/rider')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              background: 'none',
+              border: 'none',
+              padding: '8px 12px',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              color: '#4a5568',
+              fontSize: '16px',
+              fontWeight: '500',
+              transition: 'all 0.2s'
+            }}
+            onMouseOver={(e) => e.target.style.background = '#f7fafc'}
+            onMouseOut={(e) => e.target.style.background = 'none'}
+          >
+            <ArrowLeft size={20} />
+            Back to Rider App
+          </button>
+          <div style={{
+            height: '24px',
+            width: '1px',
+            background: '#e2e8f0'
+          }} />
+          <h1 style={{
+            fontSize: '18px',
+            fontWeight: '600',
+            color: '#2d3748',
+            margin: 0
+          }}>
+            Application Submitted
+          </h1>
         </div>
-        <h2 style={{
-          fontSize: '28px',
-          fontWeight: 'bold',
-          color: '#22543D',
-          marginBottom: '15px'
+
+        <div style={{
+          maxWidth: '600px',
+          margin: '40px auto',
+          padding: '40px',
+          background: 'linear-gradient(135deg, #D6F5D6 0%, #A8E6A8 100%)',
+          borderRadius: '20px',
+          textAlign: 'center',
+          border: '2px solid #68D391'
         }}>
-          Work Badge Uploaded Successfully!
-        </h2>
-        <p style={{
-          fontSize: '16px',
-          color: '#2F855A',
-          marginBottom: '30px',
-          lineHeight: '1.5'
-        }}>
-          Your corporate discount application has been submitted for review. 
-          An admin will verify your work badge and approve your application within 24-48 hours.
-        </p>
-        <button
-          onClick={() => setUploadSuccess(false)}
-          style={{
-            padding: '12px 24px',
-            background: '#48BB78',
-            color: 'white',
-            border: 'none',
-            borderRadius: '8px',
+          <div style={{
+            fontSize: '80px',
+            marginBottom: '20px'
+          }}>
+            ✅
+          </div>
+          <h2 style={{
+            fontSize: '28px',
+            fontWeight: 'bold',
+            color: '#22543D',
+            marginBottom: '15px'
+          }}>
+            Work Badge Uploaded Successfully!
+          </h2>
+          <p style={{
             fontSize: '16px',
-            cursor: 'pointer'
-          }}
-        >
-          Upload Another Badge
-        </button>
+            color: '#2F855A',
+            marginBottom: '30px',
+            lineHeight: '1.5'
+          }}>
+            Your corporate discount application has been submitted for review. 
+            An admin will verify your work badge and approve your application within 24-48 hours.
+          </p>
+          <button
+            onClick={() => setUploadSuccess(false)}
+            style={{
+              padding: '12px 24px',
+              background: '#48BB78',
+              color: 'white',
+              border: 'none',
+              borderRadius: '8px',
+              fontSize: '16px',
+              cursor: 'pointer'
+            }}
+          >
+            Upload Another Badge
+          </button>
+        </div>
       </div>
     );
   }
 
   return (
     <div style={{
-      maxWidth: '800px',
-      margin: '20px auto',
-      padding: '30px',
-      background: 'white',
-      borderRadius: '16px',
-      boxShadow: '0 10px 25px rgba(0,0,0,0.1)'
+      minHeight: '100vh',
+      background: 'linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%)'
     }}>
-      {/* Header */}
+      {/* Navigation Header */}
+      <div style={{
+        background: 'white',
+        borderBottom: '1px solid #e2e8f0',
+        padding: '16px 20px',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '16px',
+        boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
+      }}>
+        <button
+          onClick={() => navigate('/rider')}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            background: 'none',
+            border: 'none',
+            padding: '8px 12px',
+            borderRadius: '8px',
+            cursor: 'pointer',
+            color: '#4a5568',
+            fontSize: '16px',
+            fontWeight: '500',
+            transition: 'all 0.2s'
+          }}
+          onMouseOver={(e) => e.target.style.background = '#f7fafc'}
+          onMouseOut={(e) => e.target.style.background = 'none'}
+        >
+          <ArrowLeft size={20} />
+          Back to Rider App
+        </button>
+        <div style={{
+          height: '24px',
+          width: '1px',
+          background: '#e2e8f0'
+        }} />
+        <h1 style={{
+          fontSize: '18px',
+          fontWeight: '600',
+          color: '#2d3748',
+          margin: 0
+        }}>
+          Corporate Discount Application
+        </h1>
+      </div>
+
+      <div style={{
+        maxWidth: '800px',
+        margin: '20px auto',
+        padding: '30px',
+        background: 'white',
+        borderRadius: '16px',
+        boxShadow: '0 10px 25px rgba(0,0,0,0.1)'
+      }}>
+        {/* Header */}
       <div style={{
         textAlign: 'center',
         marginBottom: '30px'
@@ -496,6 +601,7 @@ const RiderBadgeUpload = () => {
           }
         `}
       </style>
+      </div>
     </div>
   );
 };

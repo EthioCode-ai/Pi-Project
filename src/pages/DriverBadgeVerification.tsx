@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Camera, CheckCircle, XCircle, AlertTriangle, User, Calendar, Building2 } from 'lucide-react';
+import { Camera, CheckCircle, XCircle, AlertTriangle, User, Calendar, Building2, ArrowLeft, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 const DriverBadgeVerification = () => {
+  const navigate = useNavigate();
   const [riderInfo, setRiderInfo] = useState(null);
   const [verificationStatus, setVerificationStatus] = useState('idle'); // 'idle', 'verifying', 'verified', 'failed'
   const [notes, setNotes] = useState('');
@@ -80,12 +82,65 @@ const DriverBadgeVerification = () => {
   return (
     <div style={{
       minHeight: '100vh',
-      background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-      padding: '20px'
+      background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
     }}>
+      {/* Navigation Header */}
+      <div style={{
+        background: 'rgba(255, 255, 255, 0.95)',
+        backdropFilter: 'blur(10px)',
+        borderBottom: '1px solid rgba(255, 255, 255, 0.2)',
+        padding: '16px 20px',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '16px'
+      }}>
+        <button
+          onClick={() => navigate('/driver')}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            background: 'rgba(255, 255, 255, 0.9)',
+            border: '1px solid rgba(255, 255, 255, 0.3)',
+            padding: '8px 16px',
+            borderRadius: '12px',
+            cursor: 'pointer',
+            color: '#4a5568',
+            fontSize: '16px',
+            fontWeight: '500',
+            transition: 'all 0.2s',
+            boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
+          }}
+          onMouseOver={(e) => {
+            e.target.style.background = 'white';
+            e.target.style.transform = 'translateY(-1px)';
+          }}
+          onMouseOut={(e) => {
+            e.target.style.background = 'rgba(255, 255, 255, 0.9)';
+            e.target.style.transform = 'translateY(0)';
+          }}
+        >
+          <ArrowLeft size={20} />
+          Back to Driver App
+        </button>
+        <div style={{
+          height: '24px',
+          width: '1px',
+          background: 'rgba(255, 255, 255, 0.3)'
+        }} />
+        <h1 style={{
+          fontSize: '18px',
+          fontWeight: '600',
+          color: '#2d3748',
+          margin: 0
+        }}>
+          Badge Verification
+        </h1>
+      </div>
+
       <div style={{
         maxWidth: '800px',
-        margin: '0 auto',
+        margin: '20px auto',
         background: 'white',
         borderRadius: '20px',
         padding: '30px',
@@ -485,6 +540,7 @@ const DriverBadgeVerification = () => {
           }
         `}
       </style>
+      </div>
     </div>
   );
 };
