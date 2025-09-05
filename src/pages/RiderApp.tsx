@@ -10,6 +10,7 @@ declare global {
     ApplePaySession: any;
     payments: any;
     Stripe: any;
+    stripe: any;
   }
 }
 
@@ -250,7 +251,7 @@ export default function RiderApp() {
         script.onload = () => {
           // Initialize Stripe with publishable key
           const publishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || 'pk_test_your_key_here';
-          window.stripe = window.Stripe(publishableKey);
+          (window as any).stripe = window.Stripe(publishableKey);
           console.log('✅ Stripe initialized successfully');
         };
       }
