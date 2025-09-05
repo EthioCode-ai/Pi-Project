@@ -540,7 +540,6 @@ const DriverBadgeVerification = () => {
           }
         `}
       </style>
-      </div>
     </div>
   );
 };
