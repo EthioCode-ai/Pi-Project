@@ -155,7 +155,9 @@ const RiderManagement: React.FC = () => {
           border: '1px solid #e2e8f0',
           textAlign: 'center'
         }}>
-          <div style={{ color: '#3b82f6', fontSize: '24px', fontWeight: '700' }}>1,234</div>
+          <div style={{ color: '#3b82f6', fontSize: '24px', fontWeight: '700' }}>
+            {loading ? '...' : riders.length.toLocaleString()}
+          </div>
           <div style={{ color: '#64748b', fontSize: '14px' }}>Total Riders</div>
         </div>
         <div style={{
@@ -165,7 +167,9 @@ const RiderManagement: React.FC = () => {
           border: '1px solid #e2e8f0',
           textAlign: 'center'
         }}>
-          <div style={{ color: '#10b981', fontSize: '24px', fontWeight: '700' }}>892</div>
+          <div style={{ color: '#10b981', fontSize: '24px', fontWeight: '700' }}>
+            {loading ? '...' : riders.filter(r => r.status === 'active').length}
+          </div>
           <div style={{ color: '#64748b', fontSize: '14px' }}>Active This Week</div>
         </div>
         <div style={{
@@ -175,7 +179,9 @@ const RiderManagement: React.FC = () => {
           border: '1px solid #e2e8f0',
           textAlign: 'center'
         }}>
-          <div style={{ color: '#f59e0b', fontSize: '24px', fontWeight: '700' }}>4.8</div>
+          <div style={{ color: '#f59e0b', fontSize: '24px', fontWeight: '700' }}>
+            {loading ? '...' : riders.length > 0 ? (riders.reduce((sum, r) => sum + r.rating, 0) / riders.length).toFixed(1) : '0.0'}
+          </div>
           <div style={{ color: '#64748b', fontSize: '14px' }}>Avg Rating</div>
         </div>
         <div style={{
@@ -185,7 +191,10 @@ const RiderManagement: React.FC = () => {
           border: '1px solid #e2e8f0',
           textAlign: 'center'
         }}>
-          <div style={{ color: '#8b5cf6', fontSize: '24px', fontWeight: '700' }}>$47</div>
+          <div style={{ color: '#8b5cf6', fontSize: '24px', fontWeight: '700' }}>
+            {loading ? '...' : riders.length > 0 ? 
+              `$${(riders.reduce((sum, r) => sum + parseFloat(r.totalSpent.replace('$', '')), 0) / riders.length).toFixed(0)}` : '$0'}
+          </div>
           <div style={{ color: '#64748b', fontSize: '14px' }}>Avg Spend</div>
         </div>
       </div>

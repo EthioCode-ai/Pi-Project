@@ -272,7 +272,9 @@ const DriverManagement: React.FC = () => {
           border: '1px solid #e2e8f0',
           textAlign: 'center'
         }}>
-          <div style={{ color: '#10b981', fontSize: '24px', fontWeight: '700' }}>89</div>
+          <div style={{ color: '#10b981', fontSize: '24px', fontWeight: '700' }}>
+            {loading ? '...' : drivers.filter(d => d.status === 'online').length}
+          </div>
           <div style={{ color: '#64748b', fontSize: '14px' }}>Online Drivers</div>
         </div>
         <div style={{
@@ -282,7 +284,9 @@ const DriverManagement: React.FC = () => {
           border: '1px solid #e2e8f0',
           textAlign: 'center'
         }}>
-          <div style={{ color: '#3b82f6', fontSize: '24px', fontWeight: '700' }}>234</div>
+          <div style={{ color: '#3b82f6', fontSize: '24px', fontWeight: '700' }}>
+            {loading ? '...' : drivers.length}
+          </div>
           <div style={{ color: '#64748b', fontSize: '14px' }}>Total Drivers</div>
         </div>
         <div style={{
@@ -292,7 +296,9 @@ const DriverManagement: React.FC = () => {
           border: '1px solid #e2e8f0',
           textAlign: 'center'
         }}>
-          <div style={{ color: '#f59e0b', fontSize: '24px', fontWeight: '700' }}>4.6</div>
+          <div style={{ color: '#f59e0b', fontSize: '24px', fontWeight: '700' }}>
+            {loading ? '...' : drivers.length > 0 ? (drivers.reduce((sum, d) => sum + d.rating, 0) / drivers.length).toFixed(1) : '0.0'}
+          </div>
           <div style={{ color: '#64748b', fontSize: '14px' }}>Avg Rating</div>
         </div>
         <div style={{
@@ -302,7 +308,10 @@ const DriverManagement: React.FC = () => {
           border: '1px solid #e2e8f0',
           textAlign: 'center'
         }}>
-          <div style={{ color: '#8b5cf6', fontSize: '24px', fontWeight: '700' }}>$2,340</div>
+          <div style={{ color: '#8b5cf6', fontSize: '24px', fontWeight: '700' }}>
+            {loading ? '...' : drivers.length > 0 ? 
+              `$${(drivers.reduce((sum, d) => sum + parseFloat(d.earnings.replace('$', '')), 0) / drivers.length).toFixed(0)}` : '$0'}
+          </div>
           <div style={{ color: '#64748b', fontSize: '14px' }}>Avg Earnings</div>
         </div>
       </div>

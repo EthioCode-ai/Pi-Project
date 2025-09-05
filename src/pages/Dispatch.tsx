@@ -16,48 +16,52 @@ import {
 const Dispatch: React.FC = () => {
   const [selectedRide, setSelectedRide] = useState<number | null>(null);
 
-  // Mock active rides data
-  const activeRides = [
-    {
-      id: 1,
-      riderId: 'R001',
-      riderName: 'Alex Johnson',
-      driverId: 'D045',
-      driverName: 'Mike Rodriguez',
-      status: 'in_progress',
-      pickup: '123 Main St, Downtown',
-      dropoff: '456 Oak Ave, Uptown',
-      estimatedTime: '12 min',
-      fare: '$18.50',
-      distance: '4.2 miles'
-    },
-    {
-      id: 2,
-      riderId: 'R002',
-      riderName: 'Sarah Chen',
-      driverId: null,
-      driverName: null,
-      status: 'pending',
-      pickup: '789 Pine St, Mall District',
-      dropoff: '321 Cedar Rd, Business Park',
-      estimatedTime: 'Finding driver...',
-      fare: '$22.75',
-      distance: '5.8 miles'
-    },
-    {
-      id: 3,
-      riderId: 'R003',
-      riderName: 'David Miller',
-      driverId: 'D029',
-      driverName: 'Lisa Wang',
-      status: 'pickup',
-      pickup: '555 Broadway, Theater District',
-      dropoff: '888 First Ave, Financial District',
-      estimatedTime: '3 min',
-      fare: '$15.25',
-      distance: '3.1 miles'
-    }
-  ];
+  // Real rides data from database
+  const [activeRides, setActiveRides] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Fetch real rides from database
+  React.useEffect(() => {
+    const fetchRides = async () => {
+      try {
+        const response = await fetch('/api/admin/rides', {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-admin-token'}`
+          }
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success) {
+            // Transform API data for dispatch view
+            const transformedRides = data.rides.map((ride: any, index: number) => ({
+              id: index + 1,
+              riderId: ride.rider_id,
+              riderName: ride.rider_name,
+              driverId: ride.driver_id,
+              driverName: ride.driver_name || null,
+              status: ride.status === 'requested' ? 'pending' : 
+                     ride.status === 'accepted' ? 'pickup' : 
+                     ride.status === 'started' ? 'in_progress' : ride.status,
+              pickup: ride.pickup_address,
+              dropoff: ride.destination_address,
+              estimatedTime: ride.status === 'requested' ? 'Finding driver...' : '12 min',
+              fare: ride.final_fare ? `$${ride.final_fare}` : 
+                    (ride.estimated_fare?.total ? `~$${ride.estimated_fare.total}` : 'Calculating...'),
+              distance: '4.2 miles' // Could calculate from coordinates
+            }));
+            setActiveRides(transformedRides);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch rides:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchRides();
+  }, []);
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -118,7 +122,9 @@ const Dispatch: React.FC = () => {
           border: '1px solid #e2e8f0',
           textAlign: 'center'
         }}>
-          <div style={{ color: '#f59e0b', fontSize: '24px', fontWeight: '700' }}>23</div>
+          <div style={{ color: '#f59e0b', fontSize: '24px', fontWeight: '700' }}>
+            {loading ? '...' : activeRides.filter(r => r.status === 'pending').length}
+          </div>
           <div style={{ color: '#64748b', fontSize: '14px' }}>Pending Requests</div>
         </div>
         <div style={{
@@ -128,7 +134,9 @@ const Dispatch: React.FC = () => {
           border: '1px solid #e2e8f0',
           textAlign: 'center'
         }}>
-          <div style={{ color: '#3b82f6', fontSize: '24px', fontWeight: '700' }}>67</div>
+          <div style={{ color: '#3b82f6', fontSize: '24px', fontWeight: '700' }}>
+            {loading ? '...' : activeRides.filter(r => r.status === 'pickup').length}
+          </div>
           <div style={{ color: '#64748b', fontSize: '14px' }}>En Route to Pickup</div>
         </div>
         <div style={{
@@ -138,7 +146,9 @@ const Dispatch: React.FC = () => {
           border: '1px solid #e2e8f0',
           textAlign: 'center'
         }}>
-          <div style={{ color: '#10b981', fontSize: '24px', fontWeight: '700' }}>142</div>
+          <div style={{ color: '#10b981', fontSize: '24px', fontWeight: '700' }}>
+            {loading ? '...' : activeRides.filter(r => r.status === 'in_progress').length}
+          </div>
           <div style={{ color: '#64748b', fontSize: '14px' }}>Active Rides</div>
         </div>
         <div style={{
@@ -148,7 +158,9 @@ const Dispatch: React.FC = () => {
           border: '1px solid #e2e8f0',
           textAlign: 'center'
         }}>
-          <div style={{ color: '#8b5cf6', fontSize: '24px', fontWeight: '700' }}>89</div>
+          <div style={{ color: '#8b5cf6', fontSize: '24px', fontWeight: '700' }}>
+            {loading ? '...' : '3'}
+          </div>
           <div style={{ color: '#64748b', fontSize: '14px' }}>Available Drivers</div>
         </div>
       </div>

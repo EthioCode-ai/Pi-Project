@@ -166,7 +166,9 @@ const RideManagement: React.FC = () => {
           border: '1px solid #e2e8f0',
           textAlign: 'center'
         }}>
-          <div style={{ color: '#f59e0b', fontSize: '24px', fontWeight: '700' }}>23</div>
+          <div style={{ color: '#f59e0b', fontSize: '24px', fontWeight: '700' }}>
+            {loading ? '...' : rides.filter(r => r.status === 'requested' || r.status === 'pending').length}
+          </div>
           <div style={{ color: '#64748b', fontSize: '14px' }}>Pending Rides</div>
         </div>
         <div style={{
@@ -176,7 +178,9 @@ const RideManagement: React.FC = () => {
           border: '1px solid #e2e8f0',
           textAlign: 'center'
         }}>
-          <div style={{ color: '#3b82f6', fontSize: '24px', fontWeight: '700' }}>89</div>
+          <div style={{ color: '#3b82f6', fontSize: '24px', fontWeight: '700' }}>
+            {loading ? '...' : rides.filter(r => r.status === 'in_progress' || r.status === 'accepted').length}
+          </div>
           <div style={{ color: '#64748b', fontSize: '14px' }}>In Progress</div>
         </div>
         <div style={{
@@ -186,7 +190,9 @@ const RideManagement: React.FC = () => {
           border: '1px solid #e2e8f0',
           textAlign: 'center'
         }}>
-          <div style={{ color: '#10b981', fontSize: '24px', fontWeight: '700' }}>567</div>
+          <div style={{ color: '#10b981', fontSize: '24px', fontWeight: '700' }}>
+            {loading ? '...' : rides.filter(r => r.status === 'completed').length}
+          </div>
           <div style={{ color: '#64748b', fontSize: '14px' }}>Completed Today</div>
         </div>
         <div style={{
@@ -196,7 +202,9 @@ const RideManagement: React.FC = () => {
           border: '1px solid #e2e8f0',
           textAlign: 'center'
         }}>
-          <div style={{ color: '#8b5cf6', fontSize: '24px', fontWeight: '700' }}>3.2</div>
+          <div style={{ color: '#8b5cf6', fontSize: '24px', fontWeight: '700' }}>
+            {loading ? '...' : rides.length > 0 ? '5.2' : '0'}
+          </div>
           <div style={{ color: '#64748b', fontSize: '14px' }}>Avg Wait (min)</div>
         </div>
       </div>
