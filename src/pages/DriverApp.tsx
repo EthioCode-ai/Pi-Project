@@ -1168,10 +1168,12 @@ const DriverApp: React.FC = () => {
           const sessionTime = (new Date().getTime() - onlineStartTime.getTime()) / (1000 * 60 * 60);
           const currentTotalHours = totalOnlineTime + sessionTime;
 
-          setEarnings(prevEarnings => ({
-            ...prevEarnings,
-            hours: parseFloat(currentTotalHours.toFixed(2))
-          }));
+          // DISABLED: Don't override API data with fake hours calculation
+          // setEarnings(prevEarnings => ({
+          //   ...prevEarnings,
+          //   hours: parseFloat(currentTotalHours.toFixed(2))
+          // }));
+          console.log('⏱️ Online hours calculated:', parseFloat(currentTotalHours.toFixed(2)), '(not overriding API data)');
         } catch (error) {
           console.error('❌ Error updating online hours:', error);
         }
@@ -1585,10 +1587,12 @@ const DriverApp: React.FC = () => {
         const sessionTime = (new Date().getTime() - onlineStartTime.getTime()) / (1000 * 60 * 60); // Convert to hours
         const newTotalTime = totalOnlineTime + sessionTime;
         setTotalOnlineTime(newTotalTime);
-        setEarnings(prevEarnings => ({
-          ...prevEarnings,
-          hours: parseFloat(newTotalTime.toFixed(2))
-        }));
+        // DISABLED: Don't override API data with fake hours calculation
+        // setEarnings(prevEarnings => ({
+        //   ...prevEarnings,
+        //   hours: parseFloat(newTotalTime.toFixed(2))
+        // }));
+        console.log('📴 Offline hours calculated:', parseFloat(newTotalTime.toFixed(2)), '(not overriding API data)');
         setOnlineStartTime(null);
       }
 
@@ -1763,16 +1767,18 @@ const DriverApp: React.FC = () => {
             currentOnlineHours = totalOnlineTime + sessionTime;
           }
 
-          setEarnings(prevEarnings => ({
-            ...prevEarnings,
-            today: prevEarnings.today + currentTrip.fare,
-            week: prevEarnings.week + currentTrip.fare,
-            month: prevEarnings.month + currentTrip.fare,
-            trips: prevEarnings.trips + 1,
-            lastRide: currentTrip.fare,
-            miles: prevEarnings.miles + tripMiles,
-            hours: parseFloat(currentOnlineHours.toFixed(2))
-          }));
+          // DISABLED: Don't override API data with fake trip calculations
+          // setEarnings(prevEarnings => ({
+          //   ...prevEarnings,
+          //   today: prevEarnings.today + currentTrip.fare,
+          //   week: prevEarnings.week + currentTrip.fare,
+          //   month: prevEarnings.month + currentTrip.fare,
+          //   trips: prevEarnings.trips + 1,
+          //   lastRide: currentTrip.fare,
+          //   miles: prevEarnings.miles + tripMiles,
+          //   hours: parseFloat(currentOnlineHours.toFixed(2))
+          // }));
+          console.log('🎯 Trip completed with fare:', currentTrip.fare, '(not overriding API data)');
         }
 
         // Clear rider marker when trip completes
