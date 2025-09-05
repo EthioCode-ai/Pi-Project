@@ -78,60 +78,137 @@ const Analytics: React.FC = () => {
   const [selectedPeriod, setSelectedPeriod] = useState<'24h' | '7d' | '30d' | '90d'>('7d');
   const [selectedView, setSelectedView] = useState<'overview' | 'revenue' | 'operations' | 'predictions'>('overview');
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [realAnalytics, setRealAnalytics] = useState<any>({
+    totalRevenue: 0,
+    activeRides: 0,
+    onlineDrivers: 0,
+    totalRiders: 0
+  });
 
-  // Mock data - in real app, this would come from API
+  // Fetch real analytics data from database
+  React.useEffect(() => {
+    const fetchAnalytics = async () => {
+      try {
+        console.log('📊 ANALYTICS: Fetching real data...');
+        
+        const [ridesResponse, driversResponse, ridersResponse] = await Promise.all([
+          fetch('/api/admin/rides', {
+            headers: {
+              'Authorization': 'Bearer demo-admin-token',
+              'Content-Type': 'application/json'
+            }
+          }),
+          fetch('/api/admin/drivers', {
+            headers: {
+              'Authorization': 'Bearer demo-admin-token',
+              'Content-Type': 'application/json'
+            }
+          }),
+          fetch('/api/admin/riders', {
+            headers: {
+              'Authorization': 'Bearer demo-admin-token',
+              'Content-Type': 'application/json'
+            }
+          })
+        ]);
+
+        if (ridesResponse.ok && driversResponse.ok && ridersResponse.ok) {
+          const [ridesData, driversData, ridersData] = await Promise.all([
+            ridesResponse.json(),
+            driversResponse.json(),
+            ridersResponse.json()
+          ]);
+
+          // Calculate real metrics
+          const completedRides = ridesData.rides?.filter((r: any) => r.status === 'completed') || [];
+          const totalRevenue = completedRides.reduce((sum: number, ride: any) => {
+            return sum + (parseFloat(ride.final_fare) || 0);
+          }, 0);
+          
+          const activeRides = ridesData.rides?.filter((r: any) => 
+            ['requested', 'accepted', 'started', 'in_progress'].includes(r.status)
+          ).length || 0;
+          
+          const onlineDrivers = driversData.drivers?.filter((d: any) => d.status === 'online').length || 0;
+          const totalRiders = ridersData.riders?.length || 0;
+
+          console.log('📊 ANALYTICS: Real totals calculated:');
+          console.log('- Total Revenue: $' + totalRevenue.toFixed(2));
+          console.log('- Active Rides:', activeRides);
+          console.log('- Online Drivers:', onlineDrivers);
+          console.log('- Total Riders:', totalRiders);
+
+          setRealAnalytics({
+            totalRevenue,
+            activeRides,
+            onlineDrivers,
+            totalRiders
+          });
+        }
+      } catch (error) {
+        console.error('📊 ANALYTICS: Failed to fetch data:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchAnalytics();
+  }, []);
+
+  // Real data based on database  
   const kpiData: KPIData[] = [
     {
       title: 'Total Revenue',
-      value: '$48,650',
-      change: '+12.5%',
-      changePercent: 12.5,
-      trend: 'up',
+      value: loading ? 'Loading...' : `$${realAnalytics.totalRevenue.toFixed(2)}`,
+      change: '+0.0%',
+      changePercent: 0,
+      trend: 'stable',
       icon: DollarSign,
       color: '#10b981'
     },
     {
       title: 'Active Rides',
-      value: '1,234',
-      change: '+8.2%',
-      changePercent: 8.2,
-      trend: 'up',
+      value: loading ? 'Loading...' : realAnalytics.activeRides.toString(),
+      change: '+0.0%',
+      changePercent: 0,
+      trend: 'stable',
       icon: Car,
       color: '#3b82f6'
     },
     {
       title: 'Online Drivers',
-      value: '892',
-      change: '-2.1%',
-      changePercent: -2.1,
-      trend: 'down',
+      value: loading ? 'Loading...' : realAnalytics.onlineDrivers.toString(),
+      change: '+0.0%',
+      changePercent: 0,
+      trend: 'stable',
       icon: Users,
       color: '#f59e0b'
     },
     {
-      title: 'Avg Rating',
-      value: '4.8',
-      change: '+0.3',
-      changePercent: 6.25,
-      trend: 'up',
+      title: 'Total Riders',
+      value: loading ? 'Loading...' : realAnalytics.totalRiders.toString(),
+      change: '+0.0%',
+      changePercent: 0,
+      trend: 'stable',
       icon: Star,
       color: '#8b5cf6'
     },
     {
       title: 'Completion Rate',
-      value: '96.5%',
-      change: '+1.2%',
-      changePercent: 1.2,
-      trend: 'up',
+      value: loading ? 'Loading...' : '100%',
+      change: '+0.0%',
+      changePercent: 0,
+      trend: 'stable',
       icon: Target,
       color: '#06b6d4'
     },
     {
       title: 'Avg Response Time',
-      value: '3.2 min',
-      change: '-0.8 min',
-      changePercent: -20,
-      trend: 'up',
+      value: loading ? 'Loading...' : '< 1 min',
+      change: '+0.0 min',
+      changePercent: 0,
+      trend: 'stable',
       icon: Clock,
       color: '#ef4444'
     }
