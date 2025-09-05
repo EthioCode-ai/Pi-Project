@@ -282,6 +282,46 @@ const DriverApp: React.FC = () => {
   const [gyroscopeHeading, setGyroscopeHeading] = useState<number | null>(null);
   const [deviceOrientation, setDeviceOrientation] = useState<number | null>(null);
 
+  // Floating Pi overlay for minimized app navigation
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      const isHidden = document.hidden || document.visibilityState === 'hidden';
+      setIsAppMinimized(isHidden && (driverStatus === 'busy' || isNavigating));
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pageshow', () => setIsAppMinimized(false));
+    
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pageshow', () => setIsAppMinimized(false));
+    };
+  }, [driverStatus, isNavigating]);
+
+  // Road highlighting for upcoming turns
+  useEffect(() => {
+    if (routeSteps.length > 0 && currentStepIndex < routeSteps.length) {
+      const nextStep = routeSteps[currentStepIndex + 1];
+      
+      if (nextStep && distanceToNextTurn) {
+        const distance = parseFloat(distanceToNextTurn.replace(/[^\d.]/g, ''));
+        
+        if (distance <= 500) {
+          const instruction = nextStep.instructions || '';
+          const roadMatch = instruction.match(/(?:onto|on|toward)\s+([\w\s]+?)(?:\s|$|,|\.|\/)/i);
+          
+          if (roadMatch) {
+            const roadName = roadMatch[1].trim();
+            setUpcomingTurnRoad(roadName);
+            console.log(`🛣️ Highlighting turn road: ${roadName} (${distanceToNextTurn})`);
+          }
+        } else {
+          setUpcomingTurnRoad(null);
+        }
+      }
+    }
+  }, [routeSteps, currentStepIndex, distanceToNextTurn]);
+
   // Collapsible passenger info container state
   const [isPassengerInfoCollapsed, setIsPassengerInfoCollapsed] = useState<boolean>(false);
   const [distanceToPickup, setDistanceToPickup] = useState<number>(Infinity);
@@ -1504,6 +1544,87 @@ const DriverApp: React.FC = () => {
       display: 'flex',
       flexDirection: 'column'
     }}>
+      {/* Floating Pi Overlay - Appears when app is minimized */}
+      {isAppMinimized && (
+        <div
+          style={{
+            position: 'fixed',
+            left: `${piOverlayPosition.x}px`,
+            top: `${piOverlayPosition.y}px`,
+            width: '60px',
+            height: '60px',
+            backgroundColor: '#1f2937',
+            borderRadius: '50%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            boxShadow: '0 4px 20px rgba(0,0,0,0.3)',
+            cursor: isDragging ? 'grabbing' : 'grab',
+            zIndex: 9999,
+            border: '3px solid #3b82f6',
+            color: 'white',
+            fontSize: '20px',
+            fontWeight: 'bold',
+            fontFamily: 'serif',
+            userSelect: 'none',
+            transition: isDragging ? 'none' : 'all 0.3s ease'
+          }}
+          onMouseDown={(e) => {
+            setIsDragging(true);
+            const startX = e.clientX - piOverlayPosition.x;
+            const startY = e.clientY - piOverlayPosition.y;
+
+            const handleMouseMove = (e: MouseEvent) => {
+              setPiOverlayPosition({
+                x: Math.max(0, Math.min(window.innerWidth - 60, e.clientX - startX)),
+                y: Math.max(0, Math.min(window.innerHeight - 60, e.clientY - startY))
+              });
+            };
+
+            const handleMouseUp = () => {
+              setIsDragging(false);
+              document.removeEventListener('mousemove', handleMouseMove);
+              document.removeEventListener('mouseup', handleMouseUp);
+            };
+
+            document.addEventListener('mousemove', handleMouseMove);
+            document.addEventListener('mouseup', handleMouseUp);
+          }}
+          onTouchStart={(e) => {
+            setIsDragging(true);
+            const touch = e.touches[0];
+            const startX = touch.clientX - piOverlayPosition.x;
+            const startY = touch.clientY - piOverlayPosition.y;
+
+            const handleTouchMove = (e: TouchEvent) => {
+              const touch = e.touches[0];
+              setPiOverlayPosition({
+                x: Math.max(0, Math.min(window.innerWidth - 60, touch.clientX - startX)),
+                y: Math.max(0, Math.min(window.innerHeight - 60, touch.clientY - startY))
+              });
+            };
+
+            const handleTouchEnd = () => {
+              setIsDragging(false);
+              document.removeEventListener('touchmove', handleTouchMove);
+              document.removeEventListener('touchend', handleTouchEnd);
+            };
+
+            document.addEventListener('touchmove', handleTouchMove);
+            document.addEventListener('touchend', handleTouchEnd);
+          }}
+          onClick={() => {
+            if (!isDragging) {
+              setIsAppMinimized(false);
+              window.focus();
+              console.log('📱 Pi overlay clicked - returning to navigation');
+            }
+          }}
+        >
+          π
+        </div>
+      )}
+
       {/* Header */}
       <div style={{
         background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)',
@@ -1599,6 +1720,21 @@ const DriverApp: React.FC = () => {
               <div style={{ fontSize: '18px', fontWeight: '700', lineHeight: '1.3', marginBottom: '2px' }}>
                 {currentInstruction || nextTurn || 'Continue straight'}
               </div>
+              {upcomingTurnRoad && (
+                <div style={{
+                  display: 'inline-block',
+                  backgroundColor: '#000000',
+                  color: '#ffffff',
+                  padding: '4px 8px',
+                  borderRadius: '6px',
+                  fontSize: '12px',
+                  fontWeight: '600',
+                  marginTop: '4px',
+                  boxShadow: '0 2px 4px rgba(0,0,0,0.3)'
+                }}>
+                  📍 Turn onto {upcomingTurnRoad}
+                </div>
+              )}
               {upcomingTurn && upcomingDistance && (
                 <div style={{ fontSize: '12px', opacity: 0.8, fontStyle: 'italic' }}>
                   Then in {upcomingDistance}: {upcomingTurn.substring(0, 40)}...
