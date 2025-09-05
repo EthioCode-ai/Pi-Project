@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopDownCar from '../components/TopDownCar';
+import DriverVerificationModal from '../components/DriverVerificationModal';
 
 // A simple ToggleSwitch component for settings
 const ToggleSwitch = ({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) => (
@@ -257,6 +258,11 @@ const DriverApp: React.FC = () => {
   const [driverStatus, setDriverStatus] = useState<'offline' | 'online' | 'busy'>('offline');
   const [currentLocation, setCurrentLocation] = useState<{lat: number; lng: number} | null>(null);
   const [driverHeading, setDriverHeading] = useState<number>(0);
+  
+  // Corporate discount verification modal state
+  const [showVerificationModal, setShowVerificationModal] = useState(false);
+  const [verificationRiderInfo, setVerificationRiderInfo] = useState<any>(null);
+  const [pendingRideId, setPendingRideId] = useState<string | null>(null);
   const [rideRequest, setRideRequest] = useState<RideRequest | null>(null);
   const [currentTrip, setCurrentTrip] = useState<Trip | null>(null);
   const [showEarnings, setShowEarnings] = useState(false);
@@ -1464,7 +1470,45 @@ const DriverApp: React.FC = () => {
     }
   };
 
-  const acceptRide = () => {
+  const checkExpiredDiscount = async (riderId: string): Promise<boolean> => {
+    try {
+      const token = localStorage.getItem('token') || 'demo-driver-token';
+      const response = await fetch(`/api/driver/check-expired-discount/${riderId}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        if (data.hasExpiredDiscount) {
+          setVerificationRiderInfo(data.riderInfo);
+          return true;
+        }
+      }
+      return false;
+    } catch (error) {
+      console.error('Error checking expired discount:', error);
+      return false;
+    }
+  };
+
+  const acceptRide = async () => {
+    if (rideRequest) {
+      // First check if rider has expired corporate discount
+      const hasExpiredDiscount = await checkExpiredDiscount(rideRequest.rider.id);
+      
+      if (hasExpiredDiscount) {
+        // Show verification modal instead of accepting immediately
+        setPendingRideId(rideRequest.id);
+        setShowVerificationModal(true);
+        return;
+      }
+      
+      // No expired discount - proceed with normal acceptance
+      proceedWithRideAcceptance();
+    }
+  };
+
+  const proceedWithRideAcceptance = () => {
     if (rideRequest) {
       // Send acceptance to backend via WebSocket if available
       if (typeof window !== 'undefined' && window.io) {
@@ -1499,6 +1543,45 @@ const DriverApp: React.FC = () => {
         }
       }, 1000);
     }
+  };
+
+  const handleVerificationConfirm = async () => {
+    try {
+      const token = localStorage.getItem('token') || 'demo-driver-token';
+      const response = await fetch('/api/driver/confirm-discount-verification', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          riderId: rideRequest?.rider.id,
+          applicationId: verificationRiderInfo?.applicationId,
+          rideId: pendingRideId
+        })
+      });
+
+      if (response.ok) {
+        console.log('✅ Corporate discount extended successfully');
+        showNotification('✅ Discount Extended', 'Corporate discount extended for 90 days', 'success');
+      }
+    } catch (error) {
+      console.error('Error confirming verification:', error);
+    }
+
+    // Close modal and proceed with ride acceptance
+    setShowVerificationModal(false);
+    setVerificationRiderInfo(null);
+    setPendingRideId(null);
+    proceedWithRideAcceptance();
+  };
+
+  const handleVerificationCancel = () => {
+    // Close modal and decline the ride
+    setShowVerificationModal(false);
+    setVerificationRiderInfo(null);
+    setPendingRideId(null);
+    declineRide();
   };
 
   const declineRide = () => {
@@ -3584,6 +3667,14 @@ const DriverApp: React.FC = () => {
           </div>
         </div>
       )}
+      
+      {/* Corporate Discount Verification Modal */}
+      <DriverVerificationModal
+        isOpen={showVerificationModal}
+        riderInfo={verificationRiderInfo}
+        onConfirm={handleVerificationConfirm}
+        onCancel={handleVerificationCancel}
+      />
     </div>
   );
 };

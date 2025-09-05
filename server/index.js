@@ -6027,6 +6027,101 @@ app.get('/api/driver/rider-corporate-info/:riderId', authenticateToken, async (r
   }
 });
 
+// Check for expired corporate discount during ride request
+app.get('/api/driver/check-expired-discount/:riderId', authenticateToken, async (req, res) => {
+  try {
+    const { riderId } = req.params;
+    
+    const result = await db.query(`
+      SELECT 
+        ca.id,
+        ca.discount_end_date,
+        ca.rider_id,
+        u.first_name || ' ' || u.last_name as rider_name,
+        c.company_name,
+        c.discount_type,
+        c.discount_value
+      FROM corporate_applications ca
+      JOIN users u ON ca.rider_id = u.id
+      JOIN corporations c ON ca.corporation_id = c.id
+      WHERE ca.rider_id = $1 
+        AND ca.status = 'approved'
+        AND ca.discount_end_date < CURRENT_DATE
+      ORDER BY ca.created_at DESC
+      LIMIT 1
+    `, [riderId]);
+    
+    if (result.rows.length === 0) {
+      return res.json({ hasExpiredDiscount: false });
+    }
+    
+    const expiredDiscount = result.rows[0];
+    
+    res.json({
+      hasExpiredDiscount: true,
+      riderInfo: {
+        name: expiredDiscount.rider_name,
+        companyName: expiredDiscount.company_name,
+        expiryDate: new Date(expiredDiscount.discount_end_date).toLocaleDateString(),
+        applicationId: expiredDiscount.id
+      }
+    });
+  } catch (error) {
+    console.error('Error checking expired discount:', error);
+    res.status(500).json({ error: 'Failed to check discount status' });
+  }
+});
+
+// Confirm verification and extend corporate discount
+app.post('/api/driver/confirm-discount-verification', authenticateToken, async (req, res) => {
+  try {
+    const { riderId, applicationId, rideId } = req.body;
+    const driverId = req.user.userId;
+    
+    // Get current expiry date
+    const currentResult = await db.query(`
+      SELECT discount_end_date FROM corporate_applications WHERE id = $1
+    `, [applicationId]);
+    
+    if (currentResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Corporate application not found' });
+    }
+    
+    const currentExpiry = currentResult.rows[0].discount_end_date;
+    const newExpiry = new Date();
+    newExpiry.setDate(newExpiry.getDate() + 90); // Extend by 90 days
+    
+    // Record the verification
+    await db.query(`
+      INSERT INTO badge_verifications (
+        corporate_application_id, rider_id, driver_id, ride_id,
+        verification_status, badge_photo_verified, verification_notes,
+        previous_expiry_date, new_expiry_date, days_extended
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+    `, [
+      applicationId, riderId, driverId, rideId,
+      'verified', true, 'Driver verified rider badge during expired discount check',
+      currentExpiry, newExpiry.toISOString().split('T')[0], 90
+    ]);
+    
+    // Update the expiry date
+    await db.query(`
+      UPDATE corporate_applications 
+      SET discount_end_date = $1, updated_at = CURRENT_TIMESTAMP
+      WHERE id = $2
+    `, [newExpiry.toISOString().split('T')[0], applicationId]);
+    
+    res.json({
+      success: true,
+      newExpiryDate: newExpiry.toISOString().split('T')[0],
+      message: 'Corporate discount extended for 90 days'
+    });
+  } catch (error) {
+    console.error('Error confirming verification:', error);
+    res.status(500).json({ error: 'Failed to confirm verification' });
+  }
+});
+
 // Serve static files from uploads directory
 app.use('/uploads', express.static('uploads'));
 
