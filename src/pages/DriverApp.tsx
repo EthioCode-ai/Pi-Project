@@ -70,11 +70,15 @@ declare global {
       request: (type: 'screen') => Promise<any>;
     };
   }
+  interface DeviceOrientationEvent {
+    webkitCompassHeading?: number;
+  }
 }
 
 interface RideRequest {
   id: string;
   rider: {
+    id?: string;
     name: string;
     rating: number;
     photo?: string;
@@ -96,6 +100,12 @@ interface RideRequest {
   estimatedTime?: string;
   rideType?: string;
   surgeFare?: string | null;
+  riderPreferences?: {
+    temperature?: string;
+    music?: string;
+    conversation?: string;
+    stops?: boolean;
+  };
 }
 
 interface Trip {
@@ -435,17 +445,78 @@ const DriverApp: React.FC = () => {
   const [onlineStartTime, setOnlineStartTime] = useState<Date | null>(null);
   const [totalOnlineTime, setTotalOnlineTime] = useState<number>(8.5); // Start with existing hours
 
-  // Persistent earnings tracking
+  // Persistent earnings tracking - Initialize with zeros, load real data from API
   const [earnings, setEarnings] = useState<EarningsData>({
-    today: 247.50,
-    week: 1580.25,
-    month: 6420.80,
-    trips: 23,
-    hours: 8.5,
-    rating: 4.8,
-    lastRide: 18.75,
-    miles: 142.5
+    today: 0,
+    week: 0,
+    month: 0,
+    trips: 0,
+    hours: 0,
+    rating: 0,
+    lastRide: 0,
+    miles: 0
   });
+
+  // Load real driver earnings data on component mount
+  useEffect(() => {
+    const loadDriverEarnings = async () => {
+      try {
+        const driverId = '550e8400-e29b-41d4-a716-446655440001'; // Demo driver UUID
+        const token = localStorage.getItem('token') || `demo-driver-${driverId}`;
+        
+        const response = await fetch(`/api/driver/earnings/${driverId}`, {
+          headers: { 
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        });
+
+        if (response.ok) {
+          const earningsData = await response.json();
+          console.log('✅ Real driver earnings loaded:', earningsData);
+          
+          setEarnings({
+            today: earningsData.today || 0,
+            week: earningsData.week || 0,
+            month: earningsData.month || 0,
+            trips: earningsData.trips || 0,
+            hours: earningsData.hours || 0,
+            rating: earningsData.rating || 0,
+            lastRide: earningsData.lastRide || 0,
+            miles: earningsData.miles || 0
+          });
+        } else {
+          console.warn('⚠️ Could not load real earnings, using demo fallback');
+          // Set demo data as fallback
+          setEarnings({
+            today: 247.50,
+            week: 1580.25,
+            month: 6420.80,
+            trips: 23,
+            hours: 8.5,
+            rating: 4.8,
+            lastRide: 18.75,
+            miles: 142.5
+          });
+        }
+      } catch (error) {
+        console.error('❌ Error loading driver earnings:', error);
+        // Set demo data as fallback on error
+        setEarnings({
+          today: 247.50,
+          week: 1580.25,
+          month: 6420.80,
+          trips: 23,
+          hours: 8.5,
+          rating: 4.8,
+          lastRide: 18.75,
+          miles: 142.5
+        });
+      }
+    };
+
+    loadDriverEarnings();
+  }, []); // Run only on component mount
 
   // Sample ride request data
   const sampleRideRequest: RideRequest = {
@@ -502,17 +573,33 @@ const DriverApp: React.FC = () => {
             {
               featureType: 'road.local',
               elementType: 'geometry',
-              stylers: [{ color: '#f8f9fa' }]
+              stylers: [{ color: '#ffffff' }] // Bright white background for contrast
             },
             {
               featureType: 'road.local',
               elementType: 'geometry.stroke',
-              stylers: [{ color: '#6b7280' }, { weight: 1.5 }]
+              stylers: [{ color: '#475569' }, { weight: 2 }] // Darker, thicker stroke
             },
             {
               featureType: 'road.local',
               elementType: 'labels.text.fill',
-              stylers: [{ color: '#374151' }]
+              stylers: [{ color: '#1e293b' }] // Much darker text for readability
+            },
+            {
+              featureType: 'road.local',
+              elementType: 'labels.text.stroke',
+              stylers: [{ color: '#ffffff' }, { weight: 2 }] // White outline on text
+            },
+            // Additional styling for arterial roads
+            {
+              featureType: 'road.arterial',
+              elementType: 'geometry.stroke',
+              stylers: [{ color: '#374151' }, { weight: 2.5 }]
+            },
+            {
+              featureType: 'road.arterial',
+              elementType: 'labels.text.fill',
+              stylers: [{ color: '#111827' }]
             },
             {
               featureType: 'road.highway',
@@ -1115,15 +1202,19 @@ const DriverApp: React.FC = () => {
     const handleDeviceOrientation = (event: DeviceOrientationEvent) => {
       try {
         if (event.webkitCompassHeading !== undefined) {
-          // iOS: webkitCompassHeading gives true north heading
-          const heading = 360 - event.webkitCompassHeading;
+          // iOS: webkitCompassHeading gives true north heading (0° = North)
+          // Device should face direction of travel, so car points in travel direction
+          const heading = event.webkitCompassHeading;
           setDeviceOrientation(heading);
           setGyroscopeHeading(heading);
+          console.log(`🧭 iOS Compass heading: ${heading.toFixed(1)}° (gyroscope)`);
         } else if (event.alpha !== null) {
-          // Android: alpha gives magnetic north heading
-          const heading = 360 - event.alpha;
+          // Android: alpha gives magnetic north heading (0° = North)  
+          // Device should face direction of travel, so car points in travel direction
+          const heading = event.alpha;
           setDeviceOrientation(heading);
           setGyroscopeHeading(heading);
+          console.log(`🧭 Android heading: ${heading.toFixed(1)}° (gyroscope)`);
         }
       } catch (error) {
         console.error('❌ Error processing device orientation:', error);
@@ -1198,13 +1289,18 @@ const DriverApp: React.FC = () => {
             const deltaLng = location.lng - currentLocation.lng;
 
             if (Math.abs(deltaLat) > 0.0001 || Math.abs(deltaLng) > 0.0001) {
-              // Correct bearing calculation: atan2(deltaLng, deltaLat) gives bearing from north
-              const calculatedHeading = Math.atan2(deltaLng * Math.cos(location.lat * Math.PI / 180), deltaLat) * (180 / Math.PI);
-              // Normalize to 0-360 degrees where 0° is North (up)
+              // Calculate bearing from north using proper geographic formula
+              // atan2(deltaLng, deltaLat) gives bearing where 0° = North (up on map)
+              const radianLat = location.lat * Math.PI / 180;
+              const calculatedHeading = Math.atan2(
+                deltaLng * Math.cos(radianLat), 
+                deltaLat
+              ) * (180 / Math.PI);
+              // Normalize to 0-360 degrees where 0° = North (pointing up)
               const normalizedHeading = (calculatedHeading + 360) % 360;
               setDriverHeading(normalizedHeading);
               heading = normalizedHeading;
-              console.log(`🧭 Calculated heading: ${normalizedHeading.toFixed(1)}° (movement direction)`);
+              console.log(`🧭 Movement heading: ${normalizedHeading.toFixed(1)}° (calculated from travel)`);
             }
           }
 
@@ -1332,7 +1428,7 @@ const DriverApp: React.FC = () => {
         // Join driver room when online
         if (driverStatus === 'online') {
           socket.emit('join-room', {
-            userId: 'demo-driver-456',
+            userId: '550e8400-e29b-41d4-a716-446655440001', // Proper UUID for demo driver
             userType: 'driver'
           });
 
