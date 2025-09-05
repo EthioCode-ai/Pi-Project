@@ -287,6 +287,15 @@ const DriverApp: React.FC = () => {
   const [distanceToPickup, setDistanceToPickup] = useState<number>(Infinity);
   const [manuallyExpanded, setManuallyExpanded] = useState<boolean>(false);
 
+  // Floating Pi overlay state
+  const [isAppMinimized, setIsAppMinimized] = useState<boolean>(false);
+  const [piOverlayPosition, setPiOverlayPosition] = useState<{ x: number; y: number }>({ x: 50, y: 100 });
+  const [isDragging, setIsDragging] = useState<boolean>(false);
+
+  // Turn-by-turn navigation state for road highlighting
+  const [highlightedRoads, setHighlightedRoads] = useState<Set<string>>(new Set());
+  const [upcomingTurnRoad, setUpcomingTurnRoad] = useState<string | null>(null);
+
   // Socket reference for messaging
   const socketRef = useRef<any>(null);
 
