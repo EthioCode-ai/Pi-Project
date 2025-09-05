@@ -200,7 +200,7 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "bash -c \"NODE_ENV=development node server/index.js & sleep 3 && npm run dev\""
+args = "NODE_ENV=development node server/index.js & sleep 3 && npm run dev"
 waitForPort = 5000
 
 [workflows.workflow.metadata]
