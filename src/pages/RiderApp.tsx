@@ -352,8 +352,8 @@ export default function RiderApp() {
 
     try {
       const mapInstance = new window.google.maps.Map(mapRef.current, {
-        center: { lat: 0, lng: 0 }, // Will be updated when GPS location is obtained
-        zoom: 2, // Start zoomed out, will zoom in when location is found
+        center: { lat: 36.3729, lng: -94.2088 }, // Start with Bentonville, AR instead of (0,0)
+        zoom: 13, // Start at city level zoom
         mapTypeId: 'roadmap',
         disableDefaultUI: true,
         zoomControl: true,
@@ -377,12 +377,12 @@ export default function RiderApp() {
 
   const getCurrentLocation = (mapInstance?: any) => {
     if (navigator.geolocation) {
-      console.log('📍 Requesting high-accuracy location...');
+      console.log('📍 Requesting user location...');
 
       const options = {
-        enableHighAccuracy: true,  // Force GPS instead of network location
-        timeout: 20000,           // Wait up to 20 seconds for GPS
-        maximumAge: 0             // Don't accept cached location - force fresh GPS reading
+        enableHighAccuracy: true,
+        timeout: 10000,           // Shorter timeout 
+        maximumAge: 300000        // Accept 5-minute cached location
       };
 
       navigator.geolocation.getCurrentPosition(
@@ -391,6 +391,8 @@ export default function RiderApp() {
             lat: position.coords.latitude,
             lng: position.coords.longitude
           };
+          
+          console.log('✅ User location obtained:', location);
 
           console.log('✅ REAL GPS Location obtained:', location);
           console.log('📐 GPS Accuracy:', position.coords.accuracy, 'meters');
@@ -462,15 +464,20 @@ export default function RiderApp() {
                     }
                   },
                   () => {
-                    console.log('📍 All location attempts failed - using default');
-                    // Only use fallback if all GPS attempts fail
+                    console.log('⚠️ All location attempts failed - using Bentonville, AR');
+                    // Use Bentonville, AR as final fallback (NOT NYC)
                     const fallbackLocation = { lat: 36.3729, lng: -94.2088 };
                     setCurrentLocation(fallbackLocation);
-                    setPickupLocation(fallbackLocation); // Set pickup location
+                    setPickupLocation(fallbackLocation);
                     if (mapInstance) {
                       mapInstance.setCenter(fallbackLocation);
+                      mapInstance.setZoom(13);
                       addCurrentLocationMarker(mapInstance, fallbackLocation);
                     }
+                    // Show user notification
+                    setTimeout(() => {
+                      alert('📍 Location access denied. Using Bentonville, AR as default location. You can manually set your pickup location.');
+                    }, 500);
                   },
                   { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
                 );

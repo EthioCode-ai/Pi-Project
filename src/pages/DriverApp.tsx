@@ -1261,6 +1261,8 @@ const DriverApp: React.FC = () => {
             lat: position.coords.latitude,
             lng: position.coords.longitude
           };
+          
+          console.log('📍 Driver GPS location:', `${location.lat.toFixed(6)}, ${location.lng.toFixed(6)}`);
 
           // Enhanced heading detection with priority: device orientation > geolocation > movement calculation
           let heading = driverHeading;
@@ -1391,15 +1393,42 @@ const DriverApp: React.FC = () => {
         }
       };
 
-      navigator.geolocation.getCurrentPosition(updateLocation,
-        (error) => console.error('Error getting location:', error),
+      navigator.geolocation.getCurrentPosition(
+        updateLocation,
+        (error) => {
+          console.error('❌ Error getting driver location:', error);
+          console.log('🔄 Using Bentonville, AR as driver location fallback');
+          
+          // Set fallback location to Bentonville, AR (NOT NYC)
+          const fallbackLocation = { lat: 36.3729, lng: -94.2088 };
+          setCurrentLocation(fallbackLocation);
+          
+          if (map && driverMarker) {
+            try {
+              driverMarker.setPosition(fallbackLocation);
+              map.setCenter(fallbackLocation);
+              console.log('✅ Driver marker set to Bentonville fallback');
+            } catch (mapError) {
+              console.error('❌ Error setting fallback location on map:', mapError);
+            }
+          }
+        },
         options
       );
 
       let watchId: number;
       if (driverStatus === 'online' || driverStatus === 'busy') {
-        watchId = navigator.geolocation.watchPosition(updateLocation,
-          (error) => console.error('Error watching location:', error),
+        watchId = navigator.geolocation.watchPosition(
+          updateLocation,
+          (error) => {
+            console.error('❌ Error watching driver location:', error);
+            // Don't spam fallbacks during watching - only on initial failure
+            if (!currentLocation) {
+              console.log('🔄 Setting initial fallback to Bentonville, AR');
+              const fallbackLocation = { lat: 36.3729, lng: -94.2088 };
+              setCurrentLocation(fallbackLocation);
+            }
+          },
           options
         );
       }
