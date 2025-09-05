@@ -5259,6 +5259,45 @@ io.on('connection', (socket) => {
 });
 
 // Driver Earnings Routes
+app.get('/api/driver/earnings/:driverId', async (req, res) => {
+  try {
+    const { driverId } = req.params;
+    
+    // For demo purposes, return sample data for our demo driver
+    if (driverId === '550e8400-e29b-41d4-a716-446655440001') {
+      res.json({
+        today: 247.50,
+        week: 1580.25,
+        month: 6420.80,
+        trips: 23,
+        hours: 8.5,
+        rating: 4.8,
+        lastRide: 18.75,
+        miles: 142.5
+      });
+      return;
+    }
+
+    // For other drivers, try to get real data
+    const summary = await db.getDriverEarningsSummary(driverId, 'week');
+    const payoutBalance = await db.getAvailableBalance(driverId);
+
+    res.json({
+      today: summary.today || 0,
+      week: summary.week || 0,  
+      month: summary.month || 0,
+      trips: summary.trips || 0,
+      hours: summary.hours || 0,
+      rating: summary.rating || 0,
+      lastRide: summary.lastRide || 0,
+      miles: summary.miles || 0
+    });
+  } catch (error) {
+    console.error('Get driver earnings error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 app.get('/api/driver/earnings', authenticateToken, async (req, res) => {
   try {
     const { period = 'week' } = req.query;

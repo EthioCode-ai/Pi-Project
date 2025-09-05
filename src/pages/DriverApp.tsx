@@ -244,7 +244,7 @@ const DriverApp: React.FC = () => {
     const messageData = {
       id: `msg_${Date.now()}`,
       rideId: rideId || currentTrip?.id,
-      senderId: 'demo-driver-456',
+      senderId: '550e8400-e29b-41d4-a716-446655440001',
       senderType: 'driver',
       message: message.trim(),
       timestamp: new Date().toISOString(),
@@ -679,7 +679,7 @@ const DriverApp: React.FC = () => {
         return;
       }
 
-      const apiKey = process.env.GMAPS_KEY || import.meta.env.VITE_GMAPS_KEY;
+      const apiKey = process.env.GOOGLE_MAPS_API_KEY || import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
       if (!apiKey || apiKey === 'YOUR_GOOGLE_MAPS_API_KEY') {
         console.error('❌ Google Maps API key not found in DriverApp. Please check your Replit Secrets.');
@@ -3065,7 +3065,7 @@ const DriverApp: React.FC = () => {
                     // Send emergency alert
                     if (socketRef.current) {
                       socketRef.current.emit('emergency-alert', {
-                        userId: 'demo-driver-456',
+                        userId: '550e8400-e29b-41d4-a716-446655440001',
                         userType: 'driver',
                         location: currentLocation,
                         message: 'Emergency assistance needed',
