@@ -12,7 +12,6 @@ import {
   Users,
   Car,
   Clock,
-  Toggle,
   Check,
   X
 } from 'lucide-react';

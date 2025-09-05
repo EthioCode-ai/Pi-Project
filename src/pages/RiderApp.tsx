@@ -3,11 +3,23 @@ import { MapPin, Navigation, Clock, Phone, MessageCircle, Star, User, CreditCard
 
 declare global {
   interface Window {
-    google: any;
+    google: {
+      maps: any;
+      payments?: {
+        api: {
+          PaymentsClient: any;
+        };
+      };
+    };
     initMap: () => void;
     SpeechRecognition: any;
     webkitSpeechRecognition: any;
-    ApplePaySession: any;
+    ApplePaySession: {
+      canMakePayments(): boolean;
+      canMakePaymentsWithActiveCard(merchantIdentifier: string): Promise<boolean>;
+      STATUS_SUCCESS: number;
+      STATUS_FAILURE: number;
+    };
     payments: any;
     Stripe: any;
     stripe: any;
@@ -28,7 +40,7 @@ interface RideOption {
 
 interface PaymentMethod {
   id: string;
-  type: 'credit' | 'apple_pay' | 'google_pay' | 'paypal';
+  type: 'credit' | 'debit' | 'apple_pay' | 'google_pay' | 'paypal';
   name: string;
   details: string;
   icon: string;
@@ -220,7 +232,8 @@ export default function RiderApp() {
             dateOfBirth: editProfile.dateOfBirth,
             emergencyContact: editProfile.emergencyContact,
             music: editProfile.music,
-            conversation: editProfile.conversation
+            conversation: editProfile.conversation,
+            temperature: editProfile.temperature
           });
 
           setEditProfile(prev => ({
@@ -282,7 +295,8 @@ export default function RiderApp() {
     // Remove any existing broken scripts first
     const existingScripts = document.querySelectorAll('script[src*="maps.googleapis.com"]');
     existingScripts.forEach(script => {
-      if (script.src.includes('%VITE_GMAPS_KEY%') || script.src.includes('YOUR_GOOGLE_MAPS_API_KEY')) {
+      const scriptElement = script as HTMLScriptElement;
+      if (scriptElement.src.includes('%VITE_GMAPS_KEY%') || scriptElement.src.includes('YOUR_GOOGLE_MAPS_API_KEY')) {
         console.log('🗺️ Removing broken Google Maps script from RiderApp');
         script.remove();
       }
@@ -1833,8 +1847,8 @@ export default function RiderApp() {
             cursor: 'pointer',
             transition: 'all 0.2s ease'
           }}
-          onMouseEnter={(e) => e.target.style.background = 'rgba(255,255,255,0.2)'}
-          onMouseLeave={(e) => e.target.style.background = 'rgba(255,255,255,0.1)'}
+          onMouseEnter={(e) => (e.target as HTMLElement).style.background = 'rgba(255,255,255,0.2)'}
+          onMouseLeave={(e) => (e.target as HTMLElement).style.background = 'rgba(255,255,255,0.1)'}
         >
           <Menu size={20} />
         </button>
@@ -1857,8 +1871,8 @@ export default function RiderApp() {
             cursor: 'pointer',
             transition: 'all 0.2s ease'
           }}
-          onMouseEnter={(e) => e.target.style.background = 'rgba(255,255,255,0.2)'}
-          onMouseLeave={(e) => e.target.style.background = 'rgba(255,255,255,0.1)'}
+          onMouseEnter={(e) => (e.target as HTMLElement).style.background = 'rgba(255,255,255,0.2)'}
+          onMouseLeave={(e) => (e.target as HTMLElement).style.background = 'rgba(255,255,255,0.1)'}
         >
           <User size={18} />
         </button>
@@ -1907,7 +1921,7 @@ export default function RiderApp() {
                 outline: 'none'
               }}
               onFocus={(e) => { 
-                e.target.style.borderColor = '#3b82f6';
+                (e.target as HTMLElement).style.borderColor = '#3b82f6';
                 // Clear the destination when user taps to enter new location
                 setDestination('');
                 // Clear destination coordinates and related state
@@ -1939,7 +1953,6 @@ export default function RiderApp() {
                   console.log('🗺️ Manual Google Maps refresh activated');
                   initializeGoogleMaps();
                 }}
-                title="Manual Map Refresh (Currently Paused)"
               >
                 🔄
               </div>
@@ -1951,7 +1964,6 @@ export default function RiderApp() {
                   transition: 'color 0.2s ease'
                 }} 
                 onClick={() => getCurrentLocation(map)}
-                title="Refresh My Location"
               />
               <Mic 
                 size={20} 
@@ -1961,7 +1973,6 @@ export default function RiderApp() {
                   transition: 'color 0.2s ease'
                 }} 
                 onClick={() => startVoiceRecognition()}
-                title="Hey Pi - Voice Command"
               />
             </div>
 
@@ -2958,8 +2969,8 @@ export default function RiderApp() {
                     fontSize: '14px',
                     outline: 'none'
                   }}
-                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                  onFocus={(e) => (e.target as HTMLElement).style.borderColor = '#3b82f6'}
+                  onBlur={(e) => (e.target as HTMLElement).style.borderColor = '#e5e7eb'}
                   onClick={(e) => e.stopPropagation()}
                 />
               </div>
@@ -2981,8 +2992,8 @@ export default function RiderApp() {
                     fontSize: '14px',
                     outline: 'none'
                   }}
-                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                  onFocus={(e) => (e.target as HTMLElement).style.borderColor = '#3b82f6'}
+                  onBlur={(e) => (e.target as HTMLElement).style.borderColor = '#e5e7eb'}
                   onClick={(e) => e.stopPropagation()}
                 />
               </div>
@@ -3006,12 +3017,12 @@ export default function RiderApp() {
                       }}
                       onMouseEnter={(e) => {
                         if (newPlace.icon !== icon) {
-                          e.target.style.borderColor = '#3b82f6';
+                          (e.target as HTMLElement).style.borderColor = '#3b82f6';
                         }
                       }}
                       onMouseLeave={(e) => {
                         if (newPlace.icon !== icon) {
-                          e.target.style.borderColor = '#e2e8f0';
+                          (e.target as HTMLElement).style.borderColor = '#e2e8f0';
                         }
                       }}
                       onClick={(e) => {
@@ -3688,8 +3699,8 @@ export default function RiderApp() {
                     fontSize: '14px',
                     outline: 'none'
                   }}
-                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                  onFocus={(e) => (e.target as HTMLElement).style.borderColor = '#3b82f6'}
+                  onBlur={(e) => (e.target as HTMLElement).style.borderColor = '#e5e7eb'}
                   onClick={(e) => e.stopPropagation()}
                 />
               </div>
@@ -4143,12 +4154,12 @@ export default function RiderApp() {
                   transition: 'all 0.2s ease'
                 }}
                 onMouseEnter={(e) => {
-                  e.target.style.backgroundColor = '#eff6ff';
-                  e.target.style.borderColor = '#3b82f6';
+                  (e.target as HTMLElement).style.backgroundColor = '#eff6ff';
+                  (e.target as HTMLElement).style.borderColor = '#3b82f6';
                 }}
                 onMouseLeave={(e) => {
-                  e.target.style.backgroundColor = '#f8fafc';
-                  e.target.style.borderColor = '#e2e8f0';
+                  (e.target as HTMLElement).style.backgroundColor = '#f8fafc';
+                  (e.target as HTMLElement).style.borderColor = '#e2e8f0';
                 }}
               >
                 🔐 Privacy Settings
@@ -4193,12 +4204,12 @@ export default function RiderApp() {
                   transition: 'all 0.2s ease'
                 }}
                 onMouseEnter={(e) => {
-                  e.target.style.backgroundColor = '#f0fdf4';
+                  (e.target as HTMLElement).style.backgroundColor = '#f0fdf4';
                   e.target.style.borderColor = '#10b981';
                 }}
                 onMouseLeave={(e) => {
-                  e.target.style.backgroundColor = '#f8fafc';
-                  e.target.style.borderColor = '#e2e8f0';
+                  (e.target as HTMLElement).style.backgroundColor = '#f8fafc';
+                  (e.target as HTMLElement).style.borderColor = '#e2e8f0';
                 }}
               >
                 📍 Location Services
@@ -4235,12 +4246,12 @@ export default function RiderApp() {
                   transition: 'all 0.2s ease'
                 }}
                 onMouseEnter={(e) => {
-                  e.target.style.backgroundColor = '#fef3c7';
-                  e.target.style.borderColor = '#f59e0b';
+                  (e.target as HTMLElement).style.backgroundColor = '#fef3c7';
+                  (e.target as HTMLElement).style.borderColor = '#f59e0b';
                 }}
                 onMouseLeave={(e) => {
-                  e.target.style.backgroundColor = '#f8fafc';
-                  e.target.style.borderColor = '#e2e8f0';
+                  (e.target as HTMLElement).style.backgroundColor = '#f8fafc';
+                  (e.target as HTMLElement).style.borderColor = '#e2e8f0';
                 }}
               >
                 📱 App Preferences
@@ -4289,14 +4300,14 @@ export default function RiderApp() {
                   transition: 'all 0.2s ease'
                 }}
                 onMouseEnter={(e) => {
-                  e.target.style.backgroundColor = '#fee2e2';
-                  e.target.style.borderColor = '#ef4444';
-                  e.target.style.transform = 'translateY(-1px)';
+                  (e.target as HTMLElement).style.backgroundColor = '#fee2e2';
+                  (e.target as HTMLElement).style.borderColor = '#ef4444';
+                  (e.target as HTMLElement).style.transform = 'translateY(-1px)';
                 }}
                 onMouseLeave={(e) => {
-                  e.target.style.backgroundColor = '#fef2f2';
-                  e.target.style.borderColor = '#fecaca';
-                  e.target.style.transform = 'translateY(0)';
+                  (e.target as HTMLElement).style.backgroundColor = '#fef2f2';
+                  (e.target as HTMLElement).style.borderColor = '#fecaca';
+                  (e.target as HTMLElement).style.transform = 'translateY(0)';
                 }}
               >
                 🚪 Sign Out
@@ -4405,8 +4416,8 @@ export default function RiderApp() {
                       fontSize: '14px',
                       outline: 'none'
                     }}
-                    onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                    onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                    onFocus={(e) => (e.target as HTMLElement).style.borderColor = '#3b82f6'}
+                    onBlur={(e) => (e.target as HTMLElement).style.borderColor = '#e5e7eb'}
                     onClick={(e) => e.stopPropagation()}
                   />
                 </div>
@@ -4427,8 +4438,8 @@ export default function RiderApp() {
                       fontSize: '14px',
                       outline: 'none'
                     }}
-                    onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                    onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                    onFocus={(e) => (e.target as HTMLElement).style.borderColor = '#3b82f6'}
+                    onBlur={(e) => (e.target as HTMLElement).style.borderColor = '#e5e7eb'}
                     onClick={(e) => e.stopPropagation()}
                   />
                 </div>
@@ -4450,8 +4461,8 @@ export default function RiderApp() {
                     fontSize: '14px',
                     outline: 'none'
                   }}
-                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                  onFocus={(e) => (e.target as HTMLElement).style.borderColor = '#3b82f6'}
+                  onBlur={(e) => (e.target as HTMLElement).style.borderColor = '#e5e7eb'}
                   onClick={(e) => e.stopPropagation()}
                 />
               </div>
@@ -4472,8 +4483,8 @@ export default function RiderApp() {
                     fontSize: '14px',
                     outline: 'none'
                   }}
-                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                  onFocus={(e) => (e.target as HTMLElement).style.borderColor = '#3b82f6'}
+                  onBlur={(e) => (e.target as HTMLElement).style.borderColor = '#e5e7eb'}
                   onClick={(e) => e.stopPropagation()}
                 />
               </div>
@@ -4494,8 +4505,8 @@ export default function RiderApp() {
                     fontSize: '14px',
                     outline: 'none'
                   }}
-                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                  onFocus={(e) => (e.target as HTMLElement).style.borderColor = '#3b82f6'}
+                  onBlur={(e) => (e.target as HTMLElement).style.borderColor = '#e5e7eb'}
                   onClick={(e) => e.stopPropagation()}
                 />
               </div>
@@ -4517,8 +4528,8 @@ export default function RiderApp() {
                     fontSize: '14px',
                     outline: 'none'
                   }}
-                  onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                  onFocus={(e) => (e.target as HTMLElement).style.borderColor = '#3b82f6'}
+                  onBlur={(e) => (e.target as HTMLElement).style.borderColor = '#e5e7eb'}
                   onClick={(e) => e.stopPropagation()}
                 />
               </div>
@@ -4836,7 +4847,7 @@ export default function RiderApp() {
                 />
                 <button
                   onClick={(e) => {
-                    const input = e.target.previousElementSibling;
+                    const input = (e.target as HTMLElement).previousElementSibling;
                     const customAmount = parseFloat(input.value);
                     if (customAmount > 0) {
                       const percentage = Math.round((customAmount / (currentRide.fare?.total || 24.50)) * 100);

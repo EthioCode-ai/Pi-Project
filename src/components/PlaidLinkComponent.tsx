@@ -1,5 +1,4 @@
 
-<line_number>1</line_number>
 import React, { useCallback, useState } from 'react';
 
 interface PlaidLinkComponentProps {
