@@ -894,7 +894,7 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
   try {
     console.log('🚗 Ride request received:', req.body);
     
-    const { pickup, destination, rideType, scheduledTime, paymentMethodId } = req.body;
+    const { pickup, destination, rideType, scheduledTime, paymentMethodId, riderPreferences } = req.body;
 
     // Validate request data
     if (!pickup || !destination || !pickup.coordinates || !destination.coordinates) {
@@ -986,7 +986,12 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
           estimatedFare: estimatedFare.total || estimatedFare,
           rideType: rideType || 'standard',
           estimatedArrival: bestDriver.estimatedArrival || 5,
-          requestTimeout: 30 // 30 seconds to respond
+          requestTimeout: 30, // 30 seconds to respond
+          riderPreferences: riderPreferences || {
+            music: false,
+            conversation: false,
+            temperature: 'no-preference'
+          }
         });
         
         console.log(`📲 Ride request sent to driver ${bestDriver.id}`);

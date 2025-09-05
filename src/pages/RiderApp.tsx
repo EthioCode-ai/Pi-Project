@@ -119,7 +119,8 @@ export default function RiderApp() {
     dateOfBirth: '1990-01-15',
     emergencyContact: 'Jane Doe - +1 (555) 987-6543',
     music: true,
-    conversation: false
+    conversation: false,
+    temperature: 'cool' // cool, warm, no-preference
   });
 
   const [editProfile, setEditProfile] = useState({
@@ -130,7 +131,8 @@ export default function RiderApp() {
     dateOfBirth: '1990-01-15',
     emergencyContact: 'Jane Doe - +1 (555) 987-6543',
     music: true,
-    conversation: false
+    conversation: false,
+    temperature: 'cool' // cool, warm, no-preference
   });
 
   const [rideOptions, setRideOptions] = useState<RideOption[]>([
@@ -1224,7 +1226,12 @@ export default function RiderApp() {
           },
           rideType: selectedVehicle.id,
           paymentMethodId: selectedPaymentMethod?.id,
-          scheduledTime: null
+          scheduledTime: null,
+          riderPreferences: {
+            music: userProfile.music,
+            conversation: userProfile.conversation,
+            temperature: userProfile.temperature
+          }
         })
       }).catch(fetchError => {
         console.error('Fetch error:', fetchError);

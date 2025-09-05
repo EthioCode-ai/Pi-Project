@@ -1326,7 +1326,12 @@ const DriverApp: React.FC = () => {
               duration: rideData.duration || '8 minutes',
               estimatedFare: rideData.estimatedFare?.toString() || '$12.50',
               estimatedTime: '8 min',
-              rideType: rideData.rideType || 'standard'
+              rideType: rideData.rideType || 'standard',
+              riderPreferences: rideData.riderPreferences || {
+                music: false,
+                conversation: false,
+                temperature: 'no-preference'
+              }
             });
             setRequestTimeout(30);
           } catch (error) {
@@ -2376,6 +2381,67 @@ const DriverApp: React.FC = () => {
                 <div style={{ fontSize: '12px', color: '#6b7280' }}>Duration</div>
               </div>
             </div>
+
+            {/* Rider Preferences */}
+            {rideRequest.riderPreferences && (
+              <div style={{
+                marginBottom: '20px',
+                padding: '16px',
+                backgroundColor: '#f0f9ff',
+                borderRadius: '12px',
+                border: '2px solid #e0f2fe'
+              }}>
+                <h4 style={{
+                  fontSize: '14px',
+                  fontWeight: '700',
+                  color: '#0c4a6e',
+                  marginBottom: '12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}>
+                  👤 Rider Preferences
+                </h4>
+                
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr 1fr',
+                  gap: '12px'
+                }}>
+                  {/* Music Preference */}
+                  <div style={{ textAlign: 'center' }}>
+                    <div style={{ fontSize: '18px', marginBottom: '4px' }}>
+                      {rideRequest.riderPreferences.music ? '🎵' : '🔇'}
+                    </div>
+                    <div style={{ fontSize: '11px', color: '#0c4a6e', fontWeight: '600' }}>
+                      Music {rideRequest.riderPreferences.music ? 'OK' : 'No Music'}
+                    </div>
+                  </div>
+                  
+                  {/* Conversation Preference */}
+                  <div style={{ textAlign: 'center' }}>
+                    <div style={{ fontSize: '18px', marginBottom: '4px' }}>
+                      {rideRequest.riderPreferences.conversation ? '💬' : '🤫'}
+                    </div>
+                    <div style={{ fontSize: '11px', color: '#0c4a6e', fontWeight: '600' }}>
+                      {rideRequest.riderPreferences.conversation ? 'Chatty' : 'Quiet'}
+                    </div>
+                  </div>
+                  
+                  {/* Temperature Preference */}
+                  <div style={{ textAlign: 'center' }}>
+                    <div style={{ fontSize: '18px', marginBottom: '4px' }}>
+                      {rideRequest.riderPreferences.temperature === 'cool' ? '❄️' : 
+                       rideRequest.riderPreferences.temperature === 'warm' ? '🔥' : '🌡️'}
+                    </div>
+                    <div style={{ fontSize: '11px', color: '#0c4a6e', fontWeight: '600' }}>
+                      {rideRequest.riderPreferences.temperature === 'cool' ? 'Keep Cool' :
+                       rideRequest.riderPreferences.temperature === 'warm' ? 'Keep Warm' : 'Any Temp'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div style={{ display: 'flex', gap: '12px' }}>
               <button
