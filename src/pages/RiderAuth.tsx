@@ -1402,6 +1402,9 @@ export default function RiderAuth() {
               0% { transform: rotate(0deg); }
               100% { transform: rotate(360deg); }
             }
+            .photo-upload-overlay:hover {
+              opacity: 1 !important;
+            }
           `}
         </style>
       </div>
@@ -1600,6 +1603,154 @@ export default function RiderAuth() {
               }}>
                 Personal Information
               </h3>
+
+              {/* Profile Photo Upload */}
+              <div style={{ marginBottom: '20px', textAlign: 'center' }}>
+                <label style={{
+                  display: 'block',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  color: '#374151',
+                  marginBottom: '12px'
+                }}>
+                  Profile Photo
+                </label>
+                
+                <div style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '12px'
+                }}>
+                  {/* Photo Preview */}
+                  <div style={{
+                    width: '120px',
+                    height: '120px',
+                    borderRadius: '50%',
+                    border: '3px solid #e5e7eb',
+                    overflow: 'hidden',
+                    backgroundColor: '#f3f4f6',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '48px',
+                    position: 'relative',
+                    backgroundImage: profileData.profilePhoto ? `url(${profileData.profilePhoto})` : 'none',
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center'
+                  }}>
+                    {!profileData.profilePhoto && '👤'}
+                    
+                    {/* Upload overlay */}
+                    <div style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      backgroundColor: 'rgba(0,0,0,0.3)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      opacity: 0,
+                      transition: 'opacity 0.2s',
+                      cursor: 'pointer',
+                      fontSize: '20px',
+                      color: 'white'
+                    }}
+                    className="photo-upload-overlay"
+                    >
+                      📷
+                    </div>
+                  </div>
+
+                  {/* Upload Button */}
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          // Check file size (limit to 5MB)
+                          if (file.size > 5 * 1024 * 1024) {
+                            showNotification('❌ Photo must be smaller than 5MB', 'error');
+                            return;
+                          }
+                          
+                          // Create preview URL
+                          const reader = new FileReader();
+                          reader.onload = (event) => {
+                            const photoUrl = event.target?.result as string;
+                            setProfileData({...profileData, profilePhoto: photoUrl});
+                            showNotification('📷 Photo uploaded successfully!', 'success');
+                          };
+                          reader.readAsDataURL(file);
+                        }
+                      }}
+                      style={{
+                        position: 'absolute',
+                        opacity: 0,
+                        width: '100%',
+                        height: '100%',
+                        cursor: 'pointer'
+                      }}
+                      id="photo-upload"
+                    />
+                    <label
+                      htmlFor="photo-upload"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        padding: '8px 16px',
+                        backgroundColor: '#3b82f6',
+                        color: 'white',
+                        borderRadius: '8px',
+                        fontSize: '14px',
+                        fontWeight: '600',
+                        cursor: 'pointer',
+                        border: 'none',
+                        transition: 'backgroundColor 0.2s'
+                      }}
+                      onMouseOver={(e) => {
+                        e.currentTarget.style.backgroundColor = '#2563eb';
+                      }}
+                      onMouseOut={(e) => {
+                        e.currentTarget.style.backgroundColor = '#3b82f6';
+                      }}
+                    >
+                      📷 {profileData.profilePhoto ? 'Change Photo' : 'Upload Photo'}
+                    </label>
+                  </div>
+                  
+                  {profileData.profilePhoto && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileData({...profileData, profilePhoto: ''});
+                        showNotification('🗑️ Photo removed', 'info');
+                      }}
+                      style={{
+                        backgroundColor: 'transparent',
+                        color: '#ef4444',
+                        border: '1px solid #ef4444',
+                        borderRadius: '6px',
+                        padding: '4px 8px',
+                        fontSize: '12px',
+                        cursor: 'pointer',
+                        fontWeight: '500'
+                      }}
+                    >
+                      Remove Photo
+                    </button>
+                  )}
+                </div>
+                
+                <p style={{ fontSize: '12px', color: '#6b7280', marginTop: '8px' }}>
+                  Upload a clear photo of yourself (max 5MB). JPG, PNG, or GIF format.
+                </p>
+              </div>
 
               <div style={{
                 display: 'grid',
