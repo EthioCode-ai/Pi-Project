@@ -1525,6 +1525,90 @@ app.put('/api/rides/:rideId/accept', authenticateToken, (req, res) => {
   }
 });
 
+// Get driver's own performance stats
+app.get('/api/drivers/stats', authenticateToken, async (req, res) => {
+  try {
+    const driverId = req.user.userId;
+    const { period = 'today' } = req.query;
+    
+    let dateFilter = '';
+    
+    switch (period) {
+      case 'today':
+        dateFilter = "AND DATE(completed_at) = CURRENT_DATE";
+        break;
+      case 'week':
+        dateFilter = "AND completed_at >= DATE_TRUNC('week', CURRENT_DATE)";
+        break;
+      case 'month':
+        dateFilter = "AND completed_at >= DATE_TRUNC('month', CURRENT_DATE)";
+        break;
+      case 'year':
+        dateFilter = "AND completed_at >= DATE_TRUNC('year', CURRENT_DATE)";
+        break;
+    }
+    
+    // Get earnings and trip stats
+    const statsQuery = `
+      SELECT 
+        COALESCE(COUNT(r.id), 0) as total_trips,
+        COALESCE(SUM(r.final_fare), 0) as total_earnings,
+        COALESCE(AVG(r.final_fare), 0) as avg_fare,
+        COALESCE(SUM(CASE WHEN r.tip_amount > 0 THEN r.tip_amount ELSE 0 END), 0) as total_tips,
+        COALESCE(SUM(r.distance_miles), 0) as total_miles,
+        COALESCE(AVG(r.rider_rating), 5.0) as avg_rating
+      FROM rides r
+      WHERE r.driver_id = $1 
+      AND r.status = 'completed'
+      ${dateFilter}
+    `;
+    
+    const result = await db.query(statsQuery, [driverId]);
+    const stats = result.rows[0];
+    
+    // Get online time for today (simplified calculation)
+    const onlineTimeQuery = `
+      SELECT COALESCE(SUM(EXTRACT(epoch FROM (updated_at - created_at))/3600), 0) as hours_online
+      FROM driver_locations 
+      WHERE driver_id = $1 
+      AND DATE(created_at) = CURRENT_DATE
+    `;
+    
+    const onlineResult = await db.query(onlineTimeQuery, [driverId]);
+    const hoursOnline = parseFloat(onlineResult.rows[0]?.hours_online || 0);
+    
+    // Get last ride fare
+    const lastRideQuery = `
+      SELECT final_fare 
+      FROM rides 
+      WHERE driver_id = $1 AND status = 'completed' 
+      ORDER BY completed_at DESC 
+      LIMIT 1
+    `;
+    
+    const lastRideResult = await db.query(lastRideQuery, [driverId]);
+    const lastRideFare = lastRideResult.rows[0]?.final_fare || 0;
+    
+    res.json({
+      success: true,
+      stats: {
+        earnings: parseFloat(stats.total_earnings || 0),
+        trips: parseInt(stats.total_trips || 0),
+        hours: hoursOnline,
+        miles: parseFloat(stats.total_miles || 0),
+        rating: parseFloat(stats.avg_rating || 5.0),
+        lastRide: parseFloat(lastRideFare || 0),
+        avgFare: parseFloat(stats.avg_fare || 0),
+        totalTips: parseFloat(stats.total_tips || 0)
+      }
+    });
+    
+  } catch (error) {
+    console.error('Driver stats error:', error);
+    res.status(500).json({ error: 'Failed to fetch driver stats' });
+  }
+});
+
 // Driver location updates
 app.post('/api/drivers/location', authenticateToken, (req, res) => {
   try {

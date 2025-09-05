@@ -498,6 +498,22 @@ const DriverApp: React.FC = () => {
               elementType: 'geometry.stroke',
               stylers: [{ color: '#e5e7eb' }, { weight: 1 }]
             },
+            // Enhanced visibility for local/minor roads
+            {
+              featureType: 'road.local',
+              elementType: 'geometry',
+              stylers: [{ color: '#f8f9fa' }]
+            },
+            {
+              featureType: 'road.local',
+              elementType: 'geometry.stroke',
+              stylers: [{ color: '#6b7280' }, { weight: 1.5 }]
+            },
+            {
+              featureType: 'road.local',
+              elementType: 'labels.text.fill',
+              stylers: [{ color: '#374151' }]
+            },
             {
               featureType: 'road.highway',
               elementType: 'geometry',
@@ -1182,10 +1198,13 @@ const DriverApp: React.FC = () => {
             const deltaLng = location.lng - currentLocation.lng;
 
             if (Math.abs(deltaLat) > 0.0001 || Math.abs(deltaLng) > 0.0001) {
-              const calculatedHeading = Math.atan2(deltaLng, deltaLat) * (180 / Math.PI);
+              // Correct bearing calculation: atan2(deltaLng, deltaLat) gives bearing from north
+              const calculatedHeading = Math.atan2(deltaLng * Math.cos(location.lat * Math.PI / 180), deltaLat) * (180 / Math.PI);
+              // Normalize to 0-360 degrees where 0° is North (up)
               const normalizedHeading = (calculatedHeading + 360) % 360;
               setDriverHeading(normalizedHeading);
               heading = normalizedHeading;
+              console.log(`🧭 Calculated heading: ${normalizedHeading.toFixed(1)}° (movement direction)`);
             }
           }
 
@@ -1230,7 +1249,7 @@ const DriverApp: React.FC = () => {
                   icon: {
                     url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
                       <svg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
-                        <g transform="rotate(${heading} 30 30)">
+                        <g transform="rotate(${heading || 0} 30 30)">
                           <!-- Car Body -->
                           <rect x="20" y="10" width="20" height="40" fill="${driverSettings.vehicleColor}" rx="8" stroke="white" stroke-width="2"/>
 
