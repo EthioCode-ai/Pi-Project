@@ -55,8 +55,9 @@ const Dashboard: React.FC = () => {
   }, []);
 
   // Show real user when signed in as driver, otherwise empty
-  const fetchRealDriversAndRiders = async () => {
+  const fetchRealDriversAndRiders = () => {
     try {
+      console.log('📊 Fetching real drivers and riders...');
       const token = localStorage.getItem('authToken');
       
       // If user is logged in as a driver, show them on the map
@@ -73,9 +74,11 @@ const Dashboard: React.FC = () => {
           last_update: 'Now'
         };
         setRealDrivers([currentDriver]);
+        console.log('✅ Set current driver on map');
       } else {
         // No mock drivers - show empty
         setRealDrivers([]);
+        console.log('✅ No driver data - showing empty');
       }
       
       // No mock riders either
