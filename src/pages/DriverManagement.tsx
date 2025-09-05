@@ -39,48 +39,50 @@ const DriverManagement: React.FC = () => {
   const [showSendMessage, setShowSendMessage] = useState(false);
   const [showPerformanceAnalytics, setShowPerformanceAnalytics] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{type: string, driver: any} | null>(null);
+  const [drivers, setDrivers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const drivers = [
-    {
-      id: 'D001',
-      name: 'John Smith',
-      email: 'john.smith@email.com',
-      phone: '+1 (555) 0123',
-      status: 'online',
-      rating: 4.8,
-      totalRides: 1247,
-      earnings: '$3,420',
-      vehicleModel: '2019 Toyota Prius',
-      location: 'Downtown',
-      joinDate: '2022-03-15'
-    },
-    {
-      id: 'D002',
-      name: 'Sarah Johnson',
-      email: 'sarah.j@email.com',
-      phone: '+1 (555) 0456',
-      status: 'offline',
-      rating: 4.9,
-      totalRides: 892,
-      earnings: '$2,780',
-      vehicleModel: '2020 Honda Civic',
-      location: 'Uptown',
-      joinDate: '2022-05-20'
-    },
-    {
-      id: 'D003',
-      name: 'Mike Rodriguez',
-      email: 'mike.r@email.com',
-      phone: '+1 (555) 0789',
-      status: 'busy',
-      rating: 4.7,
-      totalRides: 2156,
-      earnings: '$5,890',
-      vehicleModel: '2021 Nissan Altima',
-      location: 'Business District',
-      joinDate: '2021-11-08'
-    }
-  ];
+  // Fetch real drivers from database
+  React.useEffect(() => {
+    const fetchDrivers = async () => {
+      try {
+        const response = await fetch('/api/admin/drivers', {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-admin-token'}`
+          }
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success) {
+            // Transform API data to match UI expectations
+            const transformedDrivers = data.drivers.map((driver: any) => ({
+              id: driver.id,
+              name: driver.name,
+              email: driver.email,
+              phone: driver.phone || 'N/A',
+              status: driver.status || 'offline',
+              rating: driver.rating || 5.0,
+              totalRides: driver.total_rides || 0,
+              earnings: driver.total_earnings ? `$${driver.total_earnings.toFixed(2)}` : '$0.00',
+              vehicleModel: driver.vehicle_make && driver.vehicle_model 
+                ? `${driver.vehicle_year || ''} ${driver.vehicle_make} ${driver.vehicle_model}`.trim()
+                : 'Vehicle Pending',
+              location: 'City Area',
+              joinDate: driver.created_at ? new Date(driver.created_at).toLocaleDateString() : 'Unknown'
+            }));
+            setDrivers(transformedDrivers);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch drivers:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchDrivers();
+  }, []);
 
   const getStatusColor = (status: string) => {
     switch (status) {

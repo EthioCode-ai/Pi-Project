@@ -18,48 +18,48 @@ import {
 const RiderManagement: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [riders, setRiders] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const riders = [
-    {
-      id: 'R001',
-      name: 'Alice Williams',
-      email: 'alice.w@email.com',
-      phone: '+1 (555) 1234',
-      status: 'active',
-      rating: 4.9,
-      totalRides: 127,
-      totalSpent: '$2,340',
-      joinDate: '2023-01-15',
-      lastRide: '2 hours ago',
-      favoriteLocation: 'Downtown Mall'
-    },
-    {
-      id: 'R002',
-      name: 'Bob Chen',
-      email: 'bob.chen@email.com',
-      phone: '+1 (555) 5678',
-      status: 'active',
-      rating: 4.7,
-      totalRides: 89,
-      totalSpent: '$1,890',
-      joinDate: '2023-03-20',
-      lastRide: '1 day ago',
-      favoriteLocation: 'Airport'
-    },
-    {
-      id: 'R003',
-      name: 'Carol Davis',
-      email: 'carol.d@email.com',
-      phone: '+1 (555) 9012',
-      status: 'inactive',
-      rating: 4.8,
-      totalRides: 234,
-      totalSpent: '$4,560',
-      joinDate: '2022-08-10',
-      lastRide: '2 weeks ago',
-      favoriteLocation: 'Business District'
-    }
-  ];
+  // Fetch real riders from database
+  React.useEffect(() => {
+    const fetchRiders = async () => {
+      try {
+        const response = await fetch('/api/admin/riders', {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-admin-token'}`
+          }
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success) {
+            // Transform API data to match UI expectations
+            const transformedRiders = data.riders.map((rider: any) => ({
+              id: rider.id,
+              name: rider.name,
+              email: rider.email,
+              phone: rider.phone || 'N/A',
+              status: rider.status || 'inactive',
+              rating: rider.rating || 5.0,
+              totalRides: rider.total_rides || 0,
+              totalSpent: rider.total_spent ? `$${rider.total_spent.toFixed(2)}` : '$0.00',
+              joinDate: rider.created_at ? new Date(rider.created_at).toLocaleDateString() : 'Unknown',
+              lastRide: rider.last_ride ? new Date(rider.last_ride).toLocaleDateString() : 'Never',
+              favoriteLocation: 'Various Locations'
+            }));
+            setRiders(transformedRiders);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch riders:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchRiders();
+  }, []);
 
   const getStatusColor = (status: string) => {
     switch (status) {

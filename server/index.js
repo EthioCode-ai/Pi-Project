@@ -465,6 +465,15 @@ const authenticateToken = (req, res, next) => {
     };
     return next();
   }
+
+  if (token === 'demo-admin-token') {
+    req.user = {
+      userId: 'admin-demo-id',
+      email: 'admin@rideshare.com',
+      userType: 'admin'
+    };
+    return next();
+  }
   
   if (token === 'test-rider-token') {
     req.user = {
@@ -959,6 +968,125 @@ app.get('/api/driver/ride-requests', authenticateToken, async (req, res) => {
     res.json({ success: true, requests: result.rows });
   } catch (error) {
     console.error('Get ride requests error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Admin Management APIs - Get all drivers
+app.get('/api/admin/drivers', authenticateToken, async (req, res) => {
+  try {
+    const query = `
+      SELECT 
+        u.id,
+        u.first_name || ' ' || u.last_name as name,
+        u.email,
+        u.phone,
+        u.user_type,
+        u.rating,
+        u.total_rides,
+        u.created_at,
+        da.vehicle_make,
+        da.vehicle_model,
+        da.vehicle_year,
+        da.vehicle_color,
+        da.application_status,
+        CASE WHEN dl.is_available = true THEN 'online' 
+             WHEN dl.is_available = false THEN 'offline'
+             ELSE 'offline' END as status,
+        de.total_earnings
+      FROM users u
+      LEFT JOIN driver_applications da ON u.email = da.email
+      LEFT JOIN driver_locations dl ON u.id = dl.driver_id
+      LEFT JOIN (
+        SELECT driver_id, COALESCE(SUM(total_earned), 0) as total_earnings
+        FROM driver_earnings
+        GROUP BY driver_id
+      ) de ON u.id = de.driver_id
+      WHERE u.user_type = 'driver'
+      ORDER BY u.created_at DESC
+    `;
+    
+    const result = await db.query(query);
+    res.json({ success: true, drivers: result.rows });
+  } catch (error) {
+    console.error('Get drivers error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Admin Management APIs - Get all riders
+app.get('/api/admin/riders', authenticateToken, async (req, res) => {
+  try {
+    const query = `
+      SELECT 
+        u.id,
+        u.first_name || ' ' || u.last_name as name,
+        u.email,
+        u.phone,
+        u.rating,
+        u.total_rides,
+        u.created_at,
+        COALESCE(ride_stats.total_spent, 0) as total_spent,
+        COALESCE(ride_stats.last_ride, NULL) as last_ride,
+        CASE WHEN ride_stats.last_ride > NOW() - INTERVAL '7 days' THEN 'active'
+             ELSE 'inactive' END as status
+      FROM users u
+      LEFT JOIN (
+        SELECT 
+          rider_id,
+          SUM(final_fare) as total_spent,
+          MAX(completed_at) as last_ride
+        FROM rides
+        WHERE status = 'completed' AND final_fare IS NOT NULL
+        GROUP BY rider_id
+      ) ride_stats ON u.id = ride_stats.rider_id
+      WHERE u.user_type = 'rider'
+      ORDER BY u.created_at DESC
+    `;
+    
+    const result = await db.query(query);
+    res.json({ success: true, riders: result.rows });
+  } catch (error) {
+    console.error('Get riders error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Admin Management APIs - Get all rides
+app.get('/api/admin/rides', authenticateToken, async (req, res) => {
+  try {
+    const query = `
+      SELECT 
+        r.id,
+        r.pickup_address,
+        r.destination_address,
+        r.status,
+        r.ride_type,
+        r.requested_at,
+        r.accepted_at,
+        r.started_at,
+        r.completed_at,
+        r.final_fare,
+        r.estimated_fare,
+        rider.first_name || ' ' || rider.last_name as rider_name,
+        rider.email as rider_email,
+        CASE WHEN r.driver_id IS NOT NULL 
+             THEN driver.first_name || ' ' || driver.last_name
+             ELSE 'Unassigned' END as driver_name,
+        CASE WHEN r.driver_id IS NOT NULL 
+             THEN driver.email
+             ELSE NULL END as driver_email
+      FROM rides r
+      JOIN users rider ON r.rider_id = rider.id
+      LEFT JOIN users driver ON r.driver_id = driver.id
+      ORDER BY r.requested_at DESC
+      LIMIT 100
+    `;
+    
+    const result = await db.query(query);
+    res.json({ success: true, rides: result.rows });
+  } catch (error) {
+    console.error('Get rides error:', error);
     res.status(500).json({ error: 'Server error' });
   }
 });

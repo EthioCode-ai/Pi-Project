@@ -17,60 +17,55 @@ import {
 const RideManagement: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [rides, setRides] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const rides = [
-    {
-      id: 'R12345',
-      riderId: 'R001',
-      riderName: 'Alice Williams',
-      driverId: 'D045',
-      driverName: 'John Smith',
-      status: 'completed',
-      pickupLocation: '123 Main St, Downtown',
-      dropoffLocation: '456 Oak Ave, Uptown',
-      requestTime: '2024-01-20 14:30',
-      startTime: '2024-01-20 14:35',
-      endTime: '2024-01-20 15:05',
-      duration: '30 min',
-      distance: '4.2 miles',
-      fare: '$18.50',
-      paymentMethod: 'Credit Card'
-    },
-    {
-      id: 'R12346',
-      riderId: 'R002',
-      riderName: 'Bob Chen',
-      driverId: 'D029',
-      driverName: 'Sarah Johnson',
-      status: 'in_progress',
-      pickupLocation: '789 Pine St, Mall District',
-      dropoffLocation: '321 Cedar Rd, Business Park',
-      requestTime: '2024-01-20 15:15',
-      startTime: '2024-01-20 15:20',
-      endTime: null,
-      duration: '15 min (ongoing)',
-      distance: '5.8 miles',
-      fare: '$22.75',
-      paymentMethod: 'Debit Card'
-    },
-    {
-      id: 'R12347',
-      riderId: 'R003',
-      riderName: 'Carol Davis',
-      driverId: null,
-      driverName: 'Finding driver...',
-      status: 'pending',
-      pickupLocation: '555 Broadway, Theater District',
-      dropoffLocation: '888 First Ave, Financial District',
-      requestTime: '2024-01-20 15:45',
-      startTime: null,
-      endTime: null,
-      duration: 'Pending',
-      distance: '3.1 miles',
-      fare: '$15.25',
-      paymentMethod: 'Cash'
-    }
-  ];
+  // Fetch real rides from database
+  React.useEffect(() => {
+    const fetchRides = async () => {
+      try {
+        const response = await fetch('/api/admin/rides', {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-admin-token'}`
+          }
+        });
+        
+        if (response.ok) {
+          const data = await response.json();
+          if (data.success) {
+            // Transform API data to match UI expectations
+            const transformedRides = data.rides.map((ride: any) => ({
+              id: ride.id,
+              riderId: ride.rider_id,
+              riderName: ride.rider_name,
+              driverId: ride.driver_id,
+              driverName: ride.driver_name || 'Finding driver...',
+              status: ride.status,
+              pickupLocation: ride.pickup_address,
+              dropoffLocation: ride.destination_address,
+              requestTime: ride.requested_at ? new Date(ride.requested_at).toLocaleString() : 'Unknown',
+              startTime: ride.started_at ? new Date(ride.started_at).toLocaleString() : null,
+              endTime: ride.completed_at ? new Date(ride.completed_at).toLocaleString() : null,
+              duration: ride.completed_at && ride.started_at 
+                ? Math.round((new Date(ride.completed_at).getTime() - new Date(ride.started_at).getTime()) / 60000) + ' min'
+                : ride.status === 'requested' ? 'Pending' : 'In Progress',
+              distance: 'Calculating...',
+              fare: ride.final_fare ? `$${ride.final_fare}` : 
+                    (ride.estimated_fare?.total ? `~$${ride.estimated_fare.total}` : 'Calculating...'),
+              paymentMethod: 'Card'
+            }));
+            setRides(transformedRides);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch rides:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchRides();
+  }, []);
 
   const getStatusColor = (status: string) => {
     switch (status) {

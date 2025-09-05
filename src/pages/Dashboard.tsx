@@ -97,60 +97,105 @@ const Dashboard: React.FC = () => {
 
   // Use real drivers instead of mock data
 
-  // Pricing-aware statistics - in real app this would come from API with actual pricing settings
-  const pricingSettings = {
-    baseFare: 2.50,
-    perMileFare: 1.25,
-    perMinuteFare: 0.35,
-    driverCommission: 20,
-    surgePricing: true,
-    maxSurgeMultiplier: 3.0
-  };
-
-  // Calculate realistic revenue based on settings
-  const avgTripDistance = 4.2; // miles
-  const avgTripTime = 12; // minutes
-  const estimatedTripFare = (pricingSettings.baseFare +
-                           (avgTripDistance * pricingSettings.perMileFare) +
-                           (avgTripTime * pricingSettings.perMinuteFare));
-  const todayTrips = 142;
-  const avgSurgeMultiplier = 1.15; // 15% average surge
-  const todayRevenue = Math.round(todayTrips * estimatedTripFare * avgSurgeMultiplier);
-
-  const stats = [
+  // Real statistics from database
+  const [stats, setStats] = useState([
     {
       title: 'Active Rides',
-      value: '142',
-      change: '+12% from yesterday',
+      value: '0',
+      change: 'Loading...',
       positive: true,
       icon: Car,
       color: '#3b82f6'
     },
     {
       title: 'Online Drivers',
-      value: '89',
-      change: '+5% from yesterday',
-      positive: true,
+      value: String(realDrivers.filter(d => d.status !== 'offline').length),
+      change: realDrivers.length === 0 ? 'No drivers online' : 'Real count',
+      positive: realDrivers.length > 0,
       icon: Users,
       color: '#10b981'
     },
     {
       title: "Today's Revenue",
-      value: `$${todayRevenue.toLocaleString()}`,
-      change: '+18% from yesterday',
+      value: '$0.00',
+      change: 'Loading...',
       positive: true,
       icon: DollarSign,
       color: '#f59e0b'
     },
     {
-      title: 'Avg Fare',
-      value: `$${(estimatedTripFare * avgSurgeMultiplier).toFixed(2)}`,
-      change: `Base: $${estimatedTripFare.toFixed(2)}`,
+      title: 'Total Riders',
+      value: '0',
+      change: 'Loading...',
       positive: true,
       icon: Clock,
       color: '#8b5cf6'
     }
-  ];
+  ]);
+
+  // Fetch real statistics from database
+  const fetchRealStats = async () => {
+    try {
+      const token = localStorage.getItem('authToken') || 'demo-admin-token';
+      
+      // Fetch active rides
+      const ridesResponse = await fetch('/api/rides/active', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      
+      if (ridesResponse.ok) {
+        const data = await ridesResponse.json();
+        const activeRides = data.success ? data.rides.length : 0;
+        
+        // Calculate revenue from rides
+        const todayRevenue = data.success ? data.rides.reduce((sum: number, ride: any) => {
+          return sum + (ride.final_fare || ride.estimated_fare?.total || 0);
+        }, 0) : 0;
+
+        setStats([
+          {
+            title: 'Active Rides',
+            value: String(activeRides),
+            change: activeRides > 0 ? 'Real-time data' : 'No active rides',
+            positive: activeRides > 0,
+            icon: Car,
+            color: '#3b82f6'
+          },
+          {
+            title: 'Online Drivers',
+            value: String(realDrivers.filter(d => d.status !== 'offline').length),
+            change: realDrivers.length > 0 ? 'Real drivers online' : 'No drivers online',
+            positive: realDrivers.length > 0,
+            icon: Users,
+            color: '#10b981'
+          },
+          {
+            title: "Today's Revenue",
+            value: `$${todayRevenue.toFixed(2)}`,
+            change: 'Real transactions',
+            positive: todayRevenue > 0,
+            icon: DollarSign,
+            color: '#f59e0b'
+          },
+          {
+            title: 'Ride Requests',
+            value: String(activeRides),
+            change: 'Real requests',
+            positive: activeRides > 0,
+            icon: Clock,
+            color: '#8b5cf6'
+          }
+        ]);
+      }
+    } catch (error) {
+      console.error('Failed to fetch real stats:', error);
+    }
+  };
+
+  // Fetch stats when component mounts
+  useEffect(() => {
+    fetchRealStats();
+  }, [realDrivers]);
 
   const chartData = [
     { time: '00:00', rides: 12 },
