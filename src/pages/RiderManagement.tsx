@@ -27,7 +27,8 @@ const RiderManagement: React.FC = () => {
       try {
         const response = await fetch('/api/admin/riders', {
           headers: {
-            'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-admin-token'}`
+            'Authorization': 'Bearer demo-admin-token',
+            'Content-Type': 'application/json'
           }
         });
         

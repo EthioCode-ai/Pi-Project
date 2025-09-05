@@ -48,7 +48,8 @@ const DriverManagement: React.FC = () => {
       try {
         const response = await fetch('/api/admin/drivers', {
           headers: {
-            'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-admin-token'}`
+            'Authorization': 'Bearer demo-admin-token',
+            'Content-Type': 'application/json'
           }
         });
         
