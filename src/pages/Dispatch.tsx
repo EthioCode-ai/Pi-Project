@@ -24,38 +24,59 @@ const Dispatch: React.FC = () => {
   React.useEffect(() => {
     const fetchRides = async () => {
       try {
+        console.log('🚗 DISPATCH: Starting to fetch rides...');
+        
         const response = await fetch('/api/admin/rides', {
+          method: 'GET',
           headers: {
             'Authorization': 'Bearer demo-admin-token',
-            'Content-Type': 'application/json'
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
           }
         });
         
-        if (response.ok) {
-          const data = await response.json();
-          if (data.success) {
-            // Transform API data for dispatch view
-            const transformedRides = data.rides.map((ride: any, index: number) => ({
-              id: index + 1,
-              riderId: ride.rider_id,
-              riderName: ride.rider_name,
-              driverId: ride.driver_id,
-              driverName: ride.driver_name || null,
-              status: ride.status === 'requested' ? 'pending' : 
-                     ride.status === 'accepted' ? 'pickup' : 
-                     ride.status === 'started' ? 'in_progress' : ride.status,
-              pickup: ride.pickup_address,
-              dropoff: ride.destination_address,
-              estimatedTime: ride.status === 'requested' ? 'Finding driver...' : '12 min',
-              fare: ride.final_fare ? `$${ride.final_fare}` : 
-                    (ride.estimated_fare?.total ? `~$${ride.estimated_fare.total}` : 'Calculating...'),
-              distance: '4.2 miles' // Could calculate from coordinates
-            }));
-            setActiveRides(transformedRides);
-          }
+        console.log('🚗 DISPATCH: Response status:', response.status);
+        
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error('🚗 DISPATCH: API error:', response.status, errorText);
+          setActiveRides([]); // Clear any existing data
+          return;
+        }
+
+        const data = await response.json();
+        console.log('🚗 DISPATCH: Raw API data:', data);
+        
+        if (data.success && data.rides) {
+          // Transform API data for dispatch view
+          const transformedRides = data.rides.map((ride: any, index: number) => ({
+            id: ride.id, // Use actual ride ID instead of index
+            riderId: ride.rider_id,
+            riderName: ride.rider_name,
+            driverId: ride.driver_id,
+            driverName: ride.driver_name === 'Unassigned' ? null : ride.driver_name,
+            status: ride.status === 'requested' ? 'pending' : 
+                   ride.status === 'accepted' ? 'pickup' : 
+                   ride.status === 'started' ? 'in_progress' : ride.status,
+            pickup: ride.pickup_address,
+            dropoff: ride.destination_address,
+            estimatedTime: ride.status === 'requested' ? 'Finding driver...' : '12 min',
+            fare: ride.final_fare ? `$${ride.final_fare}` : 
+                  (ride.estimated_fare?.total ? `~$${ride.estimated_fare.total.toFixed(2)}` : 'Calculating...'),
+            distance: '4.2 miles'
+          }));
+          
+          console.log('🚗 DISPATCH: Transformed rides:', transformedRides);
+          console.log('🚗 DISPATCH: Rider names:', transformedRides.map(r => r.riderName));
+          
+          setActiveRides(transformedRides);
+        } else {
+          console.error('🚗 DISPATCH: Invalid data structure:', data);
+          setActiveRides([]);
         }
       } catch (error) {
-        console.error('Failed to fetch rides:', error);
+        console.error('🚗 DISPATCH: Network error:', error);
+        setActiveRides([]); // Clear any existing data on error
       } finally {
         setLoading(false);
       }
@@ -185,6 +206,16 @@ const Dispatch: React.FC = () => {
             </h3>
           </div>
           <div style={{ maxHeight: '600px', overflowY: 'auto' }}>
+            {loading && (
+              <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>
+                Loading real rides...
+              </div>
+            )}
+            {!loading && activeRides.length === 0 && (
+              <div style={{ padding: '40px', textAlign: 'center', color: '#64748b' }}>
+                No active rides at the moment
+              </div>
+            )}
             {activeRides.map((ride) => (
               <div
                 key={ride.id}
