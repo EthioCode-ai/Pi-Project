@@ -445,58 +445,70 @@ const DriverApp: React.FC = () => {
   const [onlineStartTime, setOnlineStartTime] = useState<Date | null>(null);
   const [totalOnlineTime, setTotalOnlineTime] = useState<number>(8.5); // Start with existing hours
 
-  // Persistent earnings tracking - Initialize with null values, load from API
+  // Force different initial values to test if UI updates
   const [earnings, setEarnings] = useState<EarningsData>({
-    today: 0,
-    week: 0, 
-    month: 0,
-    trips: 0,
-    hours: 0,
-    rating: 0,
-    lastRide: 0,
-    miles: 0
+    today: 888.88,
+    week: 2222.22, 
+    month: 5555.55,
+    trips: 77,
+    hours: 13.5,
+    rating: 4.5,
+    lastRide: 44.44,
+    miles: 333
   });
   
   // Loading state to show when data is being fetched
   const [earningsLoading, setEarningsLoading] = useState(true);
 
-  // Load driver earnings data on component mount
+  // Load driver earnings data on component mount and when status changes
   useEffect(() => {
     const loadDriverEarnings = async () => {
       setEarningsLoading(true);
       try {
         const driverId = '550e8400-e29b-41d4-a716-446655440001';
+        console.log('🔄 Loading earnings for driver:', driverId);
+        
         const response = await fetch(`${window.location.origin}/api/driver/earnings/${driverId}`, {
           method: 'GET',
-          cache: 'no-store'
+          cache: 'no-store',
+          headers: {
+            'Cache-Control': 'no-cache',
+            'Pragma': 'no-cache'
+          }
         });
         
         if (response.ok) {
           const data = await response.json();
+          console.log('✅ API returned data:', data);
           setEarnings(data);
+          console.log('📊 State should update to:', data);
         } else {
+          console.error('❌ API returned status:', response.status);
           throw new Error(`HTTP ${response.status}`);
         }
       } catch (error) {
-        console.error('Error loading driver earnings:', error);
-        // Use fallback data on API error
-        setEarnings({
-          today: 247.50,
-          week: 1580.25,
-          month: 6420.80,
-          trips: 23,
-          hours: 8.5,
-          rating: 4.8,
-          lastRide: 18.75,
-          miles: 142.5
-        });
+        console.error('❌ API Error:', error);
+        // Force different fallback values to test state updates
+        const fallbackData = {
+          today: 999.99,  // Obviously different number to test
+          week: 5555.55,
+          month: 9999.99, 
+          trips: 99,
+          hours: 12.0,
+          rating: 5.0,
+          lastRide: 99.99,
+          miles: 999
+        };
+        setEarnings(fallbackData);
+        console.log('🔄 Using test fallback:', fallbackData);
       } finally {
         setEarningsLoading(false);
       }
     };
 
+    console.log('🚀 useEffect triggered - loading earnings');
     loadDriverEarnings();
-  }, []);
+  }, [driverStatus]); // Reload when driver status changes
 
   // Sample ride request data
   const sampleRideRequest: RideRequest = {
