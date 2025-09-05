@@ -65,6 +65,12 @@ export default function RiderApp() {
   const [showMenu, setShowMenu] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [activePanel, setActivePanel] = useState<'none' | 'trips' | 'places' | 'payments' | 'help' | 'settings' | 'add-place' | 'add-payment' | 'edit-profile' | 'booking' | 'tracking' | 'add-card' | 'add-wallet' | 'trip-complete'>('none');
+  const [showLiveChat, setShowLiveChat] = useState(false);
+  const [showReportIssue, setShowReportIssue] = useState(false);
+  const [chatMessages, setChatMessages] = useState<Array<{id: string, sender: 'user' | 'support', message: string, timestamp: string}>>([
+    {id: '1', sender: 'support', message: 'Hi! How can I help you today?', timestamp: new Date().toISOString()}
+  ]);
+  const [chatInput, setChatInput] = useState('');
   const [selectedPaymentType, setSelectedPaymentType] = useState('credit');
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [pickupLocation, setPickupLocation] = useState<Location | null>(null);
@@ -134,6 +140,36 @@ export default function RiderApp() {
     conversation: false,
     temperature: 'cool' // cool, warm, no-preference
   });
+
+  // Chat functions
+  const sendChatMessage = (message: string) => {
+    if (!message.trim()) return;
+    
+    const userMessage = {
+      id: Date.now().toString(),
+      sender: 'user' as const,
+      message: message.trim(),
+      timestamp: new Date().toISOString()
+    };
+    
+    setChatMessages(prev => [...prev, userMessage]);
+    setChatInput('');
+    
+    // Simulate support response after 2 seconds
+    setTimeout(() => {
+      const supportMessage = {
+        id: (Date.now() + 1).toString(),
+        sender: 'support' as const,
+        message: 'Thank you for your message. A support agent will be with you shortly.',
+        timestamp: new Date().toISOString()
+      };
+      setChatMessages(prev => [...prev, supportMessage]);
+    }, 2000);
+  };
+
+  const callSupport = () => {
+    window.location.href = 'tel:479-367-1337';
+  };
 
   const [rideOptions, setRideOptions] = useState<RideOption[]>([
     { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0, hasSurge: false, surgeMultiplier: 1.0 },
@@ -3734,7 +3770,9 @@ export default function RiderApp() {
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <button style={{
+              <button 
+                onClick={() => window.location.href = 'tel:911'}
+                style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: '12px',
@@ -3749,50 +3787,97 @@ export default function RiderApp() {
                 🚨 Emergency Support
               </button>
 
-              <button style={{
+              <button 
+                onClick={() => setShowLiveChat(true)}
+                style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '12px',
+                justifyContent: 'space-between',
                 padding: '16px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
+                backgroundColor: '#f0f9ff',
+                border: '1px solid #bae6fd',
                 borderRadius: '12px',
                 cursor: 'pointer',
                 fontSize: '14px',
                 fontWeight: '500'
               }}>
-                💬 Live Chat
+                <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>💬 Live Chat</span>
+                <span style={{ fontSize: '12px', color: '#0284c7', fontWeight: '600' }}>Available 24/7</span>
               </button>
 
-              <button style={{
+              <button 
+                onClick={callSupport}
+                style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '12px',
+                justifyContent: 'space-between',
                 padding: '16px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
+                backgroundColor: '#f0fdf4',
+                border: '1px solid #bbf7d0',
                 borderRadius: '12px',
                 cursor: 'pointer',
                 fontSize: '14px',
                 fontWeight: '500'
               }}>
-                📞 Call Support
+                <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>📞 Call Support</span>
+                <span style={{ fontSize: '12px', color: '#15803d', fontWeight: '600' }}>(479) 367-1337</span>
               </button>
 
-              <button style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '16px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '12px',
-                cursor: 'pointer',
-                fontSize: '14px',
-                fontWeight: '500'
-              }}>
-                📧 Report Issue
-              </button>
+              <div>
+                <button 
+                  onClick={() => setShowReportIssue(!showReportIssue)}
+                  style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  width: '100%',
+                  padding: '16px',
+                  backgroundColor: '#fef3c7',
+                  border: '1px solid #fde68a',
+                  borderRadius: '12px',
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                  fontWeight: '500'
+                }}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>📧 Report Issue</span>
+                  <span style={{ fontSize: '12px', color: '#92400e' }}>{showReportIssue ? '▲' : '▼'}</span>
+                </button>
+                
+                {showReportIssue && (
+                  <div style={{ marginTop: '8px', backgroundColor: '#fffbeb', border: '1px solid #fed7aa', borderRadius: '12px', padding: '12px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      {[
+                        { type: 'Driver Issue', desc: 'Driver behavior, route, or professionalism' },
+                        { type: 'Payment Problem', desc: 'Billing, charges, or payment method issues' },
+                        { type: 'Safety Concern', desc: 'Vehicle condition or safety-related incidents' },
+                        { type: 'App Technical Issue', desc: 'App crashes, bugs, or functionality problems' },
+                        { type: 'Lost Item', desc: 'Item left in vehicle or missing belongings' },
+                        { type: 'Other', desc: 'General feedback or other concerns' }
+                      ].map((issue, index) => (
+                        <button 
+                          key={index}
+                          onClick={() => {
+                            alert(`Thank you for reporting: ${issue.type}. We'll contact you within 24 hours.`);
+                            setShowReportIssue(false);
+                          }}
+                          style={{
+                            padding: '10px 12px',
+                            backgroundColor: 'white',
+                            border: '1px solid #e5e7eb',
+                            borderRadius: '8px',
+                            cursor: 'pointer',
+                            textAlign: 'left',
+                            fontSize: '13px'
+                          }}
+                        >
+                          <div style={{ fontWeight: '600', color: '#374151' }}>{issue.type}</div>
+                          <div style={{ fontSize: '11px', color: '#6b7280' }}>{issue.desc}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <button style={{
                 display: 'flex',
@@ -3808,6 +3893,129 @@ export default function RiderApp() {
               }}>
                 ❓ FAQ
               </button>
+            </div>
+          </div>
+        )}
+
+        {/* Live Chat Interface */}
+        {showLiveChat && (
+          <div style={{
+            position: 'fixed',
+            top: '0',
+            left: '0',
+            right: '0',
+            bottom: '0',
+            backgroundColor: 'rgba(0,0,0,0.5)',
+            zIndex: 2000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px'
+          }}>
+            <div style={{
+              backgroundColor: 'white',
+              borderRadius: '16px',
+              width: '100%',
+              maxWidth: '400px',
+              height: '80vh',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden'
+            }}>
+              {/* Chat Header */}
+              <div style={{
+                padding: '16px',
+                borderBottom: '1px solid #e5e7eb',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                backgroundColor: '#f8fafc'
+              }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '600' }}>💬 Live Support</h3>
+                  <p style={{ margin: 0, fontSize: '12px', color: '#6b7280' }}>Connected • Response time: ~2 min</p>
+                </div>
+                <button 
+                  onClick={() => setShowLiveChat(false)} 
+                  style={{ 
+                    background: 'none', 
+                    border: 'none', 
+                    fontSize: '20px', 
+                    cursor: 'pointer',
+                    color: '#6b7280'
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+
+              {/* Chat Messages */}
+              <div style={{
+                flex: 1,
+                overflowY: 'auto',
+                padding: '16px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px'
+              }}>
+                {chatMessages.map((msg) => (
+                  <div key={msg.id} style={{
+                    display: 'flex',
+                    justifyContent: msg.sender === 'user' ? 'flex-end' : 'flex-start'
+                  }}>
+                    <div style={{
+                      maxWidth: '80%',
+                      padding: '10px 14px',
+                      borderRadius: '16px',
+                      backgroundColor: msg.sender === 'user' ? '#3b82f6' : '#f3f4f6',
+                      color: msg.sender === 'user' ? 'white' : '#374151',
+                      fontSize: '14px'
+                    }}>
+                      {msg.message}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Chat Input */}
+              <div style={{
+                padding: '16px',
+                borderTop: '1px solid #e5e7eb',
+                display: 'flex',
+                gap: '8px'
+              }}>
+                <input
+                  type="text"
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  onKeyPress={(e) => e.key === 'Enter' && sendChatMessage(chatInput)}
+                  placeholder="Type your message..."
+                  style={{
+                    flex: 1,
+                    padding: '10px 14px',
+                    border: '1px solid #d1d5db',
+                    borderRadius: '20px',
+                    fontSize: '14px',
+                    outline: 'none'
+                  }}
+                />
+                <button
+                  onClick={() => sendChatMessage(chatInput)}
+                  disabled={!chatInput.trim()}
+                  style={{
+                    padding: '10px 16px',
+                    backgroundColor: chatInput.trim() ? '#3b82f6' : '#9ca3af',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '20px',
+                    cursor: chatInput.trim() ? 'pointer' : 'not-allowed',
+                    fontSize: '14px',
+                    fontWeight: '600'
+                  }}
+                >
+                  Send
+                </button>
+              </div>
             </div>
           </div>
         )}
