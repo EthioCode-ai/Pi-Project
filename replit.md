@@ -34,12 +34,14 @@ Preferred communication style: Simple, everyday language.
 - **Driver Onboarding**: Complete verification system with document upload
 - **Analytics Dashboard**: Comprehensive reporting with charts and KPI tracking
 - **Dispute Resolution**: Built-in system for handling rider-driver conflicts
+- **Corporate Discount System**: Workplace-based discount programs with work ID verification
 
 ## Data Architecture
-- **Database Schema**: Comprehensive tables for users, rides, payments, driver verification
+- **Database Schema**: Comprehensive tables for users, rides, payments, driver verification, corporate discounts
 - **Location Services**: Integration with Google Maps for geocoding and routing
 - **Market Management**: Multi-city support with configurable pricing and zones
 - **Queue Systems**: Airport-specific driver queue management with wait time tracking
+- **Corporate Discount Management**: Complete workflow for workplace discount applications and approvals
 
 ## Security & Compliance
 - **Rate Limiting**: Express rate limiting and slow-down middleware

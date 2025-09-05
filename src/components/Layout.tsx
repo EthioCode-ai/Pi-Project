@@ -14,7 +14,9 @@ import {
   X,
   Globe,
   AlertTriangle,
-  TrendingUp
+  TrendingUp,
+  Building2,
+  FileText
 } from 'lucide-react';
 
 export default function Layout() {
@@ -27,6 +29,8 @@ export default function Layout() {
     { icon: Car, label: 'Rides', path: '/rides' },
     { icon: BarChart3, label: 'Analytics', path: '/analytics' },
     { icon: MapPin, label: 'Dispatch', path: '/dispatch' },
+    { icon: Building2, label: 'Corporations', path: '/corporations' },
+    { icon: FileText, label: 'Corp Applications', path: '/corporate-applications' },
     { icon: Globe, label: 'Markets', path: '/markets' },
     { icon: AlertTriangle, label: 'Disputes', path: '/disputes' },
     { icon: Settings, label: 'Settings', path: '/settings' },

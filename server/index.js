@@ -1091,6 +1091,185 @@ app.get('/api/admin/rides', authenticateToken, async (req, res) => {
   }
 });
 
+// Corporate Discount System API Endpoints
+
+// Corporation Management
+app.get('/api/admin/corporations', authenticateToken, async (req, res) => {
+  try {
+    const corporations = await db.getAllCorporations();
+    
+    // Add usage statistics for each corporation
+    const corporationsWithStats = await Promise.all(
+      corporations.map(async (corp) => {
+        const applications = await db.query(
+          'SELECT COUNT(*) as total_applications, COUNT(CASE WHEN status = \'approved\' THEN 1 END) as approved_applications FROM corporate_applications WHERE corporation_id = $1',
+          [corp.id]
+        );
+        const usage = await db.query(
+          'SELECT COUNT(*) as total_usage, COALESCE(SUM(discount_amount), 0) as total_savings FROM corporate_discount_usage WHERE corporation_id = $1',
+          [corp.id]
+        );
+        
+        return {
+          ...corp,
+          total_applications: parseInt(applications.rows[0].total_applications),
+          approved_applications: parseInt(applications.rows[0].approved_applications),
+          total_usage: parseInt(usage.rows[0].total_usage),
+          total_savings: parseFloat(usage.rows[0].total_savings)
+        };
+      })
+    );
+    
+    res.json({ success: true, corporations: corporationsWithStats });
+  } catch (error) {
+    console.error('Get corporations error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.post('/api/admin/corporations', authenticateToken, async (req, res) => {
+  try {
+    const corporationData = {
+      ...req.body,
+      created_by: req.user.userId
+    };
+    
+    const corporation = await db.createCorporation(corporationData);
+    res.json({ success: true, corporation });
+  } catch (error) {
+    console.error('Create corporation error:', error);
+    if (error.code === '23505') { // Unique constraint violation
+      res.status(400).json({ error: 'Company name already exists' });
+    } else {
+      res.status(500).json({ error: 'Server error' });
+    }
+  }
+});
+
+app.put('/api/admin/corporations/:id', authenticateToken, async (req, res) => {
+  try {
+    const corporation = await db.updateCorporation(req.params.id, req.body);
+    if (!corporation) {
+      return res.status(404).json({ error: 'Corporation not found' });
+    }
+    res.json({ success: true, corporation });
+  } catch (error) {
+    console.error('Update corporation error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.delete('/api/admin/corporations/:id', authenticateToken, async (req, res) => {
+  try {
+    const corporation = await db.deleteCorporation(req.params.id);
+    if (!corporation) {
+      return res.status(404).json({ error: 'Corporation not found' });
+    }
+    res.json({ success: true, message: 'Corporation deleted successfully' });
+  } catch (error) {
+    console.error('Delete corporation error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Corporate Applications Management
+app.get('/api/admin/corporate-applications', authenticateToken, async (req, res) => {
+  try {
+    const applications = await db.getAllCorporateApplications();
+    res.json({ success: true, applications });
+  } catch (error) {
+    console.error('Get corporate applications error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.get('/api/admin/corporate-applications/:id', authenticateToken, async (req, res) => {
+  try {
+    const application = await db.getCorporateApplicationById(req.params.id);
+    if (!application) {
+      return res.status(404).json({ error: 'Application not found' });
+    }
+    res.json({ success: true, application });
+  } catch (error) {
+    console.error('Get corporate application error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+app.post('/api/admin/corporate-applications/:id/review', authenticateToken, async (req, res) => {
+  try {
+    const { status, review_notes, rejection_reason } = req.body;
+    
+    const reviewData = {
+      status,
+      reviewed_by: req.user.userId,
+      review_notes,
+      rejection_reason
+    };
+    
+    const application = await db.reviewCorporateApplication(req.params.id, reviewData);
+    if (!application) {
+      return res.status(404).json({ error: 'Application not found' });
+    }
+    
+    res.json({ success: true, application, message: `Application ${status} successfully` });
+  } catch (error) {
+    console.error('Review corporate application error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Corporate Analytics
+app.get('/api/admin/corporate-analytics', authenticateToken, async (req, res) => {
+  try {
+    const analytics = await db.getCorporateDiscountAnalytics();
+    res.json({ success: true, analytics });
+  } catch (error) {
+    console.error('Get corporate analytics error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Public endpoint for riders to submit corporate applications
+app.post('/api/corporate-applications', authenticateToken, async (req, res) => {
+  try {
+    const applicationData = {
+      ...req.body,
+      rider_id: req.user.userId
+    };
+    
+    const application = await db.createCorporateApplication(applicationData);
+    res.json({ success: true, application, message: 'Corporate discount application submitted successfully' });
+  } catch (error) {
+    console.error('Submit corporate application error:', error);
+    if (error.code === '23505') { // Unique constraint violation
+      res.status(400).json({ error: 'You have already applied for a discount with this company' });
+    } else {
+      res.status(500).json({ error: 'Server error' });
+    }
+  }
+});
+
+// Get available corporations for riders to apply to
+app.get('/api/corporations/available', authenticateToken, async (req, res) => {
+  try {
+    const corporations = await db.query(`
+      SELECT id, company_name, discount_type, discount_value, 
+             valid_days, start_date, end_date, max_discount_amount, min_ride_amount
+      FROM corporations 
+      WHERE is_active = true 
+      AND (end_date IS NULL OR end_date >= CURRENT_DATE)
+      AND start_date <= CURRENT_DATE
+      ORDER BY company_name
+    `);
+    
+    res.json({ success: true, corporations: corporations.rows });
+  } catch (error) {
+    console.error('Get available corporations error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) => {
   try {
     console.log('🚗 Ride request received:', req.body);

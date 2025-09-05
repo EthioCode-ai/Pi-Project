@@ -344,6 +344,103 @@ const initializeDatabase = async () => {
       );
     `);
 
+    // Corporate Discount System Tables
+    
+    // Corporations table - Stores company information and discount settings
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS corporations (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        company_name VARCHAR(255) NOT NULL UNIQUE,
+        company_email VARCHAR(255),
+        contact_person VARCHAR(255),
+        contact_phone VARCHAR(20),
+        
+        -- Discount Configuration
+        discount_type VARCHAR(20) DEFAULT 'percentage', -- 'percentage' or 'fixed_amount'
+        discount_value DECIMAL(10,2) NOT NULL, -- 15.00 for 15% or 5.00 for $5 off
+        
+        -- Valid Days Configuration (JSON array of day names)
+        valid_days JSONB DEFAULT '["monday", "tuesday", "wednesday", "thursday", "friday"]',
+        
+        -- Date Range
+        start_date DATE NOT NULL,
+        end_date DATE,
+        
+        -- Status
+        is_active BOOLEAN DEFAULT true,
+        
+        -- Additional Settings
+        max_discount_amount DECIMAL(10,2), -- Cap for percentage discounts
+        min_ride_amount DECIMAL(10,2), -- Minimum ride amount to qualify
+        
+        -- Admin tracking
+        created_by UUID REFERENCES users(id),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
+    // Corporate Applications table - Stores rider applications with work ID verification
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS corporate_applications (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        rider_id UUID REFERENCES users(id) NOT NULL,
+        corporation_id UUID REFERENCES corporations(id) NOT NULL,
+        
+        -- Application Details
+        work_email VARCHAR(255) NOT NULL,
+        employee_id VARCHAR(100),
+        department VARCHAR(100),
+        
+        -- Work ID Verification
+        work_id_image_url TEXT NOT NULL, -- Uploaded work ID photo
+        
+        -- Application Status
+        status VARCHAR(30) DEFAULT 'pending', -- 'pending', 'approved', 'rejected'
+        
+        -- Review Information
+        reviewed_by UUID REFERENCES users(id),
+        reviewed_at TIMESTAMP,
+        review_notes TEXT,
+        rejection_reason TEXT,
+        
+        -- Approval Details
+        approved_at TIMESTAMP,
+        discount_start_date DATE,
+        discount_end_date DATE,
+        
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        
+        -- Ensure one application per rider per corporation
+        UNIQUE(rider_id, corporation_id)
+      );
+    `);
+
+    // Add corporate discount tracking to users table
+    await client.query(`
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS active_corporate_discount UUID REFERENCES corporate_applications(id);
+    `);
+
+    // Corporate Discount Usage table - Track discount usage for analytics
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS corporate_discount_usage (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        ride_id UUID REFERENCES rides(id) NOT NULL,
+        corporate_application_id UUID REFERENCES corporate_applications(id) NOT NULL,
+        corporation_id UUID REFERENCES corporations(id) NOT NULL,
+        
+        -- Discount Applied
+        original_fare DECIMAL(10,2) NOT NULL,
+        discount_amount DECIMAL(10,2) NOT NULL,
+        final_fare DECIMAL(10,2) NOT NULL,
+        
+        -- Usage Details
+        applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        ride_day_of_week VARCHAR(10) NOT NULL -- 'monday', 'tuesday', etc.
+      );
+    `);
+
     // Create demo users for testing
     await client.query(`
       INSERT INTO users (id, email, password_hash, first_name, last_name, phone, user_type, is_verified, rating, total_rides)
@@ -734,6 +831,186 @@ const db = {
       [userId, stripePaymentMethodId]
     );
     return result.rows[0];
+  },
+
+  // Corporate Discount System Operations
+  
+  // Corporation Management
+  async createCorporation(corporationData) {
+    const {
+      company_name, company_email, contact_person, contact_phone,
+      discount_type, discount_value, valid_days, start_date, end_date,
+      max_discount_amount, min_ride_amount, created_by
+    } = corporationData;
+
+    const result = await pool.query(
+      `INSERT INTO corporations (
+        company_name, company_email, contact_person, contact_phone,
+        discount_type, discount_value, valid_days, start_date, end_date,
+        max_discount_amount, min_ride_amount, created_by
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
+      [company_name, company_email, contact_person, contact_phone,
+       discount_type, discount_value, JSON.stringify(valid_days), start_date, end_date,
+       max_discount_amount, min_ride_amount, created_by]
+    );
+    return result.rows[0];
+  },
+
+  async getAllCorporations() {
+    const result = await pool.query(
+      'SELECT * FROM corporations ORDER BY created_at DESC'
+    );
+    return result.rows;
+  },
+
+  async getCorporationById(corporationId) {
+    const result = await pool.query(
+      'SELECT * FROM corporations WHERE id = $1',
+      [corporationId]
+    );
+    return result.rows[0];
+  },
+
+  async updateCorporation(corporationId, updateData) {
+    const {
+      company_name, company_email, contact_person, contact_phone,
+      discount_type, discount_value, valid_days, start_date, end_date,
+      max_discount_amount, min_ride_amount, is_active
+    } = updateData;
+
+    const result = await pool.query(
+      `UPDATE corporations SET
+        company_name = COALESCE($1, company_name),
+        company_email = COALESCE($2, company_email),
+        contact_person = COALESCE($3, contact_person),
+        contact_phone = COALESCE($4, contact_phone),
+        discount_type = COALESCE($5, discount_type),
+        discount_value = COALESCE($6, discount_value),
+        valid_days = COALESCE($7, valid_days),
+        start_date = COALESCE($8, start_date),
+        end_date = COALESCE($9, end_date),
+        max_discount_amount = COALESCE($10, max_discount_amount),
+        min_ride_amount = COALESCE($11, min_ride_amount),
+        is_active = COALESCE($12, is_active),
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = $13 RETURNING *`,
+      [company_name, company_email, contact_person, contact_phone,
+       discount_type, discount_value, valid_days ? JSON.stringify(valid_days) : null,
+       start_date, end_date, max_discount_amount, min_ride_amount, is_active, corporationId]
+    );
+    return result.rows[0];
+  },
+
+  async deleteCorporation(corporationId) {
+    const result = await pool.query(
+      'DELETE FROM corporations WHERE id = $1 RETURNING *',
+      [corporationId]
+    );
+    return result.rows[0];
+  },
+
+  // Corporate Applications Management
+  async createCorporateApplication(applicationData) {
+    const {
+      rider_id, corporation_id, work_email, employee_id, 
+      department, work_id_image_url
+    } = applicationData;
+
+    const result = await pool.query(
+      `INSERT INTO corporate_applications (
+        rider_id, corporation_id, work_email, employee_id, 
+        department, work_id_image_url
+      ) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [rider_id, corporation_id, work_email, employee_id, department, work_id_image_url]
+    );
+    return result.rows[0];
+  },
+
+  async getAllCorporateApplications() {
+    const result = await pool.query(`
+      SELECT ca.*, 
+             u.first_name, u.last_name, u.email as rider_email,
+             c.company_name, c.discount_type, c.discount_value
+      FROM corporate_applications ca
+      JOIN users u ON ca.rider_id = u.id
+      JOIN corporations c ON ca.corporation_id = c.id
+      ORDER BY ca.created_at DESC
+    `);
+    return result.rows;
+  },
+
+  async getCorporateApplicationById(applicationId) {
+    const result = await pool.query(`
+      SELECT ca.*, 
+             u.first_name, u.last_name, u.email as rider_email,
+             c.company_name, c.discount_type, c.discount_value
+      FROM corporate_applications ca
+      JOIN users u ON ca.rider_id = u.id
+      JOIN corporations c ON ca.corporation_id = c.id
+      WHERE ca.id = $1
+    `, [applicationId]);
+    return result.rows[0];
+  },
+
+  async reviewCorporateApplication(applicationId, reviewData) {
+    const { status, reviewed_by, review_notes, rejection_reason } = reviewData;
+    
+    const result = await pool.query(`
+      UPDATE corporate_applications SET
+        status = $1,
+        reviewed_by = $2,
+        reviewed_at = CURRENT_TIMESTAMP,
+        review_notes = $3,
+        rejection_reason = $4,
+        approved_at = CASE WHEN $1 = 'approved' THEN CURRENT_TIMESTAMP ELSE approved_at END,
+        discount_start_date = CASE WHEN $1 = 'approved' THEN CURRENT_DATE ELSE discount_start_date END,
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = $5 RETURNING *
+    `, [status, reviewed_by, review_notes, rejection_reason, applicationId]);
+
+    // If approved, update user's active corporate discount
+    if (status === 'approved' && result.rows[0]) {
+      await pool.query(
+        'UPDATE users SET active_corporate_discount = $1 WHERE id = $2',
+        [applicationId, result.rows[0].rider_id]
+      );
+    }
+
+    return result.rows[0];
+  },
+
+  // Corporate Discount Usage Tracking
+  async recordCorporateDiscountUsage(usageData) {
+    const {
+      ride_id, corporate_application_id, corporation_id,
+      original_fare, discount_amount, final_fare, ride_day_of_week
+    } = usageData;
+
+    const result = await pool.query(
+      `INSERT INTO corporate_discount_usage (
+        ride_id, corporate_application_id, corporation_id,
+        original_fare, discount_amount, final_fare, ride_day_of_week
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [ride_id, corporate_application_id, corporation_id,
+       original_fare, discount_amount, final_fare, ride_day_of_week]
+    );
+    return result.rows[0];
+  },
+
+  async getCorporateDiscountAnalytics() {
+    const result = await pool.query(`
+      SELECT 
+        c.company_name,
+        COUNT(cdu.id) as total_usage_count,
+        SUM(cdu.discount_amount) as total_savings,
+        AVG(cdu.discount_amount) as avg_discount_per_ride,
+        COUNT(DISTINCT cdu.corporate_application_id) as active_employees
+      FROM corporate_discount_usage cdu
+      JOIN corporations c ON cdu.corporation_id = c.id
+      GROUP BY c.id, c.company_name
+      ORDER BY total_savings DESC
+    `);
+    return result.rows;
   }
 };
 

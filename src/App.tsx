@@ -21,6 +21,8 @@ import SurgeMap from './pages/SurgeMap';
 import SurgeControl from './pages/SurgeControl';
 import MarketManagement from './pages/MarketManagement';
 import DisputeResolution from './pages/DisputeResolution';
+import CorporateManagement from './pages/CorporateManagement';
+import CorporateApplications from './pages/CorporateApplications';
 import CarDemo from './pages/CarDemo';
 
 export default function App() {
@@ -53,6 +55,8 @@ export default function App() {
           <Route path="surge-map" element={<SurgeMap />} />
           <Route path="surge-control" element={<SurgeControl />} />
           <Route path="disputes" element={<DisputeResolution />} />
+          <Route path="corporations" element={<CorporateManagement />} />
+          <Route path="corporate-applications" element={<CorporateApplications />} />
         </Route>
       </Routes>
     </Router>
