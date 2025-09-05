@@ -90,16 +90,7 @@ const Dashboard: React.FC = () => {
   // Fetch real data when component mounts or market changes
   useEffect(() => {
     fetchRealDriversAndRiders();
-    
-    // Set up interval to refresh data periodically
-    const interval = setInterval(() => {
-      if (autoRefresh) {
-        fetchRealDriversAndRiders();
-      }
-    }, 10000); // Refresh every 10 seconds
-
-    return () => clearInterval(interval);
-  }, [selectedMarket, autoRefresh]);
+  }, [selectedMarket]);
 
   // Use real drivers instead of mock data
 
@@ -445,8 +436,7 @@ const Dashboard: React.FC = () => {
 
     // Add driver markers
     if (showDrivers && selectedMarket) {
-      const { drivers } = generateMockData(selectedMarket); // Use generated data for consistency
-      drivers.forEach(driver => {
+      realDrivers.forEach(driver => {
         const color = driver.status === 'available' ? '#10b981' :
                      driver.status === 'busy' ? '#f59e0b' : '#6b7280';
 
@@ -495,8 +485,7 @@ const Dashboard: React.FC = () => {
 
     // Add rider markers
     if (showRiders && selectedMarket) {
-      const { riders } = generateMockData(selectedMarket);
-      riders.forEach(rider => {
+      realRiders.forEach(rider => {
         const color = rider.status === 'waiting' ? '#ef4444' :
                      rider.status === 'matched' ? '#f59e0b' : '#3b82f6';
 
