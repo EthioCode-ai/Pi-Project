@@ -49,7 +49,12 @@ const Dashboard: React.FC = () => {
     // Load markets from shared service
     const markets = marketService.getAllMarkets();
     setAvailableMarkets(markets);
-    if (markets.length > 0) {
+    
+    // Set default market to Bentonville instead of first market (which might be NYC)
+    const bentonvilleMarket = markets.find(m => m.name === 'Bentonville, AR');
+    if (bentonvilleMarket) {
+      setSelectedMarket(bentonvilleMarket);
+    } else if (markets.length > 0) {
       setSelectedMarket(markets[0]);
     }
   }, []);
@@ -435,7 +440,7 @@ const Dashboard: React.FC = () => {
 
     try {
       const mapInstance = new window.google.maps.Map(mapRef.current, {
-        center: selectedMarket ? selectedMarket.center : { lat: 37.0902, lng: -95.7129 }, // Default to center of US if no market selected
+        center: adminLocation || (selectedMarket ? selectedMarket.center : { lat: 36.3729, lng: -94.2088 }), // Use admin location or Bentonville, AR
         zoom: selectedMarket ? selectedMarket.zoom : 4,
         mapTypeId: 'roadmap',
         styles: [
