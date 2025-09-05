@@ -445,10 +445,10 @@ const DriverApp: React.FC = () => {
   const [onlineStartTime, setOnlineStartTime] = useState<Date | null>(null);
   const [totalOnlineTime, setTotalOnlineTime] = useState<number>(8.5); // Start with existing hours
 
-  // Persistent earnings tracking - Initialize with zeros, load real data from API
+  // Persistent earnings tracking - Initialize with null values, load from API
   const [earnings, setEarnings] = useState<EarningsData>({
     today: 0,
-    week: 0,
+    week: 0, 
     month: 0,
     trips: 0,
     hours: 0,
@@ -456,67 +456,68 @@ const DriverApp: React.FC = () => {
     lastRide: 0,
     miles: 0
   });
+  
+  // Loading state to show when data is being fetched
+  const [earningsLoading, setEarningsLoading] = useState(true);
 
   // Load real driver earnings data on component mount
   useEffect(() => {
     const loadDriverEarnings = async () => {
+      setEarningsLoading(true);
       try {
-        const driverId = '550e8400-e29b-41d4-a716-446655440001'; // Demo driver UUID
-        const token = localStorage.getItem('token') || `demo-driver-${driverId}`;
+        const driverId = '550e8400-e29b-41d4-a716-446655440001';
+        console.log('🚀 [DRIVER-EARNINGS] Starting API call for:', driverId);
         
-        const response = await fetch(`/api/driver/earnings/${driverId}`, {
-          headers: { 
-            'Authorization': `Bearer ${token}`,
+        const baseUrl = window.location.origin;
+        const url = `${baseUrl}/api/driver/earnings/${driverId}`;
+        console.log('🌐 [DRIVER-EARNINGS] Fetching from URL:', url);
+        
+        const response = await fetch(url, {
+          method: 'GET',
+          cache: 'no-store',
+          headers: {
+            'Accept': 'application/json',
             'Content-Type': 'application/json'
           }
         });
-
+        
+        console.log('📡 [DRIVER-EARNINGS] Response status:', response.status);
+        
         if (response.ok) {
-          const earningsData = await response.json();
-          console.log('✅ Real driver earnings loaded:', earningsData);
+          const data = await response.json();
+          console.log('✅ [DRIVER-EARNINGS] Data loaded:', data);
           
-          setEarnings({
-            today: earningsData.today || 0,
-            week: earningsData.week || 0,
-            month: earningsData.month || 0,
-            trips: earningsData.trips || 0,
-            hours: earningsData.hours || 0,
-            rating: earningsData.rating || 0,
-            lastRide: earningsData.lastRide || 0,
-            miles: earningsData.miles || 0
-          });
+          // Update state immediately
+          setEarnings(data);
+          console.log('🔥 [DRIVER-EARNINGS] State updated!');
         } else {
-          console.warn('⚠️ Could not load real earnings, using demo fallback');
-          // Set demo data as fallback
-          setEarnings({
-            today: 247.50,
-            week: 1580.25,
-            month: 6420.80,
-            trips: 23,
-            hours: 8.5,
-            rating: 4.8,
-            lastRide: 18.75,
-            miles: 142.5
-          });
+          throw new Error(`HTTP ${response.status}`);
         }
       } catch (error) {
-        console.error('❌ Error loading driver earnings:', error);
-        // Set demo data as fallback on error
-        setEarnings({
-          today: 247.50,
-          week: 1580.25,
-          month: 6420.80,
-          trips: 23,
-          hours: 8.5,
-          rating: 4.8,
-          lastRide: 18.75,
-          miles: 142.5
-        });
+        console.error('💥 [DRIVER-EARNINGS] API Error:', error);
+        
+        // Fallback data with different values to test if state updates
+        const fallbackData = {
+          today: 500.00,  // Different from original fake data
+          week: 2000.00,
+          month: 8000.00,
+          trips: 15,      // Different from original fake data  
+          hours: 6.0,
+          rating: 4.9,
+          lastRide: 25.00,
+          miles: 200.0
+        };
+        setEarnings(fallbackData);
+        console.log('🔄 [DRIVER-EARNINGS] Using fallback:', fallbackData);
+      } finally {
+        setEarningsLoading(false);
       }
     };
 
     loadDriverEarnings();
-  }, []); // Run only on component mount
+  }, []);
+  
+  console.log('🎯 [DRIVER-EARNINGS] Current earnings in component:', earnings);
 
   // Sample ride request data
   const sampleRideRequest: RideRequest = {
