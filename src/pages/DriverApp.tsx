@@ -60,6 +60,12 @@ declare global {
   interface Window {
     google: any;
     initDriverMap: () => void;
+    io: any;
+  }
+  interface Navigator {
+    wakeLock?: {
+      request: (type: 'screen') => Promise<any>;
+    };
   }
 }
 
@@ -325,12 +331,9 @@ const DriverApp: React.FC = () => {
   // Screen Wake Lock functionality to prevent screen sleep
   useEffect(() => {
     // Check if Wake Lock API is supported
-    if ('wakeLock' in navigator) {
-      setIsWakeLockSupported(true);
-      console.log('📱 Screen Wake Lock API supported');
-    } else {
-      console.log('📱 Screen Wake Lock API not supported');
-    }
+    const isSupported = 'wakeLock' in navigator;
+    setIsWakeLockSupported(isSupported);
+    console.log(isSupported ? '📱 Screen Wake Lock API supported' : '📱 Screen Wake Lock API not supported');
 
     return () => {
       // Release wake lock on component unmount
@@ -345,11 +348,11 @@ const DriverApp: React.FC = () => {
     if (!isWakeLockSupported || wakeLock) return;
 
     try {
-      const lock = await navigator.wakeLock.request('screen');
+      const lock = await navigator.wakeLock?.request('screen');
       setWakeLock(lock);
       console.log('📱 Screen wake lock activated - screen will not sleep');
 
-      lock.addEventListener('release', () => {
+      lock?.addEventListener('release', () => {
         console.log('📱 Screen wake lock released');
         setWakeLock(null);
       });
@@ -378,7 +381,7 @@ const DriverApp: React.FC = () => {
     } else if (driverStatus === 'offline') {
       releaseWakeLock();
     }
-  }, [driverStatus, isNavigating, isWakeLockSupported]);
+  }, [driverStatus, isNavigating]);
 
   // Collapsible passenger info container state
   const [isPassengerInfoCollapsed, setIsPassengerInfoCollapsed] = useState<boolean>(false);
