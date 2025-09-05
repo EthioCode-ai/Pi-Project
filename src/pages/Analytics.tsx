@@ -254,9 +254,103 @@ const Analytics: React.FC = () => {
     { name: 'Airport', value: 1, color: '#f59e0b' }    // 1 pending airport ride
   ];
 
-  const handleRefresh = () => {
+  const handleRefresh = async () => {
     setIsRefreshing(true);
-    setTimeout(() => setIsRefreshing(false), 2000);
+    setLoading(true);
+    
+    try {
+      console.log('🔄 ANALYTICS: Manual refresh triggered...');
+      
+      const [ridesResponse, driversResponse, ridersResponse] = await Promise.all([
+        fetch('/api/admin/rides', {
+          headers: {
+            'Authorization': 'Bearer demo-admin-token',
+            'Content-Type': 'application/json'
+          }
+        }),
+        fetch('/api/admin/drivers', {
+          headers: {
+            'Authorization': 'Bearer demo-admin-token',
+            'Content-Type': 'application/json'
+          }
+        }),
+        fetch('/api/admin/riders', {
+          headers: {
+            'Authorization': 'Bearer demo-admin-token',
+            'Content-Type': 'application/json'
+          }
+        })
+      ]);
+
+      if (ridesResponse.ok && driversResponse.ok && ridersResponse.ok) {
+        const [ridesData, driversData, ridersData] = await Promise.all([
+          ridesResponse.json(),
+          driversResponse.json(),
+          ridersResponse.json()
+        ]);
+
+        // Calculate real metrics
+        const completedRides = ridesData.rides?.filter((r: any) => r.status === 'completed') || [];
+        const totalRevenue = completedRides.reduce((sum: number, ride: any) => {
+          return sum + (parseFloat(ride.final_fare) || 0);
+        }, 0);
+        
+        const activeRides = ridesData.rides?.filter((r: any) => 
+          ['requested', 'accepted', 'started', 'in_progress'].includes(r.status)
+        ).length || 0;
+        
+        const onlineDrivers = driversData.drivers?.filter((d: any) => d.status === 'online').length || 0;
+        const totalRiders = ridersData.riders?.length || 0;
+
+        console.log('🔄 ANALYTICS: Refresh complete - updated totals:', {
+          totalRevenue: totalRevenue.toFixed(2),
+          activeRides,
+          onlineDrivers,
+          totalRiders
+        });
+
+        setRealAnalytics({
+          totalRevenue,
+          activeRides,
+          onlineDrivers,
+          totalRiders
+        });
+      }
+    } catch (error) {
+      console.error('🔄 ANALYTICS: Refresh failed:', error);
+    } finally {
+      setLoading(false);
+      setIsRefreshing(false);
+    }
+  };
+
+  const handleExport = () => {
+    const exportData = {
+      period: selectedPeriod,
+      timestamp: new Date().toISOString(),
+      metrics: {
+        totalRevenue: realAnalytics.totalRevenue,
+        activeRides: realAnalytics.activeRides,
+        onlineDrivers: realAnalytics.onlineDrivers,
+        totalRiders: realAnalytics.totalRiders
+      },
+      performanceMetrics: performanceMetrics,
+      revenueData: revenueData
+    };
+
+    const dataStr = JSON.stringify(exportData, null, 2);
+    const dataBlob = new Blob([dataStr], { type: 'application/json' });
+    const url = URL.createObjectURL(dataBlob);
+    
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `analytics-${selectedPeriod}-${new Date().toISOString().split('T')[0]}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    
+    console.log('📊 ANALYTICS: Data exported successfully');
   };
 
   const formatCurrency = (value: number) => {
@@ -340,6 +434,7 @@ const Analytics: React.FC = () => {
           </button>
 
           <button
+            onClick={handleExport}
             style={{
               display: 'flex',
               alignItems: 'center',
