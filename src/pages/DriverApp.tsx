@@ -322,6 +322,64 @@ const DriverApp: React.FC = () => {
     }
   }, [routeSteps, currentStepIndex, distanceToNextTurn]);
 
+  // Screen Wake Lock functionality to prevent screen sleep
+  useEffect(() => {
+    // Check if Wake Lock API is supported
+    if ('wakeLock' in navigator) {
+      setIsWakeLockSupported(true);
+      console.log('📱 Screen Wake Lock API supported');
+    } else {
+      console.log('📱 Screen Wake Lock API not supported');
+    }
+
+    return () => {
+      // Release wake lock on component unmount
+      if (wakeLock) {
+        wakeLock.release();
+      }
+    };
+  }, []);
+
+  // Request wake lock when driver is active
+  const requestWakeLock = async () => {
+    if (!isWakeLockSupported || wakeLock) return;
+
+    try {
+      const lock = await navigator.wakeLock.request('screen');
+      setWakeLock(lock);
+      console.log('📱 Screen wake lock activated - screen will not sleep');
+
+      lock.addEventListener('release', () => {
+        console.log('📱 Screen wake lock released');
+        setWakeLock(null);
+      });
+    } catch (err) {
+      console.error('📱 Failed to activate wake lock:', err);
+    }
+  };
+
+  // Release wake lock when driver is inactive
+  const releaseWakeLock = async () => {
+    if (wakeLock) {
+      try {
+        await wakeLock.release();
+        setWakeLock(null);
+        console.log('📱 Screen wake lock manually released');
+      } catch (err) {
+        console.error('📱 Failed to release wake lock:', err);
+      }
+    }
+  };
+
+  // Manage wake lock based on driver status
+  useEffect(() => {
+    if (driverStatus === 'online' || driverStatus === 'busy' || isNavigating) {
+      requestWakeLock();
+    } else if (driverStatus === 'offline') {
+      releaseWakeLock();
+    }
+  }, [driverStatus, isNavigating, isWakeLockSupported]);
+
   // Collapsible passenger info container state
   const [isPassengerInfoCollapsed, setIsPassengerInfoCollapsed] = useState<boolean>(false);
   const [distanceToPickup, setDistanceToPickup] = useState<number>(Infinity);
@@ -335,6 +393,10 @@ const DriverApp: React.FC = () => {
   // Turn-by-turn navigation state for road highlighting
   const [highlightedRoads, setHighlightedRoads] = useState<Set<string>>(new Set());
   const [upcomingTurnRoad, setUpcomingTurnRoad] = useState<string | null>(null);
+
+  // Screen Wake Lock state to prevent screen sleep during navigation
+  const [wakeLock, setWakeLock] = useState<any>(null);
+  const [isWakeLockSupported, setIsWakeLockSupported] = useState<boolean>(false);
 
   // Socket reference for messaging
   const socketRef = useRef<any>(null);
@@ -1656,6 +1718,20 @@ const DriverApp: React.FC = () => {
               <span style={{ color: '#60a5fa' }}>Driver</span>
             </div>
             <div style={{ fontSize: '11px', opacity: 0.8 }}>{getStatusText()}</div>
+            {wakeLock && (
+              <div style={{
+                fontSize: '10px',
+                backgroundColor: 'rgba(16, 185, 129, 0.3)',
+                color: '#10b981',
+                padding: '2px 6px',
+                borderRadius: '8px',
+                border: '1px solid rgba(16, 185, 129, 0.5)',
+                fontWeight: '600',
+                marginTop: '2px'
+              }}>
+                📱 Screen Stay-On
+              </div>
+            )}
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
