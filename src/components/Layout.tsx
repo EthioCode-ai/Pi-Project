@@ -77,23 +77,23 @@ export default function Layout() {
   }
 
   const menuItems = [
-    { icon: LayoutDashboard, label: 'Dashboard', path: '/' },
-    { icon: Users, label: 'Drivers', path: '/drivers' },
-    { icon: Users, label: 'Riders', path: '/riders' },
-    { icon: Car, label: 'Rides', path: '/rides' },
-    { icon: BarChart3, label: 'Analytics', path: '/analytics' },
-    { icon: MapPin, label: 'Dispatch', path: '/dispatch' },
-    { icon: Building2, label: 'Corporations', path: '/corporations' },
-    { icon: FileText, label: 'Corp Applications', path: '/corporate-applications' },
-    { icon: Camera, label: 'Badge Verification', path: '/driver-badge-verification' },
-    { icon: Globe, label: 'Markets', path: '/markets' },
-    { icon: AlertTriangle, label: 'Disputes', path: '/disputes' },
-    { icon: Settings, label: 'Settings', path: '/settings' },
-    { icon: CreditCard, label: 'Payment', path: '/payment' },
-    { icon: User, label: 'Profile', path: '/profile' },
-    { icon: Mail, label: 'Inbox', path: '/inbox' },
-    { icon: TrendingUp, label: 'Surge Map', path: '/surge-map' },
-    { icon: Settings, label: 'Surge Control', path: '/surge-control' },
+    { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
+    { icon: Users, label: 'Drivers', path: '/dashboard/drivers' },
+    { icon: Users, label: 'Riders', path: '/dashboard/riders' },
+    { icon: Car, label: 'Rides', path: '/dashboard/rides' },
+    { icon: BarChart3, label: 'Analytics', path: '/dashboard/analytics' },
+    { icon: MapPin, label: 'Dispatch', path: '/dashboard/dispatch' },
+    { icon: Building2, label: 'Corporations', path: '/dashboard/corporations' },
+    { icon: FileText, label: 'Corp Applications', path: '/dashboard/corporate-applications' },
+    { icon: Camera, label: 'Badge Verification', path: '/dashboard/driver-badge-verification' },
+    { icon: Globe, label: 'Markets', path: '/dashboard/markets' },
+    { icon: AlertTriangle, label: 'Disputes', path: '/dashboard/disputes' },
+    { icon: Settings, label: 'Settings', path: '/dashboard/settings' },
+    { icon: CreditCard, label: 'Payment', path: '/dashboard/payment' },
+    { icon: User, label: 'Profile', path: '/dashboard/profile' },
+    { icon: Mail, label: 'Inbox', path: '/dashboard/inbox' },
+    { icon: TrendingUp, label: 'Surge Map', path: '/dashboard/surge-map' },
+    { icon: Settings, label: 'Surge Control', path: '/dashboard/surge-control' },
   ];
 
   return (
@@ -114,8 +114,7 @@ export default function Layout() {
         <nav style={{ padding: '20px 0' }}>
           {menuItems.map((item) => {
             const Icon = item.icon;
-            const isActive = location.pathname === item.path || 
-              (item.path === '/' && location.pathname === '/dashboard');
+            const isActive = location.pathname === item.path;
 
             return (
               <Link

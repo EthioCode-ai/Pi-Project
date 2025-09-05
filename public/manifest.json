@@ -65,7 +65,7 @@
       "name": "Book a Ride",
       "short_name": "Book Ride",
       "description": "Quickly book a ride",
-      "url": "/?app=rider",
+      "url": "/rider",
       "icons": [
         {
           "src": "/icons/icon-192x192.png",
@@ -77,7 +77,7 @@
       "name": "Driver App",
       "short_name": "Drive",
       "description": "Start driving and accept rides",
-      "url": "/?app=driver",
+      "url": "/driver",
       "icons": [
         {
           "src": "/icons/icon-192x192.png",

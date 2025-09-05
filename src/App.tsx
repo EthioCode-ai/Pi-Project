@@ -27,11 +27,15 @@ import DriverBadgeVerification from './pages/DriverBadgeVerification';
 import RiderBadgeUpload from './components/RiderBadgeUpload';
 import DriverDocumentUpload from './components/DriverDocumentUpload';
 import CarDemo from './pages/CarDemo';
+import AppSelector from './pages/AppSelector';
 
 export default function App() {
   return (
     <Router>
       <Routes>
+        {/* App Selection */}
+        <Route path="/" element={<AppSelector />} />
+        
         {/* Public routes */}
         <Route path="/rider" element={<RiderApp />} />
         <Route path="/rider/auth" element={<RiderAuth />} />
@@ -43,9 +47,8 @@ export default function App() {
         <Route path="/car-demo" element={<CarDemo />} />
 
         {/* Admin Dashboard routes with Layout */}
-        <Route path="/" element={<Layout />}>
+        <Route path="/dashboard" element={<Layout />}>
           <Route index element={<Dashboard />} />
-          <Route path="dashboard" element={<Dashboard />} />
           <Route path="drivers" element={<DriverManagement />} />
           <Route path="riders" element={<RiderManagement />} />
           <Route path="rides" element={<RideManagement />} />
