@@ -2638,6 +2638,7 @@ app.post('/api/drivers/schedule-inspection', authenticateToken, async (req, res)
   }
 });
 
+
 // Admin: Update verification status
 app.put('/api/admin/drivers/:userId/verification', authenticateToken, async (req, res) => {
   try {

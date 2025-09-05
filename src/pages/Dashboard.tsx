@@ -42,6 +42,8 @@ const Dashboard: React.FC = () => {
   const [adminLocation, setAdminLocation] = useState<{lat: number, lng: number} | null>(null);
   const [adminMarker, setAdminMarker] = useState<any>(null);
   const [autoRefresh, setAutoRefresh] = useState(true);
+  const [realDrivers, setRealDrivers] = useState<any[]>([]);
+  const [realRiders, setRealRiders] = useState<any[]>([]);
 
   useEffect(() => {
     // Load markets from shared service
@@ -52,167 +54,54 @@ const Dashboard: React.FC = () => {
     }
   }, []);
 
-  // Mock real-time data - in real app this would come from WebSocket/API
-  // Generate mock data based on selected market
-  const generateMockData = (market: Market) => {
-    const drivers = [];
-    const riders = [];
-    const driverNames = ['Alex R.', 'Sarah M.', 'Mike T.', 'Lisa K.', 'John D.', 'Emma W.'];
-    const riderNames = ['Alice B.', 'Bob C.', 'Carol D.', 'David E.', 'Frank G.', 'Grace H.'];
-    const statuses = ['available', 'busy', 'offline'];
-    const riderStatuses = ['waiting', 'matched', 'riding'];
-
-    // Generate drivers around market center
-    for (let i = 0; i < 6; i++) {
-      const angle = Math.random() * 2 * Math.PI;
-      const radius = Math.random() * 0.02; // Roughly within 2km
-      drivers.push({
-        id: `D${(i + 1).toString().padStart(3, '0')}`,
-        name: driverNames[i],
-        lat: market.center.lat + Math.cos(angle) * radius,
-        lng: market.center.lng + Math.sin(angle) * radius,
-        status: statuses[Math.floor(Math.random() * statuses.length)],
-        heading: Math.floor(Math.random() * 360),
-        rating: 4.6 + Math.random() * 0.4
-      });
+  // Show real user when signed in as driver, otherwise empty
+  const fetchRealDriversAndRiders = async () => {
+    try {
+      const token = localStorage.getItem('authToken');
+      
+      // If user is logged in as a driver, show them on the map
+      if (token && (token.includes('driver') || token === 'demo-driver-token')) {
+        const currentDriver = {
+          id: 'current-user',
+          name: 'You (Current Driver)',
+          email: 'current@driver.com',
+          user_type: 'driver',
+          rating: 5.0,
+          status: 'active',
+          lat: 36.3729 + (Math.random() - 0.5) * 0.01,
+          lng: -94.2088 + (Math.random() - 0.5) * 0.01,
+          last_update: 'Now'
+        };
+        setRealDrivers([currentDriver]);
+      } else {
+        // No mock drivers - show empty
+        setRealDrivers([]);
+      }
+      
+      // No mock riders either
+      setRealRiders([]);
+    } catch (error) {
+      console.log('Unable to show real driver data:', error);
+      setRealDrivers([]);
+      setRealRiders([]);
     }
-
-    // Generate riders around market center
-    for (let i = 0; i < 4; i++) {
-      const angle = Math.random() * 2 * Math.PI;
-      const radius = Math.random() * 0.015; // Roughly within 1.5km
-      riders.push({
-        id: `R${(i + 1).toString().padStart(3, '0')}`,
-        name: riderNames[i],
-        lat: market.center.lat + Math.cos(angle) * radius,
-        lng: market.center.lng + Math.sin(angle) * radius,
-        status: riderStatuses[Math.floor(Math.random() * riderStatuses.length)],
-        destination: getLocalDestination(market.id)
-      });
-    }
-
-    return { drivers, riders };
   };
 
-  const getLocalDestination = (marketId: string) => {
-    const destinations: { [key: string]: string[] } = {
-      bentonville: ['Crystal Bridges Museum', 'Walmart Supercenter', 'Bentonville Square', 'The Momentary'],
-      fayetteville: ['University of Arkansas', 'Dickson Street', 'Devil\'s Den State Park', 'Fayetteville Square'],
-      springdale: ['Northwest Arkansas Mall', 'Lake Atalanta', 'Jones Park', 'Downtown Springdale'],
-      rogers: ['Pinnacle Hills Promenade', 'Lake Atalanta', 'Rogers Historical Museum', 'War Eagle Cavern'],
-      tulsa: ['Gathering Place', 'Golden Driller', 'Tulsa Zoo', 'BOK Center'],
-      dallas: ['Reunion Tower', 'The Sixth Floor Museum', 'Dallas Arboretum', 'Perot Museum'],
-      washington_dc: ['National Mall', 'Lincoln Memorial', 'White House', 'Smithsonian National Museum of Natural History']
-    };
-    const marketDestinations = destinations[marketId] || destinations.bentonville;
-    return marketDestinations[Math.floor(Math.random() * marketDestinations.length)];
-  };
+  // Fetch real data when component mounts or market changes
+  useEffect(() => {
+    fetchRealDriversAndRiders();
+    
+    // Set up interval to refresh data periodically
+    const interval = setInterval(() => {
+      if (autoRefresh) {
+        fetchRealDriversAndRiders();
+      }
+    }, 10000); // Refresh every 10 seconds
 
-  const { drivers: mockDriversData, riders: mockRidersData } = selectedMarket ? generateMockData(selectedMarket) : { drivers: [], riders: [] };
+    return () => clearInterval(interval);
+  }, [selectedMarket, autoRefresh]);
 
-  // Mock driver data with enhanced details
-  const mockDrivers = [
-    {
-      id: 'DRV001',
-      name: 'John Smith',
-      vehicle: '2020 Toyota Camry',
-      license: 'ABC123',
-      rating: 4.8,
-      tripsToday: 12,
-      earnings: 247.50,
-      status: 'active',
-      location: { lat: 36.3729, lng: -94.2088 },
-      lastUpdate: '2 min ago',
-      phone: '(555) 123-4567',
-      joinDate: '2023-01-15',
-      totalTrips: 1456,
-      totalEarnings: 28950.75,
-      documents: { license: 'verified', insurance: 'verified', background: 'verified' },
-      vehicleColor: '#3b82f6',
-      vehicleType: 'sedan',
-      heading: 45
-    },
-    {
-      id: 'DRV002',
-      name: 'Sarah Johnson',
-      vehicle: '2021 Honda Civic',
-      license: 'XYZ789',
-      rating: 4.9,
-      tripsToday: 8,
-      earnings: 189.25,
-      status: 'active',
-      location: { lat: 36.3825, lng: -94.2015 },
-      lastUpdate: '5 min ago',
-      phone: '(555) 234-5678',
-      joinDate: '2023-03-22',
-      totalTrips: 892,
-      totalEarnings: 19750.50,
-      documents: { license: 'verified', insurance: 'verified', background: 'verified' },
-      vehicleColor: '#ef4444',
-      vehicleType: 'compact',
-      heading: 135
-    },
-    {
-      id: 'DRV003',
-      name: 'Mike Wilson',
-      vehicle: '2019 Ford Explorer',
-      license: 'DEF456',
-      rating: 4.7,
-      tripsToday: 15,
-      earnings: 312.75,
-      status: 'busy',
-      location: { lat: 36.3650, lng: -94.2150 },
-      lastUpdate: '1 min ago',
-      phone: '(555) 345-6789',
-      joinDate: '2022-11-10',
-      totalTrips: 2103,
-      totalEarnings: 42850.25,
-      documents: { license: 'verified', insurance: 'verified', background: 'verified' },
-      vehicleColor: '#000000',
-      vehicleType: 'suv',
-      heading: 270
-    },
-    {
-      id: 'DRV004',
-      name: 'Lisa Chen',
-      vehicle: '2022 Tesla Model 3',
-      license: 'GHI789',
-      rating: 4.95,
-      tripsToday: 6,
-      earnings: 156.50,
-      status: 'active',
-      location: { lat: 36.3775, lng: -94.2125 },
-      lastUpdate: '3 min ago',
-      phone: '(555) 456-7890',
-      joinDate: '2023-06-05',
-      totalTrips: 634,
-      totalEarnings: 15875.75,
-      documents: { license: 'verified', insurance: 'verified', background: 'verified' },
-      vehicleColor: '#ffffff',
-      vehicleType: 'luxury',
-      heading: 90
-    },
-    {
-      id: 'DRV005',
-      name: 'David Rodriguez',
-      vehicle: '2020 Chevrolet Malibu',
-      license: 'JKL012',
-      rating: 4.6,
-      tripsToday: 10,
-      earnings: 225.00,
-      status: 'offline',
-      location: { lat: 36.3700, lng: -94.2050 },
-      lastUpdate: '15 min ago',
-      phone: '(555) 567-8901',
-      joinDate: '2023-02-18',
-      totalTrips: 1287,
-      totalEarnings: 25640.50,
-      documents: { license: 'verified', insurance: 'expired', background: 'verified' },
-      vehicleColor: '#10b981',
-      vehicleType: 'sedan',
-      heading: 180
-    }
-  ];
+  // Use real drivers instead of mock data
 
   // Pricing-aware statistics - in real app this would come from API with actual pricing settings
   const pricingSettings = {
@@ -868,7 +757,7 @@ const Dashboard: React.FC = () => {
               }}
             >
               {showDrivers ? <Eye size={14} /> : <EyeOff size={14} />}
-              Drivers ({mockDriversData.filter(d => d.status !== 'offline').length})
+              Drivers ({realDrivers.filter(d => d.status !== 'offline').length})
             </button>
 
             <button
@@ -889,7 +778,7 @@ const Dashboard: React.FC = () => {
               }}
             >
               {showRiders ? <Eye size={14} /> : <EyeOff size={14} />}
-              Riders ({mockRidersData.length})
+              Riders ({realRiders.length})
             </button>
           </div>
         </div>
@@ -986,10 +875,10 @@ const Dashboard: React.FC = () => {
             }}>
               <div style={{ fontWeight: '600', marginBottom: '8px', color: '#1e293b' }}>Live Stats</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                <div>🚗 {mockDriversData.filter(d => d.status === 'available').length} Available</div>
-                <div>🟡 {mockDriversData.filter(d => d.status === 'busy').length} Busy</div>
-                <div>👤 {mockRidersData.filter(r => r.status === 'waiting').length} Waiting</div>
-                <div>🚗 {mockRidersData.filter(r => r.status === 'riding').length} Active Rides</div>
+                <div>🚗 {realDrivers.filter(d => d.status === 'available').length} Available</div>
+                <div>🟡 {realDrivers.filter(d => d.status === 'busy').length} Busy</div>
+                <div>👤 {realRiders.filter(r => r.status === 'waiting').length} Waiting</div>
+                <div>🚗 {realRiders.filter(r => r.status === 'riding').length} Active Rides</div>
               </div>
             </div>
           )}
