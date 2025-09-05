@@ -1,0 +1,79 @@
+# Overview
+
+This is a comprehensive premium rideshare platform called "π" (Pi) that provides both rider and driver applications along with an advanced administrative dashboard. The system features real-time ride dispatching, surge pricing, airport queue management, driver earnings tracking, and dispute resolution. It's built as a modern web application with React/TypeScript frontend and Node.js/Express backend, designed for scalable rideshare operations.
+
+# User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+# System Architecture
+
+## Frontend Architecture
+- **Framework**: React 18 with TypeScript using Vite as the build tool
+- **Routing**: React Router DOM v7 for single-page application navigation
+- **State Management**: React hooks and local state management (no external state library)
+- **Styling**: CSS-in-JS with inline styles for component-based styling
+- **Maps Integration**: Google Maps JavaScript API with Places, Geometry, and Advanced Markers libraries
+- **Charts**: Recharts library for data visualization and analytics dashboards
+- **Icons**: Lucide React for consistent iconography throughout the application
+
+## Backend Architecture
+- **Runtime**: Node.js with Express.js framework
+- **Database**: PostgreSQL with connection pooling for scalable data management
+- **Authentication**: JWT-based authentication with bcrypt for password hashing
+- **Real-time Communication**: Socket.IO for live ride tracking and driver-rider communication
+- **Security**: Helmet for HTTP headers, rate limiting, and CORS configuration
+- **File Uploads**: Multer for handling driver document verification uploads
+
+## Key Features & Components
+- **Multi-app Structure**: Separate rider mobile app, driver app, and admin dashboard
+- **Real-time Tracking**: Live GPS tracking with Socket.IO for ride coordination
+- **Surge Pricing**: Dynamic pricing based on demand and supply algorithms
+- **Airport Integration**: Specialized queue management for airport pickups
+- **Payment Processing**: Multiple payment method support including digital wallets
+- **Driver Onboarding**: Complete verification system with document upload
+- **Analytics Dashboard**: Comprehensive reporting with charts and KPI tracking
+- **Dispute Resolution**: Built-in system for handling rider-driver conflicts
+
+## Data Architecture
+- **Database Schema**: Comprehensive tables for users, rides, payments, driver verification
+- **Location Services**: Integration with Google Maps for geocoding and routing
+- **Market Management**: Multi-city support with configurable pricing and zones
+- **Queue Systems**: Airport-specific driver queue management with wait time tracking
+
+## Security & Compliance
+- **Rate Limiting**: Express rate limiting and slow-down middleware
+- **Input Validation**: Server-side validation for all API endpoints
+- **File Security**: Secure document upload handling for driver verification
+- **Environment Variables**: Secure configuration management for API keys and secrets
+
+# External Dependencies
+
+## Google Services
+- **Google Maps API**: Core mapping functionality, places autocomplete, and routing
+- **Google Pay API**: Digital wallet payment integration
+- **Google Vision API**: Document verification for driver onboarding (configured)
+
+## Payment Processing
+- **Stripe**: Primary payment processor for ride transactions
+- **Apple Pay**: Native iOS payment integration
+- **Plaid**: Banking verification for driver payouts and account linking
+
+## Communication Services
+- **Twilio**: SMS notifications and two-factor authentication
+- **Nodemailer**: Email service for notifications and receipts
+- **Socket.IO**: Real-time WebSocket communication for live tracking
+
+## Development Infrastructure
+- **PostgreSQL**: Primary database for production data storage
+- **Replit**: Development environment with integrated database hosting
+- **HTTP Server**: Static file serving for the mobile rider application
+
+## Background Services
+- **Checkr API**: Background check processing for driver verification (configured)
+- **Google Auth Library**: OAuth integration for social login options
+
+## Additional APIs & Services
+- **QR Server**: QR code generation for mobile app distribution
+- **Weather APIs**: Demand forecasting integration (weather impact on ride requests)
+- **Banking APIs**: Driver payout processing and financial verification

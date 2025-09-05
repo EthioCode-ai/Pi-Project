@@ -138,6 +138,9 @@ const DriverApp: React.FC = () => {
             console.log('🔔 Push notifications enabled');
             showNotification('✅ Notifications Enabled', 'You\'ll receive ride requests and updates', 'success');
           }
+        }).catch(error => {
+          console.error('❌ Notification permission error:', error);
+          setNotificationPermission('denied');
         });
       }
     }
@@ -470,46 +473,56 @@ const DriverApp: React.FC = () => {
 
   // Enhanced Navigation Functions
   const navigateToDestination = (destination: { lat: number; lng: number }, address: string) => {
-    if (!directionsService || !directionsRenderer || !currentLocation) {
-      console.error('Navigation services not ready or location not available');
-      return;
-    }
-
-    console.log('🧭 Starting navigation to:', address);
-    setIsNavigating(true);
-
-    const request = {
-      origin: currentLocation,
-      destination: destination,
-      travelMode: window.google.maps.TravelMode.DRIVING,
-      optimizeWaypoints: true
-    };
-
-    directionsService.route(request, (result: any, status: any) => {
-      if (status === 'OK' && result) {
-        directionsRenderer.setDirections(result);
-
-        const route = result.routes[0];
-        const leg = route.legs[0];
-
-        setRouteDistance(leg.distance.text);
-        setRouteDuration(leg.duration.text);
-
-        const steps = leg.steps;
-        setRouteSteps(steps);
-        setCurrentStepIndex(0);
-        setTotalSteps(steps.length);
-
-        addCustomMarkers(currentLocation, destination, map);
-        startRouteProgressTracking(steps);
-        map.fitBounds(result.routes[0].bounds);
-
-        console.log('✅ Navigation route calculated successfully');
-      } else {
-        console.error('Directions request failed:', status);
-        setIsNavigating(false);
+    try {
+      if (!directionsService || !directionsRenderer || !currentLocation) {
+        console.error('Navigation services not ready or location not available');
+        return;
       }
-    });
+
+      console.log('🧭 Starting navigation to:', address);
+      setIsNavigating(true);
+
+      const request = {
+        origin: currentLocation,
+        destination: destination,
+        travelMode: window.google.maps.TravelMode.DRIVING,
+        optimizeWaypoints: true
+      };
+
+      directionsService.route(request, (result: any, status: any) => {
+        try {
+          if (status === 'OK' && result) {
+            directionsRenderer.setDirections(result);
+
+            const route = result.routes[0];
+            const leg = route.legs[0];
+
+            setRouteDistance(leg.distance.text);
+            setRouteDuration(leg.duration.text);
+
+            const steps = leg.steps;
+            setRouteSteps(steps);
+            setCurrentStepIndex(0);
+            setTotalSteps(steps.length);
+
+            addCustomMarkers(currentLocation, destination, map);
+            startRouteProgressTracking(steps);
+            map.fitBounds(result.routes[0].bounds);
+
+            console.log('✅ Navigation route calculated successfully');
+          } else {
+            console.error('Directions request failed:', status);
+            setIsNavigating(false);
+          }
+        } catch (error) {
+          console.error('❌ Error processing navigation result:', error);
+          setIsNavigating(false);
+        }
+      });
+    } catch (error) {
+      console.error('❌ Error starting navigation:', error);
+      setIsNavigating(false);
+    }
   };
 
   // State for rider location marker
@@ -665,8 +678,12 @@ const DriverApp: React.FC = () => {
 
       // Voice announcement for new step (only announce each step once)
       if (closestStepIndex !== lastAnnouncedStep && voiceEnabled) {
-        announceInstruction(cleanInstruction, stepDistance);
-        setLastAnnouncedStep(closestStepIndex);
+        try {
+          announceInstruction(cleanInstruction, stepDistance);
+          setLastAnnouncedStep(closestStepIndex);
+        } catch (error) {
+          console.error('❌ Error in voice announcement:', error);
+        }
       }
 
       if (closestStepIndex + 1 < routeSteps.length) {
@@ -680,8 +697,12 @@ const DriverApp: React.FC = () => {
 
         // Announce destination approach
         if (closestStepIndex === routeSteps.length - 1 && lastAnnouncedStep !== -999) {
-          announceInstruction('Destination ahead', '');
-          setLastAnnouncedStep(-999);
+          try {
+            announceInstruction('Destination ahead', '');
+            setLastAnnouncedStep(-999);
+          } catch (error) {
+            console.error('❌ Error announcing destination:', error);
+          }
         }
       }
     }
@@ -870,7 +891,11 @@ const DriverApp: React.FC = () => {
 
       // Force immediate playback
       setTimeout(() => {
-        window.speechSynthesis.speak(utterance);
+        try {
+          window.speechSynthesis.speak(utterance);
+        } catch (error) {
+          console.error('❌ Error in speech synthesis:', error);
+        }
       }, 100);
     };
 
@@ -905,18 +930,28 @@ const DriverApp: React.FC = () => {
 
     if (driverStatus === 'online' && onlineStartTime) {
       interval = setInterval(() => {
-        const sessionTime = (new Date().getTime() - onlineStartTime.getTime()) / (1000 * 60 * 60);
-        const currentTotalHours = totalOnlineTime + sessionTime;
+        try {
+          const sessionTime = (new Date().getTime() - onlineStartTime.getTime()) / (1000 * 60 * 60);
+          const currentTotalHours = totalOnlineTime + sessionTime;
 
-        setEarnings(prevEarnings => ({
-          ...prevEarnings,
-          hours: parseFloat(currentTotalHours.toFixed(2))
-        }));
+          setEarnings(prevEarnings => ({
+            ...prevEarnings,
+            hours: parseFloat(currentTotalHours.toFixed(2))
+          }));
+        } catch (error) {
+          console.error('❌ Error updating online hours:', error);
+        }
       }, 30000); // Update every 30 seconds
     }
 
     return () => {
-      if (interval) clearInterval(interval);
+      if (interval) {
+        try {
+          clearInterval(interval);
+        } catch (error) {
+          console.error('❌ Error clearing interval:', error);
+        }
+      }
     };
   }, [driverStatus, onlineStartTime, totalOnlineTime]);
 
@@ -1041,57 +1076,92 @@ const DriverApp: React.FC = () => {
   // WebSocket connection for real-time ride requests
   useEffect(() => {
     if (typeof window !== 'undefined' && window.io) {
-      const socket = window.io();
-      socketRef.current = socket;
+      try {
+        const socket = window.io();
+        socketRef.current = socket;
 
-      // Join driver room when online
-      if (driverStatus === 'online') {
-        socket.emit('join-room', {
-          userId: 'demo-driver-456',
-          userType: 'driver'
+        // Join driver room when online
+        if (driverStatus === 'online') {
+          socket.emit('join-room', {
+            userId: 'demo-driver-456',
+            userType: 'driver'
+          });
+
+          console.log('🔗 Driver connected to WebSocket');
+        }
+
+        // Listen for ride requests with error handling
+        socket.on('new-ride-request', (rideData: any) => {
+          try {
+            console.log('🚗 New ride request received:', rideData);
+            setRideRequest({
+              id: rideData.id,
+              rider: rideData.rider || { name: 'Demo Rider', rating: 4.8, phone: '+1234567890' },
+              pickup: rideData.pickup || sampleRideRequest.pickup,
+              destination: rideData.destination || sampleRideRequest.destination,
+              fare: rideData.estimatedFare || 12.50,
+              distance: rideData.distance || '2.3 miles',
+              duration: rideData.duration || '8 minutes',
+              estimatedFare: rideData.estimatedFare?.toString() || '$12.50',
+              estimatedTime: '8 min',
+              rideType: rideData.rideType || 'standard'
+            });
+            setRequestTimeout(30);
+          } catch (error) {
+            console.error('❌ Error processing ride request:', error);
+          }
         });
 
-        console.log('🔗 Driver connected to WebSocket');
+        // Listen for ride acceptance confirmations
+        socket.on('ride-assignment-confirmed', (data: any) => {
+          try {
+            console.log('✅ Ride assignment confirmed:', data);
+          } catch (error) {
+            console.error('❌ Error processing ride confirmation:', error);
+          }
+        });
+
+        // Add error event listener
+        socket.on('error', (error: any) => {
+          console.error('❌ WebSocket error:', error);
+        });
+
+        socket.on('connect_error', (error: any) => {
+          console.error('❌ WebSocket connection error:', error);
+        });
+
+        return () => {
+          try {
+            socket.disconnect();
+          } catch (error) {
+            console.error('❌ Error disconnecting socket:', error);
+          }
+        };
+      } catch (error) {
+        console.error('❌ Error initializing WebSocket:', error);
       }
-
-      // Listen for ride requests
-      socket.on('new-ride-request', (rideData: any) => {
-        console.log('🚗 New ride request received:', rideData);
-        setRideRequest({
-          id: rideData.id,
-          rider: rideData.rider || { name: 'Demo Rider', rating: 4.8, phone: '+1234567890' },
-          pickup: rideData.pickup || sampleRideRequest.pickup,
-          destination: rideData.destination || sampleRideRequest.destination,
-          fare: rideData.estimatedFare || 12.50,
-          distance: rideData.distance || '2.3 miles',
-          duration: rideData.duration || '8 minutes',
-          estimatedFare: rideData.estimatedFare?.toString() || '$12.50',
-          estimatedTime: '8 min',
-          rideType: rideData.rideType || 'standard'
-        });
-        setRequestTimeout(30);
-      });
-
-      // Listen for ride acceptance confirmations
-      socket.on('ride-assignment-confirmed', (data: any) => {
-        console.log('✅ Ride assignment confirmed:', data);
-      });
-
-      return () => {
-        socket.disconnect();
-      };
     } else {
       // Fallback to simulation when WebSocket not available
       let interval: NodeJS.Timeout;
       if (driverStatus === 'online' && !rideRequest && !currentTrip) {
         interval = setInterval(() => {
-          if (Math.random() > 0.8) {
-            setRideRequest(sampleRideRequest);
-            setRequestTimeout(30);
+          try {
+            if (Math.random() > 0.8) {
+              setRideRequest(sampleRideRequest);
+              setRequestTimeout(30);
+            }
+          } catch (error) {
+            console.error('❌ Error in ride simulation:', error);
           }
         }, 15000);
       }
-      return () => clearInterval(interval);
+      return () => {
+        try {
+          clearInterval(interval);
+        } catch (error) {
+          console.error('❌ Error clearing simulation interval:', error);
+        }
+      };
     }
   }, [driverStatus, rideRequest, currentTrip]);
 
@@ -1100,16 +1170,26 @@ const DriverApp: React.FC = () => {
     let interval: NodeJS.Timeout;
     if (requestTimeout > 0) {
       interval = setInterval(() => {
-        setRequestTimeout(prev => {
-          if (prev <= 1) {
-            setRideRequest(null);
-            return 0;
-          }
-          return prev - 1;
-        });
+        try {
+          setRequestTimeout(prev => {
+            if (prev <= 1) {
+              setRideRequest(null);
+              return 0;
+            }
+            return prev - 1;
+          });
+        } catch (error) {
+          console.error('❌ Error updating request timeout:', error);
+        }
       }, 1000);
     }
-    return () => clearInterval(interval);
+    return () => {
+      try {
+        clearInterval(interval);
+      } catch (error) {
+        console.error('❌ Error clearing timeout interval:', error);
+      }
+    };
   }, [requestTimeout]);
 
   const toggleDriverStatus = () => {
