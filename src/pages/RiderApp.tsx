@@ -222,6 +222,7 @@ export default function RiderApp() {
         
         if (profileData) {
           console.log('👤 Loaded user profile:', profileData);
+          console.log('💼 Corporate discount data:', profileData.corporateDiscount);
           
           setUserProfile({
             firstName: profileData.firstName || 'Avi',
@@ -249,6 +250,7 @@ export default function RiderApp() {
         }
       } else {
         console.log('👤 Using default profile data');
+        console.log('💼 No corporate discount data found in API response');
       }
     } catch (error) {
       console.warn('❌ Failed to load user profile, using defaults:', error);
