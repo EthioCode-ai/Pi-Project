@@ -2224,7 +2224,7 @@ const DriverApp: React.FC = () => {
             }}>
               <div>
                 <div style={{ fontSize: '14px', fontWeight: '700', color: '#10b981' }} data-testid="today-earnings">
-                  {formatCurrency(earnings.today)}
+                  {earningsLoading ? 'Loading...' : formatCurrency(earnings.today || 0)}
                 </div>
                 <div style={{ fontSize: '9px', color: '#6b7280' }}>Today</div>
               </div>
@@ -2282,7 +2282,7 @@ const DriverApp: React.FC = () => {
               }}
             >
               <span style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
-                {formatCurrency(earnings.today)} • {earnings.trips} trips • {earnings.miles} mi
+                {earningsLoading ? 'Loading...' : `${formatCurrency(earnings.today || 0)} • ${earnings.trips || 0} trips • ${earnings.miles || 0} mi`}
               </span>
               <ChevronDown size={16} color="#6b7280" />
             </button>
@@ -3338,7 +3338,7 @@ const DriverApp: React.FC = () => {
                 textAlign: 'center'
               }}>
                 <div style={{ fontSize: '32px', fontWeight: '700', color: '#0284c7' }} data-testid="stats-overlay-today">
-                  {formatCurrency(earnings.today)}
+                  {earningsLoading ? 'Loading...' : formatCurrency(earnings.today || 0)}
                 </div>
                 <div style={{ color: '#6b7280' }}>Today's Earnings</div>
               </div>

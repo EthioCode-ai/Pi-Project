@@ -12,6 +12,13 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 5000,
     strictPort: true,
+    // FORCE NO CACHE - Fix fake stats display issue
+    headers: {
+      'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+      'Pragma': 'no-cache',
+      'Expires': '0',
+      'Surrogate-Control': 'no-store'
+    },
     hmr: {
       port: 5000,
       host: '0.0.0.0'
