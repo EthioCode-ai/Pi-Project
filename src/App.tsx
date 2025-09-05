@@ -24,6 +24,8 @@ import DisputeResolution from './pages/DisputeResolution';
 import CorporateManagement from './pages/CorporateManagement';
 import CorporateApplications from './pages/CorporateApplications';
 import DriverBadgeVerification from './pages/DriverBadgeVerification';
+import RiderBadgeUpload from './components/RiderBadgeUpload';
+import DriverDocumentUpload from './components/DriverDocumentUpload';
 import CarDemo from './pages/CarDemo';
 
 export default function App() {
@@ -33,8 +35,10 @@ export default function App() {
         {/* Public routes */}
         <Route path="/rider" element={<RiderApp />} />
         <Route path="/rider/auth" element={<RiderAuth />} />
+        <Route path="/rider/badge-upload" element={<RiderBadgeUpload />} />
         <Route path="/driver" element={<DriverApp />} />
         <Route path="/driver/earnings" element={<DriverEarnings />} />
+        <Route path="/driver/documents" element={<DriverDocumentUpload />} />
         <Route path="/airport-queue" element={<AirportQueue />} />
         <Route path="/car-demo" element={<CarDemo />} />
 

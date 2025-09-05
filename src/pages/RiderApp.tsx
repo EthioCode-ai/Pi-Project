@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { MapPin, Navigation, Clock, Phone, MessageCircle, Star, User, CreditCard, Menu, Search, Mic } from 'lucide-react';
+import { MapPin, Navigation, Clock, Phone, MessageCircle, Star, User, CreditCard, Menu, Search, Mic, Building2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 declare global {
   interface Window {
@@ -2507,6 +2508,26 @@ export default function RiderApp() {
               >
                 💳 Payment Methods
               </button>
+              <Link 
+                to="/rider/badge-upload"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '12px',
+                  backgroundColor: '#f8fafc',
+                  border: 'none',
+                  borderRadius: '8px',
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                  fontWeight: '500',
+                  textDecoration: 'none',
+                  color: 'inherit'
+                }}
+                onClick={() => setShowMenu(false)}
+              >
+                🏢 Corporate Discount
+              </Link>
               <button 
                 onClick={() => {
                   setActivePanel('help');

@@ -22,8 +22,10 @@ import {
   Battery,
   Shield,
   ChevronUp,
-  ChevronDown
+  ChevronDown,
+  FileText
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import TopDownCar from '../components/TopDownCar';
 
 // A simple ToggleSwitch component for settings
@@ -1743,6 +1745,22 @@ const DriverApp: React.FC = () => {
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <Link
+            to="/driver/documents"
+            style={{
+              background: 'rgba(255,255,255,0.1)',
+              border: 'none',
+              borderRadius: '6px',
+              padding: '6px',
+              color: 'white',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              textDecoration: 'none'
+            }}
+          >
+            <FileText size={18} />
+          </Link>
           <button
             onClick={() => setShowEarnings(true)}
             style={{
