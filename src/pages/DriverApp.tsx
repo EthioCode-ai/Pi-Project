@@ -278,6 +278,15 @@ const DriverApp: React.FC = () => {
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(true);
   const [lastAnnouncedStep, setLastAnnouncedStep] = useState<number>(-1);
 
+  // Enhanced gyroscope and device orientation state
+  const [gyroscopeHeading, setGyroscopeHeading] = useState<number | null>(null);
+  const [deviceOrientation, setDeviceOrientation] = useState<number | null>(null);
+
+  // Collapsible passenger info container state
+  const [isPassengerInfoCollapsed, setIsPassengerInfoCollapsed] = useState<boolean>(false);
+  const [distanceToPickup, setDistanceToPickup] = useState<number>(Infinity);
+  const [manuallyExpanded, setManuallyExpanded] = useState<boolean>(false);
+
   // Socket reference for messaging
   const socketRef = useRef<any>(null);
 
@@ -630,15 +639,23 @@ const DriverApp: React.FC = () => {
       // Initial voice announcement for the route
       if (voiceEnabled) {
         setTimeout(() => {
-          announceInstruction('Starting navigation. ' + cleanInstruction, currentStep.distance ? currentStep.distance.text : '');
-          setLastAnnouncedStep(0);
+          try {
+            announceInstruction('Starting navigation. ' + cleanInstruction, currentStep.distance ? currentStep.distance.text : '');
+            setLastAnnouncedStep(0);
+          } catch (error) {
+            console.error('❌ Error in initial voice announcement:', error);
+          }
         }, 1000);
       }
     }
 
     const interval = setInterval(() => {
-      if (currentLocation && routeSteps.length > 0) {
-        updateRouteProgress();
+      try {
+        if (currentLocation && routeSteps.length > 0) {
+          updateRouteProgress();
+        }
+      } catch (error) {
+        console.error('❌ Error in route progress tracking:', error);
       }
     }, 2000);
 
@@ -955,6 +972,57 @@ const DriverApp: React.FC = () => {
     };
   }, [driverStatus, onlineStartTime, totalOnlineTime]);
 
+  // Enhanced device orientation (gyroscope) integration for accurate heading
+  useEffect(() => {
+    const handleDeviceOrientation = (event: DeviceOrientationEvent) => {
+      try {
+        if (event.webkitCompassHeading !== undefined) {
+          // iOS: webkitCompassHeading gives true north heading
+          const heading = 360 - event.webkitCompassHeading;
+          setDeviceOrientation(heading);
+          setGyroscopeHeading(heading);
+        } else if (event.alpha !== null) {
+          // Android: alpha gives magnetic north heading
+          const heading = 360 - event.alpha;
+          setDeviceOrientation(heading);
+          setGyroscopeHeading(heading);
+        }
+      } catch (error) {
+        console.error('❌ Error processing device orientation:', error);
+      }
+    };
+
+    const requestOrientationPermission = async () => {
+      try {
+        if (typeof (DeviceOrientationEvent as any)?.requestPermission === 'function') {
+          // iOS 13+ requires permission
+          const permission = await (DeviceOrientationEvent as any).requestPermission();
+          if (permission === 'granted') {
+            window.addEventListener('deviceorientation', handleDeviceOrientation);
+            console.log('✨ Device orientation permission granted - gyroscope active');
+          } else {
+            console.log('⚠️ Device orientation permission denied');
+          }
+        } else {
+          // Android or older iOS
+          window.addEventListener('deviceorientation', handleDeviceOrientation);
+          console.log('✨ Device orientation listener added - gyroscope active');
+        }
+      } catch (error) {
+        console.error('❌ Error requesting device orientation permission:', error);
+      }
+    };
+
+    // Only request orientation when driver is online and navigating
+    if (driverStatus === 'online' || isNavigating) {
+      requestOrientationPermission();
+    }
+
+    return () => {
+      window.removeEventListener('deviceorientation', handleDeviceOrientation);
+    };
+  }, [driverStatus, isNavigating]);
+
   // Get and track current location
   useEffect(() => {
     if (navigator.geolocation) {
@@ -967,90 +1035,130 @@ const DriverApp: React.FC = () => {
       };
 
       const updateLocation = (position: GeolocationPosition) => {
-        const location = {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude
-        };
+        try {
+          const location = {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude
+          };
 
-        // Get heading from geolocation if available, otherwise calculate from movement
-        let heading = driverHeading;
-        if (position.coords.heading !== null && position.coords.heading !== undefined) {
-          heading = position.coords.heading;
-          setDriverHeading(heading);
-        } else if (currentLocation) {
-          // Calculate heading based on movement direction
-          const deltaLat = location.lat - currentLocation.lat;
-          const deltaLng = location.lng - currentLocation.lng;
-
-          if (Math.abs(deltaLat) > 0.0001 || Math.abs(deltaLng) > 0.0001) {
-            const calculatedHeading = Math.atan2(deltaLng, deltaLat) * (180 / Math.PI);
-            const normalizedHeading = (calculatedHeading + 360) % 360;
-            setDriverHeading(normalizedHeading);
-            heading = normalizedHeading;
+          // Enhanced heading detection with priority: device orientation > geolocation > movement calculation
+          let heading = driverHeading;
+          
+          // First priority: Use device orientation (gyroscope/compass) if available
+          if (deviceOrientation !== null) {
+            heading = deviceOrientation;
+            setDriverHeading(heading);
           }
-        }
+          // Second priority: Use geolocation heading if available
+          else if (position.coords.heading !== null && position.coords.heading !== undefined) {
+            heading = position.coords.heading;
+            setDriverHeading(heading);
+          }
+          // Third priority: Calculate heading based on movement direction
+          else if (currentLocation) {
+            const deltaLat = location.lat - currentLocation.lat;
+            const deltaLng = location.lng - currentLocation.lng;
 
-        setCurrentLocation(location);
-
-        if (map) {
-          if (driverMarker) {
-            driverMarker.setPosition(location);
-
-            // Update car rotation with new heading
-            updateDriverMarkerHeading(heading);
-
-            // Update rider marker position to follow driver's actual location
-            if (riderMarker && currentTrip) {
-              riderMarker.setPosition(location);
+            if (Math.abs(deltaLat) > 0.0001 || Math.abs(deltaLng) > 0.0001) {
+              const calculatedHeading = Math.atan2(deltaLng, deltaLat) * (180 / Math.PI);
+              const normalizedHeading = (calculatedHeading + 360) % 360;
+              setDriverHeading(normalizedHeading);
+              heading = normalizedHeading;
             }
-          } else {
-            const marker = new window.google.maps.Marker({
-              position: location,
-              map: map,
-              icon: {
-                url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-                  <svg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
-                    <g transform="rotate(${heading} 30 30)">
-                      <!-- Car Body -->
-                      <rect x="20" y="10" width="20" height="40" fill="${driverSettings.vehicleColor}" rx="8" stroke="white" stroke-width="2"/>
-
-                      <!-- Windshield -->
-                      <rect x="23" y="15" width="14" height="12" fill="rgba(135, 206, 235, 0.8)" rx="3" stroke="rgba(0,0,0,0.3)" stroke-width="0.5"/>
-
-                      <!-- Rear Window -->
-                      <rect x="23" y="33" width="14" height="10" fill="rgba(135, 206, 235, 0.8)" rx="2" stroke="rgba(0,0,0,0.3)" stroke-width="0.5"/>
-
-                      <!-- Side Windows -->
-                      <rect x="22" y="20" width="16" height="20" fill="rgba(135, 206, 235, 0.6)" rx="2"/>
-
-                      <!-- Headlights -->
-                      <circle cx="25" cy="14" r="2" fill="white" stroke="#ccc" stroke-width="0.5"/>
-                      <circle cx="35" cy="14" r="2" fill="white" stroke="#ccc" stroke-width="0.5"/>
-
-                      <!-- Taillights -->
-                      <circle cx="25" cy="46" r="2" fill="#ff4444" stroke="#cc0000" stroke-width="0.5"/>
-                      <circle cx="35" cy="46" r="2" fill="#ff4444" stroke="#cc0000" stroke-width="0.5"/>
-
-                      <!-- Direction Indicator -->
-                      <polygon points="30,8 35,15 25,15" fill="#10b981" stroke="white" stroke-width="1"/>
-                    </g>
-                  </svg>
-                `),
-                scaledSize: new window.google.maps.Size(60, 60),
-                anchor: new window.google.maps.Point(30, 30)
-              },
-              title: 'Your Location'
-            });
-            setDriverMarker(marker);
           }
 
-          if (!isNavigating) {
-            map.setCenter(location);
-            map.setZoom(16);
-          } else if (currentTrip) {
-            map.setCenter(location);
-            map.setZoom(18);
+          // Calculate distance to pickup if in a trip
+          if (currentTrip && rideRequest) {
+            const pickupLat = typeof rideRequest.pickup === 'object' ? rideRequest.pickup.coordinates.lat : 0;
+            const pickupLng = typeof rideRequest.pickup === 'object' ? rideRequest.pickup.coordinates.lng : 0;
+            
+            if (pickupLat && pickupLng) {
+              const distance = calculateDistance(location.lat, location.lng, pickupLat, pickupLng);
+              setDistanceToPickup(distance * 5280); // Convert miles to feet
+              
+              // Auto-expand passenger info when within 20ft of pickup
+              if (distance * 5280 <= 20 && isPassengerInfoCollapsed && !manuallyExpanded) {
+                setIsPassengerInfoCollapsed(false);
+              }
+            }
           }
+
+          setCurrentLocation(location);
+
+          if (map) {
+            if (driverMarker) {
+              try {
+                driverMarker.setPosition(location);
+
+                // Update car rotation with new heading
+                updateDriverMarkerHeading(heading);
+
+                // Update rider marker position to follow driver's actual location
+                if (riderMarker && currentTrip) {
+                  riderMarker.setPosition(location);
+                }
+              } catch (markerError) {
+                console.error('❌ Error updating driver marker:', markerError);
+              }
+            } else {
+              try {
+                const marker = new window.google.maps.Marker({
+                  position: location,
+                  map: map,
+                  icon: {
+                    url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+                      <svg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
+                        <g transform="rotate(${heading} 30 30)">
+                          <!-- Car Body -->
+                          <rect x="20" y="10" width="20" height="40" fill="${driverSettings.vehicleColor}" rx="8" stroke="white" stroke-width="2"/>
+
+                          <!-- Windshield -->
+                          <rect x="23" y="15" width="14" height="12" fill="rgba(135, 206, 235, 0.8)" rx="3" stroke="rgba(0,0,0,0.3)" stroke-width="0.5"/>
+
+                          <!-- Rear Window -->
+                          <rect x="23" y="33" width="14" height="10" fill="rgba(135, 206, 235, 0.8)" rx="2" stroke="rgba(0,0,0,0.3)" stroke-width="0.5"/>
+
+                          <!-- Side Windows -->
+                          <rect x="22" y="20" width="16" height="20" fill="rgba(135, 206, 235, 0.6)" rx="2"/>
+
+                          <!-- Headlights -->
+                          <circle cx="25" cy="14" r="2" fill="white" stroke="#ccc" stroke-width="0.5"/>
+                          <circle cx="35" cy="14" r="2" fill="white" stroke="#ccc" stroke-width="0.5"/>
+
+                          <!-- Taillights -->
+                          <circle cx="25" cy="46" r="2" fill="#ff4444" stroke="#cc0000" stroke-width="0.5"/>
+                          <circle cx="35" cy="46" r="2" fill="#ff4444" stroke="#cc0000" stroke-width="0.5"/>
+
+                          <!-- Direction Indicator -->
+                          <polygon points="30,8 35,15 25,15" fill="#10b981" stroke="white" stroke-width="1"/>
+                        </g>
+                      </svg>
+                    `),
+                    scaledSize: new window.google.maps.Size(60, 60),
+                    anchor: new window.google.maps.Point(30, 30)
+                  },
+                  title: 'Your Location'
+                });
+                setDriverMarker(marker);
+              } catch (markerCreateError) {
+                console.error('❌ Error creating driver marker:', markerCreateError);
+              }
+            }
+
+            try {
+              if (!isNavigating) {
+                map.setCenter(location);
+                map.setZoom(16);
+              } else if (currentTrip) {
+                map.setCenter(location);
+                map.setZoom(18);
+              }
+            } catch (mapError) {
+              console.error('❌ Error updating map center/zoom:', mapError);
+            }
+          }
+        } catch (error) {
+          console.error('❌ Error in updateLocation:', error);
         }
       };
 
@@ -1258,6 +1366,11 @@ const DriverApp: React.FC = () => {
       setRequestTimeout(0);
       setDriverStatus('busy');
       setShowStatsOverlay(false);
+
+      // Collapse passenger info container after trip acceptance
+      setIsPassengerInfoCollapsed(true);
+      setManuallyExpanded(false);
+      console.log('📦 Passenger info collapsed after trip acceptance');
 
       setTimeout(() => {
         if (rideRequest) {
