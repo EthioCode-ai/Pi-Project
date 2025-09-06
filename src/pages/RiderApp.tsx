@@ -632,9 +632,11 @@ export default function RiderApp() {
       input: input,
       componentRestrictions: { country: 'us' },
       types: ['geocode', 'establishment'],
-      // Bias results to rider's location for distance-based sorting
-      location: currentLocation ? new window.google.maps.LatLng(currentLocation.lat, currentLocation.lng) : undefined,
-      radius: currentLocation ? 50000 : undefined // 50km radius around rider
+      // Use new locationBias for distance-based sorting
+      locationBias: currentLocation ? {
+        radius: 50000, // 50km radius
+        center: new window.google.maps.LatLng(currentLocation.lat, currentLocation.lng)
+      } : undefined
     };
 
     autocompleteService.getPlacePredictions(request, (predictions: any[], status: any) => {
@@ -1704,7 +1706,13 @@ export default function RiderApp() {
         autocompleteService.getPlacePredictions(
           {
             input: transcript,
-            types: ['establishment', 'geocode']
+            types: ['establishment', 'geocode'],
+            componentRestrictions: { country: 'us' },
+            // Add location bias for voice recognition too
+            locationBias: currentLocation ? {
+              radius: 50000, // 50km radius
+              center: new window.google.maps.LatLng(currentLocation.lat, currentLocation.lng)
+            } : undefined
           },
           (predictions: any[], status: any) => {
             if (status === window.google.maps.places.PlacesServiceStatus.OK && predictions && predictions.length > 0) {
@@ -1744,9 +1752,11 @@ export default function RiderApp() {
       input: input,
       componentRestrictions: { country: 'us' },
       types: ['geocode', 'establishment'],
-      // Bias results to rider's location for distance-based sorting
-      location: currentLocation ? new window.google.maps.LatLng(currentLocation.lat, currentLocation.lng) : undefined,
-      radius: currentLocation ? 50000 : undefined // 50km radius around rider
+      // Use new locationBias for distance-based sorting
+      locationBias: currentLocation ? {
+        radius: 50000, // 50km radius
+        center: new window.google.maps.LatLng(currentLocation.lat, currentLocation.lng)
+      } : undefined
     };
 
     autocompleteService.getPlacePredictions(request, (predictions: any[], status: any) => {
