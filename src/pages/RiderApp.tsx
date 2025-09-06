@@ -93,6 +93,13 @@ export default function RiderApp() {
   const [bookingStatus, setBookingStatus] = useState<'idle' | 'requesting' | 'matched' | 'booked' | 'cancelled'>('idle');
   const [currentRide, setCurrentRide] = useState<any>(null); // Replace 'any' with a proper Ride interface if defined
   const [isLoadingPayments, setIsLoadingPayments] = useState(false);
+  
+  // Scheduled rides state
+  const [showScheduleCard, setShowScheduleCard] = useState(false);
+  const [isScheduled, setIsScheduled] = useState(false);
+  const [scheduleDate, setScheduleDate] = useState('');
+  const [scheduleTime, setScheduleTime] = useState('');
+  const [scheduledRideType, setScheduledRideType] = useState('standard');
   const [newPaymentForm, setNewPaymentForm] = useState({
     cardNumber: '',
     expiryDate: '',
