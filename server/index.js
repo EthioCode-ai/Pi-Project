@@ -3232,7 +3232,7 @@ async function calculateSurgeMultiplier(pickupLat, pickupLng) {
     let baseMultiplier = 1.0;
     let surgeFactors = [];
     
-    console.log(`🔥 SURGE START: lat=${pickupLat}, lng=${pickupLng}, day=${dayOfWeek}, hour=${hour}`);
+    console.log(`🔥 SURGE START: lat=${pickupLat}, lng=${pickupLng}, day=${dayOfWeek}, hour=${hour}, baseMultiplier=${baseMultiplier}`);
 
     // Get algorithm config to check if surge pricing is enabled
     const algorithmConfig = await db.query(`
@@ -3303,7 +3303,9 @@ async function calculateSurgeMultiplier(pickupLat, pickupLng) {
       }
       
       if (timeMatches && daysOfWeek.includes(dayOfWeek)) {
-        baseMultiplier += rule.surge_multiplier;
+        const ruleValue = parseFloat(rule.surge_multiplier) || 0;
+        baseMultiplier += ruleValue;
+        console.log(`🔥 TIME RULE: ${rule.rule_name} added ${ruleValue}, baseMultiplier now ${baseMultiplier}`);
         surgeFactors.push(rule.rule_name);
       }
     }
@@ -3320,7 +3322,9 @@ async function calculateSurgeMultiplier(pickupLat, pickupLng) {
       const weatherRule = weatherRules.rows.find(r => r.weather_condition === currentWeather);
       
       if (weatherRule && weatherRule.surge_multiplier > 0) {
-        baseMultiplier += weatherRule.surge_multiplier;
+        const weatherValue = parseFloat(weatherRule.surge_multiplier) || 0;
+        baseMultiplier += weatherValue;
+        console.log(`🔥 WEATHER RULE: ${currentWeather} added ${weatherValue}, baseMultiplier now ${baseMultiplier}`);
         surgeFactors.push(`${currentWeather.charAt(0).toUpperCase() + currentWeather.slice(1)} Weather`);
       }
     }
@@ -3349,11 +3353,11 @@ async function calculateSurgeMultiplier(pickupLat, pickupLng) {
       if (distance <= zone.radius) {
         // Use manual override if active, otherwise base multiplier
         if (zone.has_override) {
-          locationSurge = Math.max(locationSurge, zone.manual_multiplier);
+          locationSurge = Math.max(locationSurge, parseFloat(zone.manual_multiplier) || 0);
           surgeFactors.push(`${zone.zone_code || zone.zone_name} Override: ${zone.override_reason}`);
           hasOverride = true;
         } else {
-          locationSurge = Math.max(locationSurge, zone.base_multiplier);
+          locationSurge = Math.max(locationSurge, parseFloat(zone.base_multiplier) || 0);
         }
         
         locationName = zone.zone_name;
@@ -3364,7 +3368,7 @@ async function calculateSurgeMultiplier(pickupLat, pickupLng) {
         if (isAirportZone && zone.queue_bonus > 0) {
           const queueLength = airportDriverQueues.get(zone.zone_name)?.length || 0;
           if (queueLength > 30) {
-            baseMultiplier += zone.queue_bonus;
+            baseMultiplier += parseFloat(zone.queue_bonus) || 0;
             surgeFactors.push(`${zoneCode} Long Queue`);
           }
         }
@@ -3374,7 +3378,9 @@ async function calculateSurgeMultiplier(pickupLat, pickupLng) {
     }
 
     if (locationSurge > 0) {
-      baseMultiplier += locationSurge;
+      const locationValue = parseFloat(locationSurge) || 0;
+      baseMultiplier += locationValue;
+      console.log(`🔥 LOCATION SURGE: added ${locationValue}, baseMultiplier now ${baseMultiplier}`);
       if (!hasOverride) {
         if (isAirportZone) {
           surgeFactors.push(`${zoneCode} Airport Zone`);
