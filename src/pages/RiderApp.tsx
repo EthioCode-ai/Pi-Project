@@ -111,11 +111,12 @@ export default function RiderApp() {
 
   const loadPaymentMethods = async () => {
     try {
-      setPaymentMethods([
-        { id: 'card-1', name: 'Credit Card', details: '**** 4242', icon: '💳', isDefault: true, type: 'credit' as const },
-        { id: 'apple-pay', name: 'Apple Pay', details: 'Touch ID or Face ID', icon: '🍎', isDefault: false, type: 'apple_pay' as const }
-      ]);
-      setSelectedPaymentMethod({ id: 'card-1', name: 'Credit Card', details: '**** 4242', icon: '💳', isDefault: true, type: 'credit' as const });
+      const methods: PaymentMethod[] = [
+        { id: 'card-1', name: 'Credit Card', details: '**** 4242', icon: '💳', isDefault: true, type: 'credit' },
+        { id: 'apple-pay', name: 'Apple Pay', details: 'Touch ID or Face ID', icon: '🍎', isDefault: false, type: 'apple_pay' }
+      ];
+      setPaymentMethods(methods);
+      setSelectedPaymentMethod(methods[0]);
     } catch (error) {
       console.error('Error loading payment methods:', error);
     }
