@@ -6268,6 +6268,264 @@ app.post('/api/driver/confirm-discount-verification', authenticateToken, async (
   }
 });
 
+// =================================
+// SURGE PRICING CONFIGURATION API
+// =================================
+
+// Get all surge zones
+app.get('/api/admin/surge/zones', authenticateToken, async (req, res) => {
+  try {
+    const result = await db.query(`
+      SELECT sz.*, u.first_name || ' ' || u.last_name as created_by_name
+      FROM surge_zones sz
+      LEFT JOIN users u ON sz.created_by = u.id
+      ORDER BY sz.tier_level, sz.zone_name
+    `);
+    res.json({ success: true, zones: result.rows });
+  } catch (error) {
+    console.error('Error fetching surge zones:', error);
+    res.status(500).json({ error: 'Failed to fetch surge zones' });
+  }
+});
+
+// Create new surge zone
+app.post('/api/admin/surge/zones', authenticateToken, async (req, res) => {
+  try {
+    const { zoneName, zoneType, zoneCode, latitude, longitude, radius, baseMultiplier, queueBonus, tierLevel } = req.body;
+    
+    const result = await db.query(`
+      INSERT INTO surge_zones (zone_name, zone_type, zone_code, latitude, longitude, radius, base_multiplier, queue_bonus, tier_level, created_by)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      RETURNING *
+    `, [zoneName, zoneType, zoneCode, latitude, longitude, radius, baseMultiplier, queueBonus, tierLevel, req.user.userId]);
+    
+    res.json({ success: true, zone: result.rows[0] });
+  } catch (error) {
+    console.error('Error creating surge zone:', error);
+    res.status(500).json({ error: 'Failed to create surge zone' });
+  }
+});
+
+// Update surge zone
+app.put('/api/admin/surge/zones/:id', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { zoneName, zoneType, zoneCode, latitude, longitude, radius, baseMultiplier, queueBonus, tierLevel, isActive } = req.body;
+    
+    const result = await db.query(`
+      UPDATE surge_zones 
+      SET zone_name = $1, zone_type = $2, zone_code = $3, latitude = $4, longitude = $5, 
+          radius = $6, base_multiplier = $7, queue_bonus = $8, tier_level = $9, is_active = $10, updated_at = CURRENT_TIMESTAMP
+      WHERE id = $11
+      RETURNING *
+    `, [zoneName, zoneType, zoneCode, latitude, longitude, radius, baseMultiplier, queueBonus, tierLevel, isActive, id]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Zone not found' });
+    }
+    
+    res.json({ success: true, zone: result.rows[0] });
+  } catch (error) {
+    console.error('Error updating surge zone:', error);
+    res.status(500).json({ error: 'Failed to update surge zone' });
+  }
+});
+
+// Delete surge zone
+app.delete('/api/admin/surge/zones/:id', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const result = await db.query('DELETE FROM surge_zones WHERE id = $1 RETURNING *', [id]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Zone not found' });
+    }
+    
+    res.json({ success: true, message: 'Zone deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting surge zone:', error);
+    res.status(500).json({ error: 'Failed to delete surge zone' });
+  }
+});
+
+// Get all time rules
+app.get('/api/admin/surge/time-rules', authenticateToken, async (req, res) => {
+  try {
+    const result = await db.query('SELECT * FROM surge_time_rules ORDER BY rule_type, rule_name');
+    res.json({ success: true, rules: result.rows });
+  } catch (error) {
+    console.error('Error fetching time rules:', error);
+    res.status(500).json({ error: 'Failed to fetch time rules' });
+  }
+});
+
+// Create time rule
+app.post('/api/admin/surge/time-rules', authenticateToken, async (req, res) => {
+  try {
+    const { ruleName, ruleType, startHour, endHour, daysOfWeek, surgeMultiplier } = req.body;
+    
+    const result = await db.query(`
+      INSERT INTO surge_time_rules (rule_name, rule_type, start_hour, end_hour, days_of_week, surge_multiplier)
+      VALUES ($1, $2, $3, $4, $5, $6)
+      RETURNING *
+    `, [ruleName, ruleType, startHour, endHour, JSON.stringify(daysOfWeek), surgeMultiplier]);
+    
+    res.json({ success: true, rule: result.rows[0] });
+  } catch (error) {
+    console.error('Error creating time rule:', error);
+    res.status(500).json({ error: 'Failed to create time rule' });
+  }
+});
+
+// Update time rule
+app.put('/api/admin/surge/time-rules/:id', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { ruleName, ruleType, startHour, endHour, daysOfWeek, surgeMultiplier, isActive } = req.body;
+    
+    const result = await db.query(`
+      UPDATE surge_time_rules 
+      SET rule_name = $1, rule_type = $2, start_hour = $3, end_hour = $4, days_of_week = $5, surge_multiplier = $6, is_active = $7, updated_at = CURRENT_TIMESTAMP
+      WHERE id = $8
+      RETURNING *
+    `, [ruleName, ruleType, startHour, endHour, JSON.stringify(daysOfWeek), surgeMultiplier, isActive, id]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Rule not found' });
+    }
+    
+    res.json({ success: true, rule: result.rows[0] });
+  } catch (error) {
+    console.error('Error updating time rule:', error);
+    res.status(500).json({ error: 'Failed to update time rule' });
+  }
+});
+
+// Get weather rules
+app.get('/api/admin/surge/weather-rules', authenticateToken, async (req, res) => {
+  try {
+    const result = await db.query('SELECT * FROM surge_weather_rules ORDER BY weather_condition');
+    res.json({ success: true, rules: result.rows });
+  } catch (error) {
+    console.error('Error fetching weather rules:', error);
+    res.status(500).json({ error: 'Failed to fetch weather rules' });
+  }
+});
+
+// Update weather rule
+app.put('/api/admin/surge/weather-rules/:id', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { surgeMultiplier, isActive } = req.body;
+    
+    const result = await db.query(`
+      UPDATE surge_weather_rules 
+      SET surge_multiplier = $1, is_active = $2, updated_at = CURRENT_TIMESTAMP
+      WHERE id = $3
+      RETURNING *
+    `, [surgeMultiplier, isActive, id]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Weather rule not found' });
+    }
+    
+    res.json({ success: true, rule: result.rows[0] });
+  } catch (error) {
+    console.error('Error updating weather rule:', error);
+    res.status(500).json({ error: 'Failed to update weather rule' });
+  }
+});
+
+// Get algorithm config
+app.get('/api/admin/surge/algorithm-config', authenticateToken, async (req, res) => {
+  try {
+    const result = await db.query('SELECT * FROM surge_algorithm_config ORDER BY config_key');
+    res.json({ success: true, config: result.rows });
+  } catch (error) {
+    console.error('Error fetching algorithm config:', error);
+    res.status(500).json({ error: 'Failed to fetch algorithm config' });
+  }
+});
+
+// Update algorithm config
+app.put('/api/admin/surge/algorithm-config/:id', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { configValue, isActive } = req.body;
+    
+    const result = await db.query(`
+      UPDATE surge_algorithm_config 
+      SET config_value = $1, is_active = $2, updated_at = CURRENT_TIMESTAMP
+      WHERE id = $3
+      RETURNING *
+    `, [configValue, isActive, id]);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Config not found' });
+    }
+    
+    res.json({ success: true, config: result.rows[0] });
+  } catch (error) {
+    console.error('Error updating algorithm config:', error);
+    res.status(500).json({ error: 'Failed to update algorithm config' });
+  }
+});
+
+// Manual surge override
+app.post('/api/admin/surge/override/:zoneId', authenticateToken, async (req, res) => {
+  try {
+    const { zoneId } = req.params;
+    const { manualMultiplier, overrideReason, expiresAt } = req.body;
+    
+    // Remove existing override for this zone
+    await db.query('DELETE FROM surge_zone_overrides WHERE zone_id = $1', [zoneId]);
+    
+    // Add new override
+    const result = await db.query(`
+      INSERT INTO surge_zone_overrides (zone_id, manual_multiplier, override_reason, set_by, expires_at)
+      VALUES ($1, $2, $3, $4, $5)
+      RETURNING *
+    `, [zoneId, manualMultiplier, overrideReason, req.user.userId, expiresAt]);
+    
+    res.json({ success: true, override: result.rows[0] });
+  } catch (error) {
+    console.error('Error setting surge override:', error);
+    res.status(500).json({ error: 'Failed to set surge override' });
+  }
+});
+
+// Remove surge override
+app.delete('/api/admin/surge/override/:zoneId', authenticateToken, async (req, res) => {
+  try {
+    const { zoneId } = req.params;
+    const result = await db.query('DELETE FROM surge_zone_overrides WHERE zone_id = $1 RETURNING *', [zoneId]);
+    
+    res.json({ success: true, message: 'Override removed successfully' });
+  } catch (error) {
+    console.error('Error removing surge override:', error);
+    res.status(500).json({ error: 'Failed to remove surge override' });
+  }
+});
+
+// Get current surge status for all zones
+app.get('/api/admin/surge/current-status', authenticateToken, async (req, res) => {
+  try {
+    const result = await db.query(`
+      SELECT sz.*, szo.manual_multiplier, szo.override_reason, szo.expires_at,
+             CASE WHEN szo.id IS NOT NULL THEN true ELSE false END as has_override
+      FROM surge_zones sz
+      LEFT JOIN surge_zone_overrides szo ON sz.id = szo.zone_id AND (szo.expires_at IS NULL OR szo.expires_at > CURRENT_TIMESTAMP)
+      WHERE sz.is_active = true
+      ORDER BY sz.tier_level, sz.zone_name
+    `);
+    
+    res.json({ success: true, zones: result.rows });
+  } catch (error) {
+    console.error('Error fetching surge status:', error);
+    res.status(500).json({ error: 'Failed to fetch surge status' });
+  }
+});
+
 // Serve static files from uploads directory
 app.use('/uploads', express.static('uploads'));
 
