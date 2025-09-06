@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Download, Smartphone, Apple, Play } from 'lucide-react';
+import QRCodeGenerator from '../components/QRCodeGenerator';
 
 const DownloadRider: React.FC = () => {
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
@@ -230,6 +231,14 @@ const DownloadRider: React.FC = () => {
             ))}
           </div>
         </div>
+      </div>
+
+      {/* QR Code for Sharing */}
+      <div style={{ marginTop: '20px' }}>
+        <QRCodeGenerator 
+          url="https://c3ae5066-b07d-4ca3-8a63-d0ea5329a006-00-3c9c4iku143gi.sisko.replit.dev/rider" 
+          size={180}
+        />
       </div>
 
       {/* Demo Account Info */}
