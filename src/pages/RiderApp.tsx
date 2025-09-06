@@ -400,8 +400,8 @@ export default function RiderApp() {
 
       const options = {
         enableHighAccuracy: true,
-        timeout: 15000,           // Longer timeout for accurate GPS
-        maximumAge: 0             // Force fresh GPS reading, no cached location
+        timeout: 10000,           // Shorter timeout 
+        maximumAge: 300000        // Accept 5-minute cached location
       };
 
       navigator.geolocation.getCurrentPosition(
@@ -416,38 +416,6 @@ export default function RiderApp() {
           console.log('📐 GPS Accuracy:', position.coords.accuracy, 'meters');
           console.log('🌍 Lat/Lng:', `${location.lat}, ${location.lng}`);
 
-          // Check GPS accuracy and warn user if poor
-          if (position.coords.accuracy > 1000) { // More than 1km accuracy
-            const accuracyKm = (position.coords.accuracy / 1000).toFixed(1);
-            const warningDiv = document.createElement('div');
-            warningDiv.innerHTML = `
-              <div style="
-                position: fixed; 
-                top: 80px; 
-                left: 50%; 
-                transform: translateX(-50%); 
-                background: #f59e0b; 
-                color: white; 
-                padding: 16px 20px; 
-                border-radius: 12px; 
-                font-size: 14px; 
-                font-weight: 600; 
-                z-index: 1000;
-                box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-                max-width: 90%;
-                text-align: center;
-              ">
-                ⚠️ GPS accuracy is poor (±${accuracyKm}km)<br>
-                <strong>Please drag the red pin to your exact location</strong>
-              </div>
-            `;
-            document.body.appendChild(warningDiv);
-            setTimeout(() => {
-              if (document.body.contains(warningDiv)) {
-                document.body.removeChild(warningDiv);
-              }
-            }, 6000);
-          }
 
           setCurrentLocation(location);
           setPickupLocation(location); // Set pickup location
@@ -530,7 +498,7 @@ export default function RiderApp() {
                       alert('📍 Location access denied. Using Bentonville, AR as default location. You can manually set your pickup location.');
                     }, 500);
                   },
-                  { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+                  { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
                 );
               }, 1000);
               break;
