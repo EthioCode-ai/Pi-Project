@@ -2377,6 +2377,200 @@ export default function RiderApp() {
           )}
         </div>
 
+        {/* Multiple Stops */}
+        <div style={{ 
+          backgroundColor: 'white', 
+          padding: '16px', 
+          borderRadius: '16px', 
+          marginBottom: '16px',
+          boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
+          border: '2px solid #f3f4f6'
+        }}>
+          <button
+            onClick={() => setShowStopsCard(!showStopsCard)}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              backgroundColor: 'transparent',
+              border: 'none',
+              fontSize: '16px',
+              fontWeight: '600',
+              cursor: 'pointer',
+              padding: '8px 0'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span>🛣️</span>
+              <span>Add a Stop</span>
+            </div>
+            <span style={{ fontSize: '18px', transform: showStopsCard ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.3s ease' }}>
+              ▼
+            </span>
+          </button>
+
+          {showStopsCard && (
+            <div style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid #e5e7eb' }}>
+              {/* Current stop input */}
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                  Add Stop Location
+                </label>
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    value={currentStopInput}
+                    onChange={(e) => setCurrentStopInput(e.target.value)}
+                    placeholder="Enter address or business name..."
+                    style={{
+                      width: '100%',
+                      padding: '12px 50px 12px 12px',
+                      border: '2px solid #e5e7eb',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      outline: 'none',
+                      transition: 'border-color 0.2s'
+                    }}
+                    onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                    onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                  />
+                  <button
+                    style={{
+                      position: 'absolute',
+                      right: '8px',
+                      padding: '8px',
+                      backgroundColor: 'transparent',
+                      border: 'none',
+                      borderRadius: '4px',
+                      cursor: 'pointer',
+                      fontSize: '16px'
+                    }}
+                    title="Voice input"
+                  >
+                    🎤
+                  </button>
+                </div>
+              </div>
+
+              {/* Confirmed stops */}
+              {stops.map((stop, index) => (
+                <div key={stop.id} style={{
+                  padding: '12px',
+                  backgroundColor: '#f8fafc',
+                  borderRadius: '8px',
+                  marginBottom: '8px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ 
+                      backgroundColor: '#000', 
+                      color: 'white', 
+                      borderRadius: '50%', 
+                      width: '20px', 
+                      height: '20px', 
+                      display: 'flex', 
+                      alignItems: 'center', 
+                      justifyContent: 'center', 
+                      fontSize: '10px',
+                      fontWeight: '600'
+                    }}>
+                      {index + 1}
+                    </span>
+                    <span style={{ fontSize: '14px', color: '#374151' }}>
+                      {stop.address}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setStops(stops.filter(s => s.id !== stop.id));
+                    }}
+                    style={{
+                      padding: '4px',
+                      backgroundColor: 'transparent',
+                      border: 'none',
+                      color: '#ef4444',
+                      cursor: 'pointer',
+                      fontSize: '14px'
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+
+              {/* Action buttons */}
+              <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
+                {currentStopInput && (
+                  <button
+                    onClick={() => {
+                      if (currentStopInput.trim()) {
+                        const newStop = {
+                          id: Date.now().toString(),
+                          address: currentStopInput.trim(),
+                          coordinates: null,
+                          confirmed: true
+                        };
+                        setStops([...stops, newStop]);
+                        setCurrentStopInput('');
+                      }
+                    }}
+                    style={{
+                      padding: '12px 16px',
+                      backgroundColor: '#10b981',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      fontWeight: '600',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    ✓ Confirm Stop
+                  </button>
+                )}
+                
+                {stops.length > 0 && stops.length < 3 && (
+                  <button
+                    onClick={() => {
+                      // Focus on input for new stop
+                      setCurrentStopInput('');
+                    }}
+                    style={{
+                      padding: '12px 16px',
+                      backgroundColor: '#3b82f6',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      fontWeight: '600',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    + Add Another Stop
+                  </button>
+                )}
+              </div>
+
+              {stops.length >= 3 && (
+                <div style={{
+                  marginTop: '12px',
+                  padding: '8px',
+                  backgroundColor: '#fef3c7',
+                  borderRadius: '6px',
+                  fontSize: '12px',
+                  color: '#92400e',
+                  textAlign: 'center'
+                }}>
+                  Maximum 3 stops allowed
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
         {/* Ride Options */}
         <div style={{ 
           backgroundColor: 'white', 
