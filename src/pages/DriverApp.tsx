@@ -462,20 +462,13 @@ const DriverApp: React.FC = () => {
 
   // Load driver earnings data on component mount and when status changes
   useEffect(() => {
-    // Clear any cached localStorage values that might interfere
-    console.log('🧹 Clearing any cached driver data...');
-    localStorage.removeItem('driverEarnings');
-    localStorage.removeItem('driverLocation');
-    localStorage.removeItem('driverStats');
+    // Clean startup
     
     const loadDriverEarnings = async () => {
       setEarningsLoading(true);
       try {
         const driverId = '550e8400-e29b-41d4-a716-446655440001';
-        console.log('🔄 Loading earnings for driver:', driverId);
-        
-        const cacheBuster = Date.now();
-        const response = await fetch(`${window.location.origin}/api/driver/earnings/${driverId}?v=${cacheBuster}`, {
+        const response = await fetch(`${window.location.origin}/api/driver/earnings/${driverId}`, {
           method: 'GET',
           cache: 'no-store',
           headers: {
@@ -486,45 +479,18 @@ const DriverApp: React.FC = () => {
         
         if (response.ok) {
           const data = await response.json();
-          console.log('✅ API returned data:', data);
-          console.log('📊 About to update state from', earnings, 'to', data);
           setEarnings(data);
-          console.log('📊 State updated! Current earnings:', data);
-          
-          // Force a re-render and verify state change
-          setTimeout(() => {
-            console.log('🔄 FINAL STATE CHECK - earnings should now be:', data);
-            const todayElement = document.querySelector('[data-testid="today-earnings"]');
-            if (todayElement) {
-              console.log('💰 UI currently shows:', todayElement.textContent);
-            }
-          }, 100);
         } else {
-          console.error('❌ API returned status:', response.status);
           throw new Error(`HTTP ${response.status}`);
         }
       } catch (error) {
-        console.error('❌ API Error:', error);
-        // Force different fallback values to test state updates
-        const fallbackData = {
-          today: 999.99,  // Obviously different number to test
-          week: 5555.55,
-          month: 9999.99, 
-          trips: 99,
-          hours: 12.0,
-          rating: 5.0,
-          lastRide: 99.99,
-          miles: 999
-        };
-        setEarnings(fallbackData);
-        console.log('🔄 Using test fallback:', fallbackData);
+        // Keep current state if API fails
+        console.error('API Error loading earnings:', error);
       } finally {
         setEarningsLoading(false);
       }
     };
 
-    console.log('🚀 useEffect triggered - loading earnings');
-    console.log('📊 Current earnings state before API call:', earnings);
     loadDriverEarnings();
   }, [driverStatus]); // Reload when driver status changes
 
