@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { MapPin, Navigation, Clock, Phone, MessageCircle, Star, User, CreditCard, Menu, Search, Mic, Building2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import DateTimePicker from '../components/DateTimePicker';
+import { saveScheduledRide } from '../components/ScheduledRidesManager';
 
 interface RideOption {
   id: string;
@@ -48,6 +50,12 @@ export default function RiderAppWorking() {
   const [selectedVehicle, setSelectedVehicle] = useState<RideOption | null>(null);
   const [bookingStatus, setBookingStatus] = useState<'idle' | 'requesting' | 'matched' | 'booked' | 'cancelled'>('idle');
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  
+  // Scheduling state - hidden from UI but functional
+  const [isSchedulingMode, setIsSchedulingMode] = useState(false);
+  const [scheduledDateTime, setScheduledDateTime] = useState<Date | null>(null);
+  const [showSchedulePicker, setShowSchedulePicker] = useState(false);
+  const [scheduleConfirmation, setScheduleConfirmation] = useState<any>(null);
 
   const [rideOptions, setRideOptions] = useState<RideOption[]>([
     { id: 'pool', name: 'Pi Pool', description: 'Share with others • Eco-friendly • Save 40%', icon: '👥', price: 8.50, eta: 12, multiplier: 0.7, hasSurge: false, surgeMultiplier: 1.0, isPool: true, maxPassengers: 3, isEco: true, carbonOffset: 2.4, features: ['Shared ride', 'Eco-friendly', 'Budget option'] },
@@ -72,12 +80,104 @@ export default function RiderAppWorking() {
 
   const bookRide = async () => {
     console.log('🚗 Booking ride...');
+    
+    // Check if this is a scheduled ride
+    if (isSchedulingMode && scheduledDateTime && selectedVehicle) {
+      return await bookScheduledRide();
+    }
+    
+    // Regular immediate booking
     setBookingStatus('requesting');
     
     // Simulate booking process
     setTimeout(() => {
       setBookingStatus('matched');
     }, 2000);
+  };
+
+  const bookScheduledRide = async () => {
+    if (!selectedVehicle || !scheduledDateTime || !destination || !currentLocation) {
+      console.error('Missing required data for scheduled ride');
+      return;
+    }
+
+    setIsProcessingPayment(true);
+    
+    try {
+      console.log('📅 Booking scheduled ride...');
+      
+      // Create scheduled ride object
+      const scheduledRide = {
+        pickupAddress: 'Current Location', // In real app, would geocode from currentLocation
+        destinationAddress: destination,
+        scheduledTime: scheduledDateTime,
+        vehicleType: selectedVehicle.name,
+        vehicleIcon: selectedVehicle.icon,
+        estimatedFare: selectedVehicle.price,
+        status: 'scheduled' as const,
+        paymentMethod: selectedPaymentMethod?.name || 'Credit Card'
+      };
+
+      // Save to localStorage (in real app, would be API call)
+      const savedRide = saveScheduledRide(scheduledRide);
+      
+      // Set confirmation data
+      setScheduleConfirmation({
+        rideId: savedRide.id,
+        scheduledTime: scheduledDateTime,
+        vehicleType: selectedVehicle.name,
+        estimatedFare: selectedVehicle.price,
+        pickupAddress: 'Current Location',
+        destinationAddress: destination
+      });
+
+      console.log('✅ Scheduled ride saved:', savedRide);
+      
+      // Reset form
+      setIsSchedulingMode(false);
+      setScheduledDateTime(null);
+      setDestination('');
+      
+      // Show success (in a real app, this would navigate or show a modal)
+      setTimeout(() => {
+        console.log('Scheduled ride confirmed! Ride ID:', savedRide.id);
+        setScheduleConfirmation(null);
+      }, 3000);
+      
+    } catch (error) {
+      console.error('Error booking scheduled ride:', error);
+    } finally {
+      setIsProcessingPayment(false);
+    }
+  };
+
+  const toggleSchedulingMode = () => {
+    if (!selectedVehicle?.isScheduleable) {
+      console.log('Selected vehicle is not scheduleable');
+      return;
+    }
+    
+    setIsSchedulingMode(!isSchedulingMode);
+    if (!isSchedulingMode) {
+      setScheduledDateTime(null);
+    }
+  };
+
+  const handleScheduleTimeChange = (date: Date | null) => {
+    setScheduledDateTime(date);
+    console.log('Schedule time selected:', date);
+  };
+
+  // Helper function to get minimum booking time (30 minutes from now)
+  const getMinScheduleTime = () => {
+    const now = new Date();
+    return new Date(now.getTime() + 30 * 60 * 1000); // 30 minutes from now
+  };
+
+  // Helper function to get maximum booking time (30 days from now)
+  const getMaxScheduleTime = () => {
+    const now = new Date();
+    return new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000); // 30 days from now
   };
 
   return (

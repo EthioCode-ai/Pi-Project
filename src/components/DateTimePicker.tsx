@@ -257,12 +257,12 @@ export default function DateTimePicker({
                   }}
                   onMouseEnter={(e) => {
                     if (selectedDate !== dateValue) {
-                      e.target.style.backgroundColor = '#f9fafb';
+                      (e.target as HTMLElement).style.backgroundColor = '#f9fafb';
                     }
                   }}
                   onMouseLeave={(e) => {
                     if (selectedDate !== dateValue) {
-                      e.target.style.backgroundColor = 'transparent';
+                      (e.target as HTMLElement).style.backgroundColor = 'transparent';
                     }
                   }}
                 >
@@ -302,12 +302,12 @@ export default function DateTimePicker({
                   }}
                   onMouseEnter={(e) => {
                     if (selectedTime !== timeValue) {
-                      e.target.style.backgroundColor = '#f9fafb';
+                      (e.target as HTMLElement).style.backgroundColor = '#f9fafb';
                     }
                   }}
                   onMouseLeave={(e) => {
                     if (selectedTime !== timeValue) {
-                      e.target.style.backgroundColor = 'transparent';
+                      (e.target as HTMLElement).style.backgroundColor = 'transparent';
                     }
                   }}
                 >
