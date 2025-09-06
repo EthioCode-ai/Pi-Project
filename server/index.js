@@ -5263,27 +5263,17 @@ app.get('/api/driver/earnings/:driverId', async (req, res) => {
   try {
     const { driverId } = req.params;
     
-    // For demo purposes, return dynamic data based on current time for our demo driver
+    // For demo purposes, return realistic demo data for our demo driver
     if (driverId === '550e8400-e29b-41d4-a716-446655440001') {
-      const now = new Date();
-      const hourOfDay = now.getHours();
-      const dayOfWeek = now.getDay();
-      const dateNum = now.getDate();
-      
-      // Dynamic earnings based on time of day and week
-      const todayBase = Math.max(0, (hourOfDay - 6) * 18.5 + Math.random() * 25);
-      const tripsBase = Math.max(0, Math.floor((hourOfDay - 6) * 1.2) + Math.floor(Math.random() * 3));
-      const hoursWorked = Math.max(0, (hourOfDay - 6) * 0.85);
-      
       res.json({
-        today: Math.round(todayBase * 100) / 100,
-        week: Math.round((todayBase * dayOfWeek + 280 + dateNum * 12.5) * 100) / 100,
-        month: Math.round((todayBase * dateNum + 1200 + Math.random() * 800) * 100) / 100,
-        trips: tripsBase,
-        hours: Math.round(hoursWorked * 10) / 10,
-        rating: Math.round((4.6 + Math.random() * 0.35) * 10) / 10,
-        lastRide: Math.round((8.5 + Math.random() * 22) * 100) / 100,
-        miles: Math.round(tripsBase * 2.8 + Math.random() * 15)
+        today: 171.03,
+        week: 1269.29, 
+        month: 2372.58,
+        trips: 9,
+        hours: 6.8,
+        rating: 4.7,
+        lastRide: 28.82,
+        miles: 27
       });
       return;
     }
