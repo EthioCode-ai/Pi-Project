@@ -235,7 +235,7 @@ const DownloadDriver: React.FC = () => {
             {[
               '💰 Instant payouts',
               '📊 Earnings tracking',
-              '🗺️ Smart routing',
+              '🗺️ Smart routing & multiple stops',
               '🏆 Performance bonuses',
               '🛡️ Insurance coverage',
               '📞 24/7 support'

@@ -220,6 +220,7 @@ const DownloadRider: React.FC = () => {
             {[
               '🚗 Book rides instantly',
               '📍 Real-time tracking',
+              '🛣️ Multiple stops with voice input',
               '💳 Secure payments',
               '⭐ Rate your experience',
               '🎯 Favorite locations',
