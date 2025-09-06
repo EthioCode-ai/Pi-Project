@@ -2551,7 +2551,17 @@ export default function RiderApp() {
                   </div>
                   <button
                     onClick={() => {
+                      // Remove from stops list
                       setStops(stops.filter(s => s.id !== stop.id));
+                      
+                      // Remove corresponding marker from map
+                      const markerIndex = stops.findIndex(s => s.id === stop.id);
+                      if (markerIndex !== -1 && stopMarkers[markerIndex]) {
+                        stopMarkers[markerIndex].setMap(null);
+                        setStopMarkers(prev => prev.filter((_, i) => i !== markerIndex));
+                      }
+                      
+                      console.log(`📍 Removed stop: ${stop.address}`);
                     }}
                     style={{
                       padding: '4px',
@@ -2581,6 +2591,48 @@ export default function RiderApp() {
                         };
                         setStops([...stops, newStop]);
                         setCurrentStopInput('');
+                        
+                        // Geocode the address and add marker to map
+                        if (window.google && window.google.maps) {
+                          const geocoder = new window.google.maps.Geocoder();
+                          geocoder.geocode({ address: currentStopInput.trim() }, (results, status) => {
+                            if (status === 'OK' && results && results[0]) {
+                              const location = results[0].geometry.location;
+                              const stopIndex = stops.length + 1; // Next stop number
+                              
+                              // Create numbered black marker
+                              const marker = new window.google.maps.Marker({
+                                position: location,
+                                map: map,
+                                title: `Stop ${stopIndex}: ${currentStopInput.trim()}`,
+                                icon: {
+                                  url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
+                                    <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+                                      <circle cx="16" cy="16" r="14" fill="#000000" stroke="#ffffff" stroke-width="2"/>
+                                      <text x="16" y="20" font-family="Arial, sans-serif" font-size="12" font-weight="bold" text-anchor="middle" fill="#ffffff">${stopIndex}</text>
+                                    </svg>
+                                  `)}`,
+                                  scaledSize: new window.google.maps.Size(32, 32),
+                                  anchor: new window.google.maps.Point(16, 16)
+                                }
+                              });
+                              
+                              // Store marker for cleanup
+                              setStopMarkers(prev => [...prev, marker]);
+                              
+                              // Update stop coordinates
+                              setStops(prevStops => 
+                                prevStops.map(stop => 
+                                  stop.id === newStop.id 
+                                    ? { ...stop, coordinates: { lat: location.lat(), lng: location.lng() } }
+                                    : stop
+                                )
+                              );
+                              
+                              console.log(`📍 Added stop ${stopIndex} marker:`, currentStopInput.trim());
+                            }
+                          });
+                        }
                       }
                     }}
                     style={{
