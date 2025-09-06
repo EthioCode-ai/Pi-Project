@@ -6,12 +6,12 @@ declare global {
   interface Window {
     google: any;
     initMap: () => void;
-    SpeechRecognition: any;
-    webkitSpeechRecognition: any;
+    SpeechRecognition?: any;
+    webkitSpeechRecognition?: any;
     ApplePaySession?: any;
     payments?: any;
-    Stripe: any;
-    stripe: any;
+    Stripe?: any;
+    stripe?: any;
   }
 }
 
