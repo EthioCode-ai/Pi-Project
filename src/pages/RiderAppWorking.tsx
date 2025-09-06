@@ -51,6 +51,12 @@ export default function RiderAppWorking() {
   const [bookingStatus, setBookingStatus] = useState<'idle' | 'requesting' | 'matched' | 'booked' | 'cancelled'>('idle');
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   
+  // Google Maps and Voice Search state
+  const [isListening, setIsListening] = useState(false);
+  const [pickupLocation, setPickupLocation] = useState<Location | null>(null);
+  const [pickupMarker, setPickupMarker] = useState<any>(null);
+  const [autocompleteService, setAutocompleteService] = useState<any>(null);
+  
   // Scheduling state - hidden from UI but functional
   const [isSchedulingMode, setIsSchedulingMode] = useState(false);
   const [scheduledDateTime, setScheduledDateTime] = useState<Date | null>(null);
@@ -68,15 +74,129 @@ export default function RiderAppWorking() {
     { id: 'business', name: 'Business', description: 'Executive cars • Wi-Fi • Receipts', icon: '💼', price: 28.50, eta: 6, multiplier: 2.3, hasSurge: false, surgeMultiplier: 1.0, isPremium: true, isScheduleable: true, features: ['Executive service', 'Wi-Fi included', 'Business receipts', 'Professional drivers'] }
   ]);
 
-  // Initialize payment methods
+  // Initialize app
   useEffect(() => {
+    console.log('🗺️ RiderAppWorking Google Maps initializing');
+    initializeGoogleMaps();
+    loadPaymentMethods();
+  }, []);
+
+  const loadPaymentMethods = () => {
     const methods: PaymentMethod[] = [
       { id: 'card-1', name: 'Credit Card', details: '**** 4242', icon: '💳', isDefault: true, type: 'credit' },
       { id: 'apple-pay', name: 'Apple Pay', details: 'Touch ID or Face ID', icon: '🍎', isDefault: false, type: 'apple_pay' }
     ];
     setPaymentMethods(methods);
     setSelectedPaymentMethod(methods[0]);
-  }, []);
+  };
+
+  const initializeGoogleMaps = () => {
+    if (typeof window !== 'undefined' && window.google && window.google.maps && mapRef.current) {
+      const defaultLocation = { lat: 36.368348, lng: -94.254056 }; // Bentonville, AR
+      
+      const mapInstance = new window.google.maps.Map(mapRef.current, {
+        zoom: 13,
+        center: defaultLocation,
+        styles: [
+          {
+            featureType: 'poi',
+            elementType: 'labels',
+            stylers: [{ visibility: 'off' }]
+          }
+        ],
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: false
+      });
+      
+      setMap(mapInstance);
+      setCurrentLocation(defaultLocation);
+      setPickupLocation(defaultLocation);
+      setIsMapLoaded(true);
+
+      // Add pickup marker
+      const marker = new window.google.maps.Marker({
+        position: defaultLocation,
+        map: mapInstance,
+        title: 'Pickup Location',
+        draggable: true,
+        icon: {
+          url: 'data:image/svg+xml;base64,' + btoa(`
+            <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="16" cy="16" r="12" fill="#ef4444" stroke="#fff" stroke-width="2"/>
+              <circle cx="16" cy="16" r="4" fill="#fff"/>
+            </svg>
+          `),
+          scaledSize: new window.google.maps.Size(32, 32),
+          anchor: new window.google.maps.Point(16, 16)
+        }
+      });
+      
+      setPickupMarker(marker);
+
+      // Initialize autocomplete service
+      if (window.google.maps.places) {
+        const autocomplete = new window.google.maps.places.AutocompleteService();
+        setAutocompleteService(autocomplete);
+      }
+
+      // Add marker drag listener
+      marker.addListener('dragend', () => {
+        const position = marker.getPosition();
+        if (position) {
+          const newLocation = {
+            lat: position.lat(),
+            lng: position.lng()
+          };
+          setPickupLocation(newLocation);
+          setCurrentLocation(newLocation);
+          console.log('📍 Pickup moved to:', newLocation);
+        }
+      });
+
+      console.log('✅ Google Maps initialized successfully');
+    } else {
+      console.log('⏳ Google Maps API not ready, retrying...');
+      setTimeout(initializeGoogleMaps, 1000);
+    }
+  };
+
+  const startVoiceSearch = () => {
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+      alert('Speech recognition is not supported in this browser');
+      return;
+    }
+
+    const SpeechRecognition = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
+    const recognition = new SpeechRecognition();
+    
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = 'en-US';
+
+    recognition.onstart = () => {
+      setIsListening(true);
+      console.log('🎤 Voice search started');
+    };
+
+    recognition.onresult = (event: any) => {
+      const transcript = event.results[0][0].transcript;
+      setDestination(transcript);
+      console.log('🎤 Voice input:', transcript);
+    };
+
+    recognition.onerror = (event: any) => {
+      console.error('🎤 Speech recognition error:', event.error);
+      setIsListening(false);
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+      console.log('🎤 Voice search ended');
+    };
+
+    recognition.start();
+  };
 
   const bookRide = async () => {
     console.log('🚗 Booking ride...');
@@ -254,6 +374,14 @@ export default function RiderAppWorking() {
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
       position: 'relative'
     }}>
+      {/* CSS Animation for microphone pulse */}
+      <style>{`
+        @keyframes pulse {
+          0% { transform: scale(1); }
+          50% { transform: scale(1.1); }
+          100% { transform: scale(1); }
+        }
+      `}</style>
       {/* Header */}
       <div style={{
         background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
@@ -319,14 +447,47 @@ export default function RiderAppWorking() {
               placeholder="Tell me where you'd like to go..."
               style={{
                 width: '100%',
-                padding: '12px 50px 12px 44px',
+                padding: '12px 80px 12px 44px',
                 border: '2px solid #e5e7eb',
                 borderRadius: '12px',
                 fontSize: '16px',
                 outline: 'none',
                 boxSizing: 'border-box'
               }}
+              onFocus={(e) => { 
+                e.target.style.borderColor = '#3b82f6';
+              }}
+              onBlur={(e) => { 
+                e.target.style.borderColor = '#e5e7eb';
+              }}
             />
+            <button
+              onClick={startVoiceSearch}
+              style={{
+                position: 'absolute',
+                right: '44px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                background: isListening ? '#ef4444' : '#f3f4f6',
+                border: 'none',
+                borderRadius: '50%',
+                width: '32px',
+                height: '32px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                transition: 'all 0.2s'
+              }}
+            >
+              <Mic 
+                size={16} 
+                style={{ 
+                  color: isListening ? 'white' : '#6b7280',
+                  animation: isListening ? 'pulse 1s infinite' : 'none'
+                }} 
+              />
+            </button>
             <Navigation 
               size={20} 
               style={{ 
@@ -351,24 +512,53 @@ export default function RiderAppWorking() {
           position: 'relative'
         }}>
           <div ref={mapRef} style={{ width: '100%', height: '100%' }} />
-          <div style={{ 
-            position: 'absolute', 
-            top: 0, 
-            left: 0, 
-            right: 0, 
-            bottom: 0, 
-            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', 
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'center', 
-            color: 'white', 
-            textAlign: 'center' 
-          }}>
-            <div>
-              <div style={{ fontSize: '48px', marginBottom: '16px' }}>🗺️</div>
-              <div>Map Loading...</div>
+          {!isMapLoaded && (
+            <div style={{ 
+              position: 'absolute', 
+              top: 0, 
+              left: 0, 
+              right: 0, 
+              bottom: 0, 
+              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', 
+              display: 'flex', 
+              alignItems: 'center', 
+              justifyContent: 'center', 
+              color: 'white', 
+              textAlign: 'center' 
+            }}>
+              <div>
+                <div style={{ fontSize: '48px', marginBottom: '16px' }}>🗺️</div>
+                <div>Loading Google Maps...</div>
+              </div>
             </div>
-          </div>
+          )}
+
+          {/* Pickup location info overlay */}
+          {isMapLoaded && pickupLocation && (
+            <div style={{
+              position: 'absolute',
+              top: '16px',
+              left: '16px',
+              right: '16px',
+              backgroundColor: 'rgba(255, 255, 255, 0.95)',
+              padding: '12px',
+              borderRadius: '12px',
+              boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+              backdropFilter: 'blur(10px)'
+            }}>
+              <div style={{ 
+                display: 'flex', 
+                alignItems: 'center', 
+                gap: '8px',
+                fontSize: '14px',
+                fontWeight: '600',
+                color: '#1f2937'
+              }}>
+                <MapPin size={16} style={{ color: '#ef4444' }} />
+                Drag the red pin to adjust your pickup location
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Current Location Info */}
