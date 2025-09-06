@@ -37,6 +37,15 @@ interface RideOption {
   multiplier: number;
   hasSurge?: boolean;
   surgeMultiplier?: number;
+  // 🚀 TOP-TIER FEATURES
+  isPool?: boolean;
+  maxPassengers?: number;
+  isScheduleable?: boolean;
+  isAccessible?: boolean;
+  isEco?: boolean;
+  isPremium?: boolean;
+  features?: string[];
+  carbonOffset?: number; // kg CO2 saved
 }
 
 interface PaymentMethod {
@@ -93,6 +102,22 @@ export default function RiderApp() {
   const [bookingStatus, setBookingStatus] = useState<'idle' | 'requesting' | 'matched' | 'booked' | 'cancelled'>('idle');
   const [currentRide, setCurrentRide] = useState<any>(null); // Replace 'any' with a proper Ride interface if defined
   const [isLoadingPayments, setIsLoadingPayments] = useState(false);
+  
+  // 🚀 TOP-TIER: Scheduled Rides
+  const [isSchedulingRide, setIsSchedulingRide] = useState(false);
+  const [scheduledDateTime, setScheduledDateTime] = useState('');
+  const [isRecurringRide, setIsRecurringRide] = useState(false);
+  const [recurringDays, setRecurringDays] = useState<string[]>([]);
+  
+  // 🚀 TOP-TIER: Multi-stop Trips  
+  const [multiStops, setMultiStops] = useState<Array<{id: string, address: string, coordinates: {lat: number, lng: number}}>>([]);
+  const [isAddingMultiStop, setIsAddingMultiStop] = useState(false);
+  
+  // 🚀 TOP-TIER: Safety Features
+  const [emergencyContacts, setEmergencyContacts] = useState<Array<{name: string, phone: string}>>([
+    {name: 'Emergency Contact', phone: '+1 (555) 911-0000'}
+  ]);
+  const [isTrackingShared, setIsTrackingShared] = useState(false);
   const [newPaymentForm, setNewPaymentForm] = useState({
     cardNumber: '',
     expiryDate: '',
@@ -187,10 +212,14 @@ export default function RiderApp() {
   };
 
   const [rideOptions, setRideOptions] = useState<RideOption[]>([
-    { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0, hasSurge: false, surgeMultiplier: 1.0 },
-    { id: 'standard', name: 'Standard', description: 'Mid-size sedans • Comfortable', icon: '🚙', price: 14.50, eta: 5, multiplier: 1.2, hasSurge: false, surgeMultiplier: 1.0 },
-    { id: 'xl', name: 'XL', description: 'SUVs & minivans • Up to 6 passengers', icon: '🚐', price: 18.75, eta: 10, multiplier: 1.5, hasSurge: false, surgeMultiplier: 1.0 },
-    { id: 'premium', name: 'Premium', description: 'Luxury vehicles • Premium experience', icon: '🏎️', price: 22.90, eta: 7, multiplier: 1.8, hasSurge: false, surgeMultiplier: 1.0 }
+    { id: 'pool', name: 'Pi Pool', description: 'Share with others • Eco-friendly • Save 40%', icon: '👥', price: 8.50, eta: 12, multiplier: 0.7, hasSurge: false, surgeMultiplier: 1.0, isPool: true, maxPassengers: 3, isEco: true, carbonOffset: 2.4, features: ['Shared ride', 'Eco-friendly', 'Budget option'] },
+    { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0, hasSurge: false, surgeMultiplier: 1.0, isScheduleable: true, carbonOffset: 1.8 },
+    { id: 'standard', name: 'Standard', description: 'Mid-size sedans • Comfortable', icon: '🚙', price: 14.50, eta: 5, multiplier: 1.2, hasSurge: false, surgeMultiplier: 1.0, isScheduleable: true, carbonOffset: 2.1 },
+    { id: 'accessible', name: 'Accessible', description: 'Wheelchair accessible • Extra space', icon: '♿', price: 16.90, eta: 8, multiplier: 1.35, hasSurge: false, surgeMultiplier: 1.0, isAccessible: true, features: ['Wheelchair accessible', 'Extra space', 'Trained drivers'] },
+    { id: 'xl', name: 'XL', description: 'SUVs & minivans • Up to 6 passengers', icon: '🚐', price: 18.75, eta: 10, multiplier: 1.5, hasSurge: false, surgeMultiplier: 1.0, maxPassengers: 6, isScheduleable: true, carbonOffset: 3.2 },
+    { id: 'green', name: 'Green', description: 'Electric & hybrid • Zero emissions', icon: '🔋', price: 15.90, eta: 7, multiplier: 1.28, hasSurge: false, surgeMultiplier: 1.0, isEco: true, carbonOffset: 0, features: ['Zero emissions', 'Electric/Hybrid', 'Eco-conscious'] },
+    { id: 'premium', name: 'Premium', description: 'Luxury sedans • Premium experience', icon: '🏎️', price: 22.90, eta: 7, multiplier: 1.8, hasSurge: false, surgeMultiplier: 1.0, isPremium: true, isScheduleable: true, features: ['Luxury vehicles', 'Premium amenities', 'Top-rated drivers'] },
+    { id: 'business', name: 'Business', description: 'Executive cars • Wi-Fi • Receipts', icon: '💼', price: 28.50, eta: 6, multiplier: 2.3, hasSurge: false, surgeMultiplier: 1.0, isPremium: true, isScheduleable: true, features: ['Executive service', 'Wi-Fi included', 'Business receipts', 'Professional drivers'] }
   ]);
 
   // Initialize Google Maps and load data (auto-refresh paused)
@@ -1289,7 +1318,10 @@ export default function RiderApp() {
           },
           rideType: selectedVehicle.id,
           paymentMethodId: selectedPaymentMethod?.id,
-          scheduledTime: null,
+          scheduledTime: isSchedulingRide ? scheduledDateTime : null,
+          multiStops: multiStops,
+          isRecurring: isRecurringRide,
+          recurringDays: recurringDays,
           riderPreferences: {
             music: userProfile.music,
             conversation: userProfile.conversation,
@@ -5124,7 +5156,195 @@ export default function RiderApp() {
           </div>
         )}
 
-        {/* Book Ride Button */}
+        {/* 🚀 TOP-TIER: Advanced Booking Options */}
+        <div style={{ 
+          backgroundColor: 'white', 
+          padding: '20px', 
+          borderRadius: '16px', 
+          marginBottom: '16px',
+          boxShadow: '0 2px 10px rgba(0,0,0,0.1)'
+        }}>
+          <h3 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '16px', color: '#1f2937' }}>
+            ⚡ Advanced Options
+          </h3>
+          
+          {/* Schedule Ride Toggle */}
+          <div style={{ 
+            display: 'flex', 
+            alignItems: 'center', 
+            justifyContent: 'space-between',
+            marginBottom: '16px',
+            padding: '12px',
+            border: '1px solid #e5e7eb',
+            borderRadius: '8px',
+            cursor: 'pointer',
+            backgroundColor: isSchedulingRide ? '#eff6ff' : 'white'
+          }} onClick={() => setIsSchedulingRide(!isSchedulingRide)}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '20px' }}>📅</span>
+              <span style={{ fontWeight: '600' }}>Schedule for Later</span>
+            </div>
+            <div style={{ 
+              width: '44px', 
+              height: '24px', 
+              backgroundColor: isSchedulingRide ? '#3b82f6' : '#d1d5db',
+              borderRadius: '12px',
+              position: 'relative',
+              transition: 'background-color 0.3s ease'
+            }}>
+              <div style={{
+                width: '20px',
+                height: '20px',
+                backgroundColor: 'white',
+                borderRadius: '50%',
+                position: 'absolute',
+                top: '2px',
+                left: isSchedulingRide ? '22px' : '2px',
+                transition: 'left 0.3s ease',
+                boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+              }} />
+            </div>
+          </div>
+
+          {/* Schedule Date/Time Picker */}
+          {isSchedulingRide && (
+            <div style={{ marginBottom: '16px', padding: '16px', backgroundColor: '#f8fafc', borderRadius: '8px' }}>
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ fontSize: '14px', fontWeight: '600', color: '#374151', display: 'block', marginBottom: '8px' }}>
+                  When do you need this ride?
+                </label>
+                <input
+                  type="datetime-local"
+                  value={scheduledDateTime}
+                  onChange={(e) => setScheduledDateTime(e.target.value)}
+                  min={new Date().toISOString().slice(0, 16)}
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    border: '1px solid #d1d5db',
+                    borderRadius: '6px',
+                    fontSize: '14px'
+                  }}
+                />
+              </div>
+              
+              {/* Recurring Options */}
+              <div style={{ 
+                display: 'flex', 
+                alignItems: 'center', 
+                gap: '8px',
+                marginBottom: '8px'
+              }}>
+                <input
+                  type="checkbox"
+                  checked={isRecurringRide}
+                  onChange={(e) => setIsRecurringRide(e.target.checked)}
+                  style={{ marginRight: '4px' }}
+                />
+                <span style={{ fontSize: '14px', fontWeight: '600' }}>Make this a recurring ride</span>
+              </div>
+              
+              {isRecurringRide && (
+                <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => (
+                    <button
+                      key={day}
+                      onClick={() => {
+                        setRecurringDays(prev => 
+                          prev.includes(day) 
+                            ? prev.filter(d => d !== day)
+                            : [...prev, day]
+                        );
+                      }}
+                      style={{
+                        padding: '4px 8px',
+                        border: '1px solid #d1d5db',
+                        borderRadius: '4px',
+                        fontSize: '12px',
+                        backgroundColor: recurringDays.includes(day) ? '#3b82f6' : 'white',
+                        color: recurringDays.includes(day) ? 'white' : '#374151',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {day}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Multi-Stop Toggle */}
+          <div style={{ 
+            display: 'flex', 
+            alignItems: 'center', 
+            justifyContent: 'space-between',
+            marginBottom: '16px',
+            padding: '12px',
+            border: '1px solid #e5e7eb',
+            borderRadius: '8px',
+            cursor: 'pointer',
+            backgroundColor: multiStops.length > 0 ? '#ecfdf5' : 'white'
+          }} onClick={() => setIsAddingMultiStop(!isAddingMultiStop)}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '20px' }}>🛣️</span>
+              <span style={{ fontWeight: '600' }}>Multiple Stops ({multiStops.length})</span>
+            </div>
+            <button style={{ 
+              backgroundColor: '#10b981',
+              color: 'white',
+              border: 'none',
+              borderRadius: '6px',
+              padding: '4px 8px',
+              fontSize: '12px',
+              cursor: 'pointer'
+            }}>
+              + Add Stop
+            </button>
+          </div>
+
+          {/* Safety Features */}
+          <div style={{ 
+            display: 'flex', 
+            alignItems: 'center', 
+            justifyContent: 'space-between',
+            padding: '12px',
+            border: '1px solid #fde68a',
+            borderRadius: '8px',
+            backgroundColor: '#fffbeb'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '20px' }}>🛡️</span>
+              <div>
+                <div style={{ fontWeight: '600', fontSize: '14px' }}>Share Trip</div>
+                <div style={{ fontSize: '12px', color: '#6b7280' }}>Live tracking with emergency contacts</div>
+              </div>
+            </div>
+            <div style={{ 
+              width: '44px', 
+              height: '24px', 
+              backgroundColor: isTrackingShared ? '#10b981' : '#d1d5db',
+              borderRadius: '12px',
+              position: 'relative',
+              transition: 'background-color 0.3s ease',
+              cursor: 'pointer'
+            }} onClick={() => setIsTrackingShared(!isTrackingShared)}>
+              <div style={{
+                width: '20px',
+                height: '20px',
+                backgroundColor: 'white',
+                borderRadius: '50%',
+                position: 'absolute',
+                top: '2px',
+                left: isTrackingShared ? '22px' : '2px',
+                transition: 'left 0.3s ease',
+                boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+              }} />
+            </div>
+          </div>
+        </div>
+
+        {/* Enhanced Book Ride Button */}
         <button
           onClick={bookRide}
           disabled={bookingStatus === 'requesting' || isProcessingPayment || !destination.trim() || !currentLocation || !selectedVehicle}
