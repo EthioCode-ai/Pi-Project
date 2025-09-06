@@ -400,8 +400,8 @@ export default function RiderApp() {
 
       const options = {
         enableHighAccuracy: true,
-        timeout: 10000,           // Shorter timeout 
-        maximumAge: 300000        // Accept 5-minute cached location
+        timeout: 15000,           // Longer timeout for accurate reading
+        maximumAge: 0             // Force fresh GPS reading - no cached location
       };
 
       navigator.geolocation.getCurrentPosition(
@@ -498,7 +498,7 @@ export default function RiderApp() {
                       alert('📍 Location access denied. Using Bentonville, AR as default location. You can manually set your pickup location.');
                     }, 500);
                   },
-                  { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+                  { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
                 );
               }, 1000);
               break;
