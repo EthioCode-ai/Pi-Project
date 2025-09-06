@@ -1314,7 +1314,7 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
     console.log('📍 Destination:', destination.coordinates);
 
     // Calculate fare with surge pricing
-    const estimatedFare = calculateFare(pickup.coordinates, destination.coordinates, rideType || 'standard');
+    const estimatedFare = await calculateFare(pickup.coordinates, destination.coordinates, rideType || 'standard');
 
     // Create ride with proper error handling
     let ride;
@@ -3210,233 +3210,238 @@ function calculateDistance(lat1, lng1, lat2, lng2) {
   return R * c; // Distance in kilometers
 }
 
-// Enhanced surge pricing calculation with real-time demand-supply analysis
-function calculateSurgeMultiplier(pickupLat, pickupLng) {
-  const hour = new Date().getHours();
-  const dayOfWeek = new Date().getDay();
-  const minute = new Date().getMinutes();
-
-  let baseMultiplier = 1.0;
-  let surgeFactors = [];
-
-  // Time-based surge pricing
-  if ((hour >= 7 && hour <= 9) || (hour >= 17 && hour <= 20)) {
-    baseMultiplier += 0.4; // Increased peak hours surge
-    surgeFactors.push('Peak Hours');
+// Database-driven surge pricing calculation with configurable rules
+async function calculateSurgeMultiplier(pickupLat, pickupLng) {
+  if (!db) {
+    // Fallback to minimal surge if database not available
+    return {
+      multiplier: 1.0,
+      isActive: false,
+      factors: ['Database Unavailable'],
+      demandLevel: 'Unknown',
+      availableDrivers: 0,
+      pendingRequests: 0
+    };
   }
 
-  // Weekend surge (more granular)
-  if ((dayOfWeek === 5 && hour >= 18) || (dayOfWeek === 6) || (dayOfWeek === 0 && hour <= 14)) {
-    baseMultiplier += 0.3;
-    surgeFactors.push('Weekend Demand');
-  }
+  try {
+    const now = new Date();
+    const hour = now.getHours();
+    const dayOfWeek = now.getDay();
+    
+    let baseMultiplier = 1.0;
+    let surgeFactors = [];
 
-  // Late night surge
-  if (hour >= 22 || hour <= 3) {
-    baseMultiplier += 0.6;
-    surgeFactors.push('Late Night');
-  }
-
-  // Weather simulation (more sophisticated)
-  const weatherConditions = ['clear', 'rain', 'snow', 'storm'];
-  const currentWeather = weatherConditions[Math.floor(Math.random() * weatherConditions.length)];
-
-  switch (currentWeather) {
-    case 'rain':
-      baseMultiplier += 0.3;
-      surgeFactors.push('Rainy Weather');
-      break;
-    case 'snow':
-      baseMultiplier += 0.5;
-      surgeFactors.push('Snow Weather');
-      break;
-    case 'storm':
-      baseMultiplier += 0.8;
-      surgeFactors.push('Storm Weather');
-      break;
-  }
-
-  // Comprehensive Airport Geofences - All major US airports with surge pricing
-  const airportGeofences = [
-    // Tier 1: Major International Hubs (Highest surge potential)
-    { lat: 33.6407, lng: -84.4277, radius: 4.2, name: 'ATL', code: 'ATL', multiplier: 0.6, queueBonus: 0.35 },
-    { lat: 33.9425, lng: -118.4081, radius: 3.8, name: 'LAX', code: 'LAX', multiplier: 0.8, queueBonus: 0.4 },
-    { lat: 41.9742, lng: -87.9073, radius: 4.5, name: 'ORD', code: 'ORD', multiplier: 0.7, queueBonus: 0.35 },
-    { lat: 32.8998, lng: -97.0403, radius: 5.0, name: 'DFW', code: 'DFW', multiplier: 0.5, queueBonus: 0.3 },
-    { lat: 39.8561, lng: -104.6737, radius: 4.8, name: 'DEN', code: 'DEN', multiplier: 0.4, queueBonus: 0.25 },
-
-    // Tier 2: Major East/West Coast (High surge potential)
-    { lat: 40.6413, lng: -73.7781, radius: 3.5, name: 'JFK', code: 'JFK', multiplier: 0.9, queueBonus: 0.4 },
-    { lat: 37.6213, lng: -122.3790, radius: 3.2, name: 'SFO', code: 'SFO', multiplier: 0.8, queueBonus: 0.4 },
-    { lat: 40.7769, lng: -73.8740, radius: 2.5, name: 'LGA', code: 'LGA', multiplier: 0.7, queueBonus: 0.35 },
-    { lat: 40.6895, lng: -74.1745, radius: 2.8, name: 'EWR', code: 'EWR', multiplier: 0.6, queueBonus: 0.3 },
-    { lat: 47.4502, lng: -122.3088, radius: 3.4, name: 'SEA', code: 'SEA', multiplier: 0.5, queueBonus: 0.25 },
-
-    // Tier 3: Major Regional Airports
-    { lat: 25.7959, lng: -80.2870, radius: 3.0, name: 'MIA', code: 'MIA', multiplier: 0.6, queueBonus: 0.3 },
-    { lat: 33.4342, lng: -112.0080, radius: 3.2, name: 'PHX', code: 'PHX', multiplier: 0.3, queueBonus: 0.2 },
-    { lat: 29.9844, lng: -95.3414, radius: 3.5, name: 'IAH', code: 'IAH', multiplier: 0.4, queueBonus: 0.25 },
-    { lat: 42.3656, lng: -71.0096, radius: 2.9, name: 'BOS', code: 'BOS', multiplier: 0.5, queueBonus: 0.25 },
-    { lat: 44.8848, lng: -93.2223, radius: 3.1, name: 'MSP', code: 'MSP', multiplier: 0.2, queueBonus: 0.15 },
-
-    // Tier 4: Major Regional & Secondary Airports
-    { lat: 42.2124, lng: -83.3534, radius: 3.0, name: 'DTW', code: 'DTW', multiplier: 0.2, queueBonus: 0.15 },
-    { lat: 39.8719, lng: -75.2411, radius: 2.7, name: 'PHL', code: 'PHL', multiplier: 0.3, queueBonus: 0.2 },
-    { lat: 28.4312, lng: -81.3081, radius: 2.8, name: 'MCO', code: 'MCO', multiplier: 0.4, queueBonus: 0.25 },
-    { lat: 40.7884, lng: -111.9776, radius: 2.5, name: 'SLC', code: 'SLC', multiplier: 0.1, queueBonus: 0.1 },
-    { lat: 26.0742, lng: -80.1506, radius: 2.3, name: 'FLL', code: 'FLL', multiplier: 0.3, queueBonus: 0.2 },
-    { lat: 38.8512, lng: -77.0402, radius: 2.1, name: 'DCA', code: 'DCA', multiplier: 0.5, queueBonus: 0.25 },
-    { lat: 38.9531, lng: -77.4565, radius: 3.2, name: 'IAD', code: 'IAD', multiplier: 0.4, queueBonus: 0.2 },
-    { lat: 41.7868, lng: -87.7522, radius: 2.2, name: 'MDW', code: 'MDW', multiplier: 0.3, queueBonus: 0.2 },
-    { lat: 32.7336, lng: -117.1897, radius: 2.4, name: 'SAN', code: 'SAN', multiplier: 0.3, queueBonus: 0.2 },
-    { lat: 27.9755, lng: -82.5332, radius: 2.6, name: 'TPA', code: 'TPA', multiplier: 0.2, queueBonus: 0.15 },
-
-    // Tier 5: Secondary Markets & Regional
-    { lat: 45.5898, lng: -122.5951, radius: 2.3, name: 'PDX', code: 'PDX', multiplier: 0.2, queueBonus: 0.15 },
-    { lat: 30.1975, lng: -97.6664, radius: 2.5, name: 'AUS', code: 'AUS', multiplier: 0.3, queueBonus: 0.2 },
-    { lat: 29.9934, lng: -90.2580, radius: 2.2, name: 'MSY', code: 'MSY', multiplier: 0.2, queueBonus: 0.15 },
-    { lat: 38.7487, lng: -90.3700, radius: 2.4, name: 'STL', code: 'STL', multiplier: 0.1, queueBonus: 0.1 },
-    { lat: 39.1754, lng: -76.6683, radius: 2.5, name: 'BWI', code: 'BWI', multiplier: 0.3, queueBonus: 0.2 },
-    { lat: 37.7214, lng: -122.2208, radius: 2.1, name: 'OAK', code: 'OAK', multiplier: 0.4, queueBonus: 0.25 },
-    { lat: 37.3639, lng: -121.9289, radius: 2.0, name: 'SJC', code: 'SJC', multiplier: 0.3, queueBonus: 0.2 },
-    { lat: 39.0488, lng: -84.6678, radius: 2.3, name: 'CVG', code: 'CVG', multiplier: 0.1, queueBonus: 0.1 },
-    { lat: 39.7173, lng: -86.2944, radius: 2.2, name: 'IND', code: 'IND', multiplier: 0.1, queueBonus: 0.1 },
-    { lat: 39.9980, lng: -82.8919, radius: 2.1, name: 'CMH', code: 'CMH', multiplier: 0.1, queueBonus: 0.1 },
-
-    // Regional & Smaller Markets
-    { lat: 37.5052, lng: -77.3197, radius: 1.8, name: 'RIC', code: 'RIC', multiplier: 0.0, queueBonus: 0.05 },
-    { lat: 35.8776, lng: -78.7875, radius: 2.0, name: 'RDU', code: 'RDU', multiplier: 0.2, queueBonus: 0.15 },
-    { lat: 35.2140, lng: -80.9431, radius: 2.4, name: 'CLT', code: 'CLT', multiplier: 0.3, queueBonus: 0.2 },
-    { lat: 42.9472, lng: -87.8966, radius: 1.9, name: 'MKE', code: 'MKE', multiplier: 0.0, queueBonus: 0.05 },
-    { lat: 42.9405, lng: -78.7322, radius: 1.8, name: 'BUF', code: 'BUF', multiplier: 0.0, queueBonus: 0.05 },
-    { lat: 39.4991, lng: -119.7681, radius: 1.7, name: 'RNO', code: 'RNO', multiplier: 0.0, queueBonus: 0.05 },
-
-    // Arkansas & Regional
-    { lat: 36.2818, lng: -94.3068, radius: 2.2, name: 'XNA', code: 'XNA', multiplier: 0.2, queueBonus: 0.15 },
-    { lat: 34.7293,lng: -92.2241, radius: 2.0, name: 'LIT', code: 'LIT', multiplier: 0.1, queueBonus: 0.1 },
-
-    // Additional Key Markets
-    { lat: 35.0402, lng: -106.6091, radius: 1.9, name: 'ABQ', code: 'ABQ', multiplier: 0.0, queueBonus: 0.05 },
-    { lat: 36.1984, lng: -95.8881, radius: 1.8, name: 'TUL', code: 'TUL', multiplier: 0.0, queueBonus: 0.05 },
-    { lat: 35.3931, lng: -97.6007, radius: 1.9, name: 'OKC', code: 'OKC', multiplier: 0.1, queueBonus: 0.1 },
-    { lat: 39.2976, lng: -94.7139, radius: 2.1, name: 'MCI', code: 'MCI', multiplier: 0.1, queueBonus: 0.1 }
-  ];
-
-  // Enhanced area-based surge with city locations
-  const highDemandAreas = [
-    { lat: 36.3729, lng: -94.2088, radius: 2, name: 'Downtown', multiplier: 0.5 }, // Increased for demo
-    { lat: 36.3818, lng: -94.2087, radius: 1.5, name: 'Crystal Bridges', multiplier: 0.4 }, // Increased for demo
-    { lat: 36.3650, lng: -94.2100, radius: 1, name: 'Walmart HQ', multiplier: 0.6 }, // Increased for demo
-    { lat: 34.1022, lng: -118.3390, radius: 1.8, name: 'Hollywood', multiplier: 0.4 },
-    { lat: 40.7580, lng: -73.9855, radius: 2.0, name: 'Times Square', multiplier: 0.9 },
-    { lat: 25.7907, lng: -80.1300, radius: 1.5, name: 'South Beach', multiplier: 0.6 }
-  ];
-
-  let locationSurge = 0;
-  let locationName = '';
-  let isAirportZone = false;
-  let airportCode = '';
-
-  // Check airport geofences first (higher priority)
-  for (const airport of airportGeofences) {
-    const distance = calculateDistance(pickupLat, pickupLng, airport.lat, airport.lng);
-    if (distance <= airport.radius) {
-      locationSurge = Math.max(locationSurge, airport.multiplier);
-      locationName = airport.name;
-      airportCode = airport.code;
-      isAirportZone = true;
-
-      // Airport queue bonus (simulated queue length effect)
-      const queueLength = airportDriverQueues.get(airport.name)?.length || 0;
-      if (queueLength > 30) {
-        baseMultiplier += airport.queueBonus;
-        surgeFactors.push(`${airport.code} Long Queue`);
-      }
-    }
-  }
-
-  // Check regular city areas if not in airport zone
-  if (!isAirportZone) {
-    for (const area of highDemandAreas) {
-      const distance = calculateDistance(pickupLat, pickupLng, area.lat, area.lng);
-      if (distance <= area.radius) {
-        locationSurge = Math.max(locationSurge, area.multiplier);
-        locationName = area.name;
-      }
-    }
-  }
-
-  if (locationSurge > 0) {
-    baseMultiplier += locationSurge;
-    if (isAirportZone) {
-      surgeFactors.push(`${airportCode} Airport Zone`);
-    } else {
-      surgeFactors.push(`${locationName} Area`);
-    }
-  }
-
-  // Real-time supply-demand analysis
-  const searchRadius = 5; // km
-  const nearbyRequests = Array.from(activeRideRequests.values())
-    .filter(req => calculateDistance(pickupLat, pickupLng, req.pickup.lat, req.pickup.lng) <= searchRadius);
-
-  const nearbyDrivers = Array.from(driverAvailability.values())
-    .filter(driver => driver.isAvailable && driver.lat && driver.lng &&
-      calculateDistance(pickupLat, pickupLng, driver.lat, driver.lng) <= searchRadius);
-
-  const requestCount = nearbyRequests.length;
-  const driverCount = nearbyDrivers.length;
-
-  // Dynamic demand-supply surge
-  if (driverCount === 0 && requestCount > 0) {
-    baseMultiplier += 1.0; // High surge when no drivers available
-    surgeFactors.push('No Available Drivers');
-  } else if (driverCount > 0) {
-    const demandRatio = requestCount / driverCount;
-    if (demandRatio > 2) {
-      baseMultiplier += 0.5 + (demandRatio * 0.1);
-      surgeFactors.push('High Demand');
-    } else if (demandRatio > 1.5) {
-      baseMultiplier += 0.3;
-      surgeFactors.push('Moderate Demand');
-    }
-  }
-
-  // Event-based surge (mock special events)
-  const isSpecialEvent = Math.random() < 0.1; // 10% chance of special event
-  if (isSpecialEvent) {
-    baseMultiplier += 0.7;
-    surgeFactors.push('Special Event');
-  }
-
-  // Consecutive booking surge (if multiple requests from same area recently)
-  const recentRequests = Array.from(activeRideRequests.values())
-    .filter(req => {
-      const distance = calculateDistance(pickupLat, pickupLng, req.pickup.lat, req.pickup.lng);
-      const timeDiff = Date.now() - req.requestedAt.getTime();
-      return distance <= 1 && timeDiff <= 300000; // Within 1km and 5 minutes
+    // Get algorithm config to check if surge pricing is enabled
+    const algorithmConfig = await db.query(`
+      SELECT config_key, config_value FROM surge_algorithm_config WHERE is_active = true
+    `);
+    
+    const config = {};
+    algorithmConfig.rows.forEach(row => {
+      config[row.config_key] = parseFloat(row.config_value);
     });
 
-  if (recentRequests.length >= 3) {
-    baseMultiplier += 0.4;
-    surgeFactors.push('Hot Spot Area');
+    // Check if surge pricing is enabled
+    if (!config.surge_pricing_enabled || config.surge_pricing_enabled === 0) {
+      return {
+        multiplier: 1.0,
+        isActive: false,
+        factors: ['Surge Pricing Disabled'],
+        demandLevel: 'Normal',
+        availableDrivers: 0,
+        pendingRequests: 0
+      };
+    }
+
+    // 1. TIME-BASED SURGE from database
+    const timeRules = await db.query(`
+      SELECT * FROM surge_time_rules WHERE is_active = true
+    `);
+    
+    for (const rule of timeRules.rows) {
+      const daysOfWeek = JSON.parse(rule.days_of_week);
+      let timeMatches = false;
+      
+      if (rule.start_hour <= rule.end_hour) {
+        // Same day range (e.g., 7-9)
+        timeMatches = hour >= rule.start_hour && hour <= rule.end_hour;
+      } else {
+        // Cross-midnight range (e.g., 22-3)
+        timeMatches = hour >= rule.start_hour || hour <= rule.end_hour;
+      }
+      
+      if (timeMatches && daysOfWeek.includes(dayOfWeek)) {
+        baseMultiplier += rule.surge_multiplier;
+        surgeFactors.push(rule.rule_name);
+      }
+    }
+
+    // 2. WEATHER-BASED SURGE from database
+    const weatherRules = await db.query(`
+      SELECT * FROM surge_weather_rules WHERE is_active = true
+    `);
+    
+    // Simulate weather (in production, you'd integrate with a weather API)
+    const weatherConditions = weatherRules.rows.map(r => r.weather_condition);
+    if (weatherConditions.length > 0) {
+      const currentWeather = weatherConditions[Math.floor(Math.random() * weatherConditions.length)];
+      const weatherRule = weatherRules.rows.find(r => r.weather_condition === currentWeather);
+      
+      if (weatherRule && weatherRule.surge_multiplier > 0) {
+        baseMultiplier += weatherRule.surge_multiplier;
+        surgeFactors.push(`${currentWeather.charAt(0).toUpperCase() + currentWeather.slice(1)} Weather`);
+      }
+    }
+
+    // 3. ZONE-BASED SURGE from database
+    const zones = await db.query(`
+      SELECT sz.*, szo.manual_multiplier, szo.override_reason, szo.expires_at,
+             CASE WHEN szo.id IS NOT NULL AND (szo.expires_at IS NULL OR szo.expires_at > CURRENT_TIMESTAMP) 
+                  THEN true ELSE false END as has_override
+      FROM surge_zones sz
+      LEFT JOIN surge_zone_overrides szo ON sz.id = szo.zone_id 
+      WHERE sz.is_active = true
+      ORDER BY sz.tier_level
+    `);
+
+    let locationSurge = 0;
+    let locationName = '';
+    let isAirportZone = false;
+    let zoneCode = '';
+    let hasOverride = false;
+
+    // Check zones by tier priority (1 = highest priority)
+    for (const zone of zones.rows) {
+      const distance = calculateDistance(pickupLat, pickupLng, zone.latitude, zone.longitude);
+      
+      if (distance <= zone.radius) {
+        // Use manual override if active, otherwise base multiplier
+        if (zone.has_override) {
+          locationSurge = Math.max(locationSurge, zone.manual_multiplier);
+          surgeFactors.push(`${zone.zone_code || zone.zone_name} Override: ${zone.override_reason}`);
+          hasOverride = true;
+        } else {
+          locationSurge = Math.max(locationSurge, zone.base_multiplier);
+        }
+        
+        locationName = zone.zone_name;
+        zoneCode = zone.zone_code;
+        isAirportZone = zone.zone_type === 'airport';
+        
+        // Airport queue bonus
+        if (isAirportZone && zone.queue_bonus > 0) {
+          const queueLength = airportDriverQueues.get(zone.zone_name)?.length || 0;
+          if (queueLength > 30) {
+            baseMultiplier += zone.queue_bonus;
+            surgeFactors.push(`${zoneCode} Long Queue`);
+          }
+        }
+        
+        break; // Use first matching zone (highest priority)
+      }
+    }
+
+    if (locationSurge > 0) {
+      baseMultiplier += locationSurge;
+      if (!hasOverride) {
+        if (isAirportZone) {
+          surgeFactors.push(`${zoneCode} Airport Zone`);
+        } else {
+          surgeFactors.push(`${locationName} Area`);
+        }
+      }
+    }
+
+    // 4. REAL-TIME SUPPLY-DEMAND ANALYSIS using config
+    const searchRadius = config.search_radius_km || 5;
+    const nearbyRequests = Array.from(activeRideRequests.values())
+      .filter(req => calculateDistance(pickupLat, pickupLng, req.pickup.lat, req.pickup.lng) <= searchRadius);
+
+    const nearbyDrivers = Array.from(driverAvailability.values())
+      .filter(driver => driver.isAvailable && driver.lat && driver.lng &&
+        calculateDistance(pickupLat, pickupLng, driver.lat, driver.lng) <= searchRadius);
+
+    const requestCount = nearbyRequests.length;
+    const driverCount = nearbyDrivers.length;
+
+    // Dynamic demand-supply surge using config
+    if (driverCount === 0 && requestCount > 0) {
+      const noDriversMultiplier = config.no_drivers_multiplier || 1.0;
+      baseMultiplier += noDriversMultiplier;
+      surgeFactors.push('No Available Drivers');
+    } else if (driverCount > 0) {
+      const demandRatio = requestCount / driverCount;
+      const highDemandThreshold = config.high_demand_threshold || 2.0;
+      const moderateDemandThreshold = config.moderate_demand_threshold || 1.5;
+      
+      if (demandRatio > highDemandThreshold) {
+        const baseMultiplierAdd = config.high_demand_base_multiplier || 0.5;
+        const scalingFactor = config.high_demand_scaling_factor || 0.1;
+        baseMultiplier += baseMultiplierAdd + (demandRatio * scalingFactor);
+        surgeFactors.push('High Demand');
+      } else if (demandRatio > moderateDemandThreshold) {
+        const moderateMultiplier = config.moderate_demand_multiplier || 0.3;
+        baseMultiplier += moderateMultiplier;
+        surgeFactors.push('Moderate Demand');
+      }
+    }
+
+    // 5. EVENT-BASED SURGE using config
+    const eventProbability = config.special_event_probability || 0.1;
+    const isSpecialEvent = Math.random() < eventProbability;
+    if (isSpecialEvent) {
+      const eventMultiplier = config.special_event_multiplier || 0.7;
+      baseMultiplier += eventMultiplier;
+      surgeFactors.push('Special Event');
+    }
+
+    // 6. HOTSPOT SURGE using config
+    const hotspotRadius = config.hotspot_radius_km || 1.0;
+    const hotspotTimeWindow = config.hotspot_time_window_minutes || 5;
+    const hotspotThreshold = config.hotspot_requests_threshold || 3;
+    
+    const recentRequests = Array.from(activeRideRequests.values())
+      .filter(req => {
+        const distance = calculateDistance(pickupLat, pickupLng, req.pickup.lat, req.pickup.lng);
+        const timeDiff = Date.now() - req.requestedAt.getTime();
+        return distance <= hotspotRadius && timeDiff <= (hotspotTimeWindow * 60000);
+      });
+
+    if (recentRequests.length >= hotspotThreshold) {
+      const hotspotMultiplier = config.hotspot_multiplier || 0.4;
+      baseMultiplier += hotspotMultiplier;
+      surgeFactors.push('Hot Spot Area');
+    }
+
+    // 7. CAP SURGE PRICING using config
+    const maxSurgeMultiplier = config.max_surge_multiplier || 3.0;
+    const finalMultiplier = Math.min(baseMultiplier, maxSurgeMultiplier);
+
+    return {
+      multiplier: finalMultiplier,
+      isActive: finalMultiplier > 1.0,
+      factors: surgeFactors,
+      demandLevel: driverCount === 0 ? 'Critical' :
+                   (requestCount / Math.max(driverCount, 1)) > (config.high_demand_threshold || 2) ? 'Very High' :
+                   (requestCount / Math.max(driverCount, 1)) > (config.moderate_demand_threshold || 1.5) ? 'High' :
+                   (requestCount / Math.max(driverCount, 1)) > 1 ? 'Moderate' : 'Low',
+      availableDrivers: driverCount,
+      pendingRequests: requestCount
+    };
+
+  } catch (error) {
+    console.error('Error in database-driven surge calculation:', error);
+    // Fallback to basic surge
+    return {
+      multiplier: 1.0,
+      isActive: false,
+      factors: ['Database Error - No Surge Applied'],
+      demandLevel: 'Unknown',
+      availableDrivers: 0,
+      pendingRequests: 0
+    };
   }
-
-  // Cap surge pricing using settings
-  const finalMultiplier = pricingSettings.surgePricing ?
-    Math.min(baseMultiplier, pricingSettings.maxSurgeMultiplier) : 1.0;
-
-  return {
-    multiplier: finalMultiplier,
-    isActive: finalMultiplier > 1.0,
-    factors: surgeFactors,
-    demandLevel: driverCount === 0 ? 'Critical' :
-                 (requestCount / Math.max(driverCount, 1)) > 2 ? 'Very High' :
-                 (requestCount / Math.max(driverCount, 1)) > 1.5 ? 'High' :
-                 (requestCount / Math.max(driverCount, 1)) > 1 ? 'Moderate' : 'Low',
-    availableDrivers: driverCount,
-    pendingRequests: requestCount
-  };
 }
 
 // Dynamic pricing settings (now stored in database)
@@ -3805,7 +3810,7 @@ function getNearbyAirport(lat, lng) {
 }
 
 // Enhanced fare calculation with dynamic pricing settings
-function calculateFare(pickup, destination, rideType) {
+async function calculateFare(pickup, destination, rideType) {
   // Use vehicle-specific base fares from settings
   const baseFaresByType = {
     economy: pricingSettings.baseFareEconomy,
@@ -3823,8 +3828,8 @@ function calculateFare(pickup, destination, rideType) {
   const estimatedDistance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
   const distanceInMiles = estimatedDistance * 0.621371; // Convert km to miles
 
-  // Get detailed surge information
-  const surgeInfo = calculateSurgeMultiplier(pickup.lat, pickup.lng);
+  // Get detailed surge information (now async)
+  const surgeInfo = await calculateSurgeMultiplier(pickup.lat, pickup.lng);
 
   // Calculate fare using the formula: Fare = Vehicle Type Base Rate + (Distance * Per Mile Rate) + (Wait Minutes * Per Minute Rate)
   const baseFareAmount = baseFare;
@@ -3872,7 +3877,7 @@ function calculateFare(pickup, destination, rideType) {
 }
 
 // Fare estimate endpoint
-app.post('/api/rides/estimate', (req, res) => {
+app.post('/api/rides/estimate', async (req, res) => {
   try {
     const { pickup, destination, rideType } = req.body;
 
@@ -3883,7 +3888,7 @@ app.post('/api/rides/estimate', (req, res) => {
       });
     }
 
-    const fareEstimate = calculateFare(pickup, destination, rideType || 'standard');
+    const fareEstimate = await calculateFare(pickup, destination, rideType || 'standard');
 
     res.json({
       success: true,
