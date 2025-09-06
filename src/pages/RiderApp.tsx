@@ -700,23 +700,22 @@ export default function RiderApp() {
 
     const directionsService = new window.google.maps.DirectionsService();
     
-    // Initialize DirectionsRenderer only once or reuse existing
-    let renderer = directionsRenderer;
-    if (!renderer) {
-      renderer = new window.google.maps.DirectionsRenderer({
-        suppressMarkers: true,
-        polylineOptions: {
-          strokeColor: '#3b82f6',
-          strokeWeight: 4,
-          strokeOpacity: 0.8
-        }
-      });
-      renderer.setMap(map);
-      setDirectionsRenderer(renderer);
-    }
+    // Always create a fresh DirectionsRenderer to ensure it works
+    const renderer = new window.google.maps.DirectionsRenderer({
+      suppressMarkers: true,
+      polylineOptions: {
+        strokeColor: '#3b82f6',
+        strokeWeight: 4,
+        strokeOpacity: 0.9
+      }
+    });
+    renderer.setMap(map);
     
-    // Clear previous route
-    renderer.setDirections({routes: []});
+    // Clear any existing renderer
+    if (directionsRenderer) {
+      directionsRenderer.setMap(null);
+    }
+    setDirectionsRenderer(renderer);
 
     // Build waypoints from confirmed stops with coordinates
     console.log('🛣️ Processing stops for route:', stops.map(s => ({address: s.address, confirmed: s.confirmed, hasCoords: !!s.coordinates})));
