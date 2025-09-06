@@ -104,11 +104,48 @@ export default function RiderAppWorking() {
     setIsProcessingPayment(true);
     
     try {
-      console.log('📅 Booking scheduled ride...');
+      console.log('📅 Booking scheduled ride via API...');
       
-      // Create scheduled ride object
+      // Prepare API request data
+      const rideRequestData = {
+        pickup: {
+          coordinates: currentLocation,
+          address: 'Current Location' // In real app, would reverse geocode
+        },
+        destination: {
+          coordinates: { lat: currentLocation.lat + 0.01, lng: currentLocation.lng + 0.01 }, // Mock destination coords
+          address: destination
+        },
+        rideType: selectedVehicle.id,
+        scheduledTime: scheduledDateTime.toISOString(),
+        paymentMethodId: selectedPaymentMethod?.id || 'default',
+        riderPreferences: {
+          isScheduled: true,
+          vehiclePreference: selectedVehicle.id
+        }
+      };
+
+      // Call the existing API endpoint
+      const response = await fetch('/api/rides/request', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-token'}`
+        },
+        body: JSON.stringify(rideRequestData)
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to schedule ride');
+      }
+
+      const result = await response.json();
+      console.log('✅ Scheduled ride created via API:', result);
+      
+      // Also save to localStorage for the management interface
       const scheduledRide = {
-        pickupAddress: 'Current Location', // In real app, would geocode from currentLocation
+        pickupAddress: 'Current Location',
         destinationAddress: destination,
         scheduledTime: scheduledDateTime,
         vehicleType: selectedVehicle.name,
@@ -117,35 +154,65 @@ export default function RiderAppWorking() {
         status: 'scheduled' as const,
         paymentMethod: selectedPaymentMethod?.name || 'Credit Card'
       };
-
-      // Save to localStorage (in real app, would be API call)
+      
       const savedRide = saveScheduledRide(scheduledRide);
       
       // Set confirmation data
       setScheduleConfirmation({
-        rideId: savedRide.id,
+        rideId: result.ride?.id || savedRide.id,
         scheduledTime: scheduledDateTime,
         vehicleType: selectedVehicle.name,
+        vehicleIcon: selectedVehicle.icon,
         estimatedFare: selectedVehicle.price,
         pickupAddress: 'Current Location',
-        destinationAddress: destination
+        destinationAddress: destination,
+        paymentMethod: selectedPaymentMethod?.name || 'Credit Card'
       });
 
-      console.log('✅ Scheduled ride saved:', savedRide);
+      console.log('✅ Scheduled ride booked successfully!');
       
       // Reset form
       setIsSchedulingMode(false);
       setScheduledDateTime(null);
       setDestination('');
       
-      // Show success (in a real app, this would navigate or show a modal)
+      // Show success for 3 seconds
       setTimeout(() => {
-        console.log('Scheduled ride confirmed! Ride ID:', savedRide.id);
         setScheduleConfirmation(null);
       }, 3000);
       
     } catch (error) {
-      console.error('Error booking scheduled ride:', error);
+      console.error('❌ Error booking scheduled ride:', error);
+      
+      // Fallback to localStorage-only booking for demo
+      console.log('📝 Falling back to demo mode...');
+      const scheduledRide = {
+        pickupAddress: 'Current Location',
+        destinationAddress: destination,
+        scheduledTime: scheduledDateTime,
+        vehicleType: selectedVehicle.name,
+        vehicleIcon: selectedVehicle.icon,
+        estimatedFare: selectedVehicle.price,
+        status: 'scheduled' as const,
+        paymentMethod: selectedPaymentMethod?.name || 'Credit Card'
+      };
+      
+      const savedRide = saveScheduledRide(scheduledRide);
+      
+      setScheduleConfirmation({
+        rideId: savedRide.id,
+        scheduledTime: scheduledDateTime,
+        vehicleType: selectedVehicle.name,
+        vehicleIcon: selectedVehicle.icon,
+        estimatedFare: selectedVehicle.price,
+        pickupAddress: 'Current Location',
+        destinationAddress: destination,
+        paymentMethod: selectedPaymentMethod?.name || 'Credit Card'
+      });
+      
+      setTimeout(() => {
+        setScheduleConfirmation(null);
+      }, 3000);
     } finally {
       setIsProcessingPayment(false);
     }
