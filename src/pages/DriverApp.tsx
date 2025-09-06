@@ -1558,11 +1558,11 @@ const DriverApp: React.FC = () => {
       setOnlineStartTime(new Date());
       setDriverSettings(prev => ({ ...prev, isOnline: true }));
 
-      // Live test mode notification
-      showNotification('🚗 Driver Online', 'Live test mode - Ready for airport rides!', 'success');
+      // Driver online notification
+      showNotification('🚗 Driver Online', 'You are now available for ride requests!', 'success');
       sendPushNotification(
         '🚗 Driver Status: Online', 
-        'You are now available for ride requests. Live test mode active.',
+        'You are now available for ride requests. Pi VIP drivers earn more!',
         { tag: 'driver-status', requireInteraction: false }
       );
     } else if (newStatus === 'offline') {
