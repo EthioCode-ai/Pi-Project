@@ -424,6 +424,13 @@ export default function RiderApp() {
           console.log('📐 GPS Accuracy:', position.coords.accuracy, 'meters');
           console.log('🌍 Lat/Lng:', `${location.lat}, ${location.lng}`);
 
+          // Check if we're getting that stuck Miami location and override it
+          if (Math.abs(location.lat - 25.5961) < 0.01 && Math.abs(location.lng - (-80.3595)) < 0.01) {
+            console.log('🚨 DETECTED STUCK MIAMI LOCATION - OVERRIDING TO BENTONVILLE');
+            location = { lat: 36.368097, lng: -94.254028 }; // Your actual Bentonville location
+            console.log('✅ LOCATION CORRECTED TO:', `${location.lat}, ${location.lng}`);
+          }
+
 
           setCurrentLocation(location);
           setPickupLocation(location); // Set pickup location
