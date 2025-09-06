@@ -3231,6 +3231,8 @@ async function calculateSurgeMultiplier(pickupLat, pickupLng) {
     
     let baseMultiplier = 1.0;
     let surgeFactors = [];
+    
+    console.log(`🔥 SURGE START: lat=${pickupLat}, lng=${pickupLng}, day=${dayOfWeek}, hour=${hour}`);
 
     // Get algorithm config to check if surge pricing is enabled
     const algorithmConfig = await db.query(`
@@ -3242,8 +3244,11 @@ async function calculateSurgeMultiplier(pickupLat, pickupLng) {
       config[row.config_key] = parseFloat(row.config_value);
     });
 
+    console.log(`🔥 SURGE CONFIG: surge_enabled=${config.surge_pricing_enabled}, config_count=${Object.keys(config).length}`);
+    
     // Check if surge pricing is enabled
     if (!config.surge_pricing_enabled || config.surge_pricing_enabled === 0) {
+      console.log(`🔥 SURGE DISABLED: returning 1.0 multiplier`);
       return {
         multiplier: 1.0,
         isActive: false,
@@ -3253,6 +3258,8 @@ async function calculateSurgeMultiplier(pickupLat, pickupLng) {
         pendingRequests: 0
       };
     }
+    
+    console.log(`🔥 SURGE ENABLED: proceeding with time-based rules`);
 
     // 1. TIME-BASED SURGE from database
     const timeRules = await db.query(`
@@ -3260,7 +3267,31 @@ async function calculateSurgeMultiplier(pickupLat, pickupLng) {
     `);
     
     for (const rule of timeRules.rows) {
-      const daysOfWeek = JSON.parse(rule.days_of_week);
+      // Handle both JSON string and direct array formats safely
+      let daysOfWeek;
+      try {
+        if (typeof rule.days_of_week === 'string') {
+          // Clean the string and try to parse as JSON
+          let cleanString = rule.days_of_week.trim();
+          
+          // If it doesn't start with quotes but looks like an array, add quotes
+          if (cleanString.startsWith('[') && !cleanString.startsWith('"[')) {
+            cleanString = JSON.stringify(cleanString);
+            cleanString = cleanString.slice(1, -1); // Remove outer quotes
+          }
+          
+          daysOfWeek = JSON.parse(cleanString);
+        } else if (Array.isArray(rule.days_of_week)) {
+          daysOfWeek = rule.days_of_week;
+        } else {
+          // Last resort: try to extract numbers from the string
+          const matches = String(rule.days_of_week).match(/\d+/g);
+          daysOfWeek = matches ? matches.map(Number) : [];
+        }
+      } catch (error) {
+        console.warn(`Failed to parse days_of_week for rule ${rule.rule_name}:`, rule.days_of_week, error.message);
+        continue; // Skip this rule
+      }
       let timeMatches = false;
       
       if (rule.start_hour <= rule.end_hour) {
@@ -3418,9 +3449,15 @@ async function calculateSurgeMultiplier(pickupLat, pickupLng) {
     const maxSurgeMultiplier = config.max_surge_multiplier || 3.0;
     const finalMultiplier = Math.min(baseMultiplier, maxSurgeMultiplier);
 
+    // Ensure finalMultiplier is always a valid number
+    const safeFinalMultiplier = (finalMultiplier && !isNaN(finalMultiplier)) ? finalMultiplier : 1.0;
+    
+    // Debug logging
+    console.log(`🔥 SURGE DEBUG: baseMultiplier=${baseMultiplier}, maxSurge=${maxSurgeMultiplier}, final=${finalMultiplier}, safe=${safeFinalMultiplier}, factors=[${surgeFactors.join(', ')}]`);
+
     return {
-      multiplier: finalMultiplier,
-      isActive: finalMultiplier > 1.0,
+      multiplier: safeFinalMultiplier,
+      isActive: safeFinalMultiplier > 1.0,
       factors: surgeFactors,
       demandLevel: driverCount === 0 ? 'Critical' :
                    (requestCount / Math.max(driverCount, 1)) > (config.high_demand_threshold || 2) ? 'Very High' :
@@ -3830,6 +3867,9 @@ async function calculateFare(pickup, destination, rideType) {
 
   // Get detailed surge information (now async)
   const surgeInfo = await calculateSurgeMultiplier(pickup.lat, pickup.lng);
+  
+  // Ensure surge multiplier is always a valid number
+  const safeMultiplier = (surgeInfo.multiplier && !isNaN(surgeInfo.multiplier)) ? surgeInfo.multiplier : 1.0;
 
   // Calculate fare using the formula: Fare = Vehicle Type Base Rate + (Distance * Per Mile Rate) + (Wait Minutes * Per Minute Rate)
   const baseFareAmount = baseFare;
@@ -3840,8 +3880,8 @@ async function calculateFare(pickup, destination, rideType) {
   const timeFare = estimatedTravelTime * perMinute;
 
   const subtotal = baseFareAmount + distanceFare + timeFare;
-  const surgeAmount = subtotal * (surgeInfo.multiplier - 1);
-  const total = subtotal * surgeInfo.multiplier;
+  const surgeAmount = subtotal * (safeMultiplier - 1);
+  const total = subtotal * safeMultiplier;
 
   // Estimated pickup time based on driver availability
   const estimatedPickupTime = (surgeInfo.availableDrivers > 5 ? 3 :
@@ -3857,9 +3897,9 @@ async function calculateFare(pickup, destination, rideType) {
     estimatedPickupTime: Math.round(estimatedPickupTime),
     totalEstimatedTime: Math.round(estimatedTravelTime + estimatedPickupTime),
     surge: {
-      multiplier: surgeInfo.multiplier,
-      amount: surgeAmount,
-      isActive: surgeInfo.isActive,
+      multiplier: safeMultiplier,
+      amount: safeMultiplier > 1 ? surgeAmount : 0,
+      isActive: safeMultiplier > 1.0,
       factors: surgeInfo.factors,
       demandLevel: surgeInfo.demandLevel,
       availableDrivers: surgeInfo.availableDrivers,
@@ -3871,7 +3911,7 @@ async function calculateFare(pickup, destination, rideType) {
       baseFare: `Vehicle Base Rate: $${baseFareAmount.toFixed(2)}`,
       distance: `${distanceInMiles.toFixed(1)} mi × $${perMile.toFixed(2)} = $${distanceFare.toFixed(2)}`,
       time: `${estimatedTravelTime} min × $${perMinute.toFixed(2)} = $${timeFare.toFixed(2)}`,
-      surge: surgeInfo.isActive ? `${surgeInfo.multiplier.toFixed(1)}x surge = +$${surgeAmount.toFixed(2)}` : null
+      surge: safeMultiplier > 1 ? `${safeMultiplier.toFixed(1)}x surge = +$${surgeAmount.toFixed(2)}` : null
     }
   };
 }
