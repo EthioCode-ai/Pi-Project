@@ -2825,28 +2825,34 @@ export default function RiderApp() {
                   <button
                     onClick={() => {
                       if (currentStopInput.trim()) {
-                        const newStop = {
-                          id: Date.now().toString(),
-                          address: currentStopInput.trim(),
-                          coordinates: null,
-                          confirmed: true
-                        };
-                        setStops([...stops, newStop]);
+                        const stopAddress = currentStopInput.trim();
                         setCurrentStopInput('');
                         
-                        // Geocode the address and add marker to map
+                        // Geocode FIRST, then add stop with coordinates
                         if (window.google && window.google.maps) {
                           const geocoder = new window.google.maps.Geocoder();
-                          geocoder.geocode({ address: currentStopInput.trim() }, (results, status) => {
+                          geocoder.geocode({ address: stopAddress }, (results, status) => {
                             if (status === 'OK' && results && results[0]) {
                               const location = results[0].geometry.location;
                               const stopIndex = stops.length + 1; // Next stop number
+                              const stopCoordinates = { lat: location.lat(), lng: location.lng() };
+                              
+                              // Create new stop WITH coordinates already available
+                              const newStop = {
+                                id: Date.now().toString(),
+                                address: stopAddress,
+                                coordinates: stopCoordinates,
+                                confirmed: true
+                              };
+                              
+                              // Add stop to state
+                              setStops([...stops, newStop]);
                               
                               // Create numbered black marker
                               const marker = new window.google.maps.Marker({
                                 position: location,
                                 map: map,
-                                title: `Stop ${stopIndex}: ${currentStopInput.trim()}`,
+                                title: `Stop ${stopIndex}: ${stopAddress}`,
                                 icon: {
                                   url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
                                     <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
@@ -2862,26 +2868,17 @@ export default function RiderApp() {
                               // Store marker for cleanup
                               setStopMarkers(prev => [...prev, marker]);
                               
-                              const stopCoordinates = { lat: location.lat(), lng: location.lng() };
+                              console.log(`📍 Added stop ${stopIndex} marker:`, stopAddress);
                               
-                              // Update stop coordinates
-                              setStops(prevStops => 
-                                prevStops.map(stop => 
-                                  stop.id === newStop.id 
-                                    ? { ...stop, coordinates: stopCoordinates }
-                                    : stop
-                                )
-                              );
-                              
-                              console.log(`📍 Added stop ${stopIndex} marker:`, currentStopInput.trim());
-                              
-                              // Recalculate route and pricing with new stop - use timeout to ensure state update
-                              setTimeout(() => {
-                                if (currentLocation && destinationCoords) {
+                              // Recalculate route and pricing immediately - coordinates are available
+                              if (currentLocation && destinationCoords) {
+                                // Update stops state first, then recalculate 
+                                setTimeout(() => {
+                                  console.log('🛣️ Recalculating route with updated stops...');
                                   calculateRoute(currentLocation, destinationCoords);
                                   calculateFareEstimate(currentLocation, destinationCoords, selectedRide);
-                                }
-                              }, 100);
+                                }, 50);
+                              }
                             }
                           });
                         }
