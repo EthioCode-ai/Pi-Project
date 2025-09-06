@@ -2233,15 +2233,66 @@ export default function RiderApp() {
                     color: '#1f2937',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '8px'
+                    gap: '8px',
+                    flexWrap: 'wrap'
                   }}>
                     {option.name}
                     {option.hasSurge && (
                       <span style={{ fontSize: '12px', color: '#ef4444' }}>⚡</span>
                     )}
+                    {option.isEco && (
+                      <span style={{ fontSize: '10px', color: '#10b981', backgroundColor: '#ecfdf5', padding: '2px 6px', borderRadius: '12px', fontWeight: '700' }}>
+                        🌱 ECO
+                      </span>
+                    )}
+                    {option.isPremium && (
+                      <span style={{ fontSize: '10px', color: '#7c2d12', backgroundColor: '#fef7ed', padding: '2px 6px', borderRadius: '12px', fontWeight: '700' }}>
+                        ✨ PREMIUM
+                      </span>
+                    )}
+                    {option.isAccessible && (
+                      <span style={{ fontSize: '10px', color: '#1e40af', backgroundColor: '#eff6ff', padding: '2px 6px', borderRadius: '12px', fontWeight: '700' }}>
+                        ♿ ACCESSIBLE
+                      </span>
+                    )}
+                    {option.isPool && (
+                      <span style={{ fontSize: '10px', color: '#7c2d12', backgroundColor: '#fef7ed', padding: '2px 6px', borderRadius: '12px', fontWeight: '700' }}>
+                        👥 SHARE
+                      </span>
+                    )}
                   </div>
                   <div style={{ fontSize: '12px', color: '#6b7280' }}>{option.description}</div>
-                  <div style={{ fontSize: '12px', color: '#6b7280' }}>{option.eta} min away</div>
+                  {/* Carbon Offset & Features Row */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px', flexWrap: 'wrap' }}>
+                    <div style={{ fontSize: '12px', color: '#6b7280' }}>{option.eta} min away</div>
+                    {option.carbonOffset !== undefined && (
+                      <div style={{ 
+                        fontSize: '10px', 
+                        color: '#059669', 
+                        backgroundColor: '#ecfdf5',
+                        padding: '2px 6px',
+                        borderRadius: '8px',
+                        fontWeight: '600',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '2px'
+                      }}>
+                        🌍 {option.carbonOffset === 0 ? 'Zero CO₂' : `-${option.carbonOffset}kg CO₂`}
+                      </div>
+                    )}
+                    {option.maxPassengers && option.maxPassengers > 1 && (
+                      <div style={{ 
+                        fontSize: '10px', 
+                        color: '#6366f1', 
+                        backgroundColor: '#f0f9ff',
+                        padding: '2px 6px',
+                        borderRadius: '8px',
+                        fontWeight: '600'
+                      }}>
+                        👤 Up to {option.maxPassengers}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>
