@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
 import RiderApp from './pages/RiderApp';
+import TransformativeRiderApp from './pages/TransformativeRiderApp';
 import RiderAuth from './pages/RiderAuth';
 import DriverApp from './pages/DriverApp';
 import DriverManagement from './pages/DriverManagement';
@@ -43,7 +44,7 @@ export default function App() {
         <Route path="/download-driver" element={<DownloadDriver />} />
         
         {/* Public routes */}
-        <Route path="/rider" element={<RiderApp />} />
+        <Route path="/rider" element={<TransformativeRiderApp />} />
         <Route path="/rider/auth" element={<RiderAuth />} />
         <Route path="/rider/badge-upload" element={<RiderBadgeUpload />} />
         <Route path="/driver" element={<DriverApp />} />
