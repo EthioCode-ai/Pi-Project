@@ -412,10 +412,42 @@ export default function RiderApp() {
           };
           
           console.log('✅ User location obtained:', location);
-
           console.log('✅ REAL GPS Location obtained:', location);
           console.log('📐 GPS Accuracy:', position.coords.accuracy, 'meters');
           console.log('🌍 Lat/Lng:', `${location.lat}, ${location.lng}`);
+
+          // Check GPS accuracy and warn user if poor
+          if (position.coords.accuracy > 1000) { // More than 1km accuracy
+            const accuracyKm = (position.coords.accuracy / 1000).toFixed(1);
+            const warningDiv = document.createElement('div');
+            warningDiv.innerHTML = `
+              <div style="
+                position: fixed; 
+                top: 80px; 
+                left: 50%; 
+                transform: translateX(-50%); 
+                background: #f59e0b; 
+                color: white; 
+                padding: 16px 20px; 
+                border-radius: 12px; 
+                font-size: 14px; 
+                font-weight: 600; 
+                z-index: 1000;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+                max-width: 90%;
+                text-align: center;
+              ">
+                ⚠️ GPS accuracy is poor (±${accuracyKm}km)<br>
+                <strong>Please drag the red pin to your exact location</strong>
+              </div>
+            `;
+            document.body.appendChild(warningDiv);
+            setTimeout(() => {
+              if (document.body.contains(warningDiv)) {
+                document.body.removeChild(warningDiv);
+              }
+            }, 6000);
+          }
 
           setCurrentLocation(location);
           setPickupLocation(location); // Set pickup location
@@ -2352,24 +2384,51 @@ export default function RiderApp() {
                   ▼
                 </span>
               </button>
-              <button
-                onClick={() => getCurrentLocation(map)}
-                style={{
-                  padding: '6px 12px',
-                  backgroundColor: '#3b82f6',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px'
-                }}
-              >
-                📍 Use My Location
-              </button>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  onClick={() => getCurrentLocation(map)}
+                  style={{
+                    padding: '6px 12px',
+                    backgroundColor: '#3b82f6',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                    fontWeight: '600',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px'
+                  }}
+                >
+                  📍 Use GPS
+                </button>
+                <button
+                  onClick={() => {
+                    const input = document.querySelector('input[placeholder*="Where to"]') as HTMLInputElement;
+                    if (input) {
+                      input.placeholder = "Type your current address...";
+                      input.focus();
+                      showNotification('💡 Type your current address to set pickup location', 'info');
+                    }
+                  }}
+                  style={{
+                    padding: '6px 12px',
+                    backgroundColor: '#10b981',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                    fontWeight: '600',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px'
+                  }}
+                >
+                  🔍 Search Location
+                </button>
+              </div>
             </div>
 
             {showPickupDetails && (
