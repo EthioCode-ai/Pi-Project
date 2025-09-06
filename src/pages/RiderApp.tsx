@@ -308,6 +308,18 @@ export default function RiderApp() {
     }
   }, [rideOptions, selectedRide, selectedVehicle]);
 
+  // Auto-recalculate route when stops change
+  useEffect(() => {
+    if (currentLocation && destinationCoords && stops.length >= 0) {
+      // Small delay to ensure state has updated
+      setTimeout(() => {
+        console.log('🔄 Stops changed - auto-recalculating route...');
+        calculateRoute(currentLocation, destinationCoords);
+        calculateFareEstimate(currentLocation, destinationCoords, selectedRide);
+      }, 100);
+    }
+  }, [stops, currentLocation, destinationCoords, selectedRide]);
+
   const initializeGoogleMaps = () => {
     // Prevent duplicate script loading during hot reloads
     if (window.google && window.google.maps) {
@@ -2902,15 +2914,7 @@ export default function RiderApp() {
                               
                               console.log(`📍 Added stop ${stopIndex} marker:`, stopAddress);
                               
-                              // Recalculate route and pricing immediately - coordinates are available
-                              if (currentLocation && destinationCoords) {
-                                // Update stops state first, then recalculate 
-                                setTimeout(() => {
-                                  console.log('🛣️ Recalculating route with updated stops...');
-                                  calculateRoute(currentLocation, destinationCoords);
-                                  calculateFareEstimate(currentLocation, destinationCoords, selectedRide);
-                                }, 50);
-                              }
+                              // Route and pricing will be auto-recalculated by useEffect
                             }
                           });
                         }
