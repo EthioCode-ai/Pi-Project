@@ -865,31 +865,31 @@ export default function RiderApp() {
       const distanceMiles = totalDistance * 0.621371;
       const baseTimeEstimate = Math.max(5, Math.round(distanceMiles / 0.5 + 3));
       
-      // Add wait time for stops (2.5 minutes per stop)
-      const stopWaitTime = confirmedStops.length * 2.5;
+      // Add wait time for stops (2 minutes per stop)
+      const stopWaitTime = confirmedStops.length * 2;
       const estimatedMinutes = baseTimeEstimate + stopWaitTime;
 
       // Use selected vehicle's pricing for fallback
       const selectedOption = rideOptions.find(option => option.id === rideType);
       const baseFare = selectedOption?.multiplier ? 2.50 * selectedOption.multiplier : 2.50;
       
-      // Add stop surcharge ($1.50 per stop)
-      const stopSurcharge = confirmedStops.length * 1.50;
+      // Add stop wait fee (2 minutes × $0.50/minute = $1.00 per stop)
+      const stopWaitFee = confirmedStops.length * 1.00;
       
       console.log(`💰 FARE BREAKDOWN:
         • Total Distance: ${totalDistance.toFixed(2)} km (${distanceMiles.toFixed(2)} miles)
         • Base Fare: $${baseFare.toFixed(2)}
         • Distance Fare: $${(distanceMiles * 1.25).toFixed(2)} (${distanceMiles.toFixed(2)} miles × $1.25)
         • Time Fare: $${(estimatedMinutes * 0.35).toFixed(2)} (${estimatedMinutes.toFixed(1)} min × $0.35)
-        • Stop Surcharge: $${stopSurcharge.toFixed(2)} (${confirmedStops.length} stops × $1.50)
-        • Stop Wait Time: +${stopWaitTime.toFixed(1)} minutes`);
+        • Stop Wait Fee: $${stopWaitFee.toFixed(2)} (${confirmedStops.length} stops × 2min × $0.50/min)
+        • Stop Wait Time: +${stopWaitTime.toFixed(0)} minutes`);
 
       const fallbackEstimate = {
         baseFare: baseFare,
         distanceFare: distanceMiles * 1.25,
         timeFare: estimatedMinutes * 0.35,
-        stopSurcharge: stopSurcharge,
-        total: baseFare + (distanceMiles * 1.25) + (estimatedMinutes * 0.35) + stopSurcharge,
+        stopSurcharge: stopWaitFee,
+        total: baseFare + (distanceMiles * 1.25) + (estimatedMinutes * 0.35) + stopWaitFee,
         estimatedMinutes,
         distanceMiles,
         estimatedDistance: distanceMiles,
