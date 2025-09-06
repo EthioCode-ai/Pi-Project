@@ -44,6 +44,18 @@ const Dashboard: React.FC = () => {
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [realDrivers, setRealDrivers] = useState<any[]>([]);
   const [realRiders, setRealRiders] = useState<any[]>([]);
+  
+  // Surge Management State
+  const [activeTab, setActiveTab] = useState('overview');
+  const [surgeZones, setSurgeZones] = useState<any[]>([]);
+  const [timeRules, setTimeRules] = useState<any[]>([]);
+  const [weatherRules, setWeatherRules] = useState<any[]>([]);
+  const [algorithmConfig, setAlgorithmConfig] = useState<any[]>([]);
+  const [currentSurgeStatus, setCurrentSurgeStatus] = useState<any[]>([]);
+  const [showSurgeModal, setShowSurgeModal] = useState(false);
+  const [selectedZone, setSelectedZone] = useState<any>(null);
+  const [surgeModalType, setSurgeModalType] = useState('');
+  const [formData, setFormData] = useState<any>({});
 
   useEffect(() => {
     // Load markets from shared service
@@ -98,7 +110,102 @@ const Dashboard: React.FC = () => {
   // Fetch real data when component mounts or market changes
   useEffect(() => {
     fetchRealDriversAndRiders();
+    fetchSurgeData();
   }, [selectedMarket]);
+
+  // Fetch surge configuration data
+  const fetchSurgeData = async () => {
+    try {
+      const token = localStorage.getItem('authToken');
+      if (!token) return;
+
+      const headers = { 'Authorization': `Bearer ${token}` };
+
+      const [zonesRes, timeRulesRes, weatherRulesRes, configRes, statusRes] = await Promise.all([
+        fetch('/api/admin/surge/zones', { headers }),
+        fetch('/api/admin/surge/time-rules', { headers }),
+        fetch('/api/admin/surge/weather-rules', { headers }),
+        fetch('/api/admin/surge/algorithm-config', { headers }),
+        fetch('/api/admin/surge/current-status', { headers })
+      ]);
+
+      if (zonesRes.ok) {
+        const data = await zonesRes.json();
+        setSurgeZones(data.zones || []);
+      }
+      if (timeRulesRes.ok) {
+        const data = await timeRulesRes.json();
+        setTimeRules(data.rules || []);
+      }
+      if (weatherRulesRes.ok) {
+        const data = await weatherRulesRes.json();
+        setWeatherRules(data.rules || []);
+      }
+      if (configRes.ok) {
+        const data = await configRes.json();
+        setAlgorithmConfig(data.config || []);
+      }
+      if (statusRes.ok) {
+        const data = await statusRes.json();
+        setCurrentSurgeStatus(data.zones || []);
+      }
+    } catch (error) {
+      console.error('Error fetching surge data:', error);
+    }
+  };
+
+  // Handle surge configuration updates
+  const updateSurgeConfig = async (endpoint: string, data: any, method = 'PUT') => {
+    try {
+      const token = localStorage.getItem('authToken');
+      if (!token) return;
+
+      const response = await fetch(endpoint, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(data)
+      });
+
+      if (response.ok) {
+        await fetchSurgeData(); // Refresh data
+        setShowSurgeModal(false);
+        setFormData({});
+      }
+    } catch (error) {
+      console.error('Error updating surge config:', error);
+    }
+  };
+
+  // Set manual surge override
+  const setSurgeOverride = async (zoneId: string, multiplier: number, reason: string, expiresAt?: string) => {
+    await updateSurgeConfig(`/api/admin/surge/override/${zoneId}`, {
+      manualMultiplier: multiplier,
+      overrideReason: reason,
+      expiresAt
+    }, 'POST');
+  };
+
+  // Remove surge override
+  const removeSurgeOverride = async (zoneId: string) => {
+    try {
+      const token = localStorage.getItem('authToken');
+      if (!token) return;
+
+      const response = await fetch(`/api/admin/surge/override/${zoneId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+
+      if (response.ok) {
+        await fetchSurgeData();
+      }
+    } catch (error) {
+      console.error('Error removing surge override:', error);
+    }
+  };
 
   // Use real drivers instead of mock data
 
@@ -990,6 +1097,571 @@ const Dashboard: React.FC = () => {
             ))}
           </div>
         </div>
+
+        {/* Surge Pricing Management */}
+        <div style={{
+          background: 'white',
+          borderRadius: '16px',
+          padding: '24px',
+          boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+          border: '1px solid #e2e8f0'
+        }}>
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: '24px'
+          }}>
+            <div>
+              <h3 style={{
+                fontSize: '20px',
+                fontWeight: '700',
+                color: '#1e293b',
+                marginBottom: '4px'
+              }}>
+                🚀 Surge Pricing Management
+              </h3>
+              <p style={{
+                fontSize: '14px',
+                color: '#64748b',
+                margin: 0
+              }}>
+                Configure dynamic pricing zones, rules, and overrides
+              </p>
+            </div>
+            <button
+              onClick={fetchSurgeData}
+              style={{
+                padding: '8px 16px',
+                backgroundColor: '#f1f5f9',
+                border: '1px solid #cbd5e1',
+                borderRadius: '8px',
+                fontSize: '12px',
+                fontWeight: '600',
+                color: '#475569',
+                cursor: 'pointer'
+              }}
+            >
+              🔄 Refresh
+            </button>
+          </div>
+
+          {/* Tab Navigation */}
+          <div style={{
+            display: 'flex',
+            gap: '4px',
+            marginBottom: '24px',
+            borderBottom: '2px solid #f1f5f9',
+            paddingBottom: '8px'
+          }}>
+            {[
+              { id: 'overview', label: '📊 Overview', icon: '📊' },
+              { id: 'zones', label: '🗺️ Zones', icon: '🗺️' },
+              { id: 'time-rules', label: '⏰ Time Rules', icon: '⏰' },
+              { id: 'weather', label: '🌦️ Weather', icon: '🌦️' },
+              { id: 'algorithm', label: '⚙️ Algorithm', icon: '⚙️' }
+            ].map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                style={{
+                  padding: '8px 16px',
+                  backgroundColor: activeTab === tab.id ? '#3b82f6' : 'transparent',
+                  color: activeTab === tab.id ? 'white' : '#64748b',
+                  border: 'none',
+                  borderRadius: '8px',
+                  fontSize: '12px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s'
+                }}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Tab Content */}
+          {activeTab === 'overview' && (
+            <div>
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
+                gap: '16px',
+                marginBottom: '24px'
+              }}>
+                <div style={{
+                  padding: '16px',
+                  backgroundColor: '#f0f9ff',
+                  borderRadius: '12px',
+                  border: '1px solid #0ea5e9'
+                }}>
+                  <div style={{ fontSize: '14px', fontWeight: '600', color: '#0369a1', marginBottom: '8px' }}>
+                    📍 Active Zones
+                  </div>
+                  <div style={{ fontSize: '24px', fontWeight: '700', color: '#0c4a6e' }}>
+                    {currentSurgeStatus.length}
+                  </div>
+                </div>
+                <div style={{
+                  padding: '16px',
+                  backgroundColor: '#fef3c7',
+                  borderRadius: '12px',
+                  border: '1px solid #f59e0b'
+                }}>
+                  <div style={{ fontSize: '14px', fontWeight: '600', color: '#92400e', marginBottom: '8px' }}>
+                    🔥 Manual Overrides
+                  </div>
+                  <div style={{ fontSize: '24px', fontWeight: '700', color: '#78350f' }}>
+                    {currentSurgeStatus.filter(z => z.has_override).length}
+                  </div>
+                </div>
+                <div style={{
+                  padding: '16px',
+                  backgroundColor: '#f0fdf4',
+                  borderRadius: '12px',
+                  border: '1px solid #10b981'
+                }}>
+                  <div style={{ fontSize: '14px', fontWeight: '600', color: '#047857', marginBottom: '8px' }}>
+                    ⏰ Time Rules
+                  </div>
+                  <div style={{ fontSize: '24px', fontWeight: '700', color: '#065f46' }}>
+                    {timeRules.filter(r => r.is_active).length}
+                  </div>
+                </div>
+              </div>
+
+              {/* Current Surge Status */}
+              <div>
+                <h4 style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b', marginBottom: '12px' }}>
+                  🔴 Live Surge Status
+                </h4>
+                <div style={{ maxHeight: '300px', overflowY: 'auto' }}>
+                  {currentSurgeStatus.slice(0, 10).map(zone => (
+                    <div
+                      key={zone.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '12px',
+                        backgroundColor: zone.has_override ? '#fef2f2' : '#f8fafc',
+                        borderRadius: '8px',
+                        marginBottom: '8px',
+                        border: `1px solid ${zone.has_override ? '#fca5a5' : '#e2e8f0'}`
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '14px', fontWeight: '600', color: '#1e293b' }}>
+                          {zone.zone_type === 'airport' ? '✈️' : '🏙️'} {zone.zone_name}
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#64748b' }}>
+                          {zone.zone_code} • {zone.zone_type} • Tier {zone.tier_level}
+                        </div>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <div style={{
+                          fontSize: '16px',
+                          fontWeight: '700',
+                          color: zone.has_override ? '#dc2626' : zone.base_multiplier > 0 ? '#f59e0b' : '#10b981'
+                        }}>
+                          {zone.has_override ? `${zone.manual_multiplier}x` : `${zone.base_multiplier}x`}
+                        </div>
+                        {zone.has_override && (
+                          <button
+                            onClick={() => removeSurgeOverride(zone.id)}
+                            style={{
+                              padding: '4px 8px',
+                              backgroundColor: '#dc2626',
+                              color: 'white',
+                              border: 'none',
+                              borderRadius: '4px',
+                              fontSize: '10px',
+                              cursor: 'pointer',
+                              marginTop: '4px'
+                            }}
+                          >
+                            Remove Override
+                          </button>
+                        )}
+                        {!zone.has_override && (
+                          <button
+                            onClick={() => {
+                              setSelectedZone(zone);
+                              setSurgeModalType('override');
+                              setShowSurgeModal(true);
+                            }}
+                            style={{
+                              padding: '4px 8px',
+                              backgroundColor: '#3b82f6',
+                              color: 'white',
+                              border: 'none',
+                              borderRadius: '4px',
+                              fontSize: '10px',
+                              cursor: 'pointer',
+                              marginTop: '4px'
+                            }}
+                          >
+                            Set Override
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'zones' && (
+            <div>
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: '16px'
+              }}>
+                <h4 style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b', margin: 0 }}>
+                  🗺️ Surge Zones ({surgeZones.length})
+                </h4>
+                <button
+                  onClick={() => {
+                    setSurgeModalType('new-zone');
+                    setShowSurgeModal(true);
+                    setFormData({});
+                  }}
+                  style={{
+                    padding: '8px 16px',
+                    backgroundColor: '#10b981',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '8px',
+                    fontSize: '12px',
+                    fontWeight: '600',
+                    cursor: 'pointer'
+                  }}
+                >
+                  + Add Zone
+                </button>
+              </div>
+              
+              <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
+                {surgeZones.map(zone => (
+                  <div
+                    key={zone.id}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '1fr 120px 100px 100px 80px',
+                      alignItems: 'center',
+                      padding: '12px',
+                      backgroundColor: zone.is_active ? '#f8fafc' : '#fef2f2',
+                      borderRadius: '8px',
+                      marginBottom: '8px',
+                      border: '1px solid #e2e8f0',
+                      fontSize: '12px',
+                      gap: '12px'
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: '600', color: '#1e293b', marginBottom: '2px' }}>
+                        {zone.zone_type === 'airport' ? '✈️' : '🏙️'} {zone.zone_name}
+                      </div>
+                      <div style={{ color: '#64748b' }}>
+                        {zone.zone_code} • {zone.latitude.toFixed(4)}, {zone.longitude.toFixed(4)}
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'center', color: '#64748b' }}>
+                      Tier {zone.tier_level}
+                    </div>
+                    <div style={{ textAlign: 'center', fontWeight: '600', color: '#f59e0b' }}>
+                      {zone.base_multiplier}x base
+                    </div>
+                    <div style={{ textAlign: 'center', color: '#64748b' }}>
+                      {zone.radius}km radius
+                    </div>
+                    <div style={{ textAlign: 'center' }}>
+                      <div style={{
+                        width: '8px',
+                        height: '8px',
+                        borderRadius: '50%',
+                        backgroundColor: zone.is_active ? '#10b981' : '#ef4444',
+                        margin: '0 auto'
+                      }}></div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'time-rules' && (
+            <div>
+              <h4 style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b', marginBottom: '16px' }}>
+                ⏰ Time-based Surge Rules ({timeRules.length})
+              </h4>
+              <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
+                {timeRules.map(rule => (
+                  <div
+                    key={rule.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '12px',
+                      backgroundColor: rule.is_active ? '#f8fafc' : '#fef2f2',
+                      borderRadius: '8px',
+                      marginBottom: '8px',
+                      border: '1px solid #e2e8f0'
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '14px', fontWeight: '600', color: '#1e293b', marginBottom: '2px' }}>
+                        {rule.rule_name}
+                      </div>
+                      <div style={{ fontSize: '12px', color: '#64748b' }}>
+                        {rule.start_hour}:00 - {rule.end_hour}:00 • {rule.rule_type}
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{
+                        fontSize: '16px',
+                        fontWeight: '700',
+                        color: rule.is_active ? '#f59e0b' : '#94a3b8'
+                      }}>
+                        +{rule.surge_multiplier}x
+                      </div>
+                      <div style={{
+                        fontSize: '10px',
+                        color: rule.is_active ? '#10b981' : '#ef4444',
+                        fontWeight: '600'
+                      }}>
+                        {rule.is_active ? 'ACTIVE' : 'DISABLED'}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'weather' && (
+            <div>
+              <h4 style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b', marginBottom: '16px' }}>
+                🌦️ Weather-based Surge Rules
+              </h4>
+              <div style={{ display: 'grid', gap: '12px' }}>
+                {weatherRules.map(rule => (
+                  <div
+                    key={rule.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '16px',
+                      backgroundColor: '#f8fafc',
+                      borderRadius: '12px',
+                      border: '1px solid #e2e8f0'
+                    }}
+                  >
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px'
+                    }}>
+                      <div style={{ fontSize: '24px' }}>
+                        {rule.weather_condition === 'clear' ? '☀️' : 
+                         rule.weather_condition === 'rain' ? '🌧️' :
+                         rule.weather_condition === 'snow' ? '❄️' : '⛈️'}
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b', textTransform: 'capitalize' }}>
+                          {rule.weather_condition}
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#64748b' }}>
+                          Weather-based surge multiplier
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{
+                        fontSize: '20px',
+                        fontWeight: '700',
+                        color: rule.surge_multiplier > 0 ? '#f59e0b' : '#10b981'
+                      }}>
+                        +{rule.surge_multiplier}x
+                      </div>
+                      <div style={{
+                        fontSize: '10px',
+                        color: rule.is_active ? '#10b981' : '#ef4444',
+                        fontWeight: '600'
+                      }}>
+                        {rule.is_active ? 'ENABLED' : 'DISABLED'}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'algorithm' && (
+            <div>
+              <h4 style={{ fontSize: '16px', fontWeight: '600', color: '#1e293b', marginBottom: '16px' }}>
+                ⚙️ Algorithm Configuration
+              </h4>
+              <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
+                {algorithmConfig.map(config => (
+                  <div
+                    key={config.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '16px',
+                      backgroundColor: '#f8fafc',
+                      borderRadius: '8px',
+                      marginBottom: '12px',
+                      border: '1px solid #e2e8f0'
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '14px', fontWeight: '600', color: '#1e293b', marginBottom: '4px' }}>
+                        {config.config_key.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase())}
+                      </div>
+                      <div style={{ fontSize: '12px', color: '#64748b' }}>
+                        {config.config_description}
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{
+                        fontSize: '16px',
+                        fontWeight: '700',
+                        color: '#3b82f6'
+                      }}>
+                        {config.config_value}
+                      </div>
+                      <div style={{
+                        fontSize: '10px',
+                        color: config.is_active ? '#10b981' : '#ef4444',
+                        fontWeight: '600'
+                      }}>
+                        {config.is_active ? 'ACTIVE' : 'DISABLED'}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Surge Override Modal */}
+        {showSurgeModal && (
+          <div style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0,0,0,0.5)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000
+          }}>
+            <div style={{
+              backgroundColor: 'white',
+              borderRadius: '16px',
+              padding: '24px',
+              width: '90%',
+              maxWidth: '500px',
+              boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)'
+            }}>
+              {surgeModalType === 'override' && (
+                <>
+                  <h3 style={{ fontSize: '18px', fontWeight: '700', marginBottom: '16px', color: '#1e293b' }}>
+                    🔥 Set Manual Surge Override
+                  </h3>
+                  <p style={{ fontSize: '14px', color: '#64748b', marginBottom: '20px' }}>
+                    Zone: <strong>{selectedZone?.zone_name}</strong>
+                  </p>
+                  <div style={{ marginBottom: '16px' }}>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', marginBottom: '4px', color: '#374151' }}>
+                      Surge Multiplier
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="1.0"
+                      max="10.0"
+                      value={formData.manualMultiplier || '1.0'}
+                      onChange={(e) => setFormData({...formData, manualMultiplier: parseFloat(e.target.value)})}
+                      style={{
+                        width: '100%',
+                        padding: '12px',
+                        border: '1px solid #d1d5db',
+                        borderRadius: '8px',
+                        fontSize: '14px'
+                      }}
+                    />
+                  </div>
+                  <div style={{ marginBottom: '20px' }}>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: '600', marginBottom: '4px', color: '#374151' }}>
+                      Reason
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.overrideReason || ''}
+                      onChange={(e) => setFormData({...formData, overrideReason: e.target.value})}
+                      placeholder="e.g., Special event, weather emergency"
+                      style={{
+                        width: '100%',
+                        padding: '12px',
+                        border: '1px solid #d1d5db',
+                        borderRadius: '8px',
+                        fontSize: '14px'
+                      }}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+                    <button
+                      onClick={() => setShowSurgeModal(false)}
+                      style={{
+                        padding: '10px 20px',
+                        backgroundColor: '#f1f5f9',
+                        border: '1px solid #cbd5e1',
+                        borderRadius: '8px',
+                        fontSize: '14px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (selectedZone && formData.manualMultiplier && formData.overrideReason) {
+                          setSurgeOverride(selectedZone.id, formData.manualMultiplier, formData.overrideReason);
+                        }
+                      }}
+                      style={{
+                        padding: '10px 20px',
+                        backgroundColor: '#dc2626',
+                        color: 'white',
+                        border: 'none',
+                        borderRadius: '8px',
+                        fontSize: '14px',
+                        fontWeight: '600',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Set Override
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* QR Codes for Mobile Apps */}
         <div className="qr-code-card">
