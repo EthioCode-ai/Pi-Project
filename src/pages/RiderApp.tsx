@@ -101,6 +101,14 @@ export default function RiderApp() {
   const [scheduleDate, setScheduleDate] = useState('');
   const [scheduleTime, setScheduleTime] = useState('');
   const [scheduledRideType, setScheduledRideType] = useState('standard');
+  
+  // Multiple stops state
+  const [showStopsCard, setShowStopsCard] = useState(false);
+  const [stops, setStops] = useState<Array<{id: string, address: string, coordinates: Location | null, confirmed: boolean}>>([]);
+  const [currentStopInput, setCurrentStopInput] = useState('');
+  const [isListening, setIsListening] = useState(false);
+  const [stopMarkers, setStopMarkers] = useState<any[]>([]);
+  const [speechRecognition, setSpeechRecognition] = useState<any>(null);
   const [newPaymentForm, setNewPaymentForm] = useState({
     cardNumber: '',
     expiryDate: '',
