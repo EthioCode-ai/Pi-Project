@@ -703,17 +703,45 @@ export default function RiderApp() {
     });
     directionsRenderer.setMap(map);
 
-    directionsService.route({
+    // Build waypoints from confirmed stops with coordinates
+    const waypoints = stops
+      .filter(stop => stop.confirmed && stop.coordinates)
+      .map(stop => ({
+        location: stop.coordinates,
+        stopover: true
+      }));
+
+    const routeRequest: any = {
       origin: origin,
       destination: destination,
       travelMode: window.google.maps.TravelMode.DRIVING,
-    }, (result: any, status: any) => {
+    };
+
+    // Add waypoints if we have stops
+    if (waypoints.length > 0) {
+      routeRequest.waypoints = waypoints;
+      routeRequest.optimizeWaypoints = false; // Keep stops in order added
+    }
+
+    directionsService.route(routeRequest, (result: any, status: any) => {
       if (status === 'OK') {
         directionsRenderer.setDirections(result);
         const bounds = new window.google.maps.LatLngBounds();
         bounds.extend(origin);
         bounds.extend(destination);
+        
+        // Include all waypoints in map bounds
+        waypoints.forEach(waypoint => {
+          if (waypoint.location) {
+            bounds.extend(waypoint.location);
+          }
+        });
+        
         map.fitBounds(bounds, { padding: 80 });
+        
+        console.log(`🗺️ Route calculated with ${waypoints.length} stops`);
+      } else {
+        console.error('Route calculation failed:', status);
       }
     });
   };
@@ -722,6 +750,11 @@ export default function RiderApp() {
     if (!pickup) return;
 
     try {
+      // Include stops in the API request
+      const stopsForApi = stops
+        .filter(stop => stop.confirmed && stop.coordinates)
+        .map(stop => stop.coordinates);
+
       const response = await fetch('/api/rides/estimate', {
         method: 'POST',
         headers: {
@@ -730,7 +763,8 @@ export default function RiderApp() {
         body: JSON.stringify({
           pickup,
           destination,
-          rideType
+          rideType,
+          stops: stopsForApi // Include stops in API request
         }),
       }).catch(fetchError => {
         console.warn('Fare estimate fetch failed:', fetchError);
@@ -752,27 +786,58 @@ export default function RiderApp() {
         }
       }
 
-      // Fallback calculation for selected vehicle type
-      console.log('💰 Using fallback fare calculation');
-      const distance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
-      const distanceMiles = distance * 0.621371;
-      const estimatedMinutes = Math.max(5, Math.round(distanceMiles / 0.5 + 3));
+      // Fallback calculation with stops included
+      console.log(`💰 Using fallback fare calculation with ${stops.length} stops`);
+      
+      // Calculate total distance through all waypoints
+      let totalDistance = 0;
+      let currentPoint = pickup;
+      
+      // Calculate distance to each stop
+      const confirmedStops = stops.filter(stop => stop.confirmed && stop.coordinates);
+      for (const stop of confirmedStops) {
+        totalDistance += calculateDistance(
+          currentPoint.lat, currentPoint.lng, 
+          stop.coordinates!.lat, stop.coordinates!.lng
+        );
+        currentPoint = stop.coordinates!;
+      }
+      
+      // Add final distance to destination
+      totalDistance += calculateDistance(
+        currentPoint.lat, currentPoint.lng, 
+        destination.lat, destination.lng
+      );
+
+      const distanceMiles = totalDistance * 0.621371;
+      const baseTimeEstimate = Math.max(5, Math.round(distanceMiles / 0.5 + 3));
+      
+      // Add wait time for stops (2.5 minutes per stop)
+      const stopWaitTime = confirmedStops.length * 2.5;
+      const estimatedMinutes = baseTimeEstimate + stopWaitTime;
 
       // Use selected vehicle's pricing for fallback
       const selectedOption = rideOptions.find(option => option.id === rideType);
       const baseFare = selectedOption?.multiplier ? 2.50 * selectedOption.multiplier : 2.50;
+      
+      // Add stop surcharge ($1.50 per stop)
+      const stopSurcharge = confirmedStops.length * 1.50;
 
       const fallbackEstimate = {
         baseFare: baseFare,
         distanceFare: distanceMiles * 1.25,
         timeFare: estimatedMinutes * 0.35,
-        total: baseFare + (distanceMiles * 1.25) + (estimatedMinutes * 0.35),
+        stopSurcharge: stopSurcharge,
+        total: baseFare + (distanceMiles * 1.25) + (estimatedMinutes * 0.35) + stopSurcharge,
         estimatedMinutes,
         distanceMiles,
         estimatedDistance: distanceMiles,
-        estimatedTravelTime: estimatedMinutes
+        estimatedTravelTime: estimatedMinutes,
+        stopCount: confirmedStops.length
       };
 
+      console.log(`💰 Calculated fare: $${fallbackEstimate.total.toFixed(2)} (${confirmedStops.length} stops, ${distanceMiles.toFixed(1)} miles, ${estimatedMinutes.toFixed(0)} min)`);
+      
       setFareEstimate(fallbackEstimate);
       updateRideOptionPrices(pickup, destination);
     } catch (error) {
