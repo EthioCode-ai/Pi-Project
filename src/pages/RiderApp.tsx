@@ -109,6 +109,8 @@ export default function RiderApp() {
   const [isListening, setIsListening] = useState(false);
   const [stopMarkers, setStopMarkers] = useState<any[]>([]);
   const [speechRecognition, setSpeechRecognition] = useState<any>(null);
+  const [stopSuggestions, setStopSuggestions] = useState<LocationSuggestion[]>([]);
+  const [showStopSuggestions, setShowStopSuggestions] = useState(false);
   const [newPaymentForm, setNewPaymentForm] = useState({
     cardNumber: '',
     expiryDate: '',
@@ -1634,6 +1636,51 @@ export default function RiderApp() {
     recognition.start();
   };
 
+  // Fetch suggestions for stops
+  const fetchStopSuggestions = (input: string) => {
+    if (!autocompleteService) return;
+
+    const request = {
+      input: input,
+      componentRestrictions: { country: 'us' },
+      types: ['geocode', 'establishment']
+    };
+
+    autocompleteService.getPlacePredictions(request, (predictions: any[], status: any) => {
+      if (status === window.google.maps.places.PlacesServiceStatus.OK && predictions) {
+        const formattedSuggestions = predictions.map((prediction: any) => ({
+          place_id: prediction.place_id,
+          description: prediction.description,
+          main_text: prediction.structured_formatting.main_text,
+          secondary_text: prediction.structured_formatting.secondary_text || ''
+        }));
+        setStopSuggestions(formattedSuggestions);
+        setShowStopSuggestions(true);
+      } else {
+        setStopSuggestions([]);
+        setShowStopSuggestions(false);
+      }
+    });
+  };
+
+  // Handle stop input changes
+  const handleStopInput = (value: string) => {
+    setCurrentStopInput(value);
+
+    if (value.length > 2) {
+      fetchStopSuggestions(value);
+    } else {
+      setStopSuggestions([]);
+      setShowStopSuggestions(false);
+    }
+  };
+
+  // Select a stop suggestion
+  const selectStopSuggestion = (suggestion: LocationSuggestion) => {
+    setCurrentStopInput(suggestion.description);
+    setShowStopSuggestions(false);
+  };
+
   const resetMicIcon = () => {
     const micIcon = document.querySelector('[title="Hey Pi - Voice Command"]') as HTMLElement;
     if (micIcon) {
@@ -2485,7 +2532,7 @@ export default function RiderApp() {
                   <input
                     type="text"
                     value={currentStopInput}
-                    onChange={(e) => setCurrentStopInput(e.target.value)}
+                    onChange={(e) => handleStopInput(e.target.value)}
                     placeholder="Enter address or business name..."
                     style={{
                       width: '100%',
@@ -2497,7 +2544,11 @@ export default function RiderApp() {
                       transition: 'border-color 0.2s'
                     }}
                     onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
-                    onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                    onBlur={(e) => {
+                      e.target.style.borderColor = '#e5e7eb';
+                      // Delay hiding suggestions to allow for clicking
+                      setTimeout(() => setShowStopSuggestions(false), 200);
+                    }}
                   />
                   <button
                     onClick={handleVoiceInput}
@@ -2517,6 +2568,49 @@ export default function RiderApp() {
                     {isListening ? '🔴' : '🎤'}
                   </button>
                 </div>
+
+                {/* Stop suggestions dropdown */}
+                {showStopSuggestions && stopSuggestions.length > 0 && (
+                  <div style={{
+                    position: 'absolute',
+                    top: '100%',
+                    left: '0',
+                    right: '0',
+                    backgroundColor: 'white',
+                    border: '2px solid #e5e7eb',
+                    borderTop: 'none',
+                    borderRadius: '0 0 8px 8px',
+                    boxShadow: '0 4px 10px rgba(0,0,0,0.1)',
+                    zIndex: 1000,
+                    maxHeight: '200px',
+                    overflowY: 'auto'
+                  }}>
+                    {stopSuggestions.map((suggestion, index) => (
+                      <button
+                        key={suggestion.place_id}
+                        onClick={() => selectStopSuggestion(suggestion)}
+                        style={{
+                          width: '100%',
+                          padding: '12px',
+                          border: 'none',
+                          backgroundColor: 'transparent',
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                          borderBottom: index < stopSuggestions.length - 1 ? '1px solid #f3f4f6' : 'none'
+                        }}
+                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f9fafb'}
+                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                      >
+                        <div style={{ fontWeight: '600', fontSize: '14px', color: '#374151' }}>
+                          {suggestion.main_text}
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '2px' }}>
+                          {suggestion.secondary_text}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Confirmed stops */}
