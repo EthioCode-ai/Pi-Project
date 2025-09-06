@@ -73,6 +73,7 @@ export default function RiderApp() {
   const [suggestions, setSuggestions] = useState<LocationSuggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [autocompleteService, setAutocompleteService] = useState<any>(null);
+  const [directionsRenderer, setDirectionsRenderer] = useState<any>(null);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod | null>(null);
   const [showPaymentMethods, setShowPaymentMethods] = useState(false);
@@ -696,15 +697,24 @@ export default function RiderApp() {
     if (!origin || !map || !window.google || !window.google.maps) return;
 
     const directionsService = new window.google.maps.DirectionsService();
-    const directionsRenderer = new window.google.maps.DirectionsRenderer({
-      suppressMarkers: true,
-      polylineOptions: {
-        strokeColor: '#3b82f6',
-        strokeWeight: 4,
-        strokeOpacity: 0.8
-      }
-    });
-    directionsRenderer.setMap(map);
+    
+    // Initialize DirectionsRenderer only once or reuse existing
+    let renderer = directionsRenderer;
+    if (!renderer) {
+      renderer = new window.google.maps.DirectionsRenderer({
+        suppressMarkers: true,
+        polylineOptions: {
+          strokeColor: '#3b82f6',
+          strokeWeight: 4,
+          strokeOpacity: 0.8
+        }
+      });
+      renderer.setMap(map);
+      setDirectionsRenderer(renderer);
+    }
+    
+    // Clear previous route
+    renderer.setDirections({routes: []});
 
     // Build waypoints from confirmed stops with coordinates
     const waypoints = stops
@@ -728,7 +738,7 @@ export default function RiderApp() {
 
     directionsService.route(routeRequest, (result: any, status: any) => {
       if (status === 'OK') {
-        directionsRenderer.setDirections(result);
+        renderer.setDirections(result);
         const bounds = new window.google.maps.LatLngBounds();
         bounds.extend(origin);
         bounds.extend(destination);
