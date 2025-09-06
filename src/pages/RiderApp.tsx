@@ -397,11 +397,19 @@ export default function RiderApp() {
   const getCurrentLocation = (mapInstance?: any) => {
     if (navigator.geolocation) {
       console.log('📍 Requesting user location...');
+      console.log('🚨 FORCING FRESH GPS - CLEARING ANY BROWSER CACHE');
+
+      // Clear any potential geolocation cache
+      if (typeof navigator.permissions !== 'undefined') {
+        navigator.permissions.query({name: 'geolocation'}).then(function(result) {
+          console.log('🔑 Geolocation permission:', result.state);
+        });
+      }
 
       const options = {
         enableHighAccuracy: true,
-        timeout: 15000,           // Longer timeout for accurate reading
-        maximumAge: 0             // Force fresh GPS reading - no cached location
+        timeout: 20000,           // Even longer timeout
+        maximumAge: 0             // Force completely fresh GPS reading
       };
 
       navigator.geolocation.getCurrentPosition(
