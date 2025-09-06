@@ -741,6 +741,7 @@ export default function RiderApp() {
         stopover: true
       }));
     console.log('🎯 Valid waypoints for route:', waypoints.length);
+    console.log('🎯 WAYPOINT DETAILS:', waypoints);
 
     const routeRequest: any = {
       origin: origin,
@@ -752,6 +753,9 @@ export default function RiderApp() {
     if (waypoints.length > 0) {
       routeRequest.waypoints = waypoints;
       routeRequest.optimizeWaypoints = false; // Keep stops in order added
+      console.log('✅ ADDING', waypoints.length, 'WAYPOINTS TO ROUTE REQUEST');
+    } else {
+      console.log('⚠️ NO WAYPOINTS - Direct route only');
     }
 
     directionsService.route(routeRequest, (result: any, status: any) => {
