@@ -2150,6 +2150,202 @@ export default function RiderApp() {
           </div>
         )}
 
+        {/* Scheduled Rides */}
+        <div style={{ 
+          backgroundColor: 'white', 
+          padding: '16px', 
+          borderRadius: '16px', 
+          marginBottom: '16px',
+          boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
+          border: '2px solid #f3f4f6'
+        }}>
+          <button
+            onClick={() => setShowScheduleCard(!showScheduleCard)}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              backgroundColor: 'transparent',
+              border: 'none',
+              fontSize: '16px',
+              fontWeight: '600',
+              cursor: 'pointer',
+              padding: '8px 0'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span>🗓️</span>
+              <span>Schedule Your Ride</span>
+            </div>
+            <span style={{ fontSize: '18px', transform: showScheduleCard ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.3s ease' }}>
+              ▼
+            </span>
+          </button>
+
+          {showScheduleCard && (
+            <div style={{ marginTop: '16px', paddingTop: '16px', borderTop: '1px solid #e5e7eb' }}>
+              {/* Date and Time Selection */}
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                  Select Date & Time
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div>
+                    <input
+                      type="date"
+                      value={scheduleDate}
+                      onChange={(e) => setScheduleDate(e.target.value)}
+                      min={new Date().toISOString().split('T')[0]}
+                      style={{
+                        width: '100%',
+                        padding: '12px',
+                        border: '2px solid #e5e7eb',
+                        borderRadius: '8px',
+                        fontSize: '14px',
+                        outline: 'none',
+                        transition: 'border-color 0.2s'
+                      }}
+                      onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                      onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                    />
+                  </div>
+                  <div>
+                    <input
+                      type="time"
+                      value={scheduleTime}
+                      onChange={(e) => setScheduleTime(e.target.value)}
+                      style={{
+                        width: '100%',
+                        padding: '12px',
+                        border: '2px solid #e5e7eb',
+                        borderRadius: '8px',
+                        fontSize: '14px',
+                        outline: 'none',
+                        transition: 'border-color 0.2s'
+                      }}
+                      onFocus={(e) => e.target.style.borderColor = '#3b82f6'}
+                      onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Scheduled Ride Options */}
+              {scheduleDate && scheduleTime && (
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '12px', color: '#374151' }}>
+                    Choose Your Ride
+                  </label>
+                  <div style={{ marginBottom: '16px' }}>
+                    {rideOptions.map((option) => (
+                      <div 
+                        key={`scheduled-${option.id}`}
+                        onClick={() => setScheduledRideType(option.id)}
+                        style={{ 
+                          display: 'flex', 
+                          alignItems: 'center', 
+                          justifyContent: 'space-between', 
+                          padding: '12px', 
+                          border: `2px solid ${scheduledRideType === option.id ? '#3b82f6' : '#e5e7eb'}`, 
+                          borderRadius: '8px', 
+                          marginBottom: '8px', 
+                          cursor: 'pointer',
+                          backgroundColor: scheduledRideType === option.id ? '#eff6ff' : 'white',
+                          transition: 'all 0.2s ease'
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                          <span style={{ fontSize: '20px' }}>{option.icon}</span>
+                          <div>
+                            <div style={{ fontWeight: '600', fontSize: '14px', color: '#1f2937' }}>
+                              {option.name}
+                            </div>
+                            <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                              {option.description}
+                            </div>
+                          </div>
+                        </div>
+                        <div style={{ textAlign: 'right' }}>
+                          <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '14px' }}>
+                            ${option.price.toFixed(2)}
+                          </div>
+                          <div style={{ fontSize: '11px', color: '#6b7280' }}>
+                            {option.eta} min
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Schedule Ride Button */}
+                  <button
+                    onClick={() => {
+                      // Handle scheduled ride booking
+                      setIsScheduled(true);
+                      alert(`Ride scheduled for ${scheduleDate} at ${scheduleTime} with ${rideOptions.find(r => r.id === scheduledRideType)?.name}`);
+                      setShowScheduleCard(false);
+                    }}
+                    disabled={!scheduleDate || !scheduleTime || !scheduledRideType}
+                    style={{
+                      width: '100%',
+                      padding: '16px',
+                      backgroundColor: (!scheduleDate || !scheduleTime || !scheduledRideType) ? '#9ca3af' : '#10b981',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '12px',
+                      fontSize: '16px',
+                      fontWeight: '600',
+                      cursor: (!scheduleDate || !scheduleTime || !scheduledRideType) ? 'not-allowed' : 'pointer',
+                      transition: 'background-color 0.2s ease'
+                    }}
+                  >
+                    📅 Schedule Ride
+                  </button>
+                </div>
+              )}
+
+              {/* Scheduled Ride Info */}
+              {isScheduled && (
+                <div style={{
+                  marginTop: '16px',
+                  padding: '12px',
+                  backgroundColor: '#dcfce7',
+                  borderRadius: '8px',
+                  border: '1px solid #16a34a'
+                }}>
+                  <div style={{ fontSize: '14px', fontWeight: '600', color: '#16a34a', marginBottom: '4px' }}>
+                    ✅ Ride Scheduled
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#15803d' }}>
+                    {scheduleDate} at {scheduleTime} • {rideOptions.find(r => r.id === scheduledRideType)?.name}
+                  </div>
+                  <button
+                    onClick={() => {
+                      setIsScheduled(false);
+                      setScheduleDate('');
+                      setScheduleTime('');
+                      setScheduledRideType('standard');
+                    }}
+                    style={{
+                      marginTop: '8px',
+                      padding: '6px 12px',
+                      backgroundColor: 'transparent',
+                      border: '1px solid #16a34a',
+                      borderRadius: '6px',
+                      color: '#16a34a',
+                      fontSize: '12px',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Cancel Schedule
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
         {/* Ride Options */}
         <div style={{ 
           backgroundColor: 'white', 
