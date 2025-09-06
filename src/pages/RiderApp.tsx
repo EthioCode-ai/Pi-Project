@@ -719,12 +719,14 @@ export default function RiderApp() {
     renderer.setDirections({routes: []});
 
     // Build waypoints from confirmed stops with coordinates
+    console.log('🛣️ Processing stops for route:', stops.map(s => ({address: s.address, confirmed: s.confirmed, hasCoords: !!s.coordinates})));
     const waypoints = stops
       .filter(stop => stop.confirmed && stop.coordinates)
       .map(stop => ({
         location: stop.coordinates,
         stopover: true
       }));
+    console.log('🎯 Valid waypoints for route:', waypoints.length);
 
     const routeRequest: any = {
       origin: origin,
@@ -2860,22 +2862,26 @@ export default function RiderApp() {
                               // Store marker for cleanup
                               setStopMarkers(prev => [...prev, marker]);
                               
+                              const stopCoordinates = { lat: location.lat(), lng: location.lng() };
+                              
                               // Update stop coordinates
                               setStops(prevStops => 
                                 prevStops.map(stop => 
                                   stop.id === newStop.id 
-                                    ? { ...stop, coordinates: { lat: location.lat(), lng: location.lng() } }
+                                    ? { ...stop, coordinates: stopCoordinates }
                                     : stop
                                 )
                               );
                               
                               console.log(`📍 Added stop ${stopIndex} marker:`, currentStopInput.trim());
                               
-                              // Recalculate route and pricing with new stop
-                              if (currentLocation && destinationCoords) {
-                                calculateRoute(currentLocation, destinationCoords);
-                                calculateFareEstimate(currentLocation, destinationCoords, selectedRide);
-                              }
+                              // Recalculate route and pricing with new stop - use timeout to ensure state update
+                              setTimeout(() => {
+                                if (currentLocation && destinationCoords) {
+                                  calculateRoute(currentLocation, destinationCoords);
+                                  calculateFareEstimate(currentLocation, destinationCoords, selectedRide);
+                                }
+                              }, 100);
                             }
                           });
                         }
