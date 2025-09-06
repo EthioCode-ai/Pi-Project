@@ -811,19 +811,25 @@ export default function RiderApp() {
       
       // Calculate distance to each stop
       const confirmedStops = stops.filter(stop => stop.confirmed && stop.coordinates);
+      console.log(`🛣️ Calculating fare for ${confirmedStops.length} confirmed stops:`, confirmedStops.map(s => s.address));
+      
       for (const stop of confirmedStops) {
-        totalDistance += calculateDistance(
+        const segmentDistance = calculateDistance(
           currentPoint.lat, currentPoint.lng, 
           stop.coordinates!.lat, stop.coordinates!.lng
         );
+        console.log(`📏 Distance to "${stop.address}": ${segmentDistance.toFixed(2)} km`);
+        totalDistance += segmentDistance;
         currentPoint = stop.coordinates!;
       }
       
       // Add final distance to destination
-      totalDistance += calculateDistance(
+      const finalSegmentDistance = calculateDistance(
         currentPoint.lat, currentPoint.lng, 
         destination.lat, destination.lng
       );
+      console.log(`📏 Final distance to destination: ${finalSegmentDistance.toFixed(2)} km`);
+      totalDistance += finalSegmentDistance;
 
       const distanceMiles = totalDistance * 0.621371;
       const baseTimeEstimate = Math.max(5, Math.round(distanceMiles / 0.5 + 3));
@@ -838,6 +844,14 @@ export default function RiderApp() {
       
       // Add stop surcharge ($1.50 per stop)
       const stopSurcharge = confirmedStops.length * 1.50;
+      
+      console.log(`💰 FARE BREAKDOWN:
+        • Total Distance: ${totalDistance.toFixed(2)} km (${distanceMiles.toFixed(2)} miles)
+        • Base Fare: $${baseFare.toFixed(2)}
+        • Distance Fare: $${(distanceMiles * 1.25).toFixed(2)} (${distanceMiles.toFixed(2)} miles × $1.25)
+        • Time Fare: $${(estimatedMinutes * 0.35).toFixed(2)} (${estimatedMinutes.toFixed(1)} min × $0.35)
+        • Stop Surcharge: $${stopSurcharge.toFixed(2)} (${confirmedStops.length} stops × $1.50)
+        • Stop Wait Time: +${stopWaitTime.toFixed(1)} minutes`);
 
       const fallbackEstimate = {
         baseFare: baseFare,
