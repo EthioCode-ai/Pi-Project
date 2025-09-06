@@ -96,6 +96,7 @@ export default function RiderApp() {
   
   // Scheduled rides state
   const [showScheduleCard, setShowScheduleCard] = useState(false);
+  const [showPickupDetails, setShowPickupDetails] = useState(false);
   const [isScheduled, setIsScheduled] = useState(false);
   const [scheduleDate, setScheduleDate] = useState('');
   const [scheduleTime, setScheduleTime] = useState('');
@@ -2106,9 +2107,29 @@ export default function RiderApp() {
             border: '2px solid #f3f4f6'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-              <h3 style={{ fontSize: '16px', fontWeight: '600', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span>📍</span> Pickup Location
-              </h3>
+              <button
+                onClick={() => setShowPickupDetails(!showPickupDetails)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  backgroundColor: 'transparent',
+                  border: 'none',
+                  fontSize: '16px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  flex: 1,
+                  marginRight: '12px'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span>📍</span>
+                  <span>Pickup Location</span>
+                </div>
+                <span style={{ fontSize: '18px', transform: showPickupDetails ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.3s ease' }}>
+                  ▼
+                </span>
+              </button>
               <button
                 onClick={() => getCurrentLocation(map)}
                 style={{
@@ -2129,24 +2150,26 @@ export default function RiderApp() {
               </button>
             </div>
 
-            <div style={{ 
-              padding: '12px', 
-              backgroundColor: '#f8fafc', 
-              borderRadius: '8px',
-              fontSize: '14px',
-              color: '#6b7280',
-              textAlign: 'center'
-            }}>
-              <div style={{ fontWeight: '600', color: '#374151', marginBottom: '4px' }}>
-                Current Pickup Location
+            {showPickupDetails && (
+              <div style={{ 
+                padding: '12px', 
+                backgroundColor: '#f8fafc', 
+                borderRadius: '8px',
+                fontSize: '14px',
+                color: '#6b7280',
+                textAlign: 'center'
+              }}>
+                <div style={{ fontWeight: '600', color: '#374151', marginBottom: '4px' }}>
+                  Current Pickup Location
+                </div>
+                <div style={{ fontSize: '12px' }}>
+                  Lat: {currentLocation.lat.toFixed(6)}, Lng: {currentLocation.lng.toFixed(6)}
+                </div>
+                <div style={{ fontSize: '12px', marginTop: '8px', fontStyle: 'italic' }}>
+                  💡 Tip: Drag the red pin on the map to adjust your exact pickup spot
+                </div>
               </div>
-              <div style={{ fontSize: '12px' }}>
-                Lat: {currentLocation.lat.toFixed(6)}, Lng: {currentLocation.lng.toFixed(6)}
-              </div>
-              <div style={{ fontSize: '12px', marginTop: '8px', fontStyle: 'italic' }}>
-                💡 Tip: Drag the red pin on the map to adjust your exact pickup spot
-              </div>
-            </div>
+            )}
           </div>
         )}
 
