@@ -73,6 +73,7 @@ export default function RiderApp() {
   const [suggestions, setSuggestions] = useState<LocationSuggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [autocompleteService, setAutocompleteService] = useState<any>(null);
+  const [currentSurgeInfo, setCurrentSurgeInfo] = useState<any>(null);
   const [directionsRenderer, setDirectionsRenderer] = useState<any>(null);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod | null>(null);
@@ -827,6 +828,22 @@ export default function RiderApp() {
         if (data && data.success && data.fareEstimate) {
           // Set fare estimate for the SELECTED vehicle type
           setFareEstimate(data.fareEstimate);
+          
+          // Capture rich surge information for display
+          if (data.fareEstimate.surge) {
+            setCurrentSurgeInfo({
+              isActive: data.fareEstimate.surge.isActive,
+              multiplier: data.fareEstimate.surge.multiplier,
+              factors: data.fareEstimate.surge.factors || [],
+              demandLevel: data.fareEstimate.surge.demandLevel,
+              availableDrivers: data.fareEstimate.surge.availableDrivers,
+              pendingRequests: data.fareEstimate.surge.pendingRequests,
+              amount: data.fareEstimate.surge.amount
+            });
+          } else {
+            setCurrentSurgeInfo(null);
+          }
+          
           // Update all ride options with calculated fares ONCE
           updateRideOptionPrices(pickup, destination);
           return;
@@ -978,6 +995,17 @@ export default function RiderApp() {
       if (data.success && data.fareEstimate.surge) {
         globalSurgeMultiplier = data.fareEstimate.surge.multiplier || 1.0;
         hasSurge = data.fareEstimate.surge.isActive || false;
+        
+        // Store surge info for display
+        setCurrentSurgeInfo({
+          isActive: data.fareEstimate.surge.isActive,
+          multiplier: data.fareEstimate.surge.multiplier,
+          factors: data.fareEstimate.surge.factors || [],
+          demandLevel: data.fareEstimate.surge.demandLevel,
+          availableDrivers: data.fareEstimate.surge.availableDrivers,
+          pendingRequests: data.fareEstimate.surge.pendingRequests,
+          amount: data.fareEstimate.surge.amount
+        });
       }
     } catch (error) {
       console.error('Surge calculation error:', error);
@@ -2973,6 +3001,64 @@ export default function RiderApp() {
             </div>
           )}
         </div>
+
+        {/* Surge Status Display */}
+        {destination && currentSurgeInfo && (
+          <div style={{
+            backgroundColor: currentSurgeInfo.isActive ? '#fef2f2' : '#f0f9ff',
+            border: `2px solid ${currentSurgeInfo.isActive ? '#fca5a5' : '#93c5fd'}`,
+            borderRadius: '16px',
+            padding: '16px',
+            marginBottom: '16px'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '20px' }}>{currentSurgeInfo.isActive ? '🔥' : '💎'}</span>
+                <h3 style={{ 
+                  fontSize: '16px', 
+                  fontWeight: '700', 
+                  color: currentSurgeInfo.isActive ? '#dc2626' : '#2563eb',
+                  margin: 0
+                }}>
+                  {currentSurgeInfo.isActive ? 'Surge Pricing Active' : 'Standard Pricing'}
+                </h3>
+              </div>
+              <div style={{
+                backgroundColor: currentSurgeInfo.isActive ? '#dc2626' : '#10b981',
+                color: 'white',
+                padding: '4px 12px',
+                borderRadius: '12px',
+                fontSize: '14px',
+                fontWeight: '700'
+              }}>
+                {currentSurgeInfo.multiplier.toFixed(1)}x
+              </div>
+            </div>
+            
+            <div style={{ fontSize: '14px', color: '#374151', marginBottom: '8px' }}>
+              <strong>Demand Level:</strong> {currentSurgeInfo.demandLevel} • 
+              <strong> Drivers Available:</strong> {currentSurgeInfo.availableDrivers} • 
+              <strong> Pending Requests:</strong> {currentSurgeInfo.pendingRequests}
+            </div>
+            
+            {currentSurgeInfo.factors && currentSurgeInfo.factors.length > 0 && (
+              <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                <strong>Surge Factors:</strong> {currentSurgeInfo.factors.join(' • ')}
+              </div>
+            )}
+            
+            {currentSurgeInfo.amount > 0 && (
+              <div style={{ 
+                marginTop: '8px', 
+                fontSize: '12px', 
+                color: '#dc2626',
+                fontWeight: '600'
+              }}>
+                +${currentSurgeInfo.amount.toFixed(2)} surge added to base fare
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Ride Options */}
         <div style={{ 
