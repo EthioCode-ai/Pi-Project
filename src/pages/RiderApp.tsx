@@ -847,10 +847,31 @@ export default function RiderApp() {
   };
 
   const updateRideOptionPrices = async (pickup: Location, destination: Location) => {
-    // Calculate base pricing once for consistency
-    const distance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
-    const distanceMiles = distance * 0.621371;
-    const estimatedMinutes = Math.max(5, Math.round(distanceMiles / 0.5 + 3));
+    // Calculate total distance including stops
+    let totalDistance = 0;
+    let currentPoint = pickup;
+    
+    // Calculate distance through all confirmed stops
+    const confirmedStops = stops.filter(stop => stop.confirmed && stop.coordinates);
+    for (const stop of confirmedStops) {
+      totalDistance += calculateDistance(
+        currentPoint.lat, currentPoint.lng, 
+        stop.coordinates!.lat, stop.coordinates!.lng
+      );
+      currentPoint = stop.coordinates!;
+    }
+    
+    // Add final distance to destination
+    totalDistance += calculateDistance(
+      currentPoint.lat, currentPoint.lng, 
+      destination.lat, destination.lng
+    );
+
+    const distanceMiles = totalDistance * 0.621371;
+    const baseTimeEstimate = Math.max(5, Math.round(distanceMiles / 0.5 + 3));
+    // Add wait time for stops (2.5 minutes per stop)
+    const stopWaitTime = confirmedStops.length * 2.5;
+    const estimatedMinutes = baseTimeEstimate + stopWaitTime;
 
     // Base fare hierarchy (always maintained)
     const baseFaresByType: { [key: string]: number } = {
@@ -907,8 +928,9 @@ export default function RiderApp() {
       const perMile = perMileRates[option.id] || perMileRates.standard;
       const perMinute = perMinuteRates[option.id] || perMinuteRates.standard;
 
-      // Calculate base price
-      const basePrice = baseFare + (distanceMiles * perMile) + (estimatedMinutes * perMinute);
+      // Calculate base price with stop surcharge
+      const stopSurcharge = confirmedStops.length * 1.50; // $1.50 per stop
+      const basePrice = baseFare + (distanceMiles * perMile) + (estimatedMinutes * perMinute) + stopSurcharge;
       
       // Apply surge consistently across all vehicle types
       const finalPrice = basePrice * globalSurgeMultiplier;
@@ -2721,6 +2743,12 @@ export default function RiderApp() {
                       }
                       
                       console.log(`📍 Removed stop: ${stop.address}`);
+                      
+                      // Recalculate route and pricing after removing stop
+                      if (currentLocation && destinationCoords) {
+                        calculateRoute(currentLocation, destinationCoords);
+                        calculateFareEstimate(currentLocation, destinationCoords, selectedRide);
+                      }
                     }}
                     style={{
                       padding: '4px',
@@ -2789,6 +2817,12 @@ export default function RiderApp() {
                               );
                               
                               console.log(`📍 Added stop ${stopIndex} marker:`, currentStopInput.trim());
+                              
+                              // Recalculate route and pricing with new stop
+                              if (currentLocation && destinationCoords) {
+                                calculateRoute(currentLocation, destinationCoords);
+                                calculateFareEstimate(currentLocation, destinationCoords, selectedRide);
+                              }
                             }
                           });
                         }
