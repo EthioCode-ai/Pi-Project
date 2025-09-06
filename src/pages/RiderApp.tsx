@@ -1570,6 +1570,70 @@ export default function RiderApp() {
     recognition.start();
   };
 
+  // Voice input for stops
+  const handleVoiceInput = () => {
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+      alert('Voice recognition not supported in this browser. Please type your address instead.');
+      return;
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = 'en-US';
+
+    setIsListening(true);
+
+    recognition.onstart = () => {
+      console.log('🎤 Listening for stop address...');
+    };
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript.trim();
+      console.log('🗣️ Stop address heard:', transcript);
+      
+      // Set the input value with the spoken address
+      setCurrentStopInput(transcript);
+      
+      // Trigger Google Places autocomplete search
+      if (autocompleteService && transcript) {
+        autocompleteService.getPlacePredictions(
+          {
+            input: transcript,
+            types: ['establishment', 'geocode']
+          },
+          (predictions: any[], status: any) => {
+            if (status === window.google.maps.places.PlacesServiceStatus.OK && predictions && predictions.length > 0) {
+              // Use the first prediction as the address
+              const bestMatch = predictions[0];
+              setCurrentStopInput(bestMatch.description);
+              console.log('📍 Voice input matched to:', bestMatch.description);
+            }
+          }
+        );
+      }
+    };
+
+    recognition.onerror = (event) => {
+      console.error('Voice recognition error:', event.error);
+      setIsListening(false);
+      if (event.error === 'no-speech') {
+        alert('No speech detected. Please try again or type your address.');
+      } else if (event.error === 'not-allowed') {
+        alert('Microphone access denied. Please enable microphone permissions and try again.');
+      }
+    };
+
+    recognition.onend = () => {
+      console.log('🎤 Voice recognition ended');
+      setIsListening(false);
+    };
+
+    recognition.start();
+  };
+
   const resetMicIcon = () => {
     const micIcon = document.querySelector('[title="Hey Pi - Voice Command"]') as HTMLElement;
     if (micIcon) {
@@ -2436,19 +2500,21 @@ export default function RiderApp() {
                     onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
                   />
                   <button
+                    onClick={handleVoiceInput}
                     style={{
                       position: 'absolute',
                       right: '8px',
                       padding: '8px',
-                      backgroundColor: 'transparent',
+                      backgroundColor: isListening ? '#ef4444' : 'transparent',
                       border: 'none',
                       borderRadius: '4px',
                       cursor: 'pointer',
-                      fontSize: '16px'
+                      fontSize: '16px',
+                      transition: 'background-color 0.2s'
                     }}
-                    title="Voice input"
+                    title={isListening ? "Listening..." : "Voice input"}
                   >
-                    🎤
+                    {isListening ? '🔴' : '🎤'}
                   </button>
                 </div>
               </div>
