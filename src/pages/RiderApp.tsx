@@ -630,7 +630,10 @@ export default function RiderApp() {
     const request = {
       input: input,
       componentRestrictions: { country: 'us' },
-      types: ['geocode', 'establishment']
+      types: ['geocode', 'establishment'],
+      // Bias results to rider's location for distance-based sorting
+      location: currentLocation ? new window.google.maps.LatLng(currentLocation.lat, currentLocation.lng) : undefined,
+      radius: currentLocation ? 50000 : undefined // 50km radius around rider
     };
 
     autocompleteService.getPlacePredictions(request, (predictions: any[], status: any) => {
@@ -1730,7 +1733,10 @@ export default function RiderApp() {
     const request = {
       input: input,
       componentRestrictions: { country: 'us' },
-      types: ['geocode', 'establishment']
+      types: ['geocode', 'establishment'],
+      // Bias results to rider's location for distance-based sorting
+      location: currentLocation ? new window.google.maps.LatLng(currentLocation.lat, currentLocation.lng) : undefined,
+      radius: currentLocation ? 50000 : undefined // 50km radius around rider
     };
 
     autocompleteService.getPlacePredictions(request, (predictions: any[], status: any) => {
