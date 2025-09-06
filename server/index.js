@@ -3916,6 +3916,36 @@ async function calculateFare(pickup, destination, rideType) {
   };
 }
 
+// Debug surge calculation endpoint
+app.post('/api/debug/surge', async (req, res) => {
+  try {
+    const { pickup } = req.body;
+    if (!pickup || !pickup.lat || !pickup.lng) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid pickup coordinates'
+      });
+    }
+
+    console.log(`🔥 DEBUG SURGE ENDPOINT: lat=${pickup.lat}, lng=${pickup.lng}`);
+    const surgeInfo = await calculateSurgeMultiplier(pickup.lat, pickup.lng);
+    console.log(`🔥 DEBUG SURGE RESULT:`, JSON.stringify(surgeInfo, null, 2));
+
+    res.json({
+      success: true,
+      surge: surgeInfo,
+      timestamp: new Date().toISOString()
+    });
+
+  } catch (error) {
+    console.error('Debug surge endpoint error:', error);
+    res.status(500).json({
+      success: false,
+      error: error.message
+    });
+  }
+});
+
 // Fare estimate endpoint
 app.post('/api/rides/estimate', async (req, res) => {
   try {
