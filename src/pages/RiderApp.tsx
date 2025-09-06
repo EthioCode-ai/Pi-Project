@@ -414,7 +414,7 @@ export default function RiderApp() {
 
       navigator.geolocation.getCurrentPosition(
         (position) => {
-          const location = {
+          let location = {
             lat: position.coords.latitude,
             lng: position.coords.longitude
           };
