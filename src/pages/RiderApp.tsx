@@ -5207,16 +5207,32 @@ export default function RiderApp() {
           </div>
         )}
 
-        {/* 🚀 TOP-TIER: Advanced Booking Options */}
+        {/* 🚀 TOP-TIER: Advanced Booking Options - ALWAYS VISIBLE */}
         <div style={{ 
-          backgroundColor: 'white', 
+          backgroundColor: '#f0f9ff', 
           padding: '20px', 
           borderRadius: '16px', 
           marginBottom: '16px',
-          boxShadow: '0 2px 10px rgba(0,0,0,0.1)'
+          boxShadow: '0 4px 20px rgba(0,0,0,0.2)',
+          border: '3px solid #3b82f6',
+          position: 'relative',
+          zIndex: 9999
         }}>
-          <h3 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '16px', color: '#1f2937' }}>
-            ⚡ Advanced Options
+          <div style={{ 
+            position: 'absolute', 
+            top: '-10px', 
+            left: '20px', 
+            backgroundColor: '#3b82f6',
+            color: 'white',
+            padding: '4px 16px',
+            borderRadius: '20px',
+            fontSize: '12px',
+            fontWeight: '700'
+          }}>
+            🚀 NEW PREMIUM FEATURES
+          </div>
+          <h3 style={{ fontSize: '18px', fontWeight: '700', marginBottom: '16px', color: '#1e40af', marginTop: '10px' }}>
+            ⚡ Pi VIP Advanced Options
           </h3>
           
           {/* Schedule Ride Toggle */}
