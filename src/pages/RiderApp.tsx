@@ -2497,6 +2497,77 @@ export default function RiderApp() {
                 >
                   🔍 Search Location
                 </button>
+                
+                <button
+                  onClick={() => {
+                    const userInput = prompt(
+                      '📍 GPS not accurate?\n\nEnter your current city and state:\n(e.g., "Seattle, WA" or "Dallas, TX")'
+                    );
+                    
+                    if (userInput && autocompleteService) {
+                      autocompleteService.getPlacePredictions(
+                        {
+                          input: userInput,
+                          types: ['(cities)'],
+                          componentRestrictions: { country: 'us' }
+                        },
+                        (predictions: any[], status: any) => {
+                          if (status === window.google.maps.places.PlacesServiceStatus.OK && predictions && predictions.length > 0) {
+                            const placesService = new window.google.maps.places.PlacesService(map);
+                            
+                            placesService.getDetails(
+                              {
+                                placeId: predictions[0].place_id,
+                                fields: ['geometry', 'formatted_address']
+                              },
+                              (place: any, status: any) => {
+                                if (status === window.google.maps.places.PlacesServiceStatus.OK && place.geometry) {
+                                  const newLocation = {
+                                    lat: place.geometry.location.lat(),
+                                    lng: place.geometry.location.lng()
+                                  };
+                                  
+                                  console.log('📍 Manual location calibrated to:', newLocation);
+                                  setCurrentLocation(newLocation);
+                                  setPickupLocation(newLocation);
+                                  setIsLocationManual(true);
+                                  
+                                  // Update map
+                                  if (map) {
+                                    map.setCenter(newLocation);
+                                    map.setZoom(13);
+                                    addCurrentLocationMarker(map, newLocation);
+                                  }
+                                  
+                                  showNotification(`✅ Location updated: ${place.formatted_address}`, 'success');
+                                } else {
+                                  showNotification('❌ Could not set that location. Please try again.', 'error');
+                                }
+                              }
+                            );
+                          } else {
+                            showNotification('❌ Could not find that location. Please try a different format.', 'error');
+                          }
+                        }
+                      );
+                    }
+                  }}
+                  style={{
+                    padding: '6px 12px',
+                    backgroundColor: '#3b82f6',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                    fontWeight: '600',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px'
+                  }}
+                >
+                  📍 Fix GPS
+                </button>
               </div>
             </div>
 
