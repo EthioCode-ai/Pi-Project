@@ -1129,21 +1129,80 @@ const Dashboard: React.FC = () => {
                 Configure dynamic pricing zones, rules, and overrides
               </p>
             </div>
-            <button
-              onClick={fetchSurgeData}
-              style={{
-                padding: '8px 16px',
-                backgroundColor: '#f1f5f9',
-                border: '1px solid #cbd5e1',
-                borderRadius: '8px',
-                fontSize: '12px',
-                fontWeight: '600',
-                color: '#475569',
-                cursor: 'pointer'
-              }}
-            >
-              🔄 Refresh
-            </button>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button
+                onClick={fetchSurgeData}
+                style={{
+                  padding: '8px 16px',
+                  backgroundColor: '#f1f5f9',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: '8px',
+                  fontSize: '12px',
+                  fontWeight: '600',
+                  color: '#475569',
+                  cursor: 'pointer'
+                }}
+              >
+                🔄 Refresh
+              </button>
+              
+              <button
+                onClick={() => {
+                  const userInput = prompt(
+                    '📍 Admin GPS not accurate?\n\nEnter your current city and state:\n(e.g., "Seattle, WA" or "Dallas, TX")'
+                  );
+                  
+                  if (userInput && window.google && window.google.maps) {
+                    const service = new window.google.maps.places.PlacesService(map);
+                    const request = {
+                      query: userInput,
+                      fields: ['geometry', 'formatted_address']
+                    };
+                    
+                    service.textSearch(request, (results: any[], status: any) => {
+                      if (status === window.google.maps.places.PlacesServiceStatus.OK && results && results.length > 0) {
+                        const place = results[0];
+                        const newLocation = {
+                          lat: place.geometry.location.lat(),
+                          lng: place.geometry.location.lng()
+                        };
+                        
+                        console.log('📍 Admin location manually calibrated to:', newLocation);
+                        setAdminLocation(newLocation);
+                        
+                        // Update map center
+                        if (map) {
+                          map.setCenter(newLocation);
+                          map.setZoom(13);
+                          
+                          // Update admin marker if it exists
+                          if (window.adminMarker) {
+                            window.adminMarker.setPosition(newLocation);
+                          }
+                        }
+                        
+                        alert(`✅ Admin location updated: ${place.formatted_address}`);
+                      } else {
+                        alert('❌ Could not find that location. Please try again.');
+                      }
+                    });
+                  }
+                }}
+                style={{
+                  padding: '8px 16px',
+                  backgroundColor: '#10b981',
+                  border: '1px solid #059669',
+                  borderRadius: '8px',
+                  fontSize: '12px',
+                  fontWeight: '600',
+                  color: 'white',
+                  cursor: 'pointer'
+                }}
+                title="Fix Admin GPS Location"
+              >
+                📍 Fix GPS
+              </button>
+            </div>
           </div>
 
           {/* Tab Navigation */}
