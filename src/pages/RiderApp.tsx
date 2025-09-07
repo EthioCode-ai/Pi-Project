@@ -75,6 +75,12 @@ export default function RiderApp() {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [autocompleteService, setAutocompleteService] = useState<any>(null);
   const [currentSurgeInfo, setCurrentSurgeInfo] = useState<any>(null);
+  
+  // Update rider credentials to match your account
+  const [loginFormData, setLoginFormData] = useState({
+    email: 'test@rider.com',
+    password: 'demo123'
+  });
   const [directionsRenderer, setDirectionsRenderer] = useState<any>(null);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<PaymentMethod | null>(null);
@@ -313,6 +319,23 @@ export default function RiderApp() {
           } : prev);
           
           // Force refresh of fare estimates to get updated driver count
+          if (pickupLocation && destinationLocation) {
+            updateRideOptions(pickupLocation, destinationLocation);
+          }
+        });
+
+        // Listen for pending requests updates
+        socket.on('pending-requests-update', (data: any) => {
+          console.log('📋 Received pending requests update:', data);
+          
+          // Update current surge info if it exists
+          setCurrentSurgeInfo(prev => prev ? {
+            ...prev,
+            pendingRequests: data.pendingRequests,
+            timestamp: data.timestamp
+          } : prev);
+          
+          // Force refresh of fare estimates to get updated pending requests count
           if (pickupLocation && destinationLocation) {
             updateRideOptions(pickupLocation, destinationLocation);
           }

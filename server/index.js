@@ -1490,6 +1490,18 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
       riderId: req.user.userId
     });
 
+    // Update pending requests count and broadcast
+    pendingRequestsCount = activeRideRequests.size;
+    console.log(`📋 Pending requests updated: ${pendingRequestsCount}`);
+    
+    // Broadcast pending requests update to all connected clients
+    io.emit('pending-requests-update', {
+      pendingRequests: pendingRequestsCount,
+      rideId: ride.id,
+      action: 'created',
+      timestamp: new Date().toISOString()
+    });
+
     console.log(`🚀 Ride created with ID: ${ride.id}`);
 
     // Start real driver matching process
@@ -2129,6 +2141,21 @@ app.post('/api/rides/:rideId/cancel', authenticateToken, async (req, res) => {
         rideId
       ]
     );
+
+    // Remove from pending requests if it was still pending and broadcast update
+    if (activeRideRequests.has(rideId)) {
+      activeRideRequests.delete(rideId);
+      pendingRequestsCount = activeRideRequests.size;
+      console.log(`📋 Ride cancelled - Pending requests updated: ${pendingRequestsCount}`);
+      
+      // Broadcast pending requests decrease to all connected clients
+      io.emit('pending-requests-update', {
+        pendingRequests: pendingRequestsCount,
+        rideId: rideId,
+        action: 'cancelled',
+        timestamp: new Date().toISOString()
+      });
+    }
 
     // Notify all parties
     const cancellationData = {
@@ -3316,6 +3343,9 @@ app.get('/api/admin/drivers/applications', authenticateToken, async (req, res) =
 const activeRideRequests = new Map(); // Store active ride requests
 const driverAvailability = new Map(); // Track driver availability in real-time
 const airportDriverQueues = new Map(); // Airport-specific driver queues
+
+// Track pending ride requests for surge pricing
+let pendingRequestsCount = 0;
 
 // Missing function implementations
 function updateDriverAvailability(driverId, data) {
@@ -5507,8 +5537,18 @@ io.on('connection', (socket) => {
         acceptanceRate: (driverAvailability.get(socket.userId)?.acceptanceRate || 0.85) + 0.01
       });
 
-      // Remove ride request from active requests
+      // Remove ride request from active requests and broadcast update
       activeRideRequests.delete(rideId);
+      pendingRequestsCount = activeRideRequests.size;
+      console.log(`📋 Ride accepted - Pending requests updated: ${pendingRequestsCount}`);
+      
+      // Broadcast pending requests decrease to all connected clients
+      io.emit('pending-requests-update', {
+        pendingRequests: pendingRequestsCount,
+        rideId: rideId,
+        action: 'accepted',
+        timestamp: new Date().toISOString()
+      });
 
       // Notify rider
       const riderId = updatedRide.rider_id;
