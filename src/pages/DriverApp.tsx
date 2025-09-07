@@ -604,15 +604,9 @@ const DriverApp: React.FC = () => {
     rideType: 'standard'
   };
 
-  // Initialize Google Maps with enhanced styling (after authentication)
+  // Initialize Google Maps with enhanced styling (ALWAYS initialize, regardless of auth)
   useEffect(() => {
-    // Only initialize map after user is authenticated
-    if (!isAuthenticated) {
-      console.log('🗺️ DriverApp: Waiting for authentication before map init');
-      return;
-    }
-
-    console.log('🗺️ DriverApp Google Maps initializing after authentication');
+    console.log('🗺️ DriverApp Google Maps initializing immediately (auth-independent)');
 
     const initializeMap = () => {
       if (mapRef.current && window.google && !map) {
@@ -771,7 +765,7 @@ const DriverApp: React.FC = () => {
 
       document.head.appendChild(script);
     }
-  }, [map, isAuthenticated]);
+  }, [map]);
 
   // Enhanced Navigation Functions
   const navigateToDestination = (destination: { lat: number; lng: number }, address: string) => {
@@ -1524,8 +1518,8 @@ const DriverApp: React.FC = () => {
         const socket = window.io();
         socketRef.current = socket;
 
-        // Join driver room when online
-        if (driverStatus === 'online') {
+        // Join driver room when online AND authenticated
+        if (driverStatus === 'online' && isAuthenticated && user) {
           socket.emit('join-room', {
             userId: user?.id || '550e8400-e29b-41d4-a716-446655440001', // Use actual logged-in user ID
             userType: 'driver'
