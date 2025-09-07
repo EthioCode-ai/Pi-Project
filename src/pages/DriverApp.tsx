@@ -144,8 +144,8 @@ const DriverApp: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [authError, setAuthError] = useState('');
   const [loginFormData, setLoginFormData] = useState({
-    email: 'demo@driver.com',
-    password: 'demo123'
+    email: 'jahselassiei@gmail.com',
+    password: 'myDriver1!'
   });
   const [showPassword, setShowPassword] = useState(false);
   const [user, setUser] = useState<any>(null);
@@ -1527,13 +1527,13 @@ const DriverApp: React.FC = () => {
         // Join driver room when online
         if (driverStatus === 'online') {
           socket.emit('join-room', {
-            userId: '550e8400-e29b-41d4-a716-446655440001', // Proper UUID for demo driver
+            userId: user?.id || '550e8400-e29b-41d4-a716-446655440001', // Use actual logged-in user ID
             userType: 'driver'
           });
 
           // CRITICAL: Also emit driver-connect to add to availability map
           socket.emit('driver-connect', {
-            driverId: '550e8400-e29b-41d4-a716-446655440001',
+            driverId: user?.id || '550e8400-e29b-41d4-a716-446655440001',
             status: 'online',
             location: {
               lat: currentLocation?.lat || 36.3729,
@@ -1551,7 +1551,7 @@ const DriverApp: React.FC = () => {
           });
 
           console.log('🚗 Driver-connect event sent with vehicle data:', {
-            driverId: '550e8400-e29b-41d4-a716-446655440001',
+            driverId: user?.id || '550e8400-e29b-41d4-a716-446655440001',
             status: 'online',
             hasLocation: !!(currentLocation?.lat),
             hasVehicle: true
@@ -2082,8 +2082,8 @@ const DriverApp: React.FC = () => {
                 Demo Driver Credentials:
               </p>
               <p style={{ fontSize: '12px', color: '#374151' }}>
-                <strong>Email:</strong> demo@driver.com<br />
-                <strong>Password:</strong> demo123
+                <strong>Email:</strong> jahselassiei@gmail.com<br />
+                <strong>Password:</strong> myDriver1!
               </p>
             </div>
           </form>
