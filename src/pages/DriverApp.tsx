@@ -2288,6 +2288,63 @@ const DriverApp: React.FC = () => {
             <Navigation size={18} color="#3b82f6" />
           </button>
 
+          <button
+            onClick={() => {
+              const userInput = prompt(
+                '🚗 GPS not accurate for driving?\n\nEnter your current city and state:\n(e.g., "Seattle, WA" or "Dallas, TX")'
+              );
+              
+              if (userInput) {
+                // Use Google Places to find the location
+                const service = new window.google.maps.places.PlacesService(map);
+                const request = {
+                  query: userInput,
+                  fields: ['geometry', 'formatted_address']
+                };
+                
+                service.textSearch(request, (results: any[], status: any) => {
+                  if (status === window.google.maps.places.PlacesServiceStatus.OK && results && results.length > 0) {
+                    const place = results[0];
+                    const newLocation = {
+                      lat: place.geometry.location.lat(),
+                      lng: place.geometry.location.lng()
+                    };
+                    
+                    console.log('🚗 Driver location manually calibrated to:', newLocation);
+                    setCurrentLocation(newLocation);
+                    
+                    // Update map
+                    if (map) {
+                      map.setCenter(newLocation);
+                      map.setZoom(13);
+                    }
+                    
+                    // Show success notification
+                    showNotification(`✅ Driver location updated: ${place.formatted_address}`, 'success');
+                  } else {
+                    showNotification('❌ Could not find that location. Please try again.', 'error');
+                  }
+                });
+              }
+            }}
+            style={{
+              width: '44px',
+              height: '44px',
+              borderRadius: '50%',
+              background: '#10b981',
+              border: 'none',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
+              color: 'white'
+            }}
+            title="Fix GPS Location"
+          >
+            📍
+          </button>
+
           {currentTrip && (
             <button
               onClick={() => {
