@@ -1535,11 +1535,26 @@ const DriverApp: React.FC = () => {
           socket.emit('driver-connect', {
             driverId: '550e8400-e29b-41d4-a716-446655440001',
             status: 'online',
-            location: currentLocation || { lat: 36.3729, lng: -94.2088 }, // Bentonville, AR
-            heading: 0,
-            speed: 0,
+            location: {
+              lat: currentLocation?.lat || 36.3729,
+              lng: currentLocation?.lng || -94.2088,
+              heading: 0,
+              speed: 0
+            },
+            vehicle: {
+              type: driverSettings.vehicleType || 'sedan',
+              license: 'ABC-123',
+              color: driverSettings.vehicleColor || '#3b82f6'
+            },
             preferences: driverSettings,
             isAvailable: true
+          });
+
+          console.log('🚗 Driver-connect event sent with vehicle data:', {
+            driverId: '550e8400-e29b-41d4-a716-446655440001',
+            status: 'online',
+            hasLocation: !!(currentLocation?.lat),
+            hasVehicle: true
           });
 
           console.log('🔗 Driver connected to WebSocket and added to availability map');

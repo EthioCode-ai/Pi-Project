@@ -3320,7 +3320,13 @@ const airportDriverQueues = new Map(); // Airport-specific driver queues
 // Missing function implementations
 function updateDriverAvailability(driverId, data) {
   const existing = driverAvailability.get(driverId) || {};
-  driverAvailability.set(driverId, { ...existing, ...data });
+  const updated = { ...existing, ...data };
+  driverAvailability.set(driverId, updated);
+  
+  console.log(`🔄 Updated driver availability for ${driverId}:`);
+  console.log(`   - isAvailable: ${updated.isAvailable}`);
+  console.log(`   - location: ${updated.lat}, ${updated.lng}`);
+  console.log(`   - total drivers in map: ${driverAvailability.size}`);
 }
 
 function removeDriverFromAirportQueue(driverId, airport) {
@@ -5372,6 +5378,7 @@ io.on('connection', (socket) => {
     socket.join(`user-${driverId}`);
     socket.join('drivers');
     console.log(`🚗 Driver ${driverId} connected. Status: ${status}`);
+    console.log(`🔍 Driver data received:`, JSON.stringify(data, null, 2));
 
     // Update driver availability and location
     updateDriverAvailability(driverId, {

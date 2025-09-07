@@ -3180,7 +3180,7 @@ export default function RiderApp() {
             
             <div style={{ fontSize: '14px', color: '#374151', marginBottom: '8px' }}>
               <strong>Demand Level:</strong> {currentSurgeInfo.demandLevel} • 
-              <strong> Drivers Available:</strong> {currentSurgeInfo.availableDrivers} • 
+              <strong> Drivers in your Area:</strong> {currentSurgeInfo.availableDrivers} • 
               <strong> Pending Requests:</strong> {currentSurgeInfo.pendingRequests}
             </div>
             
