@@ -3809,16 +3809,36 @@ app.delete('/api/settings/vehicle-types/:id', (req, res) => {
 });
 
 // Surge Control API Routes
-app.post('/api/admin/surge/update', (req, res) => {
+app.post('/api/admin/surge/update', async (req, res) => {
   try {
-    const { zoneId, surgeMultiplier, isManualOverride } = req.body;
+    const { zoneId, surgeMultiplier, isManualOverride, overrideReason } = req.body;
 
     console.log(`🔥 Surge multiplier updated for zone ${zoneId}: ${surgeMultiplier}x (manual: ${isManualOverride})`);
 
-    // In production, you would:
-    // 1. Update surge settings in database
-    // 2. Broadcast to all connected clients via WebSocket
-    // 3. Update pricing calculations in real-time
+    // Find the zone in surge_zones table
+    const zoneResult = await db.query('SELECT id FROM surge_zones WHERE zone_code = $1 OR zone_name = $2', [zoneId, zoneId]);
+    
+    if (zoneResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Zone not found' });
+    }
+
+    const actualZoneId = zoneResult.rows[0].id;
+
+    if (isManualOverride) {
+      // Insert or update manual override in database
+      await db.query(`
+        INSERT INTO surge_zone_overrides (zone_id, manual_multiplier, is_manual_override, override_reason, created_at)
+        VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP)
+        ON CONFLICT (zone_id) 
+        DO UPDATE SET 
+          manual_multiplier = $2,
+          is_manual_override = $3,
+          override_reason = $4,
+          created_at = CURRENT_TIMESTAMP
+      `, [actualZoneId, surgeMultiplier, true, overrideReason || 'Manual adjustment']);
+
+      console.log(`✅ Manual override saved to database for zone ${zoneId}: ${surgeMultiplier}x`);
+    }
 
     // Broadcast to all connected clients
     io.emit('surge-updated', {
@@ -3841,11 +3861,25 @@ app.post('/api/admin/surge/update', (req, res) => {
   }
 });
 
-app.post('/api/admin/surge/reset', (req, res) => {
+app.post('/api/admin/surge/reset', async (req, res) => {
   try {
     const { zoneId } = req.body;
 
     console.log(`🔄 Surge reset to automatic for zone ${zoneId}`);
+
+    // Find the zone in surge_zones table
+    const zoneResult = await db.query('SELECT id FROM surge_zones WHERE zone_code = $1 OR zone_name = $2', [zoneId, zoneId]);
+    
+    if (zoneResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Zone not found' });
+    }
+
+    const actualZoneId = zoneResult.rows[0].id;
+
+    // Remove manual override from database
+    await db.query('DELETE FROM surge_zone_overrides WHERE zone_id = $1', [actualZoneId]);
+
+    console.log(`✅ Manual override removed from database for zone ${zoneId}`);
 
     // Reset to automatic surge calculation
     io.emit('surge-reset', {
@@ -3861,6 +3895,107 @@ app.post('/api/admin/surge/reset', (req, res) => {
   } catch (error) {
     console.error('Reset surge error:', error);
     res.status(500).json({ error: 'Failed to reset surge' });
+  }
+});
+
+// Load existing surge zone overrides
+app.get('/api/admin/surge/overrides', async (req, res) => {
+  try {
+    const result = await db.query(`
+      SELECT 
+        sz.zone_code,
+        sz.zone_name,
+        szo.manual_multiplier,
+        szo.is_manual_override,
+        szo.override_reason,
+        szo.created_at
+      FROM surge_zone_overrides szo
+      JOIN surge_zones sz ON szo.zone_id = sz.id
+      WHERE szo.is_manual_override = true
+    `);
+
+    console.log(`📊 Loaded ${result.rows.length} manual surge overrides`);
+
+    res.json({
+      success: true,
+      overrides: result.rows
+    });
+  } catch (error) {
+    console.error('Load overrides error:', error);
+    res.status(500).json({ error: 'Failed to load surge overrides' });
+  }
+});
+
+// Bulk save surge zone overrides
+app.post('/api/admin/surge/bulk-save', async (req, res) => {
+  try {
+    const { overrides } = req.body;
+
+    if (!Array.isArray(overrides)) {
+      return res.status(400).json({ error: 'Overrides must be an array' });
+    }
+
+    let savedCount = 0;
+    let errorCount = 0;
+
+    // Process each override
+    for (const override of overrides) {
+      try {
+        const { zoneId, surgeMultiplier, isManualOverride, overrideReason } = override;
+
+        // Find the zone in surge_zones table
+        const zoneResult = await db.query('SELECT id FROM surge_zones WHERE zone_code = $1 OR zone_name = $2', [zoneId, zoneId]);
+        
+        if (zoneResult.rows.length === 0) {
+          console.warn(`Zone not found: ${zoneId}`);
+          errorCount++;
+          continue;
+        }
+
+        const actualZoneId = zoneResult.rows[0].id;
+
+        if (isManualOverride) {
+          // Insert or update manual override
+          await db.query(`
+            INSERT INTO surge_zone_overrides (zone_id, manual_multiplier, is_manual_override, override_reason, created_at)
+            VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP)
+            ON CONFLICT (zone_id) 
+            DO UPDATE SET 
+              manual_multiplier = $2,
+              is_manual_override = $3,
+              override_reason = $4,
+              created_at = CURRENT_TIMESTAMP
+          `, [actualZoneId, surgeMultiplier, true, overrideReason || 'Bulk update']);
+        } else {
+          // Remove manual override
+          await db.query('DELETE FROM surge_zone_overrides WHERE zone_id = $1', [actualZoneId]);
+        }
+
+        savedCount++;
+      } catch (err) {
+        console.error(`Error processing override for ${override.zoneId}:`, err);
+        errorCount++;
+      }
+    }
+
+    console.log(`💾 Bulk save completed: ${savedCount} saved, ${errorCount} errors`);
+
+    // Broadcast update to all connected clients
+    io.emit('surge-bulk-updated', {
+      savedCount,
+      errorCount,
+      timestamp: new Date().toISOString()
+    });
+
+    res.json({
+      success: true,
+      message: `Bulk save completed: ${savedCount} saved, ${errorCount} errors`,
+      savedCount,
+      errorCount
+    });
+  } catch (error) {
+    console.error('Bulk save error:', error);
+    res.status(500).json({ error: 'Failed to bulk save surge overrides' });
   }
 });
 
