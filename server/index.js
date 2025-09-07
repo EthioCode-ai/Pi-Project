@@ -5392,6 +5392,19 @@ io.on('connection', (socket) => {
       vehicleColor: vehicle?.color,
       preferences: preferences || {}
     });
+
+    // Broadcast driver availability change to all connected clients
+    const availableDriversCount = Array.from(driverAvailability.values())
+      .filter(driver => driver.isAvailable).length;
+    
+    console.log(`📡 Broadcasting driver availability update: ${availableDriversCount} drivers online`);
+    
+    io.emit('driver-availability-update', {
+      totalDrivers: availableDriversCount,
+      driverId: driverId,
+      status: status,
+      timestamp: new Date().toISOString()
+    });
   });
 
   // In-ride messaging
@@ -5700,6 +5713,7 @@ io.on('connection', (socket) => {
         currentAirport: null
       });
 
+      // Update database
       db.updateDriverLocation(socket.userId, {
         latitude: 0,
         longitude: 0,
@@ -5707,6 +5721,19 @@ io.on('connection', (socket) => {
         speed: 0,
         is_available: false
       }).catch(console.error);
+
+      // Broadcast driver disconnection to all clients
+      const availableDriversCount = Array.from(driverAvailability.values())
+        .filter(driver => driver.isAvailable).length;
+      
+      console.log(`📡 Broadcasting driver disconnect: ${availableDriversCount} drivers online`);
+      
+      io.emit('driver-availability-update', {
+        totalDrivers: availableDriversCount,
+        driverId: socket.userId,
+        status: 'offline',
+        timestamp: new Date().toISOString()
+      });
     }
   });
 });

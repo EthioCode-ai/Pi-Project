@@ -62,6 +62,7 @@ interface LocationSuggestion {
 
 export default function RiderApp() {
   const mapRef = useRef<HTMLDivElement>(null);
+  const socketRef = useRef<any>(null);
   const [map, setMap] = useState<any>(null);
   const [currentLocation, setCurrentLocation] = useState<Location | null>(null);
   const [destination, setDestination] = useState<string>('');
@@ -292,6 +293,45 @@ export default function RiderApp() {
     loadUserProfile();
     loadRecentTrips();
   }, []);
+
+  // WebSocket connection for real-time driver availability updates
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.io) {
+      try {
+        const socket = window.io();
+        socketRef.current = socket;
+
+        // Listen for driver availability updates
+        socket.on('driver-availability-update', (data: any) => {
+          console.log('📡 Received driver availability update:', data);
+          
+          // Update current surge info if it exists
+          setCurrentSurgeInfo(prev => prev ? {
+            ...prev,
+            availableDrivers: data.totalDrivers,
+            timestamp: data.timestamp
+          } : prev);
+          
+          // Force refresh of fare estimates to get updated driver count
+          if (pickupLocation && destinationLocation) {
+            updateRideOptions(pickupLocation, destinationLocation);
+          }
+        });
+
+        console.log('🔗 Rider app connected to WebSocket for driver updates');
+
+        return () => {
+          try {
+            socket.disconnect();
+          } catch (error) {
+            console.error('❌ Error disconnecting socket:', error);
+          }
+        };
+      } catch (error) {
+        console.error('❌ Error initializing WebSocket:', error);
+      }
+    }
+  }, [pickupLocation, destinationLocation]);
 
   const loadUserProfile = async () => {
     try {
