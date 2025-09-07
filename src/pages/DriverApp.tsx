@@ -1716,7 +1716,11 @@ const DriverApp: React.FC = () => {
 
   const checkExpiredDiscount = async (riderId: string): Promise<boolean> => {
     try {
-      const token = localStorage.getItem('token') || 'demo-driver-token';
+      const token = localStorage.getItem('token');
+      if (!token) {
+        console.log('❌ No authentication token - cannot verify discount');
+        return false;
+      }
       const response = await fetch(`/api/driver/check-expired-discount/${riderId}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -1791,7 +1795,11 @@ const DriverApp: React.FC = () => {
 
   const handleVerificationConfirm = async () => {
     try {
-      const token = localStorage.getItem('token') || 'demo-driver-token';
+      const token = localStorage.getItem('token');
+      if (!token) {
+        console.log('❌ No authentication token - cannot verify discount');
+        return false;
+      }
       const response = await fetch('/api/driver/confirm-discount-verification', {
         method: 'POST',
         headers: {

@@ -450,43 +450,15 @@ const authenticateToken = (req, res, next) => {
   }
 
   // Handle demo tokens for development
-  if (token === 'demo-rider-token') {
-    req.user = {
-      userId: '550e8400-e29b-41d4-a716-446655440000',
-      email: 'demo@rider.com',
-      userType: 'rider'
-    };
-    return next();
-  }
+  // Demo rider token removed - only real authentication now
   
   // Demo driver removed - only real authentication now
 
-  if (token === 'demo-admin-token') {
-    req.user = {
-      userId: 'admin-demo-id',
-      email: 'admin@rideshare.com',
-      userType: 'admin'
-    };
-    return next();
-  }
+  // Demo admin token removed - only real authentication now
   
-  if (token === 'test-rider-token') {
-    req.user = {
-      userId: '550e8400-e29b-41d4-a716-446655440002',
-      email: 'test@rider.com',
-      userType: 'rider'
-    };
-    return next();
-  }
+  // Test rider token removed - only real authentication now
   
-  if (token === 'test-driver-token') {
-    req.user = {
-      userId: '550e8400-e29b-41d4-a716-446655440003',
-      email: 'test@driver.com',
-      userType: 'driver'
-    };
-    return next();
-  }
+  // Test driver token removed - only real authentication now
 
   jwt.verify(token, JWT_SECRET, (err, user) => {
     if (err) {
