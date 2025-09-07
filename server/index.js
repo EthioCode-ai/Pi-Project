@@ -1550,7 +1550,8 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
       });
     }
 
-    // Ensure proper response format
+    // Ensure proper response format with updated surge info (after adding to activeRideRequests)
+    const updatedSurgeInfo = await calculateSurgeMultiplier(pickup.coordinates.lat, pickup.coordinates.lng);
     const fareData = typeof estimatedFare === 'object' ? estimatedFare : { total: estimatedFare };
     
     const response = {
@@ -1568,10 +1569,11 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
         estimatedFare: fareData.total || fareData // Include both formats for compatibility
       },
       surgeInfo: {
-        isActive: fareData.surge?.isActive || false,
-        multiplier: fareData.surge?.multiplier || 1.0,
-        demandLevel: fareData.surge?.demandLevel || 'Low',
-        availableDrivers: fareData.surge?.availableDrivers || 0
+        isActive: updatedSurgeInfo.isActive || false,
+        multiplier: updatedSurgeInfo.multiplier || 1.0,
+        demandLevel: updatedSurgeInfo.demandLevel || 'Low',
+        availableDrivers: updatedSurgeInfo.availableDrivers || 0,
+        pendingRequests: updatedSurgeInfo.pendingRequests || 0
       },
       fareBreakdown: fareData.breakdown || {},
       timestamp: new Date().toISOString()
