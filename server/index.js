@@ -5460,10 +5460,19 @@ io.on('connection', (socket) => {
     
     console.log(`📡 Broadcasting driver availability update: ${availableDriversCount} drivers online`);
     
+    // Get driver data for broadcasting
+    const driverData = driverAvailability.get(driverId);
+    
     io.emit('driver-availability-update', {
       totalDrivers: availableDriversCount,
       driverId: driverId,
       status: status,
+      location: driverData?.lat && driverData?.lng ? {
+        lat: driverData.lat,
+        lng: driverData.lng,
+        heading: driverData.heading || 0
+      } : null,
+      isAvailable: driverData?.isAvailable || false,
       timestamp: new Date().toISOString()
     });
   });
@@ -5803,6 +5812,8 @@ io.on('connection', (socket) => {
         totalDrivers: availableDriversCount,
         driverId: socket.userId,
         status: 'offline',
+        location: null,
+        isAvailable: false,
         timestamp: new Date().toISOString()
       });
     }

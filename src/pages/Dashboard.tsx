@@ -82,18 +82,31 @@ const Dashboard: React.FC = () => {
 
   // Connect to real-time Socket.IO for live updates
   useEffect(() => {
+    console.log('📡 Dashboard: Connecting to Socket.IO...');
     const socketConnection = io('/', {
       transports: ['websocket', 'polling']
     });
     
     setSocket(socketConnection);
     
+    socketConnection.on('connect', () => {
+      console.log('✅ Dashboard: Socket.IO connected successfully!');
+    });
+    
+    socketConnection.on('disconnect', () => {
+      console.log('❌ Dashboard: Socket.IO disconnected');
+    });
+    
+    socketConnection.on('connect_error', (error) => {
+      console.log('🚫 Dashboard: Socket.IO connection error:', error);
+    });
+    
     // Listen for real-time driver updates
     socketConnection.on('driver-location-update', (data) => {
       console.log('📍 Real-time driver update:', data);
       setRealDrivers(prevDrivers => {
         const updated = prevDrivers.filter(d => d.id !== data.driverId);
-        if (data.isAvailable) {
+        if (data.isAvailable && data.location) {
           updated.push({
             id: data.driverId,
             name: data.name || `Driver ${data.driverId.slice(-4)}`,
@@ -106,6 +119,7 @@ const Dashboard: React.FC = () => {
             heading: data.location.heading || 0,
             last_update: 'Live'
           });
+          console.log('✅ Added driver to map:', data.driverId, data.location);
         }
         return updated;
       });
@@ -127,6 +141,29 @@ const Dashboard: React.FC = () => {
         ...prev,
         onlineDrivers: data.onlineDrivers || 0
       }));
+      
+      // Also handle individual driver status changes
+      if (data.driverId) {
+        setRealDrivers(prevDrivers => {
+          const updated = prevDrivers.filter(d => d.id !== data.driverId);
+          if (data.status === 'online' && data.location) {
+            updated.push({
+              id: data.driverId,
+              name: `Driver ${data.driverId.slice(-4)}`,
+              email: 'driver@example.com',
+              user_type: 'driver',
+              rating: 5.0,
+              status: 'available',
+              lat: data.location.lat,
+              lng: data.location.lng,
+              heading: data.location.heading || 0,
+              last_update: 'Live'
+            });
+            console.log('✅ Driver came online:', data.driverId, data.location);
+          }
+          return updated;
+        });
+      }
     });
     
     return () => {
