@@ -79,6 +79,26 @@ const initializeDatabase = async () => {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS stripe_customer_id VARCHAR(255);
     `);
 
+    // Add profile fields to users table
+    await client.query(`
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_picture TEXT;
+    `);
+    await client.query(`
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS date_of_birth DATE;
+    `);
+    await client.query(`
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS emergency_contact VARCHAR(255);
+    `);
+    await client.query(`
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS music_preference BOOLEAN DEFAULT true;
+    `);
+    await client.query(`
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS conversation_preference BOOLEAN DEFAULT false;
+    `);
+    await client.query(`
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS temperature_preference VARCHAR(20) DEFAULT 'cool';
+    `);
+
     // Payment methods table
     await client.query(`
       CREATE TABLE IF NOT EXISTS payment_methods (
@@ -542,6 +562,75 @@ const db = {
 
   async getUserById(id) {
     const result = await pool.query('SELECT * FROM users WHERE id = $1', [id]);
+    return result.rows[0];
+  },
+
+  async updateUserProfile(id, profileData) {
+    const fields = [];
+    const values = [];
+    let paramIndex = 1;
+
+    // Build dynamic update query
+    if (profileData.first_name !== undefined) {
+      fields.push(`first_name = $${paramIndex++}`);
+      values.push(profileData.first_name);
+    }
+    if (profileData.last_name !== undefined) {
+      fields.push(`last_name = $${paramIndex++}`);
+      values.push(profileData.last_name);
+    }
+    if (profileData.email !== undefined) {
+      fields.push(`email = $${paramIndex++}`);
+      values.push(profileData.email);
+    }
+    if (profileData.phone !== undefined) {
+      fields.push(`phone = $${paramIndex++}`);
+      values.push(profileData.phone);
+    }
+    if (profileData.date_of_birth !== undefined) {
+      fields.push(`date_of_birth = $${paramIndex++}`);
+      values.push(profileData.date_of_birth);
+    }
+    if (profileData.emergency_contact !== undefined) {
+      fields.push(`emergency_contact = $${paramIndex++}`);
+      values.push(profileData.emergency_contact);
+    }
+    if (profileData.music_preference !== undefined) {
+      fields.push(`music_preference = $${paramIndex++}`);
+      values.push(profileData.music_preference);
+    }
+    if (profileData.conversation_preference !== undefined) {
+      fields.push(`conversation_preference = $${paramIndex++}`);
+      values.push(profileData.conversation_preference);
+    }
+    if (profileData.temperature_preference !== undefined) {
+      fields.push(`temperature_preference = $${paramIndex++}`);
+      values.push(profileData.temperature_preference);
+    }
+    if (profileData.profile_picture !== undefined) {
+      fields.push(`profile_picture = $${paramIndex++}`);
+      values.push(profileData.profile_picture);
+    }
+
+    if (fields.length === 0) {
+      throw new Error('No valid fields to update');
+    }
+
+    // Add updated_at timestamp
+    fields.push(`updated_at = $${paramIndex++}`);
+    values.push(new Date());
+    
+    // Add user ID for WHERE clause
+    values.push(id);
+
+    const query = `
+      UPDATE users 
+      SET ${fields.join(', ')} 
+      WHERE id = $${paramIndex} 
+      RETURNING *
+    `;
+
+    const result = await pool.query(query, values);
     return result.rows[0];
   },
 

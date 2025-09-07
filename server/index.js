@@ -832,6 +832,13 @@ app.get('/api/users/profile', authenticateToken, async (req, res) => {
       monthlySpending: parseFloat(monthlyData.monthly_spending || 0),
       monthlyRides: parseInt(monthlyData.monthly_rides || 0),
       corporateDiscount: corporateDiscount,
+      // New profile fields
+      dateOfBirth: user.date_of_birth,
+      emergencyContact: user.emergency_contact,
+      musicPreference: user.music_preference !== null ? user.music_preference : true,
+      conversationPreference: user.conversation_preference !== null ? user.conversation_preference : false,
+      temperaturePreference: user.temperature_preference || 'cool',
+      profilePicture: user.profile_picture,
       createdAt: user.created_at,
       updatedAt: user.updated_at
     });
@@ -843,37 +850,64 @@ app.get('/api/users/profile', authenticateToken, async (req, res) => {
 
 app.put('/api/users/profile', authenticateToken, async (req, res) => {
   try {
-    const { firstName, lastName, phone } = req.body;
+    console.log('🔄 Profile update request:', req.body);
+    
+    const { 
+      firstName, 
+      lastName, 
+      email,
+      phone, 
+      dateOfBirth,
+      emergencyContact,
+      music,
+      conversation,
+      temperature,
+      profilePicture
+    } = req.body;
 
-    const result = await db.query(
-      `UPDATE users SET
-        first_name = $1,
-        last_name = $2,
-        phone = $3,
-        updated_at = CURRENT_TIMESTAMP
-       WHERE id = $4 RETURNING *`,
-      [firstName, lastName, phone, req.user.userId]
-    );
+    // Map frontend field names to database field names
+    const profileData = {};
+    
+    if (firstName !== undefined) profileData.first_name = firstName;
+    if (lastName !== undefined) profileData.last_name = lastName;
+    if (email !== undefined) profileData.email = email;
+    if (phone !== undefined) profileData.phone = phone;
+    if (dateOfBirth !== undefined) profileData.date_of_birth = dateOfBirth;
+    if (emergencyContact !== undefined) profileData.emergency_contact = emergencyContact;
+    if (music !== undefined) profileData.music_preference = music;
+    if (conversation !== undefined) profileData.conversation_preference = conversation;
+    if (temperature !== undefined) profileData.temperature_preference = temperature;
+    if (profilePicture !== undefined) profileData.profile_picture = profilePicture;
 
-    const user = result.rows[0];
-    if (!user) {
+    // Use our new updateUserProfile method
+    const updatedUser = await db.updateUserProfile(req.user.userId, profileData);
+
+    if (!updatedUser) {
       return res.status(404).json({ error: 'User not found' });
     }
+
+    console.log('✅ Profile updated successfully for user:', updatedUser.id);
 
     res.json({
       message: 'Profile updated successfully',
       user: {
-        id: user.id,
-        email: user.email,
-        firstName: user.first_name,
-        lastName: user.last_name,
-        phone: user.phone,
-        userType: user.user_type
+        id: updatedUser.id,
+        email: updatedUser.email,
+        firstName: updatedUser.first_name,
+        lastName: updatedUser.last_name,
+        phone: updatedUser.phone,
+        userType: updatedUser.user_type,
+        dateOfBirth: updatedUser.date_of_birth,
+        emergencyContact: updatedUser.emergency_contact,
+        musicPreference: updatedUser.music_preference,
+        conversationPreference: updatedUser.conversation_preference,
+        temperaturePreference: updatedUser.temperature_preference,
+        profilePicture: updatedUser.profile_picture
       }
     });
   } catch (error) {
     console.error('Update profile error:', error);
-    res.status(500).json({ error: 'Server error' });
+    res.status(500).json({ error: 'Server error', details: error.message });
   }
 });
 

@@ -274,7 +274,13 @@ export default function RiderApp() {
             firstName: profileData.firstName || 'Avi',
             lastName: profileData.lastName || 'Selassie',
             email: profileData.email || 'demo@rider.com',
-            phone: profileData.phone || '+1 (555) 123-4567'
+            phone: profileData.phone || '+1 (555) 123-4567',
+            dateOfBirth: profileData.dateOfBirth || prev.dateOfBirth,
+            emergencyContact: profileData.emergencyContact || prev.emergencyContact,
+            music: profileData.musicPreference !== undefined ? profileData.musicPreference : prev.music,
+            conversation: profileData.conversationPreference !== undefined ? profileData.conversationPreference : prev.conversation,
+            temperature: profileData.temperaturePreference || prev.temperature,
+            profilePicture: profileData.profilePicture || prev.profilePicture
           }));
         }
       } else {
@@ -5781,11 +5787,47 @@ export default function RiderApp() {
                   Cancel
                 </button>
                 <button
-                  onClick={(e) => {
+                  onClick={async (e) => {
                     e.stopPropagation();
-                    // Save the profile changes (here you would typically save to backend)
-                    alert(`Profile updated successfully!\nName: ${editProfile.firstName} ${editProfile.lastName}\nEmail: ${editProfile.email}`);
-                    setActivePanel('none');
+                    
+                    try {
+                      const response = await fetch('/api/users/profile', {
+                        method: 'PUT',
+                        headers: {
+                          'Content-Type': 'application/json',
+                          'Authorization': `Bearer ${localStorage.getItem('authToken')}`
+                        },
+                        body: JSON.stringify({
+                          firstName: editProfile.firstName,
+                          lastName: editProfile.lastName,
+                          email: editProfile.email,
+                          phone: editProfile.phone,
+                          dateOfBirth: editProfile.dateOfBirth,
+                          emergencyContact: editProfile.emergencyContact,
+                          music: editProfile.music,
+                          conversation: editProfile.conversation,
+                          temperature: editProfile.temperature,
+                          profilePicture: editProfile.profilePicture
+                        })
+                      });
+
+                      if (response.ok) {
+                        const data = await response.json();
+                        console.log('✅ Profile updated:', data);
+                        alert(`Profile updated successfully!\nName: ${editProfile.firstName} ${editProfile.lastName}\nEmail: ${editProfile.email}`);
+                        setActivePanel('none');
+                        
+                        // Refresh user profile data
+                        loadUserProfile();
+                      } else {
+                        const errorData = await response.json();
+                        console.error('❌ Profile update failed:', errorData);
+                        alert('Failed to update profile. Please try again.');
+                      }
+                    } catch (error) {
+                      console.error('❌ Profile update error:', error);
+                      alert('Network error. Please check your connection and try again.');
+                    }
                   }}
                   style={{
                     flex: 1,
