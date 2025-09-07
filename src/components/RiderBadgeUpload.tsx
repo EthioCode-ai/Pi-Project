@@ -363,7 +363,7 @@ const RiderBadgeUpload = () => {
             fontSize: '14px'
           }}>
             <Mail size={16} style={{ display: 'inline', marginRight: '5px' }} />
-            Work Email Address *
+            Work Email Address * (for Verification purposes only)
           </label>
           <input
             type="email"
@@ -396,7 +396,7 @@ const RiderBadgeUpload = () => {
               color: '#2D3748',
               fontSize: '14px'
             }}>
-              Employee ID
+              Employee ID (Optional)
             </label>
             <input
               type="text"
@@ -422,19 +422,41 @@ const RiderBadgeUpload = () => {
             }}>
               Department
             </label>
-            <input
-              type="text"
+            <select
               value={formData.department}
               onChange={(e) => setFormData({...formData, department: e.target.value})}
-              placeholder="e.g., Engineering"
               style={{
                 width: '100%',
                 padding: '12px',
                 border: '2px solid #E2E8F0',
                 borderRadius: '8px',
-                fontSize: '16px'
+                fontSize: '16px',
+                background: 'white'
               }}
-            />
+            >
+              <option value="">Select Department...</option>
+              <option value="Accounting & Finance">Accounting & Finance</option>
+              <option value="Administration">Administration</option>
+              <option value="Business Development">Business Development</option>
+              <option value="Customer Service">Customer Service</option>
+              <option value="Data Science & Analytics">Data Science & Analytics</option>
+              <option value="Engineering">Engineering</option>
+              <option value="Executive">Executive</option>
+              <option value="Facilities & Operations">Facilities & Operations</option>
+              <option value="Human Resources">Human Resources</option>
+              <option value="Information Technology">Information Technology</option>
+              <option value="Legal">Legal</option>
+              <option value="Marketing">Marketing</option>
+              <option value="Product Management">Product Management</option>
+              <option value="Purchasing & Procurement">Purchasing & Procurement</option>
+              <option value="Quality Assurance">Quality Assurance</option>
+              <option value="Research & Development">Research & Development</option>
+              <option value="Sales">Sales</option>
+              <option value="Security">Security</option>
+              <option value="Supply Chain & Logistics">Supply Chain & Logistics</option>
+              <option value="Training & Development">Training & Development</option>
+              <option value="Other">Other</option>
+            </select>
           </div>
         </div>
 
@@ -587,7 +609,7 @@ const RiderBadgeUpload = () => {
           ) : (
             <>
               <Check size={20} />
-              Submit Corporate Discount Application
+              Enroll in Corporate Discount Program
             </>
           )}
         </button>
