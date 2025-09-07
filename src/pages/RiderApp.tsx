@@ -1099,7 +1099,13 @@ export default function RiderApp() {
       const basePrice = baseFare + (distanceMiles * perMile) + (totalEstimatedTime * perMinute) + stopSurcharge;
       
       // Apply surge consistently across all vehicle types
-      const finalPrice = basePrice * globalSurgeMultiplier;
+      const surgedPrice = basePrice * globalSurgeMultiplier;
+      
+      // Apply corporate discount (same logic as fare breakdown)
+      const discountAmount = userProfile.corporateDiscount?.isActive 
+        ? (surgedPrice * (parseFloat(userProfile.corporateDiscount.discountPercentage) / 100))
+        : 0;
+      const finalPrice = surgedPrice - discountAmount;
 
       return {
         ...option,
