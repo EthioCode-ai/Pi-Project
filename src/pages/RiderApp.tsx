@@ -145,19 +145,12 @@ export default function RiderApp() {
   });
 
   // Saved places data
-  const [savedPlaces, setSavedPlaces] = useState([]);
-
-  // Recent trips data
-  const [recentTrips, setRecentTrips] = useState([]);
-
-  // Corporate discount application state
-  const [corporateForm, setCorporateForm] = useState({
-    companyEmail: '',
-    workIdNumber: '',
-    companyName: '',
-    jobTitle: '',
-    department: ''
-  });
+  const [savedPlaces, setSavedPlaces] = useState([
+    { id: '1', name: 'Home', address: '123 Main St, Springfield', icon: '🏠', type: 'home' },
+    { id: '2', name: 'Work', address: '456 Corporate Blvd, Downtown', icon: '🏢', type: 'work' },
+    { id: '3', name: 'Gym', address: '789 Fitness Ave, Midtown', icon: '🏋️', type: 'custom' },
+    { id: '4', name: 'Mom\'s House', address: '321 Family Dr, Suburb', icon: '❤️', type: 'custom' }
+  ]);
 
   // Edit place state
   const [editingPlace, setEditingPlace] = useState(null);
@@ -175,9 +168,8 @@ export default function RiderApp() {
     emergencyContact: 'Jane Doe - +1 (555) 987-6543',
     music: true,
     conversation: false,
-    temperature: 'cool', // cool, warm, comfortable
-    corporateDiscount: null, // Will hold corporate discount info if active
-    profilePictureUrl: null
+    temperature: 'cool', // cool, warm, no-preference
+    corporateDiscount: null // Will hold corporate discount info if active
   });
 
   const [editProfile, setEditProfile] = useState({
@@ -237,8 +229,6 @@ export default function RiderApp() {
     loadVehicleTypes();
     initializeStripe();
     loadUserProfile();
-    loadSavedPlaces();
-    loadRecentTrips();
   }, []);
 
   const loadUserProfile = async () => {
@@ -292,297 +282,6 @@ export default function RiderApp() {
       }
     } catch (error) {
       console.warn('❌ Failed to load user profile, using defaults:', error);
-    }
-  };
-
-  // Profile picture upload function
-  const uploadProfilePicture = async (file: File) => {
-    try {
-      const formData = new FormData();
-      formData.append('profilePicture', file);
-
-      const response = await fetch('/api/users/profile-picture', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
-        },
-        body: formData
-      });
-
-      if (response.ok) {
-        const result = await response.json();
-        setUserProfile(prev => ({
-          ...prev,
-          profilePictureUrl: result.profilePictureUrl
-        }));
-        showNotification('✅ Profile picture updated successfully!', 'success');
-        return result.profilePictureUrl;
-      } else {
-        throw new Error('Upload failed');
-      }
-    } catch (error) {
-      console.error('Profile picture upload error:', error);
-      showNotification('❌ Failed to upload profile picture', 'error');
-    }
-  };
-
-  // Update user preferences
-  const updateUserPreferences = async (preferences: any) => {
-    try {
-      const response = await fetch('/api/users/preferences', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
-        },
-        body: JSON.stringify(preferences)
-      });
-
-      if (response.ok) {
-        showNotification('✅ Preferences updated successfully!', 'success');
-      } else {
-        throw new Error('Update failed');
-      }
-    } catch (error) {
-      console.error('Preferences update error:', error);
-      showNotification('❌ Failed to update preferences', 'error');
-    }
-  };
-
-  // Load saved places from database
-  const loadSavedPlaces = async () => {
-    try {
-      const response = await fetch('/api/users/saved-places', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
-        }
-      });
-
-      if (response.ok) {
-        const places = await response.json();
-        setSavedPlaces(places.map(place => ({
-          id: place.id,
-          name: place.name,
-          address: place.address,
-          icon: place.icon,
-          type: place.place_type
-        })));
-        console.log('✅ Saved places loaded:', places.length);
-      }
-    } catch (error) {
-      console.warn('❌ Failed to load saved places:', error);
-      // Use fallback data
-      setSavedPlaces([
-        { id: '1', name: 'Home', address: '123 Main St, Springfield', icon: '🏠', type: 'home' },
-        { id: '2', name: 'Work', address: '456 Corporate Blvd, Downtown', icon: '🏢', type: 'work' }
-      ]);
-    }
-  };
-
-  // Add new saved place
-  const addSavedPlace = async (placeData: any) => {
-    try {
-      const response = await fetch('/api/users/saved-places', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
-        },
-        body: JSON.stringify({
-          name: placeData.name,
-          address: placeData.address,
-          placeType: placeData.type || 'custom',
-          icon: placeData.icon || '📍'
-        })
-      });
-
-      if (response.ok) {
-        const newPlace = await response.json();
-        setSavedPlaces(prev => [...prev, {
-          id: newPlace.id,
-          name: newPlace.name,
-          address: newPlace.address,
-          icon: newPlace.icon,
-          type: newPlace.place_type
-        }]);
-        showNotification('✅ Place saved successfully!', 'success');
-        return true;
-      } else {
-        throw new Error('Save failed');
-      }
-    } catch (error) {
-      console.error('Add saved place error:', error);
-      showNotification('❌ Failed to save place', 'error');
-      return false;
-    }
-  };
-
-  // Update saved place
-  const updateSavedPlace = async (placeId: string, updatedData: any) => {
-    try {
-      const response = await fetch(`/api/users/saved-places/${placeId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
-        },
-        body: JSON.stringify({
-          name: updatedData.name,
-          address: updatedData.address,
-          placeType: updatedData.type || 'custom',
-          icon: updatedData.icon || '📍'
-        })
-      });
-
-      if (response.ok) {
-        const updatedPlace = await response.json();
-        setSavedPlaces(prev => prev.map(place => 
-          place.id === placeId ? {
-            id: updatedPlace.id,
-            name: updatedPlace.name,
-            address: updatedPlace.address,
-            icon: updatedPlace.icon,
-            type: updatedPlace.place_type
-          } : place
-        ));
-        showNotification('✅ Place updated successfully!', 'success');
-        return true;
-      } else {
-        throw new Error('Update failed');
-      }
-    } catch (error) {
-      console.error('Update saved place error:', error);
-      showNotification('❌ Failed to update place', 'error');
-      return false;
-    }
-  };
-
-  // Delete saved place
-  const deleteSavedPlace = async (placeId: string) => {
-    try {
-      const response = await fetch(`/api/users/saved-places/${placeId}`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
-        }
-      });
-
-      if (response.ok) {
-        setSavedPlaces(prev => prev.filter(place => place.id !== placeId));
-        showNotification('✅ Place deleted successfully!', 'success');
-        return true;
-      } else {
-        throw new Error('Delete failed');
-      }
-    } catch (error) {
-      console.error('Delete saved place error:', error);
-      showNotification('❌ Failed to delete place', 'error');
-      return false;
-    }
-  };
-
-  // Load recent trips from database
-  const loadRecentTrips = async () => {
-    try {
-      const response = await fetch('/api/rides/history', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
-        }
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        const formattedTrips = data.rides.map(ride => ({
-          id: ride.id,
-          date: formatTripDate(ride.date),
-          from: ride.from,
-          to: ride.to,
-          fare: ride.fare,
-          status: ride.status,
-          timestamp: ride.timestamp
-        }));
-        setRecentTrips(formattedTrips);
-        console.log('✅ Recent trips loaded:', formattedTrips.length);
-      }
-    } catch (error) {
-      console.warn('❌ Failed to load recent trips:', error);
-      // Use fallback data if database fails
-      setRecentTrips([
-        { id: '1', date: 'Today 2:30 PM', from: 'Home', to: 'Downtown Mall', fare: '$18.50', status: 'completed' },
-        { id: '2', date: 'Yesterday 9:15 AM', from: 'Coffee Shop', to: 'Office', fare: '$12.75', status: 'completed' }
-      ]);
-    }
-  };
-
-  // Format trip date for display
-  const formatTripDate = (dateString: string) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
-    const tripDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-
-    if (tripDate.getTime() === today.getTime()) {
-      return `Today ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
-    } else if (tripDate.getTime() === yesterday.getTime()) {
-      return `Yesterday ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
-    } else {
-      return date.toLocaleDateString('en-US', { 
-        month: 'short', 
-        day: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit'
-      });
-    }
-  };
-
-  // Submit corporate discount application
-  const submitCorporateApplication = async () => {
-    try {
-      if (!corporateForm.companyEmail || !corporateForm.workIdNumber || !corporateForm.companyName) {
-        showNotification('❌ Please fill in all required fields', 'error');
-        return;
-      }
-
-      const response = await fetch('/api/corporate/apply', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
-        },
-        body: JSON.stringify({
-          companyEmail: corporateForm.companyEmail,
-          workIdNumber: corporateForm.workIdNumber,
-          companyName: corporateForm.companyName,
-          jobTitle: corporateForm.jobTitle,
-          department: corporateForm.department
-        })
-      });
-
-      if (response.ok) {
-        const result = await response.json();
-        showNotification('✅ Corporate discount application submitted successfully!', 'success');
-        
-        // Reset form
-        setCorporateForm({
-          companyEmail: '',
-          workIdNumber: '',
-          companyName: '',
-          jobTitle: '',
-          department: ''
-        });
-        
-        setActivePanel('none');
-        
-        // Reload user profile to get updated corporate discount info
-        loadUserProfile();
-      } else {
-        const error = await response.json();
-        throw new Error(error.error || 'Application failed');
-      }
-    } catch (error) {
-      console.error('Corporate application error:', error);
-      showNotification(`❌ ${error.message}`, 'error');
     }
   };
 
@@ -3837,11 +3536,8 @@ export default function RiderApp() {
               >
                 💳 Payment Methods
               </button>
-              <button 
-                onClick={() => {
-                  setActivePanel('corporate-discount');
-                  setShowMenu(false);
-                }}
+              <Link 
+                to="/rider/badge-upload"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -3852,11 +3548,14 @@ export default function RiderApp() {
                   borderRadius: '8px',
                   cursor: 'pointer',
                   fontSize: '14px',
-                  fontWeight: '500'
+                  fontWeight: '500',
+                  textDecoration: 'none',
+                  color: 'inherit'
                 }}
+                onClick={() => setShowMenu(false)}
               >
                 🏢 Corporate Discount
-              </button>
+              </Link>
               <button 
                 onClick={() => {
                   setActivePanel('help');
@@ -4016,207 +3715,6 @@ export default function RiderApp() {
           </div>
         )}
 
-        {/* Corporate Discount Application Panel */}
-        {activePanel === 'corporate-discount' && (
-          <div 
-            style={{
-              position: 'fixed',
-              top: '70px',
-              left: '16px',
-              right: '16px',
-              backgroundColor: 'white',
-              borderRadius: '16px',
-              padding: '20px',
-              boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-              zIndex: 1000,
-              maxHeight: '70vh',
-              overflowY: 'auto'
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Apply for Corporate Discount</h3>
-              <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
-            </div>
-
-            {userProfile.corporateDiscount?.isActive ? (
-              <div style={{
-                textAlign: 'center',
-                padding: '40px 20px',
-                backgroundColor: '#f0fdf4',
-                borderRadius: '12px',
-                border: '1px solid #bbf7d0'
-              }}>
-                <div style={{ fontSize: '48px', marginBottom: '16px' }}>✅</div>
-                <div style={{ fontSize: '18px', fontWeight: '600', color: '#15803d', marginBottom: '8px' }}>
-                  Corporate Discount Active
-                </div>
-                <div style={{ fontSize: '14px', color: '#16a34a', marginBottom: '16px' }}>
-                  {userProfile.corporateDiscount.companyName} - {userProfile.corporateDiscount.discountPercentage}% off rides
-                </div>
-                <div style={{ fontSize: '12px', color: '#6b7280' }}>
-                  Valid until: {new Date(userProfile.corporateDiscount.expiryDate).toLocaleDateString()}
-                </div>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div style={{ backgroundColor: '#f0f9ff', padding: '16px', borderRadius: '8px', marginBottom: '16px' }}>
-                  <div style={{ fontSize: '14px', color: '#0369a1', lineHeight: '1.5' }}>
-                    💼 <strong>Get discounted rides for work!</strong><br />
-                    Apply with your company email and work ID to get exclusive workplace discounts on all your rides.
-                  </div>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                    Company Email *
-                  </label>
-                  <input
-                    type="email"
-                    value={corporateForm.companyEmail}
-                    onChange={(e) => setCorporateForm(prev => ({ ...prev, companyEmail: e.target.value }))}
-                    placeholder="your.name@company.com"
-                    style={{
-                      width: '100%',
-                      padding: '12px',
-                      border: '1px solid #d1d5db',
-                      borderRadius: '8px',
-                      fontSize: '14px',
-                      outline: 'none'
-                    }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                    Work ID Number *
-                  </label>
-                  <input
-                    type="text"
-                    value={corporateForm.workIdNumber}
-                    onChange={(e) => setCorporateForm(prev => ({ ...prev, workIdNumber: e.target.value }))}
-                    placeholder="Employee ID or Badge Number"
-                    style={{
-                      width: '100%',
-                      padding: '12px',
-                      border: '1px solid #d1d5db',
-                      borderRadius: '8px',
-                      fontSize: '14px',
-                      outline: 'none'
-                    }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                    Company Name *
-                  </label>
-                  <input
-                    type="text"
-                    value={corporateForm.companyName}
-                    onChange={(e) => setCorporateForm(prev => ({ ...prev, companyName: e.target.value }))}
-                    placeholder="Your Company Name"
-                    style={{
-                      width: '100%',
-                      padding: '12px',
-                      border: '1px solid #d1d5db',
-                      borderRadius: '8px',
-                      fontSize: '14px',
-                      outline: 'none'
-                    }}
-                  />
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                      Job Title
-                    </label>
-                    <input
-                      type="text"
-                      value={corporateForm.jobTitle}
-                      onChange={(e) => setCorporateForm(prev => ({ ...prev, jobTitle: e.target.value }))}
-                      placeholder="Software Engineer"
-                      style={{
-                        width: '100%',
-                        padding: '12px',
-                        border: '1px solid #d1d5db',
-                        borderRadius: '8px',
-                        fontSize: '14px',
-                        outline: 'none'
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
-                      Department
-                    </label>
-                    <input
-                      type="text"
-                      value={corporateForm.department}
-                      onChange={(e) => setCorporateForm(prev => ({ ...prev, department: e.target.value }))}
-                      placeholder="Engineering"
-                      style={{
-                        width: '100%',
-                        padding: '12px',
-                        border: '1px solid #d1d5db',
-                        borderRadius: '8px',
-                        fontSize: '14px',
-                        outline: 'none'
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <div style={{ fontSize: '12px', color: '#6b7280', backgroundColor: '#f9fafb', padding: '12px', borderRadius: '6px' }}>
-                  ℹ️ Your application will be reviewed and verified with your employer. Approval typically takes 1-2 business days.
-                </div>
-
-                <div style={{ display: 'flex', gap: '12px', marginTop: '20px' }}>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setActivePanel('none');
-                    }}
-                    style={{
-                      flex: 1,
-                      padding: '12px',
-                      backgroundColor: '#f3f4f6',
-                      border: 'none',
-                      borderRadius: '8px',
-                      fontSize: '14px',
-                      fontWeight: '600',
-                      color: '#6b7280',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      submitCorporateApplication();
-                    }}
-                    style={{
-                      flex: 1,
-                      padding: '12px',
-                      backgroundColor: '#3b82f6',
-                      border: 'none',
-                      borderRadius: '8px',
-                      fontSize: '14px',
-                      fontWeight: '600',
-                      color: 'white',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Submit Application
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
         {/* Recent Trips Panel */}
         {activePanel === 'trips' && (
           <div style={{
@@ -4237,7 +3735,12 @@ export default function RiderApp() {
               <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
             </div>
 
-            {recentTrips.length > 0 ? recentTrips.map((trip) => (
+            {[
+              { id: '1', date: 'Today 2:30 PM', from: 'Home', to: 'Downtown Mall', fare: '$18.50', status: 'completed' },
+              { id: '2', date: 'Yesterday 9:15 AM', from: 'Coffee Shop', to: 'Office', fare: '$12.75', status: 'completed' },
+              { id: '3', date: 'Jan 23, 11:45 PM', from: 'Restaurant', to: 'Home', fare: '$22.30', status: 'completed' },
+              { id: '4', date: 'Jan 22, 6:20 PM', from: 'Airport', to: 'Hotel', fare: '$45.80', status: 'completed' }
+            ].map((trip) => (
               <div key={trip.id} style={{
                 padding: '16px',
                 backgroundColor: '#f8fafc',
@@ -4269,17 +3772,7 @@ export default function RiderApp() {
                   </button>
                 </div>
               </div>
-            )) : (
-              <div style={{
-                textAlign: 'center',
-                padding: '40px 20px',
-                color: '#6b7280'
-              }}>
-                <div style={{ fontSize: '48px', marginBottom: '16px' }}>🚗</div>
-                <div style={{ fontSize: '16px', fontWeight: '600', marginBottom: '8px' }}>No Recent Trips</div>
-                <div style={{ fontSize: '14px' }}>Your completed rides will appear here</div>
-              </div>
-            )}
+            ))}
           </div>
         )}
 
@@ -4349,18 +3842,18 @@ export default function RiderApp() {
                     {editingPlace?.id === place.id ? (
                       <>
                         <button 
-                          onClick={async (e) => {
+                          onClick={(e) => {
                             e.stopPropagation();
-                            // Save the edited address using database function
-                            const success = await updateSavedPlace(editingPlace.id, {
-                              name: place.name,
-                              address: editingPlace.address.trim(),
-                              type: place.type
-                            });
-                            
-                            if (success) {
-                              setEditingPlace(null);
-                            }
+                            // Save the edited address
+                            setSavedPlaces(prev => 
+                              prev.map(p => 
+                                p.id === editingPlace.id 
+                                  ? { ...p, address: editingPlace.address.trim() }
+                                  : p
+                              )
+                            );
+                            setEditingPlace(null);
+                            showNotification(`✅ ${place.name} address updated!`, 'success');
                           }}
                           style={{
                             padding: '6px 12px',
@@ -4438,10 +3931,10 @@ export default function RiderApp() {
                         )}
                         {place.type === 'custom' && (
                           <button 
-                            onClick={async (e) => {
+                            onClick={(e) => {
                               e.stopPropagation();
                               if (confirm(`Delete "${place.name}" from saved places?`)) {
-                                await deleteSavedPlace(place.id);
+                                setSavedPlaces(prev => prev.filter(p => p.id !== place.id));
                               }
                             }}
                             style={{
@@ -4613,22 +4106,50 @@ export default function RiderApp() {
                   Cancel
                 </button>
                 <button
-                  onClick={async (e) => {
+                  onClick={(e) => {
                     e.stopPropagation();
                     if (newPlace.name.trim() && newPlace.address.trim()) {
-                      // Add the new place using database function
-                      const success = await addSavedPlace({
+                      // Add the new place to saved places
+                      const newPlaceWithId = {
+                        id: Date.now().toString(),
                         name: newPlace.name.trim(),
                         address: newPlace.address.trim(),
                         icon: newPlace.icon,
                         type: 'custom'
-                      });
+                      };
 
-                      if (success) {
-                        // Reset form and go back to places
-                        setNewPlace({ name: '', address: '', icon: '🏠' });
-                        setActivePanel('places');
-                      }
+                      setSavedPlaces(prev => [...prev, newPlaceWithId]);
+
+                      // Show success message
+                      const successMsg = document.createElement('div');
+                      successMsg.innerHTML = `
+                        <div style="
+                          position: fixed; 
+                          top: 80px; 
+                          left: 50%; 
+                          transform: translateX(-50%); 
+                          background: #10b981; 
+                          color: white; 
+                          padding: 12px 20px; 
+                          border-radius: 8px; 
+                          font-size: 14px; 
+                          font-weight: 600; 
+                          z-index: 10000;
+                          box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+                        ">
+                          ✅ "${newPlace.name}" saved successfully!
+                        </div>
+                      `;
+                      document.body.appendChild(successMsg);
+                      setTimeout(() => {
+                        if (document.body.contains(successMsg)) {
+                          document.body.removeChild(successMsg);
+                        }
+                      }, 3000);
+
+                      // Reset form and go back to places
+                      setNewPlace({ name: '', address: '', icon: '🏠' });
+                      setActivePanel('places');
                     } else {
                       alert('Please fill in both place name and address');
                     }
@@ -5874,10 +5395,7 @@ export default function RiderApp() {
                   width: '80px',
                   height: '80px',
                   borderRadius: '50%',
-                  backgroundColor: userProfile.profilePictureUrl ? 'transparent' : '#3b82f6',
-                  backgroundImage: userProfile.profilePictureUrl ? `url(${userProfile.profilePictureUrl})` : 'none',
-                  backgroundSize: 'cover',
-                  backgroundPosition: 'center',
+                  backgroundColor: '#3b82f6',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -5887,19 +5405,7 @@ export default function RiderApp() {
                   margin: '0 auto 12px auto',
                   position: 'relative'
                 }}>
-                  {!userProfile.profilePictureUrl && `${userProfile.firstName.charAt(0)}${userProfile.lastName.charAt(0)}`}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    style={{ display: 'none' }}
-                    id="profile-picture-input"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (file) {
-                        await uploadProfilePicture(file);
-                      }
-                    }}
-                  />
+                  JD
                   <button style={{
                     position: 'absolute',
                     bottom: '0',
@@ -5918,7 +5424,7 @@ export default function RiderApp() {
                   }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    document.getElementById('profile-picture-input')?.click();
+                    alert('Photo upload feature coming soon!');
                   }}>
                     📷
                   </button>
@@ -5935,10 +5441,10 @@ export default function RiderApp() {
                   }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    document.getElementById('profile-picture-input')?.click();
+                    alert('Photo upload feature coming soon!');
                   }}
                 >
-                  {userProfile.profilePictureUrl ? 'Change Photo' : 'Upload Photo'}
+                  Change Photo
                 </button>
               </div>
 

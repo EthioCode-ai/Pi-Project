@@ -877,241 +877,6 @@ app.put('/api/users/profile', authenticateToken, async (req, res) => {
   }
 });
 
-// Configure multer for photo uploads
-const storage = multer.diskStorage({
-  destination: async (req, file, cb) => {
-    let uploadDir;
-    if (req.route.path.includes('corporate')) {
-      uploadDir = `uploads/corporate/${req.user.userId}`;
-    } else if (req.route.path.includes('driver')) {
-      uploadDir = `uploads/drivers/${req.user.userId}`;
-    } else {
-      uploadDir = `uploads/general/${req.user.userId}`;
-    }
-    
-    try {
-      await fs.mkdir(uploadDir, { recursive: true });
-      cb(null, uploadDir);
-    } catch (error) {
-      cb(error);
-    }
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
-  }
-});
-
-const fileFilter = (req, file, cb) => {
-  if (file.mimetype.startsWith('image/')) {
-    cb(null, true);
-  } else {
-    cb(new Error('Only image files are allowed!'), false);
-  }
-};
-
-const photoUpload = multer({ 
-  storage: storage,
-  fileFilter: fileFilter,
-  limits: {
-    fileSize: 10 * 1024 * 1024, // 10MB limit
-  }
-});
-
-// Profile picture upload endpoint
-app.post('/api/users/profile-picture', authenticateToken, photoUpload.single('profilePicture'), async (req, res) => {
-  try {
-    if (!req.file) {
-      return res.status(400).json({ error: 'No profile picture uploaded' });
-    }
-
-    const profilePictureUrl = `/uploads/${req.file.path.replace(/\\/g, '/')}`;
-    
-    // Update user's profile picture URL in database
-    const result = await db.query(
-      'UPDATE users SET profile_picture_url = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING profile_picture_url',
-      [profilePictureUrl, req.user.userId]
-    );
-
-    res.json({
-      message: 'Profile picture uploaded successfully',
-      profilePictureUrl: result.rows[0].profile_picture_url
-    });
-  } catch (error) {
-    console.error('Profile picture upload error:', error);
-    res.status(500).json({ error: 'Failed to upload profile picture' });
-  }
-});
-
-// Update user preferences (including cabin temperature)
-app.put('/api/users/preferences', authenticateToken, async (req, res) => {
-  try {
-    const { cabinTemperature, notificationSettings, accessibilityOptions } = req.body;
-    
-    const preferences = {
-      cabinTemperature: cabinTemperature || 'comfortable', // 'cool', 'warm', 'comfortable'
-      notificationSettings: notificationSettings || {},
-      accessibilityOptions: accessibilityOptions || {}
-    };
-
-    const result = await db.query(
-      'UPDATE users SET user_preferences = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING user_preferences',
-      [JSON.stringify(preferences), req.user.userId]
-    );
-
-    res.json({
-      message: 'Preferences updated successfully',
-      preferences: result.rows[0].user_preferences
-    });
-  } catch (error) {
-    console.error('Update preferences error:', error);
-    res.status(500).json({ error: 'Failed to update preferences' });
-  }
-});
-
-// Get saved places
-app.get('/api/users/saved-places', authenticateToken, async (req, res) => {
-  try {
-    const result = await db.query(
-      'SELECT * FROM saved_places WHERE user_id = $1 AND is_active = true ORDER BY created_at DESC',
-      [req.user.userId]
-    );
-
-    res.json({
-      success: true,
-      savedPlaces: result.rows
-    });
-  } catch (error) {
-    console.error('Get saved places error:', error);
-    res.status(500).json({ error: 'Failed to get saved places' });
-  }
-});
-
-// Add saved place
-app.post('/api/users/saved-places', authenticateToken, async (req, res) => {
-  try {
-    const { name, address, latitude, longitude, placeType, icon } = req.body;
-
-    const result = await db.query(
-      `INSERT INTO saved_places (user_id, name, address, latitude, longitude, place_type, icon) 
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-      [req.user.userId, name, address, latitude, longitude, placeType || 'custom', icon || '📍']
-    );
-
-    res.json({
-      message: 'Saved place added successfully',
-      savedPlace: result.rows[0]
-    });
-  } catch (error) {
-    console.error('Add saved place error:', error);
-    res.status(500).json({ error: 'Failed to add saved place' });
-  }
-});
-
-// Update saved place
-app.put('/api/users/saved-places/:id', authenticateToken, async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { name, address, latitude, longitude, placeType, icon } = req.body;
-
-    const result = await db.query(
-      `UPDATE saved_places SET 
-       name = $1, address = $2, latitude = $3, longitude = $4, 
-       place_type = $5, icon = $6, updated_at = CURRENT_TIMESTAMP
-       WHERE id = $7 AND user_id = $8 RETURNING *`,
-      [name, address, latitude, longitude, placeType, icon, id, req.user.userId]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Saved place not found' });
-    }
-
-    res.json({
-      message: 'Saved place updated successfully',
-      savedPlace: result.rows[0]
-    });
-  } catch (error) {
-    console.error('Update saved place error:', error);
-    res.status(500).json({ error: 'Failed to update saved place' });
-  }
-});
-
-// Delete saved place
-app.delete('/api/users/saved-places/:id', authenticateToken, async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    const result = await db.query(
-      'UPDATE saved_places SET is_active = false WHERE id = $1 AND user_id = $2 RETURNING *',
-      [id, req.user.userId]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Saved place not found' });
-    }
-
-    res.json({
-      message: 'Saved place deleted successfully'
-    });
-  } catch (error) {
-    console.error('Delete saved place error:', error);
-    res.status(500).json({ error: 'Failed to delete saved place' });
-  }
-});
-
-// Get recent trips from database
-app.get('/api/users/recent-trips', authenticateToken, async (req, res) => {
-  try {
-    const result = await db.query(
-      `SELECT 
-        r.id,
-        r.pickup_address,
-        r.destination_address,
-        r.ride_type,
-        r.status,
-        r.final_fare,
-        r.tip_amount,
-        r.completed_at,
-        r.requested_at,
-        r.estimated_fare,
-        d.first_name as driver_first_name,
-        d.last_name as driver_last_name,
-        d.rating as driver_rating
-       FROM rides r
-       LEFT JOIN users d ON r.driver_id = d.id
-       WHERE r.rider_id = $1 
-       AND r.status IN ('completed', 'cancelled')
-       ORDER BY r.completed_at DESC, r.requested_at DESC
-       LIMIT 10`,
-      [req.user.userId]
-    );
-
-    const recentTrips = result.rows.map(trip => ({
-      id: trip.id,
-      pickup: trip.pickup_address,
-      destination: trip.destination_address,
-      rideType: trip.ride_type,
-      status: trip.status,
-      fare: parseFloat(trip.final_fare || 0),
-      tip: parseFloat(trip.tip_amount || 0),
-      date: trip.completed_at || trip.requested_at,
-      driver: trip.driver_first_name ? {
-        name: `${trip.driver_first_name} ${trip.driver_last_name}`,
-        rating: parseFloat(trip.driver_rating || 5.0)
-      } : null,
-      estimatedFare: trip.estimated_fare
-    }));
-
-    res.json({
-      success: true,
-      recentTrips: recentTrips
-    });
-  } catch (error) {
-    console.error('Get recent trips error:', error);
-    res.status(500).json({ error: 'Failed to get recent trips' });
-  }
-});
-
 // Email verification
 app.post('/api/auth/send-verification', authenticateToken, async (req, res) => {
   try {
@@ -1710,43 +1475,16 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
   }
 });
 
-app.get('/api/rides/history', authenticateToken, async (req, res) => {
+app.get('/api/rides/history', authenticateToken, (req, res) => {
   try {
-    const result = await db.query(`
-      SELECT 
-        r.id,
-        r.pickup_address,
-        r.destination_address,
-        r.final_fare,
-        r.tip_amount,
-        r.ride_type,
-        r.status,
-        r.completed_at,
-        r.created_at,
-        r.requested_at
-      FROM rides r
-      WHERE r.rider_id = $1 
-      AND r.status IN ('completed', 'cancelled')
-      ORDER BY r.completed_at DESC, r.created_at DESC
-      LIMIT 20
-    `, [req.user.userId]);
+    const userRides = database.rides.filter(ride =>
+      ride.riderId === req.user.userId ||
+      (ride.driver && ride.driver.id === req.user.userId)
+    );
 
-    const rides = result.rows.map(ride => ({
-      id: ride.id,
-      from: ride.pickup_address,
-      to: ride.destination_address,
-      fare: ride.final_fare ? `$${parseFloat(ride.final_fare).toFixed(2)}` : '$0.00',
-      tip: ride.tip_amount ? `$${parseFloat(ride.tip_amount).toFixed(2)}` : '$0.00',
-      rideType: ride.ride_type,
-      status: ride.status,
-      date: ride.completed_at || ride.created_at,
-      timestamp: ride.completed_at || ride.created_at
-    }));
-
-    res.json({ rides });
+    res.json({ rides: userRides });
   } catch (error) {
-    console.error('Rides history error:', error);
-    res.status(500).json({ error: 'Failed to fetch ride history' });
+    res.status(500).json({ error: 'Server error' });
   }
 });
 
@@ -6340,6 +6078,47 @@ app.get('/api/airports/driver-status/:driverId', authenticateToken, (req, res) =
   } catch (error) {
     console.error('Get driver queue status error:', error);
     res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Configure multer for photo uploads
+const storage = multer.diskStorage({
+  destination: async (req, file, cb) => {
+    let uploadDir;
+    if (req.route.path.includes('corporate')) {
+      uploadDir = `uploads/corporate/${req.user.userId}`;
+    } else if (req.route.path.includes('driver')) {
+      uploadDir = `uploads/drivers/${req.user.userId}`;
+    } else {
+      uploadDir = `uploads/general/${req.user.userId}`;
+    }
+    
+    try {
+      await fs.mkdir(uploadDir, { recursive: true });
+      cb(null, uploadDir);
+    } catch (error) {
+      cb(error);
+    }
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
+  }
+});
+
+const fileFilter = (req, file, cb) => {
+  if (file.mimetype.startsWith('image/')) {
+    cb(null, true);
+  } else {
+    cb(new Error('Only image files are allowed!'), false);
+  }
+};
+
+const photoUpload = multer({ 
+  storage: storage,
+  fileFilter: fileFilter,
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB limit
   }
 });
 
