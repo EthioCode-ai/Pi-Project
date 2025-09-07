@@ -199,7 +199,7 @@ export default function RiderApp() {
     try {
       const response = await fetch('/api/users/trips?limit=5', {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || localStorage.getItem('token') || ''}`
         }
       });
 
@@ -360,7 +360,7 @@ export default function RiderApp() {
     try {
       const response = await fetch('/api/users/profile', {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || localStorage.getItem('token') || ''}`
         }
       }).catch(fetchError => {
         console.warn('Profile fetch failed, using defaults:', fetchError);
@@ -1265,7 +1265,7 @@ export default function RiderApp() {
     try {
       const response = await fetch('/api/users/550e8400-e29b-41d4-a716-446655440000/payment-methods', {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || localStorage.getItem('token') || ''}`
         }
       }).catch(fetchError => {
         console.warn('Payment methods fetch failed:', fetchError);
@@ -1372,7 +1372,7 @@ export default function RiderApp() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || localStorage.getItem('token') || ''}`
         },
         body: JSON.stringify({
           paymentMethodTypes: ['card']
@@ -1409,7 +1409,7 @@ export default function RiderApp() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || localStorage.getItem('token') || ''}`
         },
         body: JSON.stringify({
           paymentMethodId: setupIntent.payment_method,
@@ -1616,7 +1616,7 @@ export default function RiderApp() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || localStorage.getItem('token') || ''}`
         },
         body: JSON.stringify({
           pickup: {
@@ -1754,7 +1754,7 @@ export default function RiderApp() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || localStorage.getItem('token') || ''}`
         },
         body: JSON.stringify({
           tipAmount,
@@ -1801,7 +1801,7 @@ export default function RiderApp() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || localStorage.getItem('token') || ''}`
         },
         body: JSON.stringify({
           reason,
@@ -5914,7 +5914,7 @@ export default function RiderApp() {
                         method: 'PUT',
                         headers: {
                           'Content-Type': 'application/json',
-                          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+                          'Authorization': `Bearer ${localStorage.getItem('authToken') || localStorage.getItem('token') || ''}`
                         },
                         body: JSON.stringify({
                           firstName: editProfile.firstName,
