@@ -181,7 +181,8 @@ export default function RiderApp() {
     emergencyContact: 'Jane Doe - +1 (555) 987-6543',
     music: true,
     conversation: false,
-    temperature: 'cool' // cool, warm, no-preference
+    temperature: 'cool', // cool, warm, no-preference
+    profilePicture: '' // base64 string of uploaded image
   });
 
   // Chat functions
@@ -5395,7 +5396,7 @@ export default function RiderApp() {
                   width: '80px',
                   height: '80px',
                   borderRadius: '50%',
-                  backgroundColor: '#3b82f6',
+                  backgroundColor: editProfile.profilePicture ? 'transparent' : '#3b82f6',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -5403,9 +5404,13 @@ export default function RiderApp() {
                   fontSize: '32px',
                   fontWeight: '600',
                   margin: '0 auto 12px auto',
-                  position: 'relative'
+                  position: 'relative',
+                  overflow: 'hidden',
+                  backgroundImage: editProfile.profilePicture ? `url(${editProfile.profilePicture})` : 'none',
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center'
                 }}>
-                  JD
+                  {!editProfile.profilePicture && (editProfile.firstName?.[0] || 'U')}
                   <button style={{
                     position: 'absolute',
                     bottom: '0',
@@ -5424,7 +5429,20 @@ export default function RiderApp() {
                   }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    alert('Photo upload feature coming soon!');
+                    const input = document.createElement('input');
+                    input.type = 'file';
+                    input.accept = 'image/*';
+                    input.onchange = (event: any) => {
+                      const file = event.target.files[0];
+                      if (file) {
+                        const reader = new FileReader();
+                        reader.onload = (e: any) => {
+                          setEditProfile(prev => ({ ...prev, profilePicture: e.target.result }));
+                        };
+                        reader.readAsDataURL(file);
+                      }
+                    };
+                    input.click();
                   }}>
                     📷
                   </button>
@@ -5441,10 +5459,23 @@ export default function RiderApp() {
                   }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    alert('Photo upload feature coming soon!');
+                    const input = document.createElement('input');
+                    input.type = 'file';
+                    input.accept = 'image/*';
+                    input.onchange = (event: any) => {
+                      const file = event.target.files[0];
+                      if (file) {
+                        const reader = new FileReader();
+                        reader.onload = (e: any) => {
+                          setEditProfile(prev => ({ ...prev, profilePicture: e.target.result }));
+                        };
+                        reader.readAsDataURL(file);
+                      }
+                    };
+                    input.click();
                   }}
                 >
-                  Change Photo
+                  {editProfile.profilePicture ? 'Change Photo' : 'Upload Photo'}
                 </button>
               </div>
 
@@ -5674,6 +5705,53 @@ export default function RiderApp() {
                         transition: '0.3s'
                       }}></span>
                     </label>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <div style={{ fontSize: '14px', fontWeight: '500', color: '#1f2937' }}>Cabin Temperature</div>
+                      <div style={{ fontSize: '12px', color: '#6b7280' }}>Preferred cabin temperature setting</div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditProfile(prev => ({ ...prev, temperature: 'cool' }));
+                        }}
+                        style={{
+                          padding: '6px 12px',
+                          backgroundColor: editProfile.temperature === 'cool' ? '#3b82f6' : '#f3f4f6',
+                          color: editProfile.temperature === 'cool' ? 'white' : '#6b7280',
+                          border: 'none',
+                          borderRadius: '6px',
+                          fontSize: '12px',
+                          fontWeight: '500',
+                          cursor: 'pointer',
+                          transition: 'all 0.2s'
+                        }}
+                      >
+                        ❄️ Cool
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditProfile(prev => ({ ...prev, temperature: 'warm' }));
+                        }}
+                        style={{
+                          padding: '6px 12px',
+                          backgroundColor: editProfile.temperature === 'warm' ? '#3b82f6' : '#f3f4f6',
+                          color: editProfile.temperature === 'warm' ? 'white' : '#6b7280',
+                          border: 'none',
+                          borderRadius: '6px',
+                          fontSize: '12px',
+                          fontWeight: '500',
+                          cursor: 'pointer',
+                          transition: 'all 0.2s'
+                        }}
+                      >
+                        🔥 Warm
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
