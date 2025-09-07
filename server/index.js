@@ -3890,7 +3890,7 @@ app.post('/api/admin/surge/global-toggle', (req, res) => {
   }
 });
 
-app.post('/api/admin/surge/max-multiplier', (req, res) => {
+app.post('/api/admin/surge/max-multiplier', async (req, res) => {
   try {
     const { maxMultiplier } = req.body;
 
@@ -3900,8 +3900,17 @@ app.post('/api/admin/surge/max-multiplier', (req, res) => {
 
     console.log(`📈 Max surge multiplier updated to ${maxMultiplier}x`);
 
-    // Update max surge setting
+    // Update max surge setting in database
+    await db.query(`
+      UPDATE surge_algorithm_config 
+      SET config_value = $1, updated_at = CURRENT_TIMESTAMP
+      WHERE config_key = 'max_surge_multiplier'
+    `, [parseFloat(maxMultiplier)]);
+
+    // Also update in-memory settings for consistency
     pricingSettings.maxSurgeMultiplier = parseFloat(maxMultiplier);
+
+    console.log(`✅ Max surge multiplier updated in database: ${maxMultiplier}x`);
 
     // Broadcast to all connected clients
     io.emit('max-surge-updated', {
