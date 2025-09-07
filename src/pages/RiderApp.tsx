@@ -2638,25 +2638,6 @@ export default function RiderApp() {
               </div>
             </div>
 
-            <div style={{ 
-              padding: '12px', 
-              backgroundColor: '#f8fafc', 
-              borderRadius: '8px',
-              fontSize: '14px',
-              color: '#6b7280',
-              textAlign: 'center',
-              marginTop: '12px'
-            }}>
-              <div style={{ fontWeight: '600', color: '#374151', marginBottom: '4px' }}>
-                Current Pickup Location
-              </div>
-              <div style={{ fontSize: '12px' }}>
-                Lat: {currentLocation.lat.toFixed(6)}, Lng: {currentLocation.lng.toFixed(6)}
-              </div>
-              <div style={{ fontSize: '12px', marginTop: '8px', fontStyle: 'italic' }}>
-                💡 Tip: Drag the red pin on the map to adjust your exact pickup spot
-              </div>
-            </div>
           </div>
         )}
 
