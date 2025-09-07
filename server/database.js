@@ -41,9 +41,18 @@ const initializeDatabase = async () => {
         is_verified BOOLEAN DEFAULT false,
         rating DECIMAL(3,2) DEFAULT 5.0,
         total_rides INTEGER DEFAULT 0,
+        profile_picture_url TEXT,
+        user_preferences JSONB DEFAULT '{}',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
+    `);
+
+    // Add new columns to existing users table if they don't exist
+    await client.query(`
+      ALTER TABLE users 
+      ADD COLUMN IF NOT EXISTS profile_picture_url TEXT,
+      ADD COLUMN IF NOT EXISTS user_preferences JSONB DEFAULT '{}';
     `);
 
     // Rides table
@@ -461,6 +470,23 @@ const initializeDatabase = async () => {
         days_extended INTEGER NOT NULL,
         
         verified_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
+    // Saved Places table for storing user's favorite locations
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS saved_places (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id UUID REFERENCES users(id) NOT NULL,
+        name VARCHAR(100) NOT NULL,
+        address TEXT NOT NULL,
+        latitude DECIMAL(10,8),
+        longitude DECIMAL(11,8),
+        place_type VARCHAR(20) DEFAULT 'custom', -- 'home', 'work', 'custom'
+        icon VARCHAR(10) DEFAULT '📍',
+        is_active BOOLEAN DEFAULT true,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `);
 
