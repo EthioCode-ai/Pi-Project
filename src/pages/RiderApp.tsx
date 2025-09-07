@@ -6262,10 +6262,10 @@ export default function RiderApp() {
                 DM
               </div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '16px', fontWeight: '600' }}>Demo Driver</div>
+                <div style={{ fontSize: '16px', fontWeight: '600' }}>{currentRide?.driver?.name || 'Driver'}</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '14px', color: '#6b7280' }}>
                   <Star size={14} fill="#fbbf24" color="#fbbf24" />
-                  4.9 • Toyota Camry • ABC-123
+                  {currentRide?.driver?.rating || '4.8'} • {currentRide?.driver?.vehicle || 'Vehicle'} • {currentRide?.driver?.license || 'License'}
                 </div>
               </div>
               <div style={{ display: 'flex', gap: '8px' }}>
