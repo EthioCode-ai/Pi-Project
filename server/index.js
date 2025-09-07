@@ -459,14 +459,7 @@ const authenticateToken = (req, res, next) => {
     return next();
   }
   
-  if (token === 'demo-driver-token') {
-    req.user = {
-      userId: '550e8400-e29b-41d4-a716-446655440001',
-      email: 'demo@driver.com',
-      userType: 'driver'
-    };
-    return next();
-  }
+  // Demo driver removed - only real authentication now
 
   if (token === 'demo-admin-token') {
     req.user = {
@@ -5825,20 +5818,7 @@ app.get('/api/driver/earnings/:driverId', async (req, res) => {
   try {
     const { driverId } = req.params;
     
-    // For demo purposes, return realistic demo data for our demo driver
-    if (driverId === '550e8400-e29b-41d4-a716-446655440001') {
-      res.json({
-        today: 171.03,
-        week: 1269.29, 
-        month: 2372.58,
-        trips: 9,
-        hours: 6.8,
-        rating: 4.7,
-        lastRide: 28.82,
-        miles: 27
-      });
-      return;
-    }
+    // Demo driver removed - only real earnings data now
 
     // For other drivers, try to get real data
     const summary = await db.getDriverEarningsSummary(driverId, 'week');

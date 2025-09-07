@@ -330,7 +330,7 @@ const DriverApp: React.FC = () => {
     const messageData = {
       id: `msg_${Date.now()}`,
       rideId: rideId || currentTrip?.id,
-      senderId: '550e8400-e29b-41d4-a716-446655440001',
+      senderId: user?.id || 'anonymous-driver',
       senderType: 'driver',
       message: message.trim(),
       timestamp: new Date().toISOString(),
@@ -553,7 +553,11 @@ const DriverApp: React.FC = () => {
     const loadDriverEarnings = async () => {
       setEarningsLoading(true);
       try {
-        const driverId = '550e8400-e29b-41d4-a716-446655440001';
+        const driverId = user?.id;
+        if (!driverId) {
+          console.log('No driver ID available for earnings');
+          return;
+        }
         const response = await fetch(`${window.location.origin}/api/driver/earnings/${driverId}`, {
           method: 'GET',
           cache: 'no-store',
@@ -1521,14 +1525,15 @@ const DriverApp: React.FC = () => {
         // Join driver room when online AND authenticated
         if (driverStatus === 'online' && isAuthenticated && user) {
           socket.emit('join-room', {
-            userId: user?.id || '550e8400-e29b-41d4-a716-446655440001', // Use actual logged-in user ID
+            userId: user?.id, // Use actual logged-in user ID only
             userType: 'driver'
           });
 
-          // CRITICAL: Also emit driver-connect to add to availability map
-          socket.emit('driver-connect', {
-            driverId: user?.id || '550e8400-e29b-41d4-a716-446655440001',
-            status: 'online',
+          // CRITICAL: Also emit driver-connect to add to availability map (only for authenticated drivers)
+          if (user?.id) {
+            socket.emit('driver-connect', {
+              driverId: user.id,
+              status: 'online',
             location: {
               lat: currentLocation?.lat || 36.3729,
               lng: currentLocation?.lng || -94.2088,
@@ -1544,12 +1549,15 @@ const DriverApp: React.FC = () => {
             isAvailable: true
           });
 
-          console.log('🚗 Driver-connect event sent with vehicle data:', {
-            driverId: user?.id || '550e8400-e29b-41d4-a716-446655440001',
+            console.log('🚗 Driver-connect event sent with vehicle data:', {
+            driverId: user.id,
             status: 'online',
             hasLocation: !!(currentLocation?.lat),
             hasVehicle: true
-          });
+            });
+          } else {
+            console.log('❌ Cannot connect driver - no authenticated user');
+          }
 
           console.log('🔗 Driver connected to WebSocket and added to availability map');
         }
@@ -3421,7 +3429,7 @@ const DriverApp: React.FC = () => {
                     // Send emergency alert
                     if (socketRef.current) {
                       socketRef.current.emit('emergency-alert', {
-                        userId: '550e8400-e29b-41d4-a716-446655440001',
+                        userId: user?.id || 'emergency-user',
                         userType: 'driver',
                         location: currentLocation,
                         message: 'Emergency assistance needed',

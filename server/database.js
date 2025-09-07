@@ -485,12 +485,11 @@ const initializeDatabase = async () => {
       );
     `);
 
-    // Create demo users for testing
+    // Create demo users for testing (Demo Driver removed - only real drivers now)
     await client.query(`
       INSERT INTO users (id, email, password_hash, first_name, last_name, phone, user_type, is_verified, rating, total_rides)
       VALUES 
         ('550e8400-e29b-41d4-a716-446655440000', 'demo@rider.com', '$2b$10$8l.TWmIM/oIUu18kSqEgzutqyS8vWuwuT73bMHXxTMV1TYmLfGOaK', 'Admin', 'User', '+1234567890', 'admin', true, 5.0, 0),
-        ('550e8400-e29b-41d4-a716-446655440001', 'demo@driver.com', '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Demo', 'Driver', '+1234567891', 'driver', true, 4.9, 156),
         ('550e8400-e29b-41d4-a716-446655440002', 'test@rider.com', '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Avi', 'Selassie', '+1234567892', 'rider', true, 4.8, 47),
         ('550e8400-e29b-41d4-a716-446655440003', 'test@driver.com', '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Test', 'Driver', '+1234567893', 'driver', true, 4.7, 89)
       ON CONFLICT (id) DO UPDATE SET
@@ -515,11 +514,10 @@ const initializeDatabase = async () => {
       ON CONFLICT (id) DO NOTHING;
     `);
 
-    // Add test driver location for the new test driver
+    // Add test driver location for the real test driver only (Demo Driver removed)
     await client.query(`
       INSERT INTO driver_locations (driver_id, latitude, longitude, heading, speed, is_available)
       VALUES 
-        ('550e8400-e29b-41d4-a716-446655440001', 36.3729, -94.2088, 180.5, 0, true),
         ('550e8400-e29b-41d4-a716-446655440003', 36.3818, -94.2087, 90.0, 0, true)
       ON CONFLICT (driver_id) DO UPDATE SET
         latitude = EXCLUDED.latitude,
