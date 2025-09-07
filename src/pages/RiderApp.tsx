@@ -145,12 +145,7 @@ export default function RiderApp() {
   });
 
   // Saved places data
-  const [savedPlaces, setSavedPlaces] = useState([
-    { id: '1', name: 'Home', address: '123 Main St, Springfield', icon: '🏠', type: 'home' },
-    { id: '2', name: 'Work', address: '456 Corporate Blvd, Downtown', icon: '🏢', type: 'work' },
-    { id: '3', name: 'Gym', address: '789 Fitness Ave, Midtown', icon: '🏋️', type: 'custom' },
-    { id: '4', name: 'Mom\'s House', address: '321 Family Dr, Suburb', icon: '❤️', type: 'custom' }
-  ]);
+  const [savedPlaces, setSavedPlaces] = useState([]);
 
   // Edit place state
   const [editingPlace, setEditingPlace] = useState(null);
@@ -230,6 +225,7 @@ export default function RiderApp() {
     loadVehicleTypes();
     initializeStripe();
     loadUserProfile();
+    loadSavedPlaces();
   }, []);
 
   const loadUserProfile = async () => {
@@ -337,6 +333,138 @@ export default function RiderApp() {
     } catch (error) {
       console.error('Preferences update error:', error);
       showNotification('❌ Failed to update preferences', 'error');
+    }
+  };
+
+  // Load saved places from database
+  const loadSavedPlaces = async () => {
+    try {
+      const response = await fetch('/api/users/saved-places', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+        }
+      });
+
+      if (response.ok) {
+        const places = await response.json();
+        setSavedPlaces(places.map(place => ({
+          id: place.id,
+          name: place.name,
+          address: place.address,
+          icon: place.icon,
+          type: place.place_type
+        })));
+        console.log('✅ Saved places loaded:', places.length);
+      }
+    } catch (error) {
+      console.warn('❌ Failed to load saved places:', error);
+      // Use fallback data
+      setSavedPlaces([
+        { id: '1', name: 'Home', address: '123 Main St, Springfield', icon: '🏠', type: 'home' },
+        { id: '2', name: 'Work', address: '456 Corporate Blvd, Downtown', icon: '🏢', type: 'work' }
+      ]);
+    }
+  };
+
+  // Add new saved place
+  const addSavedPlace = async (placeData: any) => {
+    try {
+      const response = await fetch('/api/users/saved-places', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+        },
+        body: JSON.stringify({
+          name: placeData.name,
+          address: placeData.address,
+          placeType: placeData.type || 'custom',
+          icon: placeData.icon || '📍'
+        })
+      });
+
+      if (response.ok) {
+        const newPlace = await response.json();
+        setSavedPlaces(prev => [...prev, {
+          id: newPlace.id,
+          name: newPlace.name,
+          address: newPlace.address,
+          icon: newPlace.icon,
+          type: newPlace.place_type
+        }]);
+        showNotification('✅ Place saved successfully!', 'success');
+        return true;
+      } else {
+        throw new Error('Save failed');
+      }
+    } catch (error) {
+      console.error('Add saved place error:', error);
+      showNotification('❌ Failed to save place', 'error');
+      return false;
+    }
+  };
+
+  // Update saved place
+  const updateSavedPlace = async (placeId: string, updatedData: any) => {
+    try {
+      const response = await fetch(`/api/users/saved-places/${placeId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+        },
+        body: JSON.stringify({
+          name: updatedData.name,
+          address: updatedData.address,
+          placeType: updatedData.type || 'custom',
+          icon: updatedData.icon || '📍'
+        })
+      });
+
+      if (response.ok) {
+        const updatedPlace = await response.json();
+        setSavedPlaces(prev => prev.map(place => 
+          place.id === placeId ? {
+            id: updatedPlace.id,
+            name: updatedPlace.name,
+            address: updatedPlace.address,
+            icon: updatedPlace.icon,
+            type: updatedPlace.place_type
+          } : place
+        ));
+        showNotification('✅ Place updated successfully!', 'success');
+        return true;
+      } else {
+        throw new Error('Update failed');
+      }
+    } catch (error) {
+      console.error('Update saved place error:', error);
+      showNotification('❌ Failed to update place', 'error');
+      return false;
+    }
+  };
+
+  // Delete saved place
+  const deleteSavedPlace = async (placeId: string) => {
+    try {
+      const response = await fetch(`/api/users/saved-places/${placeId}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+        }
+      });
+
+      if (response.ok) {
+        setSavedPlaces(prev => prev.filter(place => place.id !== placeId));
+        showNotification('✅ Place deleted successfully!', 'success');
+        return true;
+      } else {
+        throw new Error('Delete failed');
+      }
+    } catch (error) {
+      console.error('Delete saved place error:', error);
+      showNotification('❌ Failed to delete place', 'error');
+      return false;
     }
   };
 
@@ -3897,18 +4025,18 @@ export default function RiderApp() {
                     {editingPlace?.id === place.id ? (
                       <>
                         <button 
-                          onClick={(e) => {
+                          onClick={async (e) => {
                             e.stopPropagation();
-                            // Save the edited address
-                            setSavedPlaces(prev => 
-                              prev.map(p => 
-                                p.id === editingPlace.id 
-                                  ? { ...p, address: editingPlace.address.trim() }
-                                  : p
-                              )
-                            );
-                            setEditingPlace(null);
-                            showNotification(`✅ ${place.name} address updated!`, 'success');
+                            // Save the edited address using database function
+                            const success = await updateSavedPlace(editingPlace.id, {
+                              name: place.name,
+                              address: editingPlace.address.trim(),
+                              type: place.type
+                            });
+                            
+                            if (success) {
+                              setEditingPlace(null);
+                            }
                           }}
                           style={{
                             padding: '6px 12px',
@@ -3986,10 +4114,10 @@ export default function RiderApp() {
                         )}
                         {place.type === 'custom' && (
                           <button 
-                            onClick={(e) => {
+                            onClick={async (e) => {
                               e.stopPropagation();
                               if (confirm(`Delete "${place.name}" from saved places?`)) {
-                                setSavedPlaces(prev => prev.filter(p => p.id !== place.id));
+                                await deleteSavedPlace(place.id);
                               }
                             }}
                             style={{
@@ -4161,50 +4289,22 @@ export default function RiderApp() {
                   Cancel
                 </button>
                 <button
-                  onClick={(e) => {
+                  onClick={async (e) => {
                     e.stopPropagation();
                     if (newPlace.name.trim() && newPlace.address.trim()) {
-                      // Add the new place to saved places
-                      const newPlaceWithId = {
-                        id: Date.now().toString(),
+                      // Add the new place using database function
+                      const success = await addSavedPlace({
                         name: newPlace.name.trim(),
                         address: newPlace.address.trim(),
                         icon: newPlace.icon,
                         type: 'custom'
-                      };
+                      });
 
-                      setSavedPlaces(prev => [...prev, newPlaceWithId]);
-
-                      // Show success message
-                      const successMsg = document.createElement('div');
-                      successMsg.innerHTML = `
-                        <div style="
-                          position: fixed; 
-                          top: 80px; 
-                          left: 50%; 
-                          transform: translateX(-50%); 
-                          background: #10b981; 
-                          color: white; 
-                          padding: 12px 20px; 
-                          border-radius: 8px; 
-                          font-size: 14px; 
-                          font-weight: 600; 
-                          z-index: 10000;
-                          box-shadow: 0 4px 12px rgba(0,0,0,0.2);
-                        ">
-                          ✅ "${newPlace.name}" saved successfully!
-                        </div>
-                      `;
-                      document.body.appendChild(successMsg);
-                      setTimeout(() => {
-                        if (document.body.contains(successMsg)) {
-                          document.body.removeChild(successMsg);
-                        }
-                      }, 3000);
-
-                      // Reset form and go back to places
-                      setNewPlace({ name: '', address: '', icon: '🏠' });
-                      setActivePanel('places');
+                      if (success) {
+                        // Reset form and go back to places
+                        setNewPlace({ name: '', address: '', icon: '🏠' });
+                        setActivePanel('places');
+                      }
                     } else {
                       alert('Please fill in both place name and address');
                     }
