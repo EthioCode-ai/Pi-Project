@@ -185,6 +185,49 @@ export default function RiderApp() {
     profilePicture: '' // base64 string of uploaded image
   });
 
+  const [recentTrips, setRecentTrips] = useState([]);
+
+  // Load recent trips from database
+  const loadRecentTrips = async () => {
+    try {
+      const response = await fetch('/api/users/trips?limit=5', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+        }
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setRecentTrips(data.trips || []);
+        console.log('✅ Loaded recent trips:', data.trips);
+      } else {
+        console.warn('Failed to load recent trips');
+        setRecentTrips([]); // Use empty array if API fails
+      }
+    } catch (error) {
+      console.warn('Error loading recent trips:', error);
+      setRecentTrips([]); // Use empty array if error
+    }
+  };
+
+  // Book Again function to pre-fill ride form
+  const bookAgain = (trip: any) => {
+    // Pre-fill pickup and destination
+    setPickupLocation({
+      address: trip.from,
+      coords: trip.pickupCoords
+    });
+    setDestination({
+      address: trip.to,  
+      coords: trip.destinationCoords
+    });
+
+    // Close the trips panel and switch to main booking view
+    setActivePanel('none');
+    
+    console.log('📱 Book Again clicked for trip:', trip.from, '→', trip.to);
+  };
+
   // Chat functions
   const sendChatMessage = (message: string) => {
     if (!message.trim()) return;
@@ -230,6 +273,7 @@ export default function RiderApp() {
     loadVehicleTypes();
     initializeStripe();
     loadUserProfile();
+    loadRecentTrips();
   }, []);
 
   const loadUserProfile = async () => {
@@ -3746,12 +3790,7 @@ export default function RiderApp() {
               <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
             </div>
 
-            {[
-              { id: '1', date: 'Today 2:30 PM', from: 'Home', to: 'Downtown Mall', fare: '$18.50', status: 'completed' },
-              { id: '2', date: 'Yesterday 9:15 AM', from: 'Coffee Shop', to: 'Office', fare: '$12.75', status: 'completed' },
-              { id: '3', date: 'Jan 23, 11:45 PM', from: 'Restaurant', to: 'Home', fare: '$22.30', status: 'completed' },
-              { id: '4', date: 'Jan 22, 6:20 PM', from: 'Airport', to: 'Hotel', fare: '$45.80', status: 'completed' }
-            ].map((trip) => (
+            {recentTrips.length > 0 ? recentTrips.map((trip) => (
               <div key={trip.id} style={{
                 padding: '16px',
                 backgroundColor: '#f8fafc',
@@ -3769,21 +3808,34 @@ export default function RiderApp() {
                   <span>🏁 {trip.to}</span>
                 </div>
                 <div style={{ marginTop: '8px' }}>
-                  <button style={{
-                    padding: '6px 12px',
-                    backgroundColor: '#3b82f6',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '6px',
-                    fontSize: '12px',
-                    fontWeight: '600',
-                    cursor: 'pointer'
-                  }}>
+                  <button 
+                    onClick={() => bookAgain(trip)}
+                    style={{
+                      padding: '6px 12px',
+                      backgroundColor: '#3b82f6',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                      fontWeight: '600',
+                      cursor: 'pointer'
+                    }}
+                  >
                     Book Again
                   </button>
                 </div>
               </div>
-            ))}
+            )) : (
+              <div style={{
+                textAlign: 'center',
+                padding: '40px 20px',
+                color: '#6b7280'
+              }}>
+                <div style={{ fontSize: '48px', marginBottom: '16px' }}>🚗</div>
+                <div style={{ fontSize: '16px', fontWeight: '500', marginBottom: '8px' }}>No Recent Trips</div>
+                <div style={{ fontSize: '14px' }}>Your ride history will appear here once you take your first trip.</div>
+              </div>
+            )}
           </div>
         )}
 

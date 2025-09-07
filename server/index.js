@@ -911,6 +911,101 @@ app.put('/api/users/profile', authenticateToken, async (req, res) => {
   }
 });
 
+// Get recent trips for user
+app.get('/api/users/trips', authenticateToken, async (req, res) => {
+  try {
+    const limit = req.query.limit || 10; // Default to 10 recent trips
+    
+    const result = await db.query(`
+      SELECT 
+        id,
+        pickup_address,
+        destination_address,
+        pickup_lat,
+        pickup_lng, 
+        destination_lat,
+        destination_lng,
+        ride_type,
+        status,
+        final_fare,
+        tip_amount,
+        completed_at,
+        created_at,
+        requested_at
+      FROM rides 
+      WHERE rider_id = $1 
+      AND status IN ('completed', 'cancelled')
+      ORDER BY completed_at DESC, requested_at DESC
+      LIMIT $2
+    `, [req.user.userId, limit]);
+
+    const trips = result.rows.map(trip => {
+      // Format date for display
+      let displayDate = 'Unknown';
+      const tripDate = trip.completed_at || trip.requested_at;
+      
+      if (tripDate) {
+        const now = new Date();
+        const date = new Date(tripDate);
+        const diffMs = now - date;
+        const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+        const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+
+        if (diffDays === 0) {
+          displayDate = `Today ${date.toLocaleTimeString('en-US', { 
+            hour: 'numeric', 
+            minute: '2-digit', 
+            hour12: true 
+          })}`;
+        } else if (diffDays === 1) {
+          displayDate = `Yesterday ${date.toLocaleTimeString('en-US', { 
+            hour: 'numeric', 
+            minute: '2-digit', 
+            hour12: true 
+          })}`;
+        } else if (diffDays < 7) {
+          displayDate = date.toLocaleDateString('en-US', { 
+            weekday: 'short',
+            hour: 'numeric', 
+            minute: '2-digit', 
+            hour12: true 
+          });
+        } else {
+          displayDate = date.toLocaleDateString('en-US', { 
+            month: 'short', 
+            day: 'numeric',
+            hour: 'numeric', 
+            minute: '2-digit', 
+            hour12: true 
+          });
+        }
+      }
+
+      // Calculate total fare including tip
+      const totalFare = parseFloat(trip.final_fare || 0) + parseFloat(trip.tip_amount || 0);
+
+      return {
+        id: trip.id,
+        date: displayDate,
+        from: trip.pickup_address,
+        to: trip.destination_address,
+        pickupCoords: { lat: parseFloat(trip.pickup_lat), lng: parseFloat(trip.pickup_lng) },
+        destinationCoords: { lat: parseFloat(trip.destination_lat), lng: parseFloat(trip.destination_lng) },
+        fare: `$${totalFare.toFixed(2)}`,
+        rideType: trip.ride_type,
+        status: trip.status,
+        completedAt: trip.completed_at,
+        requestedAt: trip.requested_at
+      };
+    });
+
+    res.json({ trips });
+  } catch (error) {
+    console.error('Get recent trips error:', error);
+    res.status(500).json({ error: 'Failed to fetch recent trips' });
+  }
+});
+
 // Email verification
 app.post('/api/auth/send-verification', authenticateToken, async (req, res) => {
   try {
