@@ -1010,31 +1010,60 @@ export default function RiderApp() {
   };
 
   const updateRideOptionPrices = async (pickup: Location, destination: Location) => {
-    // Calculate total distance including stops
-    let totalDistance = 0;
-    let currentPoint = pickup;
-    
-    // Calculate distance through all confirmed stops
     const confirmedStops = stops.filter(stop => stop.confirmed && stop.coordinates);
-    for (const stop of confirmedStops) {
-      totalDistance += calculateDistance(
-        currentPoint.lat, currentPoint.lng, 
-        stop.coordinates!.lat, stop.coordinates!.lng
-      );
-      currentPoint = stop.coordinates!;
-    }
     
-    // Add final distance to destination
-    totalDistance += calculateDistance(
-      currentPoint.lat, currentPoint.lng, 
-      destination.lat, destination.lng
-    );
+    // Use BACKEND API to get accurate distance and surge (consistent with fare breakdown)
+    let distanceMiles = 6.0; // fallback
+    let estimatedTravelTime = 15; // fallback  
+    let globalSurgeMultiplier = 1.0;
+    let hasSurge = false;
 
-    const distanceMiles = totalDistance * 0.621371;
-    const baseTimeEstimate = Math.max(5, Math.round(distanceMiles / 0.5 + 3));
+    try {
+      console.log('🔄 Updating ride options with backend distance calculation...');
+      const response = await fetch('/api/rides/estimate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          pickup,
+          destination,
+          rideType: 'standard' // Use standard as baseline
+        }),
+      });
+
+      const data = await response.json();
+      if (data.success && data.fareEstimate) {
+        // Use ACCURATE backend distance and time (Google Maps)
+        distanceMiles = data.fareEstimate.estimatedDistance || 6.0;
+        estimatedTravelTime = data.fareEstimate.estimatedTravelTime || 15;
+        
+        // Get surge information
+        if (data.fareEstimate.surge) {
+          globalSurgeMultiplier = data.fareEstimate.surge.multiplier || 1.0;
+          hasSurge = data.fareEstimate.surge.isActive || false;
+          
+          console.log(`🎯 Backend data: ${distanceMiles.toFixed(2)} miles, ${estimatedTravelTime} min, ${globalSurgeMultiplier.toFixed(1)}x surge`);
+          
+          // Store surge info for display
+          setCurrentSurgeInfo({
+            isActive: data.fareEstimate.surge.isActive,
+            multiplier: data.fareEstimate.surge.multiplier,
+            factors: data.fareEstimate.surge.factors || [],
+            demandLevel: data.fareEstimate.surge.demandLevel,
+            availableDrivers: data.fareEstimate.surge.availableDrivers,
+            pendingRequests: data.fareEstimate.surge.pendingRequests,
+            amount: data.fareEstimate.surge.amount
+          });
+        }
+      }
+    } catch (error) {
+      console.error('Backend ride option pricing error:', error);
+    }
+
     // Add wait time for stops (2.5 minutes per stop)
     const stopWaitTime = confirmedStops.length * 2.5;
-    const estimatedMinutes = baseTimeEstimate + stopWaitTime;
+    const totalEstimatedTime = estimatedTravelTime + stopWaitTime;
 
     // Base fare hierarchy (always maintained)
     const baseFaresByType: { [key: string]: number } = {
@@ -1059,52 +1088,15 @@ export default function RiderApp() {
       premium: 0.55
     };
 
-    // Get surge information once (same for all vehicle types in the area)
-    let globalSurgeMultiplier = 1.0;
-    let hasSurge = false;
-
-    try {
-      const response = await fetch('/api/rides/estimate', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          pickup,
-          destination,
-          rideType: 'standard' // Use standard as baseline for surge calculation
-        }),
-      });
-
-      const data = await response.json();
-      if (data.success && data.fareEstimate.surge) {
-        globalSurgeMultiplier = data.fareEstimate.surge.multiplier || 1.0;
-        hasSurge = data.fareEstimate.surge.isActive || false;
-        
-        // Store surge info for display
-        setCurrentSurgeInfo({
-          isActive: data.fareEstimate.surge.isActive,
-          multiplier: data.fareEstimate.surge.multiplier,
-          factors: data.fareEstimate.surge.factors || [],
-          demandLevel: data.fareEstimate.surge.demandLevel,
-          availableDrivers: data.fareEstimate.surge.availableDrivers,
-          pendingRequests: data.fareEstimate.surge.pendingRequests,
-          amount: data.fareEstimate.surge.amount
-        });
-      }
-    } catch (error) {
-      console.error('Surge calculation error:', error);
-    }
-
     // Calculate prices for all vehicle types maintaining hierarchy
     const updatedOptions = rideOptions.map((option) => {
       const baseFare = baseFaresByType[option.id] || baseFaresByType.standard;
       const perMile = perMileRates[option.id] || perMileRates.standard;
       const perMinute = perMinuteRates[option.id] || perMinuteRates.standard;
 
-      // Calculate base price with stop surcharge
+      // Calculate base price with stop surcharge (using ACCURATE backend distance/time)
       const stopSurcharge = confirmedStops.length * 1.50; // $1.50 per stop
-      const basePrice = baseFare + (distanceMiles * perMile) + (estimatedMinutes * perMinute) + stopSurcharge;
+      const basePrice = baseFare + (distanceMiles * perMile) + (totalEstimatedTime * perMinute) + stopSurcharge;
       
       // Apply surge consistently across all vehicle types
       const finalPrice = basePrice * globalSurgeMultiplier;
@@ -1114,7 +1106,7 @@ export default function RiderApp() {
         price: Number(finalPrice.toFixed(2)),
         hasSurge: hasSurge,
         surgeMultiplier: globalSurgeMultiplier,
-        eta: Math.max(3, Math.round(estimatedMinutes + (Math.random() * 2))) // Small random variation for ETA
+        eta: Math.max(3, Math.round(totalEstimatedTime + (Math.random() * 2))) // Small random variation for ETA
       };
     });
 
