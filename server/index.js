@@ -3659,14 +3659,31 @@ async function calculateSurgeMultiplier(pickupLat, pickupLng) {
     // Debug logging
     console.log(`🔥 SURGE DEBUG: baseMultiplier=${baseMultiplier}, maxSurge=${maxSurgeMultiplier}, final=${finalMultiplier}, safe=${safeFinalMultiplier}, factors=[${surgeFactors.join(', ')}]`);
 
+    // Fix demand level logic: No demand if no pending requests
+    let demandLevel = 'Low';
+    if (requestCount === 0) {
+      demandLevel = 'Low'; // No pending requests = no demand
+    } else if (driverCount === 0) {
+      demandLevel = 'Critical'; // Requests exist but no drivers
+    } else {
+      const demandRatio = requestCount / driverCount;
+      if (demandRatio > (config.high_demand_threshold || 2)) {
+        demandLevel = 'Very High';
+      } else if (demandRatio > (config.moderate_demand_threshold || 1.5)) {
+        demandLevel = 'High';
+      } else if (demandRatio > 1) {
+        demandLevel = 'Moderate';
+      }
+    }
+
+    // Fix surge multiplier: No surge if no pending requests
+    const adjustedMultiplier = requestCount === 0 ? 1.0 : safeFinalMultiplier;
+
     return {
-      multiplier: safeFinalMultiplier,
-      isActive: safeFinalMultiplier > 1.0,
-      factors: surgeFactors,
-      demandLevel: driverCount === 0 ? 'Critical' :
-                   (requestCount / Math.max(driverCount, 1)) > (config.high_demand_threshold || 2) ? 'Very High' :
-                   (requestCount / Math.max(driverCount, 1)) > (config.moderate_demand_threshold || 1.5) ? 'High' :
-                   (requestCount / Math.max(driverCount, 1)) > 1 ? 'Moderate' : 'Low',
+      multiplier: adjustedMultiplier,
+      isActive: adjustedMultiplier > 1.0 && requestCount > 0,
+      factors: requestCount === 0 ? ['No Pending Requests'] : surgeFactors,
+      demandLevel: demandLevel,
       availableDrivers: driverCount,
       pendingRequests: requestCount
     };
