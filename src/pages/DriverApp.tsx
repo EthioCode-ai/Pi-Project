@@ -139,15 +139,47 @@ const DriverApp: React.FC = () => {
   console.log('🚗 DriverApp component is loading...');
   console.log('🔄 Driver route matched!');
 
+  // Authentication state
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [loginFormData, setLoginFormData] = useState({
+    email: 'demo@driver.com',
+    password: 'demo123'
+  });
+  const [showPassword, setShowPassword] = useState(false);
+  const [user, setUser] = useState<any>(null);
+
   // Push notification state
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>('default');
   const [messages, setMessages] = useState<any[]>([]);
   const [showChat, setShowChat] = useState(false);
   const [newMessage, setNewMessage] = useState('');
 
-  // Request notification permission on component mount
+  // Check for existing authentication on component mount
   useEffect(() => {
-    if ('Notification' in window) {
+    const token = localStorage.getItem('token');
+    const userData = localStorage.getItem('user');
+    
+    if (token && userData) {
+      try {
+        const parsedUser = JSON.parse(userData);
+        if (parsedUser.userType === 'driver') {
+          setIsAuthenticated(true);
+          setUser(parsedUser);
+          console.log('🚗 Driver authenticated from localStorage');
+        }
+      } catch (error) {
+        console.error('❌ Error parsing user data:', error);
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+      }
+    }
+  }, []);
+
+  // Request notification permission after authentication
+  useEffect(() => {
+    if ('Notification' in window && isAuthenticated) {
       setNotificationPermission(Notification.permission);
 
       if (Notification.permission === 'default') {
@@ -163,7 +195,7 @@ const DriverApp: React.FC = () => {
         });
       }
     }
-  }, []);
+  }, [isAuthenticated]);
 
   // Send push notification helper
   const sendPushNotification = (title: string, body: string, options: any = {}) => {
@@ -235,6 +267,60 @@ const DriverApp: React.FC = () => {
         }, 300);
       }
     }, 4000);
+  };
+
+  // Authentication functions
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    setAuthError('');
+
+    try {
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(loginFormData)
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        if (data.user.userType !== 'driver') {
+          setAuthError('This login is for drivers only. Please use correct driver credentials.');
+          return;
+        }
+
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('user', JSON.stringify(data.user));
+        
+        setIsAuthenticated(true);
+        setUser(data.user);
+        setAuthError('');
+        
+        console.log('🚗 Driver logged in successfully');
+        showNotification('✅ Welcome Driver!', `Hello ${data.user.firstName}`, 'success');
+      } else {
+        setAuthError(data.error || 'Login failed');
+      }
+    } catch (error) {
+      console.error('❌ Login error:', error);
+      setAuthError('Network error. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    setIsAuthenticated(false);
+    setUser(null);
+    setDriverStatus('offline');
+    
+    console.log('🚗 Driver logged out');
+    showNotification('👋 Logged Out', 'See you later!', 'info');
   };
 
   // Enhanced message handling
@@ -1813,6 +1899,167 @@ const DriverApp: React.FC = () => {
     console.log(`⚙️ Setting updated: ${key} = ${value}`);
   };
 
+  // Show login form if not authenticated
+  if (!isAuthenticated) {
+    return (
+      <div style={{
+        minHeight: '100vh',
+        backgroundColor: '#1e293b',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '20px'
+      }}>
+        <div style={{
+          backgroundColor: 'white',
+          borderRadius: '16px',
+          padding: '40px',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+          width: '100%',
+          maxWidth: '400px'
+        }}>
+          <div style={{ textAlign: 'center', marginBottom: '30px' }}>
+            <h1 style={{
+              fontSize: '28px',
+              fontWeight: '800',
+              color: '#1e293b',
+              marginBottom: '8px'
+            }}>
+              🚗 Driver Login
+            </h1>
+            <p style={{
+              color: '#64748b',
+              fontSize: '16px'
+            }}>
+              Sign in to your driver account
+            </p>
+          </div>
+
+          <form onSubmit={handleLogin}>
+            {authError && (
+              <div style={{
+                backgroundColor: '#FEE2E2',
+                border: '1px solid #FECACA',
+                color: '#DC2626',
+                padding: '12px',
+                borderRadius: '8px',
+                fontSize: '14px',
+                marginBottom: '20px'
+              }}>
+                {authError}
+              </div>
+            )}
+
+            <div style={{ marginBottom: '20px' }}>
+              <label style={{
+                display: 'block',
+                fontSize: '14px',
+                fontWeight: '600',
+                color: '#374151',
+                marginBottom: '8px'
+              }}>
+                Email Address
+              </label>
+              <input
+                type="email"
+                value={loginFormData.email}
+                onChange={(e) => setLoginFormData(prev => ({ ...prev, email: e.target.value }))}
+                required
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  border: '1px solid #D1D5DB',
+                  borderRadius: '8px',
+                  fontSize: '14px'
+                }}
+                placeholder="demo@driver.com"
+              />
+            </div>
+
+            <div style={{ marginBottom: '24px' }}>
+              <label style={{
+                display: 'block',
+                fontSize: '14px',
+                fontWeight: '600',
+                color: '#374151',
+                marginBottom: '8px'
+              }}>
+                Password
+              </label>
+              <div style={{ position: 'relative' }}>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  value={loginFormData.password}
+                  onChange={(e) => setLoginFormData(prev => ({ ...prev, password: e.target.value }))}
+                  required
+                  style={{
+                    width: '100%',
+                    padding: '12px',
+                    paddingRight: '40px',
+                    border: '1px solid #D1D5DB',
+                    borderRadius: '8px',
+                    fontSize: '14px'
+                  }}
+                  placeholder="Enter your password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  style={{
+                    position: 'absolute',
+                    right: '12px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none',
+                    border: 'none',
+                    cursor: 'pointer'
+                  }}
+                >
+                  👁️
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              style={{
+                width: '100%',
+                backgroundColor: isLoading ? '#9CA3AF' : '#4F46E5',
+                color: 'white',
+                padding: '12px',
+                borderRadius: '8px',
+                border: 'none',
+                fontSize: '16px',
+                fontWeight: '600',
+                cursor: isLoading ? 'not-allowed' : 'pointer',
+                transition: 'background-color 0.2s'
+              }}
+            >
+              {isLoading ? '🔄 Signing in...' : '🚗 Sign in as Driver'}
+            </button>
+
+            <div style={{
+              textAlign: 'center',
+              marginTop: '20px',
+              padding: '16px',
+              backgroundColor: '#F3F4F6',
+              borderRadius: '8px'
+            }}>
+              <p style={{ fontSize: '12px', color: '#6B7280', marginBottom: '8px' }}>
+                Demo Driver Credentials:
+              </p>
+              <p style={{ fontSize: '12px', color: '#374151' }}>
+                <strong>Email:</strong> demo@driver.com<br />
+                <strong>Password:</strong> demo123
+              </p>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div style={{
       maxWidth: '450px',
@@ -1995,6 +2242,21 @@ const DriverApp: React.FC = () => {
             }}
           >
             <Settings size={18} />
+          </button>
+          
+          <button
+            onClick={handleLogout}
+            style={{
+              background: 'rgba(220, 38, 38, 0.2)',
+              border: 'none',
+              borderRadius: '6px',
+              padding: '6px',
+              color: '#fca5a5',
+              cursor: 'pointer'
+            }}
+            title="Logout"
+          >
+            <Power size={18} />
           </button>
         </div>
       </div>
