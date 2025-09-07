@@ -877,6 +877,47 @@ app.put('/api/users/profile', authenticateToken, async (req, res) => {
   }
 });
 
+// Configure multer for photo uploads
+const storage = multer.diskStorage({
+  destination: async (req, file, cb) => {
+    let uploadDir;
+    if (req.route.path.includes('corporate')) {
+      uploadDir = `uploads/corporate/${req.user.userId}`;
+    } else if (req.route.path.includes('driver')) {
+      uploadDir = `uploads/drivers/${req.user.userId}`;
+    } else {
+      uploadDir = `uploads/general/${req.user.userId}`;
+    }
+    
+    try {
+      await fs.mkdir(uploadDir, { recursive: true });
+      cb(null, uploadDir);
+    } catch (error) {
+      cb(error);
+    }
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
+  }
+});
+
+const fileFilter = (req, file, cb) => {
+  if (file.mimetype.startsWith('image/')) {
+    cb(null, true);
+  } else {
+    cb(new Error('Only image files are allowed!'), false);
+  }
+};
+
+const photoUpload = multer({ 
+  storage: storage,
+  fileFilter: fileFilter,
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB limit
+  }
+});
+
 // Profile picture upload endpoint
 app.post('/api/users/profile-picture', authenticateToken, photoUpload.single('profilePicture'), async (req, res) => {
   try {
@@ -6299,47 +6340,6 @@ app.get('/api/airports/driver-status/:driverId', authenticateToken, (req, res) =
   } catch (error) {
     console.error('Get driver queue status error:', error);
     res.status(500).json({ error: 'Server error' });
-  }
-});
-
-// Configure multer for photo uploads
-const storage = multer.diskStorage({
-  destination: async (req, file, cb) => {
-    let uploadDir;
-    if (req.route.path.includes('corporate')) {
-      uploadDir = `uploads/corporate/${req.user.userId}`;
-    } else if (req.route.path.includes('driver')) {
-      uploadDir = `uploads/drivers/${req.user.userId}`;
-    } else {
-      uploadDir = `uploads/general/${req.user.userId}`;
-    }
-    
-    try {
-      await fs.mkdir(uploadDir, { recursive: true });
-      cb(null, uploadDir);
-    } catch (error) {
-      cb(error);
-    }
-  },
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
-  }
-});
-
-const fileFilter = (req, file, cb) => {
-  if (file.mimetype.startsWith('image/')) {
-    cb(null, true);
-  } else {
-    cb(new Error('Only image files are allowed!'), false);
-  }
-};
-
-const photoUpload = multer({ 
-  storage: storage,
-  fileFilter: fileFilter,
-  limits: {
-    fileSize: 10 * 1024 * 1024, // 10MB limit
   }
 });
 
