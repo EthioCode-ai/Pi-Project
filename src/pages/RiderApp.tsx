@@ -1897,7 +1897,11 @@ export default function RiderApp() {
 
   // Fetch suggestions for stops
   const fetchStopSuggestions = (input: string) => {
-    if (!autocompleteService) return;
+    console.log('🔍 fetchStopSuggestions called with:', input);
+    if (!autocompleteService) {
+      console.log('❌ No autocompleteService available');
+      return;
+    }
 
     const request = {
       input: input,
@@ -1910,7 +1914,9 @@ export default function RiderApp() {
       } : undefined
     };
 
+    console.log('🔍 Making Google Places request...');
     autocompleteService.getPlacePredictions(request, (predictions: any[], status: any) => {
+      console.log('🔍 Google Places response:', { status, predictions: predictions?.length });
       if (status === window.google.maps.places.PlacesServiceStatus.OK && predictions) {
         const formattedSuggestions = predictions.map((prediction: any) => ({
           place_id: prediction.place_id,
@@ -1918,9 +1924,11 @@ export default function RiderApp() {
           main_text: prediction.structured_formatting.main_text,
           secondary_text: prediction.structured_formatting.secondary_text || ''
         }));
+        console.log('✅ Setting stop suggestions:', formattedSuggestions.length, 'items');
         setStopSuggestions(formattedSuggestions);
         setShowStopSuggestions(true);
       } else {
+        console.log('❌ No predictions or error:', status);
         setStopSuggestions([]);
         setShowStopSuggestions(false);
       }
@@ -1929,9 +1937,11 @@ export default function RiderApp() {
 
   // Handle stop input changes
   const handleStopInput = (value: string) => {
+    console.log('🔍 Stop input changed:', value);
     setCurrentStopInput(value);
 
     if (value.length > 2) {
+      console.log('🔍 Fetching stop suggestions for:', value);
       fetchStopSuggestions(value);
     } else {
       setStopSuggestions([]);
