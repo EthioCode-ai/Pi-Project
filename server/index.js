@@ -3546,24 +3546,8 @@ async function calculateSurgeMultiplier(pickupLat, pickupLng) {
       }
     }
 
-    // 2. WEATHER-BASED SURGE from database
-    const weatherRules = await db.query(`
-      SELECT * FROM surge_weather_rules WHERE is_active = true
-    `);
-    
-    // Simulate weather (in production, you'd integrate with a weather API)
-    const weatherConditions = weatherRules.rows.map(r => r.weather_condition);
-    if (weatherConditions.length > 0) {
-      const currentWeather = weatherConditions[Math.floor(Math.random() * weatherConditions.length)];
-      const weatherRule = weatherRules.rows.find(r => r.weather_condition === currentWeather);
-      
-      if (weatherRule && weatherRule.surge_multiplier > 0) {
-        const weatherValue = parseFloat(weatherRule.surge_multiplier) || 0;
-        baseMultiplier += weatherValue;
-        console.log(`🔥 WEATHER RULE: ${currentWeather} added ${weatherValue}, baseMultiplier now ${baseMultiplier}`);
-        surgeFactors.push(`${currentWeather.charAt(0).toUpperCase() + currentWeather.slice(1)} Weather`);
-      }
-    }
+    // 2. WEATHER-BASED SURGE - Disabled fake weather simulation
+    // Real weather surge should be triggered by actual weather API data, not random simulation
 
     // 3. ZONE-BASED SURGE from database
     const zones = await db.query(`
@@ -3642,7 +3626,7 @@ async function calculateSurgeMultiplier(pickupLat, pickupLng) {
     if (driverCount === 0 && requestCount > 0) {
       const noDriversMultiplier = config.no_drivers_multiplier || 1.0;
       baseMultiplier += noDriversMultiplier;
-      surgeFactors.push('No Available Drivers');
+      surgeFactors.push('High Demand - Limited Drivers');
     } else if (driverCount > 0) {
       const demandRatio = requestCount / driverCount;
       const highDemandThreshold = config.high_demand_threshold || 2.0;
@@ -3660,14 +3644,8 @@ async function calculateSurgeMultiplier(pickupLat, pickupLng) {
       }
     }
 
-    // 5. EVENT-BASED SURGE using config
-    const eventProbability = config.special_event_probability || 0.1;
-    const isSpecialEvent = Math.random() < eventProbability;
-    if (isSpecialEvent) {
-      const eventMultiplier = config.special_event_multiplier || 0.7;
-      baseMultiplier += eventMultiplier;
-      surgeFactors.push('Special Event');
-    }
+    // 5. EVENT-BASED SURGE - Disabled fake random events
+    // Real events should be triggered by actual event data, not random generation
 
     // 6. HOTSPOT SURGE using config
     const hotspotRadius = config.hotspot_radius_km || 1.0;
