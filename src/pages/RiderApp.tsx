@@ -168,8 +168,9 @@ export default function RiderApp() {
     emergencyContact: 'Jane Doe - +1 (555) 987-6543',
     music: true,
     conversation: false,
-    temperature: 'cool', // cool, warm, no-preference
-    corporateDiscount: null // Will hold corporate discount info if active
+    temperature: 'cool', // cool, warm, comfortable
+    corporateDiscount: null, // Will hold corporate discount info if active
+    profilePictureUrl: null
   });
 
   const [editProfile, setEditProfile] = useState({
@@ -282,6 +283,60 @@ export default function RiderApp() {
       }
     } catch (error) {
       console.warn('❌ Failed to load user profile, using defaults:', error);
+    }
+  };
+
+  // Profile picture upload function
+  const uploadProfilePicture = async (file: File) => {
+    try {
+      const formData = new FormData();
+      formData.append('profilePicture', file);
+
+      const response = await fetch('/api/users/profile-picture', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+        },
+        body: formData
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        setUserProfile(prev => ({
+          ...prev,
+          profilePictureUrl: result.profilePictureUrl
+        }));
+        showNotification('✅ Profile picture updated successfully!', 'success');
+        return result.profilePictureUrl;
+      } else {
+        throw new Error('Upload failed');
+      }
+    } catch (error) {
+      console.error('Profile picture upload error:', error);
+      showNotification('❌ Failed to upload profile picture', 'error');
+    }
+  };
+
+  // Update user preferences
+  const updateUserPreferences = async (preferences: any) => {
+    try {
+      const response = await fetch('/api/users/preferences', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+        },
+        body: JSON.stringify(preferences)
+      });
+
+      if (response.ok) {
+        showNotification('✅ Preferences updated successfully!', 'success');
+      } else {
+        throw new Error('Update failed');
+      }
+    } catch (error) {
+      console.error('Preferences update error:', error);
+      showNotification('❌ Failed to update preferences', 'error');
     }
   };
 
@@ -5395,7 +5450,10 @@ export default function RiderApp() {
                   width: '80px',
                   height: '80px',
                   borderRadius: '50%',
-                  backgroundColor: '#3b82f6',
+                  backgroundColor: userProfile.profilePictureUrl ? 'transparent' : '#3b82f6',
+                  backgroundImage: userProfile.profilePictureUrl ? `url(${userProfile.profilePictureUrl})` : 'none',
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -5405,7 +5463,19 @@ export default function RiderApp() {
                   margin: '0 auto 12px auto',
                   position: 'relative'
                 }}>
-                  JD
+                  {!userProfile.profilePictureUrl && `${userProfile.firstName.charAt(0)}${userProfile.lastName.charAt(0)}`}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    id="profile-picture-input"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        await uploadProfilePicture(file);
+                      }
+                    }}
+                  />
                   <button style={{
                     position: 'absolute',
                     bottom: '0',
@@ -5424,7 +5494,7 @@ export default function RiderApp() {
                   }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    alert('Photo upload feature coming soon!');
+                    document.getElementById('profile-picture-input')?.click();
                   }}>
                     📷
                   </button>
@@ -5441,10 +5511,10 @@ export default function RiderApp() {
                   }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    alert('Photo upload feature coming soon!');
+                    document.getElementById('profile-picture-input')?.click();
                   }}
                 >
-                  Change Photo
+                  {userProfile.profilePictureUrl ? 'Change Photo' : 'Upload Photo'}
                 </button>
               </div>
 
