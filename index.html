@@ -37,19 +37,10 @@
     <div id="root"></div>
     <script type="module" src="/src/index.tsx"></script>
     
-    <!-- PWA Service Worker Registration -->
+    <!-- PWA Service Worker Registration - Disabled in development -->
     <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js')
-            .then((registration) => {
-              console.log('Pi VIP PWA: Service Worker registered successfully:', registration.scope);
-            })
-            .catch((error) => {
-              console.log('Pi VIP PWA: Service Worker registration failed:', error);
-            });
-        });
-      }
+      // Service Worker disabled in development to prevent errors
+      console.log('Pi VIP PWA: Service Worker disabled in development mode');
     </script>
   </body>
 </html>

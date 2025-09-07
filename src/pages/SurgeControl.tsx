@@ -116,7 +116,7 @@ const SurgeControl: React.FC = () => {
           if (override) {
             return {
               ...zone,
-              surgeMultiplier: parseFloat(override.manual_multiplier),
+              surgeMultiplier: parseFloat(override.manual_multiplier) + 1.0,
               isManualOverride: true
             };
           }
@@ -124,9 +124,12 @@ const SurgeControl: React.FC = () => {
         }));
         
         console.log(`📊 Loaded ${overrides.length} existing manual overrides`);
+      } else {
+        console.warn('Failed to load existing overrides, continuing without them');
       }
     } catch (error) {
-      console.error('Error loading existing overrides:', error);
+      console.warn('Error loading existing overrides:', error);
+      // Continue without overrides rather than throwing
     }
   };
 
