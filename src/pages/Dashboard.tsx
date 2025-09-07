@@ -15,6 +15,7 @@ import QRCodeGenerator from '../components/QRCodeGenerator';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { marketService, Market } from '../utils/marketService';
 import GoogleMapsError from '../components/GoogleMapsError';
+import { io, Socket } from 'socket.io-client';
 
 declare global {
   interface Window {
@@ -44,6 +45,14 @@ const Dashboard: React.FC = () => {
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [realDrivers, setRealDrivers] = useState<any[]>([]);
   const [realRiders, setRealRiders] = useState<any[]>([]);
+  const [socket, setSocket] = useState<Socket | null>(null);
+  const [liveStats, setLiveStats] = useState({
+    pendingRequests: 0,
+    activeRides: 0,
+    onlineDrivers: 0,
+    totalRevenue: 0,
+    completedRides: 0
+  });
   
   // Surge Management State
   const [activeTab, setActiveTab] = useState('overview');
@@ -71,47 +80,169 @@ const Dashboard: React.FC = () => {
     }
   }, []);
 
-  // Show real user when signed in as driver, otherwise empty
-  const fetchRealDriversAndRiders = () => {
+  // Connect to real-time Socket.IO for live updates
+  useEffect(() => {
+    const socketConnection = io('/', {
+      transports: ['websocket', 'polling']
+    });
+    
+    setSocket(socketConnection);
+    
+    // Listen for real-time driver updates
+    socketConnection.on('driver-location-update', (data) => {
+      console.log('📍 Real-time driver update:', data);
+      setRealDrivers(prevDrivers => {
+        const updated = prevDrivers.filter(d => d.id !== data.driverId);
+        if (data.isAvailable) {
+          updated.push({
+            id: data.driverId,
+            name: data.name || `Driver ${data.driverId.slice(-4)}`,
+            email: data.email || 'driver@example.com',
+            user_type: 'driver',
+            rating: 5.0,
+            status: data.status || 'available',
+            lat: data.location.lat,
+            lng: data.location.lng,
+            heading: data.location.heading || 0,
+            last_update: 'Live'
+          });
+        }
+        return updated;
+      });
+    });
+    
+    // Listen for pending requests updates
+    socketConnection.on('pending-requests-update', (data) => {
+      console.log('📋 Pending requests update:', data);
+      setLiveStats(prev => ({
+        ...prev,
+        pendingRequests: data.pendingRequests || 0
+      }));
+    });
+    
+    // Listen for driver availability updates
+    socketConnection.on('driver-availability-update', (data) => {
+      console.log('🚗 Driver availability update:', data);
+      setLiveStats(prev => ({
+        ...prev,
+        onlineDrivers: data.onlineDrivers || 0
+      }));
+    });
+    
+    return () => {
+      socketConnection.disconnect();
+    };
+  }, []);
+  
+  // Fetch real analytics data
+  const fetchRealAnalytics = async () => {
     try {
-      console.log('📊 Fetching real drivers and riders...');
       const token = localStorage.getItem('authToken');
+      if (!token) return;
       
-      // If user is logged in as a driver, show them on the map
-      if (token && (token.includes('driver') || token === 'demo-driver-token')) {
-        const currentDriver = {
-          id: 'current-user',
-          name: 'You (Current Driver)',
-          email: 'current@driver.com',
-          user_type: 'driver',
-          rating: 5.0,
-          status: 'active',
-          lat: 36.3729 + (Math.random() - 0.5) * 0.01,
-          lng: -94.2088 + (Math.random() - 0.5) * 0.01,
-          last_update: 'Now'
-        };
-        setRealDrivers([currentDriver]);
-        console.log('✅ Set current driver on map');
-      } else {
-        // No mock drivers - show empty
-        setRealDrivers([]);
-        console.log('✅ No driver data - showing empty');
+      const response = await fetch('/api/admin/analytics', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setLiveStats(prev => ({
+          ...prev,
+          totalRevenue: data.totalRevenue || 0,
+          activeRides: data.activeRides || 0,
+          completedRides: data.completedRides || 0
+        }));
       }
-      
-      // No mock riders either
-      setRealRiders([]);
     } catch (error) {
-      console.log('Unable to show real driver data:', error);
-      setRealDrivers([]);
-      setRealRiders([]);
+      console.log('Unable to fetch analytics:', error);
     }
   };
 
   // Fetch real data when component mounts or market changes
   useEffect(() => {
-    fetchRealDriversAndRiders();
+    fetchRealAnalytics();
     fetchSurgeData();
   }, [selectedMarket]);
+  
+  // Auto-refresh analytics every 30 seconds
+  useEffect(() => {
+    const interval = setInterval(fetchRealAnalytics, 30000);
+    return () => clearInterval(interval);
+  }, []);
+  
+  // Dynamic stats based on real-time data
+  const stats = [
+    {
+      title: 'Pending Requests',
+      value: liveStats.pendingRequests.toString(),
+      change: '+0.0%',
+      positive: true,
+      color: '#f59e0b',
+      icon: Clock
+    },
+    {
+      title: 'Active Rides',
+      value: liveStats.activeRides.toString(),
+      change: '+0.0%',
+      positive: true,
+      color: '#3b82f6',
+      icon: Car
+    },
+    {
+      title: 'Online Drivers',
+      value: liveStats.onlineDrivers.toString(),
+      change: '+0.0%',
+      positive: true,
+      color: '#10b981',
+      icon: Users
+    },
+    {
+      title: 'Today Revenue',
+      value: `$${liveStats.totalRevenue.toFixed(2)}`,
+      change: '+0.0%',
+      positive: true,
+      color: '#ef4444',
+      icon: DollarSign
+    }
+  ];
+  
+  // Sample chart data for today's activity
+  const chartData = [
+    { time: '6 AM', rides: 2 },
+    { time: '8 AM', rides: 8 },
+    { time: '10 AM', rides: 12 },
+    { time: '12 PM', rides: 18 },
+    { time: '2 PM', rides: 15 },
+    { time: '4 PM', rides: 22 },
+    { time: '6 PM', rides: 25 },
+    { time: '8 PM', rides: 20 },
+    { time: '10 PM', rides: 12 }
+  ];
+  
+  // Sample recent activities
+  const activities = [
+    {
+      id: 1,
+      user: 'Driver John',
+      action: 'completed a ride',
+      time: '2 min ago',
+      avatar: '🚗'
+    },
+    {
+      id: 2,
+      user: 'Rider Sarah',
+      action: 'requested a ride',
+      time: '5 min ago',
+      avatar: '👤'
+    },
+    {
+      id: 3,
+      user: 'Driver Mike',
+      action: 'went online',
+      time: '8 min ago',
+      avatar: '🚗'
+    }
+  ];
 
   // Fetch surge configuration data
   const fetchSurgeData = async () => {
@@ -209,122 +340,15 @@ const Dashboard: React.FC = () => {
 
   // Use real drivers instead of mock data
 
-  // Real statistics from database
-  const [stats, setStats] = useState([
-    {
-      title: 'Active Rides',
-      value: '0',
-      change: 'Loading...',
-      positive: true,
-      icon: Car,
-      color: '#3b82f6'
-    },
-    {
-      title: 'Online Drivers',
-      value: String(realDrivers.filter(d => d.status !== 'offline').length),
-      change: realDrivers.length === 0 ? 'No drivers online' : 'Real count',
-      positive: realDrivers.length > 0,
-      icon: Users,
-      color: '#10b981'
-    },
-    {
-      title: "Today's Revenue",
-      value: '$0.00',
-      change: 'Loading...',
-      positive: true,
-      icon: DollarSign,
-      color: '#f59e0b'
-    },
-    {
-      title: 'Total Riders',
-      value: '0',
-      change: 'Loading...',
-      positive: true,
-      icon: Clock,
-      color: '#8b5cf6'
-    }
-  ]);
+  // Real statistics will be calculated dynamically from liveStats
 
-  // Fetch real statistics from database
-  const fetchRealStats = async () => {
-    try {
-      const token = localStorage.getItem('authToken') || 'demo-admin-token';
-      
-      // Fetch active rides
-      const ridesResponse = await fetch('/api/rides/active', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      
-      if (ridesResponse.ok) {
-        const data = await ridesResponse.json();
-        const activeRides = data.success ? data.rides.length : 0;
-        
-        // Calculate revenue from rides
-        const todayRevenue = data.success ? data.rides.reduce((sum: number, ride: any) => {
-          return sum + (ride.final_fare || ride.estimated_fare?.total || 0);
-        }, 0) : 0;
+  // This section was cleaned up - real-time Socket.IO approach is used above
 
-        setStats([
-          {
-            title: 'Active Rides',
-            value: String(activeRides),
-            change: activeRides > 0 ? 'Real-time data' : 'No active rides',
-            positive: activeRides > 0,
-            icon: Car,
-            color: '#3b82f6'
-          },
-          {
-            title: 'Online Drivers',
-            value: String(realDrivers.filter(d => d.status !== 'offline').length),
-            change: realDrivers.length > 0 ? 'Real drivers online' : 'No drivers online',
-            positive: realDrivers.length > 0,
-            icon: Users,
-            color: '#10b981'
-          },
-          {
-            title: "Today's Revenue",
-            value: `$${todayRevenue.toFixed(2)}`,
-            change: 'Real transactions',
-            positive: todayRevenue > 0,
-            icon: DollarSign,
-            color: '#f59e0b'
-          },
-          {
-            title: 'Ride Requests',
-            value: String(activeRides),
-            change: 'Real requests',
-            positive: activeRides > 0,
-            icon: Clock,
-            color: '#8b5cf6'
-          }
-        ]);
-      }
-    } catch (error) {
-      console.error('Failed to fetch real stats:', error);
-    }
-  };
+  // Real-time stats are now handled by Socket.IO above
 
-  // Fetch stats when component mounts
-  useEffect(() => {
-    fetchRealStats();
-  }, [realDrivers]);
+  // chartData is already defined above in the stats section
 
-  const chartData = [
-    { time: '00:00', rides: 12 },
-    { time: '04:00', rides: 8 },
-    { time: '08:00', rides: 45 },
-    { time: '12:00', rides: 78 },
-    { time: '16:00', rides: 92 },
-    { time: '20:00', rides: 67 },
-    { time: '23:59', rides: 34 }
-  ];
-
-  const activities = [
-    { id: 1, user: 'Driver D042', action: 'completed ride #1234', time: '2 min ago', avatar: 'D' },
-    { id: 2, user: 'Rider R089', action: 'requested ride to Airport', time: '5 min ago', avatar: 'R' },
-    { id: 3, user: 'Driver D021', action: 'went online', time: '8 min ago', avatar: 'D' },
-    { id: 4, user: 'System', action: 'surge pricing activated in Downtown', time: '12 min ago', avatar: 'S' },
-  ];
+  // activities is already defined above in the stats section
 
   // Initialize Google Maps
   useEffect(() => {

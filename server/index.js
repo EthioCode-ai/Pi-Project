@@ -1374,6 +1374,59 @@ app.post('/api/admin/corporate-applications/:id/review', authenticateToken, asyn
 });
 
 // Corporate Analytics
+// Admin dashboard analytics endpoint
+app.get('/api/admin/analytics', authenticateToken, async (req, res) => {
+  try {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    // Get real-time stats
+    const [ridesResult, revenueResult] = await Promise.all([
+      // Count today's rides by status
+      db.query(`
+        SELECT 
+          status,
+          COUNT(*) as count,
+          COALESCE(SUM(estimated_fare), 0) as revenue
+        FROM rides 
+        WHERE created_at >= $1
+        GROUP BY status
+      `, [today]),
+      
+      // Get total revenue for today
+      db.query(`
+        SELECT COALESCE(SUM(estimated_fare), 0) as total_revenue
+        FROM rides 
+        WHERE created_at >= $1 AND status IN ('completed', 'in_progress')
+      `, [today])
+    ]);
+    
+    const rideStats = ridesResult.rows.reduce((acc, row) => {
+      acc[row.status] = {
+        count: parseInt(row.count),
+        revenue: parseFloat(row.revenue)
+      };
+      return acc;
+    }, {});
+    
+    const totalRevenue = parseFloat(revenueResult.rows[0]?.total_revenue || 0);
+    
+    res.json({
+      pendingRequests: pendingRequestsCount || 0,
+      activeRides: rideStats.in_progress?.count || 0,
+      onlineDrivers: Array.from(driverAvailability.values()).filter(d => d.isAvailable).length,
+      totalRevenue: totalRevenue,
+      completedRides: rideStats.completed?.count || 0,
+      requestedRides: rideStats.requested?.count || 0,
+      cancelledRides: rideStats.cancelled?.count || 0
+    });
+    
+  } catch (error) {
+    console.error('Admin analytics error:', error);
+    res.status(500).json({ error: 'Failed to fetch analytics' });
+  }
+});
+
 app.get('/api/admin/corporate-analytics', authenticateToken, async (req, res) => {
   try {
     const analytics = await db.getCorporateDiscountAnalytics();
