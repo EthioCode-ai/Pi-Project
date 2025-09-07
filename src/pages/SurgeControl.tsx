@@ -12,7 +12,9 @@ import {
   Play,
   Pause,
   RotateCcw,
-  Zap
+  Zap,
+  Save,
+  CheckCircle
 } from 'lucide-react';
 import { marketService, Market } from '../utils/marketService';
 
@@ -42,10 +44,14 @@ const SurgeControl: React.FC = () => {
   const [maxSurgeMultiplier, setMaxSurgeMultiplier] = useState(3.0);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [showAirportZones, setShowAirportZones] = useState(true);
+  const [unsavedChanges, setUnsavedChanges] = useState<Set<string>>(new Set());
+  const [isSaving, setIsSaving] = useState(false);
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
 
   useEffect(() => {
     loadMarkets();
     loadSurgeZones();
+    loadExistingOverrides();
   }, []);
 
   const loadMarkets = () => {
@@ -203,6 +209,73 @@ const SurgeControl: React.FC = () => {
     setSurgeZones([...cityZones, ...airportZones]);
   };
 
+  const loadExistingOverrides = async () => {
+    try {
+      const response = await fetch('/api/admin/surge/overrides');
+      if (response.ok) {
+        const data = await response.json();
+        const overrides = data.overrides;
+        
+        // Apply existing overrides to surge zones
+        setSurgeZones(zones => zones.map(zone => {
+          const override = overrides.find((o: any) => o.zone_code === zone.id || o.zone_name === zone.name);
+          if (override) {
+            return {
+              ...zone,
+              surgeMultiplier: parseFloat(override.manual_multiplier),
+              isManualOverride: true
+            };
+          }
+          return zone;
+        }));
+        
+        console.log(`📊 Loaded ${overrides.length} existing manual overrides`);
+      }
+    } catch (error) {
+      console.error('Error loading existing overrides:', error);
+    }
+  };
+
+  const saveAllChanges = async () => {
+    try {
+      setIsSaving(true);
+      
+      // Get all zones that have manual overrides or unsaved changes
+      const overridesToSave = surgeZones
+        .filter(zone => zone.isManualOverride || unsavedChanges.has(zone.id))
+        .map(zone => ({
+          zoneId: zone.id,
+          surgeMultiplier: zone.surgeMultiplier,
+          isManualOverride: zone.isManualOverride,
+          overrideReason: 'Admin panel manual adjustment'
+        }));
+
+      const response = await fetch('/api/admin/surge/bulk-save', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ overrides: overridesToSave })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        console.log(`💾 ${data.message}`);
+        
+        // Clear unsaved changes
+        setUnsavedChanges(new Set());
+        setLastSavedAt(new Date());
+      } else {
+        throw new Error('Failed to save changes');
+      }
+    } catch (error) {
+      console.error('Error saving changes:', error);
+      alert('Failed to save changes. Please try again.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const updateSurgeMultiplier = async (zoneId: string, newMultiplier: number) => {
     try {
       // Update local state
@@ -212,22 +285,10 @@ const SurgeControl: React.FC = () => {
           : zone
       ));
 
-      // In real app, send to backend
-      const response = await fetch('/api/admin/surge/update', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          zoneId,
-          surgeMultiplier: newMultiplier,
-          isManualOverride: true
-        })
-      });
+      // Track as unsaved change
+      setUnsavedChanges(prev => new Set([...prev, zoneId]));
 
-      if (response.ok) {
-        console.log(`✅ Surge updated for zone ${zoneId}: ${newMultiplier}x`);
-      }
+      console.log(`⚡ Surge updated locally for zone ${zoneId}: ${newMultiplier}x (unsaved)`);
     } catch (error) {
       console.error('Error updating surge:', error);
     }
@@ -241,17 +302,10 @@ const SurgeControl: React.FC = () => {
           : zone
       ));
 
-      const response = await fetch('/api/admin/surge/reset', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ zoneId })
-      });
+      // Track as unsaved change
+      setUnsavedChanges(prev => new Set([...prev, zoneId]));
 
-      if (response.ok) {
-        console.log(`✅ Surge reset to automatic for zone ${zoneId}`);
-      }
+      console.log(`🔄 Surge reset to automatic locally for zone ${zoneId} (unsaved)`);
     } catch (error) {
       console.error('Error resetting surge:', error);
     }
@@ -387,7 +441,7 @@ const SurgeControl: React.FC = () => {
           Global Surge Settings
         </h3>
         
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '24px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr 1fr', gap: '24px' }}>
           <div>
             <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>
               Market Filter
@@ -471,6 +525,73 @@ const SurgeControl: React.FC = () => {
               {globalSurgeEnabled ? 'ACTIVE' : 'DISABLED'}
             </div>
           </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <button
+              onClick={saveAllChanges}
+              disabled={unsavedChanges.size === 0 || isSaving}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                padding: '12px 16px',
+                backgroundColor: unsavedChanges.size > 0 ? '#059669' : '#9ca3af',
+                color: 'white',
+                border: 'none',
+                borderRadius: '8px',
+                fontSize: '14px',
+                fontWeight: '600',
+                cursor: unsavedChanges.size > 0 && !isSaving ? 'pointer' : 'not-allowed',
+                opacity: isSaving ? 0.7 : 1
+              }}
+            >
+              {isSaving ? (
+                <>
+                  <div style={{ 
+                    width: '16px', 
+                    height: '16px', 
+                    border: '2px solid white', 
+                    borderTop: '2px solid transparent', 
+                    borderRadius: '50%',
+                    animation: 'spin 1s linear infinite'
+                  }} />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Save size={16} />
+                  Save Changes
+                </>
+              )}
+            </button>
+            
+            {unsavedChanges.size > 0 && (
+              <div style={{ 
+                fontSize: '12px', 
+                color: '#dc2626', 
+                textAlign: 'center',
+                fontWeight: '600'
+              }}>
+                {unsavedChanges.size} unsaved change{unsavedChanges.size !== 1 ? 's' : ''}
+              </div>
+            )}
+            
+            {lastSavedAt && (
+              <div style={{ 
+                fontSize: '12px', 
+                color: '#10b981', 
+                textAlign: 'center',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '4px'
+              }}>
+                <CheckCircle size={12} />
+                Saved {lastSavedAt.toLocaleTimeString()}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -513,6 +634,21 @@ const SurgeControl: React.FC = () => {
                       fontWeight: '600'
                     }}>
                       AIRPORT
+                    </span>
+                  )}
+                  {unsavedChanges.has(zone.id) && (
+                    <span style={{
+                      padding: '4px 8px',
+                      backgroundColor: '#fee2e2',
+                      color: '#dc2626',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                      fontWeight: '600',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px'
+                    }}>
+                      ● UNSAVED
                     </span>
                   )}
                 </div>
