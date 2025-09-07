@@ -3625,18 +3625,22 @@ export default function RiderApp() {
                 width: '50px',
                 height: '50px',
                 borderRadius: '50%',
-                backgroundColor: '#3b82f6',
+                backgroundColor: editProfile.profilePicture ? 'transparent' : '#3b82f6',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 color: 'white',
                 fontSize: '20px',
-                fontWeight: '600'
+                fontWeight: '600',
+                overflow: 'hidden',
+                backgroundImage: editProfile.profilePicture ? `url(${editProfile.profilePicture})` : 'none',
+                backgroundSize: 'cover',
+                backgroundPosition: 'center'
               }}>
-                {userProfile.firstName[0]}{userProfile.lastName[0]}
+                {!editProfile.profilePicture && `${editProfile.firstName[0] || userProfile.firstName[0]}${editProfile.lastName[0] || userProfile.lastName[0]}`}
               </div>
               <div>
-                <div style={{ fontWeight: '600', fontSize: '16px' }}>{userProfile.firstName} {userProfile.lastName}</div>
+                <div style={{ fontWeight: '600', fontSize: '16px' }}>{editProfile.firstName} {editProfile.lastName}</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '14px', color: '#6b7280' }}>
                   <Star size={14} fill="#fbbf24" color="#fbbf24" />
                   {userProfile.rating} Rating
