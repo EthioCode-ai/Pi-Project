@@ -139,7 +139,7 @@ const Dashboard: React.FC = () => {
       console.log('🚗 Driver availability update:', data);
       setLiveStats(prev => ({
         ...prev,
-        onlineDrivers: data.onlineDrivers || 0
+        onlineDrivers: data.totalDrivers || 0
       }));
       
       // Also handle individual driver status changes
