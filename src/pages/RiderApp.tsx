@@ -113,6 +113,14 @@ export default function RiderApp() {
   const [speechRecognition, setSpeechRecognition] = useState<any>(null);
   const [stopSuggestions, setStopSuggestions] = useState<LocationSuggestion[]>([]);
   const [showStopSuggestions, setShowStopSuggestions] = useState(false);
+  
+  // Location calibration state
+  const [showLocationCalibration, setShowLocationCalibration] = useState(false);
+  const [isLocationManual, setIsLocationManual] = useState(false);
+  const [manualLocationInput, setManualLocationInput] = useState('');
+  const [locationSuggestions, setLocationSuggestions] = useState<LocationSuggestion[]>([]);
+  const [showLocationSuggestions, setShowLocationSuggestions] = useState(false);
+  const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null);
   const [newPaymentForm, setNewPaymentForm] = useState({
     cardNumber: '',
     expiryDate: '',
@@ -436,6 +444,15 @@ export default function RiderApp() {
           console.log('✅ REAL GPS Location obtained:', location);
           console.log('📐 GPS Accuracy:', position.coords.accuracy, 'meters');
           console.log('🌍 Lat/Lng:', `${location.lat}, ${location.lng}`);
+          
+          // Store accuracy for calibration purposes
+          setLocationAccuracy(position.coords.accuracy);
+          
+          // Show calibration option if accuracy is poor (over 1000m means likely IP-based location)
+          if (position.coords.accuracy > 1000) {
+            console.log('⚠️ Poor GPS accuracy detected - showing calibration option');
+            setShowLocationCalibration(true);
+          }
 
           // Check if we're getting that stuck Miami location and override it
           if (Math.abs(location.lat - 25.5961) < 0.01 && Math.abs(location.lng - (-80.3595)) < 0.01) {
