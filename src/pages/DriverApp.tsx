@@ -604,9 +604,15 @@ const DriverApp: React.FC = () => {
     rideType: 'standard'
   };
 
-  // Initialize Google Maps with enhanced styling
+  // Initialize Google Maps with enhanced styling (after authentication)
   useEffect(() => {
-    console.log('🗺️ DriverApp Google Maps initializing (auto-refresh paused)');
+    // Only initialize map after user is authenticated
+    if (!isAuthenticated) {
+      console.log('🗺️ DriverApp: Waiting for authentication before map init');
+      return;
+    }
+
+    console.log('🗺️ DriverApp Google Maps initializing after authentication');
 
     const initializeMap = () => {
       if (mapRef.current && window.google && !map) {
@@ -765,7 +771,7 @@ const DriverApp: React.FC = () => {
 
       document.head.appendChild(script);
     }
-  }, [map]);
+  }, [map, isAuthenticated]);
 
   // Enhanced Navigation Functions
   const navigateToDestination = (destination: { lat: number; lng: number }, address: string) => {
