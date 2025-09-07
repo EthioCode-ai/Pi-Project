@@ -5795,7 +5795,7 @@ export default function RiderApp() {
                         method: 'PUT',
                         headers: {
                           'Content-Type': 'application/json',
-                          'Authorization': `Bearer ${localStorage.getItem('authToken')}`
+                          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
                         },
                         body: JSON.stringify({
                           firstName: editProfile.firstName,
