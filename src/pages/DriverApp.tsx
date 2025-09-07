@@ -1531,7 +1531,18 @@ const DriverApp: React.FC = () => {
             userType: 'driver'
           });
 
-          console.log('🔗 Driver connected to WebSocket');
+          // CRITICAL: Also emit driver-connect to add to availability map
+          socket.emit('driver-connect', {
+            driverId: '550e8400-e29b-41d4-a716-446655440001',
+            status: 'online',
+            location: currentLocation || { lat: 36.3729, lng: -94.2088 }, // Bentonville, AR
+            heading: 0,
+            speed: 0,
+            preferences: driverSettings,
+            isAvailable: true
+          });
+
+          console.log('🔗 Driver connected to WebSocket and added to availability map');
         }
 
         // Listen for ride requests with error handling
@@ -1612,7 +1623,7 @@ const DriverApp: React.FC = () => {
         }
       };
     }
-  }, [driverStatus, rideRequest, currentTrip]);
+  }, [driverStatus, rideRequest, currentTrip, currentLocation, driverSettings]);
 
   // Request timeout countdown
   useEffect(() => {
