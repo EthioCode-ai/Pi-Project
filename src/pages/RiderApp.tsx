@@ -150,6 +150,15 @@ export default function RiderApp() {
   // Recent trips data
   const [recentTrips, setRecentTrips] = useState([]);
 
+  // Corporate discount application state
+  const [corporateForm, setCorporateForm] = useState({
+    companyEmail: '',
+    workIdNumber: '',
+    companyName: '',
+    jobTitle: '',
+    department: ''
+  });
+
   // Edit place state
   const [editingPlace, setEditingPlace] = useState(null);
 
@@ -524,6 +533,56 @@ export default function RiderApp() {
         hour: 'numeric',
         minute: '2-digit'
       });
+    }
+  };
+
+  // Submit corporate discount application
+  const submitCorporateApplication = async () => {
+    try {
+      if (!corporateForm.companyEmail || !corporateForm.workIdNumber || !corporateForm.companyName) {
+        showNotification('❌ Please fill in all required fields', 'error');
+        return;
+      }
+
+      const response = await fetch('/api/corporate/apply', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+        },
+        body: JSON.stringify({
+          companyEmail: corporateForm.companyEmail,
+          workIdNumber: corporateForm.workIdNumber,
+          companyName: corporateForm.companyName,
+          jobTitle: corporateForm.jobTitle,
+          department: corporateForm.department
+        })
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        showNotification('✅ Corporate discount application submitted successfully!', 'success');
+        
+        // Reset form
+        setCorporateForm({
+          companyEmail: '',
+          workIdNumber: '',
+          companyName: '',
+          jobTitle: '',
+          department: ''
+        });
+        
+        setActivePanel('none');
+        
+        // Reload user profile to get updated corporate discount info
+        loadUserProfile();
+      } else {
+        const error = await response.json();
+        throw new Error(error.error || 'Application failed');
+      }
+    } catch (error) {
+      console.error('Corporate application error:', error);
+      showNotification(`❌ ${error.message}`, 'error');
     }
   };
 
@@ -3778,8 +3837,11 @@ export default function RiderApp() {
               >
                 💳 Payment Methods
               </button>
-              <Link 
-                to="/rider/badge-upload"
+              <button 
+                onClick={() => {
+                  setActivePanel('corporate-discount');
+                  setShowMenu(false);
+                }}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -3790,14 +3852,11 @@ export default function RiderApp() {
                   borderRadius: '8px',
                   cursor: 'pointer',
                   fontSize: '14px',
-                  fontWeight: '500',
-                  textDecoration: 'none',
-                  color: 'inherit'
+                  fontWeight: '500'
                 }}
-                onClick={() => setShowMenu(false)}
               >
                 🏢 Corporate Discount
-              </Link>
+              </button>
               <button 
                 onClick={() => {
                   setActivePanel('help');
@@ -3954,6 +4013,207 @@ export default function RiderApp() {
                 🔔 Notifications
               </button>
             </div>
+          </div>
+        )}
+
+        {/* Corporate Discount Application Panel */}
+        {activePanel === 'corporate-discount' && (
+          <div 
+            style={{
+              position: 'fixed',
+              top: '70px',
+              left: '16px',
+              right: '16px',
+              backgroundColor: 'white',
+              borderRadius: '16px',
+              padding: '20px',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
+              zIndex: 1000,
+              maxHeight: '70vh',
+              overflowY: 'auto'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '600' }}>Apply for Corporate Discount</h3>
+              <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
+            </div>
+
+            {userProfile.corporateDiscount?.isActive ? (
+              <div style={{
+                textAlign: 'center',
+                padding: '40px 20px',
+                backgroundColor: '#f0fdf4',
+                borderRadius: '12px',
+                border: '1px solid #bbf7d0'
+              }}>
+                <div style={{ fontSize: '48px', marginBottom: '16px' }}>✅</div>
+                <div style={{ fontSize: '18px', fontWeight: '600', color: '#15803d', marginBottom: '8px' }}>
+                  Corporate Discount Active
+                </div>
+                <div style={{ fontSize: '14px', color: '#16a34a', marginBottom: '16px' }}>
+                  {userProfile.corporateDiscount.companyName} - {userProfile.corporateDiscount.discountPercentage}% off rides
+                </div>
+                <div style={{ fontSize: '12px', color: '#6b7280' }}>
+                  Valid until: {new Date(userProfile.corporateDiscount.expiryDate).toLocaleDateString()}
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{ backgroundColor: '#f0f9ff', padding: '16px', borderRadius: '8px', marginBottom: '16px' }}>
+                  <div style={{ fontSize: '14px', color: '#0369a1', lineHeight: '1.5' }}>
+                    💼 <strong>Get discounted rides for work!</strong><br />
+                    Apply with your company email and work ID to get exclusive workplace discounts on all your rides.
+                  </div>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                    Company Email *
+                  </label>
+                  <input
+                    type="email"
+                    value={corporateForm.companyEmail}
+                    onChange={(e) => setCorporateForm(prev => ({ ...prev, companyEmail: e.target.value }))}
+                    placeholder="your.name@company.com"
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '1px solid #d1d5db',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      outline: 'none'
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                    Work ID Number *
+                  </label>
+                  <input
+                    type="text"
+                    value={corporateForm.workIdNumber}
+                    onChange={(e) => setCorporateForm(prev => ({ ...prev, workIdNumber: e.target.value }))}
+                    placeholder="Employee ID or Badge Number"
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '1px solid #d1d5db',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      outline: 'none'
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                    Company Name *
+                  </label>
+                  <input
+                    type="text"
+                    value={corporateForm.companyName}
+                    onChange={(e) => setCorporateForm(prev => ({ ...prev, companyName: e.target.value }))}
+                    placeholder="Your Company Name"
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '1px solid #d1d5db',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      outline: 'none'
+                    }}
+                  />
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                      Job Title
+                    </label>
+                    <input
+                      type="text"
+                      value={corporateForm.jobTitle}
+                      onChange={(e) => setCorporateForm(prev => ({ ...prev, jobTitle: e.target.value }))}
+                      placeholder="Software Engineer"
+                      style={{
+                        width: '100%',
+                        padding: '12px',
+                        border: '1px solid #d1d5db',
+                        borderRadius: '8px',
+                        fontSize: '14px',
+                        outline: 'none'
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', marginBottom: '8px', color: '#374151' }}>
+                      Department
+                    </label>
+                    <input
+                      type="text"
+                      value={corporateForm.department}
+                      onChange={(e) => setCorporateForm(prev => ({ ...prev, department: e.target.value }))}
+                      placeholder="Engineering"
+                      style={{
+                        width: '100%',
+                        padding: '12px',
+                        border: '1px solid #d1d5db',
+                        borderRadius: '8px',
+                        fontSize: '14px',
+                        outline: 'none'
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ fontSize: '12px', color: '#6b7280', backgroundColor: '#f9fafb', padding: '12px', borderRadius: '6px' }}>
+                  ℹ️ Your application will be reviewed and verified with your employer. Approval typically takes 1-2 business days.
+                </div>
+
+                <div style={{ display: 'flex', gap: '12px', marginTop: '20px' }}>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActivePanel('none');
+                    }}
+                    style={{
+                      flex: 1,
+                      padding: '12px',
+                      backgroundColor: '#f3f4f6',
+                      border: 'none',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      fontWeight: '600',
+                      color: '#6b7280',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      submitCorporateApplication();
+                    }}
+                    style={{
+                      flex: 1,
+                      padding: '12px',
+                      backgroundColor: '#3b82f6',
+                      border: 'none',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      fontWeight: '600',
+                      color: 'white',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Submit Application
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
