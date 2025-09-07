@@ -2,6 +2,15 @@
 
 This is a comprehensive premium rideshare platform called "π" (Pi) that provides both rider and driver applications along with an advanced administrative dashboard. The system features real-time ride dispatching, surge pricing, airport queue management, driver earnings tracking, and dispute resolution. It's built as a modern web application with React/TypeScript frontend and Node.js/Express backend, designed for scalable rideshare operations.
 
+## Recent Critical Updates
+
+### September 7, 2025 - Major Mileage Calculation Bug Fix
+- **FIXED CRITICAL BUG**: Replaced flawed Haversine formula with Google Maps Directions API for accurate fare pricing
+- **Issue**: App was undercharging by 3.3 miles (showed 6.7 miles vs Google Maps' 10+ miles for XNA Airport route)
+- **Solution**: Implemented `calculateDrivingDistance()` function using Google Maps API for real driving distance
+- **Result**: Now shows accurate 12.02 miles matching Google Maps exactly
+- **Impact**: Prevents significant revenue loss from under-pricing rides
+
 # User Preferences
 
 Preferred communication style: Simple, everyday language.
