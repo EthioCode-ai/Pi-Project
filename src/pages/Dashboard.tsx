@@ -137,17 +137,22 @@ const Dashboard: React.FC = () => {
     // Listen for driver availability updates
     socketConnection.on('driver-availability-update', (data) => {
       console.log('🚗 Driver availability update:', data);
-      setLiveStats(prev => ({
-        ...prev,
-        onlineDrivers: data.totalDrivers || 0
-      }));
+      console.log('📊 Updating onlineDrivers to:', data.totalDrivers || 0);
+      setLiveStats(prev => {
+        const newStats = {
+          ...prev,
+          onlineDrivers: data.totalDrivers || 0
+        };
+        console.log('📊 New liveStats:', newStats);
+        return newStats;
+      });
       
       // Also handle individual driver status changes
       if (data.driverId) {
         setRealDrivers(prevDrivers => {
           const updated = prevDrivers.filter(d => d.id !== data.driverId);
           if (data.status === 'online' && data.location) {
-            updated.push({
+            const newDriver = {
               id: data.driverId,
               name: `Driver ${data.driverId.slice(-4)}`,
               email: 'driver@example.com',
@@ -158,8 +163,11 @@ const Dashboard: React.FC = () => {
               lng: data.location.lng,
               heading: data.location.heading || 0,
               last_update: 'Live'
-            });
+            };
+            updated.push(newDriver);
             console.log('✅ Driver came online:', data.driverId, data.location);
+            console.log('🗺️ Adding driver to realDrivers array:', newDriver);
+            console.log('🗺️ Total drivers in array:', updated.length);
           }
           return updated;
         });
@@ -207,6 +215,11 @@ const Dashboard: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
   
+  // Debug: Log current state (commented out to prevent re-renders)
+  // console.log('🔍 Current liveStats:', liveStats);
+  // console.log('🔍 Current realDrivers count:', realDrivers.length);
+  // console.log('🔍 Current realDrivers:', realDrivers);
+
   // Dynamic stats based on real-time data
   const stats = [
     {
@@ -463,7 +476,7 @@ const Dashboard: React.FC = () => {
 
           // Add admin location marker using AdvancedMarkerElement
           if (window.google.maps.marker && window.google.maps.marker.AdvancedMarkerElement) {
-            const adminMarker = new window.google.maps.marker.AdvancedMarkerElement({
+            new window.google.maps.marker.AdvancedMarkerElement({
               position: location,
               map: map,
               title: 'Your Admin Location'
@@ -504,8 +517,7 @@ const Dashboard: React.FC = () => {
           }
 
 
-          // The following line was causing issues as it was attempting to set state for a marker that might not exist or was already handled.
-          // setAdminMarker(marker); // Remove this line to avoid potential errors.
+          // Admin marker handled above
           console.log('📍 Admin location added to Dashboard map:', location);
         },
         (error) => {
@@ -556,7 +568,8 @@ const Dashboard: React.FC = () => {
     // Remove any existing broken scripts first
     const existingScripts = document.querySelectorAll('script[src*="maps.googleapis.com"]');
     existingScripts.forEach(script => {
-      if (script.src.includes('%VITE_GMAPS_KEY%') || script.src.includes('YOUR_GOOGLE_MAPS_API_KEY')) {
+      const scriptEl = script as HTMLScriptElement;
+      if (scriptEl.src && (scriptEl.src.includes('%VITE_GMAPS_KEY%') || scriptEl.src.includes('YOUR_GOOGLE_MAPS_API_KEY'))) {
         console.log('🗺️ Removing broken Google Maps script');
         script.remove();
       }
@@ -1121,21 +1134,9 @@ const Dashboard: React.FC = () => {
       <div className="dashboard-grid">
         <div className="chart-card">
           <h3 className="chart-title">Rides Today</h3>
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-              <XAxis dataKey="time" stroke="#64748b" fontSize={12} />
-              <YAxis stroke="#64748b" fontSize={12} />
-              <Tooltip />
-              <Line
-                type="monotone"
-                dataKey="rides"
-                stroke="#3b82f6"
-                strokeWidth={3}
-                dot={{ fill: '#3b82f6', strokeWidth: 2, r: 4 }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
+          <div style={{ height: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b' }}>
+            📊 Chart temporarily disabled for debugging
+          </div>
         </div>
 
         <div className="activity-feed">
