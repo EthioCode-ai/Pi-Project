@@ -2498,128 +2498,71 @@ export default function RiderApp() {
             border: '2px solid #f3f4f6'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-              <button
-                onClick={() => setShowPickupDetails(!showPickupDetails)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  backgroundColor: 'transparent',
-                  border: 'none',
-                  fontSize: '16px',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  flex: 1,
-                  marginRight: '12px'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>📍</span>
-                  <span>Pickup Location</span>
-                </div>
-                <span style={{ fontSize: '18px', transform: showPickupDetails ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.3s ease' }}>
-                  ▼
-                </span>
-              </button>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button
-                  onClick={() => getCurrentLocation(map)}
-                  style={{
-                    padding: '6px 12px',
-                    backgroundColor: '#3b82f6',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '6px',
-                    fontSize: '12px',
-                    fontWeight: '600',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px'
-                  }}
-                >
-                  📍 Use GPS
-                </button>
-                <button
-                  onClick={() => {
-                    const input = document.querySelector('input[placeholder*="Where to"]') as HTMLInputElement;
-                    if (input) {
-                      input.placeholder = "Type your current address...";
-                      input.focus();
-                      showNotification('💡 Type your current address to set pickup location', 'info');
-                    }
-                  }}
-                  style={{
-                    padding: '6px 12px',
-                    backgroundColor: '#10b981',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '6px',
-                    fontSize: '12px',
-                    fontWeight: '600',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px'
-                  }}
-                >
-                  🔍 Search Location
-                </button>
-                
-                <button
-                  onClick={() => {
-                    const userInput = prompt(
-                      '📍 GPS not accurate?\n\nEnter your current city and state:\n(e.g., "Seattle, WA" or "Dallas, TX")'
-                    );
-                    
-                    if (userInput && autocompleteService) {
-                      autocompleteService.getPlacePredictions(
-                        {
-                          input: userInput,
-                          types: ['(cities)'],
-                          componentRestrictions: { country: 'us' }
-                        },
-                        (predictions: any[], status: any) => {
-                          if (status === window.google.maps.places.PlacesServiceStatus.OK && predictions && predictions.length > 0) {
-                            const placesService = new window.google.maps.places.PlacesService(map);
-                            
-                            placesService.getDetails(
-                              {
-                                placeId: predictions[0].place_id,
-                                fields: ['geometry', 'formatted_address']
-                              },
-                              (place: any, status: any) => {
-                                if (status === window.google.maps.places.PlacesServiceStatus.OK && place.geometry) {
-                                  const newLocation = {
-                                    lat: place.geometry.location.lat(),
-                                    lng: place.geometry.location.lng()
-                                  };
-                                  
-                                  console.log('📍 Manual location calibrated to:', newLocation);
-                                  setCurrentLocation(newLocation);
-                                  setPickupLocation(newLocation);
-                                  setIsLocationManual(true);
-                                  
-                                  // Update map
-                                  if (map) {
-                                    map.setCenter(newLocation);
-                                    map.setZoom(13);
-                                    addCurrentLocationMarker(map, newLocation);
-                                  }
-                                  
-                                  showNotification(`✅ Location updated: ${place.formatted_address}`, 'success');
-                                } else {
-                                  showNotification('❌ Could not set that location. Please try again.', 'error');
-                                }
-                              }
-                            );
-                          } else {
-                            showNotification('❌ Could not find that location. Please try a different format.', 'error');
-                          }
-                        }
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginRight: '12px' }}>
+                <span>📍</span>
+                <span style={{ fontSize: '16px', fontWeight: '600' }}>Pickup Location</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-end' }}>
+                {/* GPS Dropdown */}
+                <select
+                  onChange={(e) => {
+                    if (e.target.value === 'use_gps') {
+                      getCurrentLocation(map);
+                    } else if (e.target.value === 'fix_gps') {
+                      const userInput = prompt(
+                        '📍 GPS not accurate?\n\nEnter your current city and state:\n(e.g., "Seattle, WA" or "Dallas, TX")'
                       );
+                      
+                      if (userInput && autocompleteService) {
+                        autocompleteService.getPlacePredictions(
+                          {
+                            input: userInput,
+                            types: ['(cities)'],
+                            componentRestrictions: { country: 'us' }
+                          },
+                          (predictions: any[], status: any) => {
+                            if (status === window.google.maps.places.PlacesServiceStatus.OK && predictions && predictions.length > 0) {
+                              const placesService = new window.google.maps.places.PlacesService(map);
+                              
+                              placesService.getDetails(
+                                {
+                                  placeId: predictions[0].place_id,
+                                  fields: ['geometry', 'formatted_address']
+                                },
+                                (place: any, status: any) => {
+                                  if (status === window.google.maps.places.PlacesServiceStatus.OK && place.geometry) {
+                                    const newLocation = {
+                                      lat: place.geometry.location.lat(),
+                                      lng: place.geometry.location.lng()
+                                    };
+                                    
+                                    console.log('📍 Manual location calibrated to:', newLocation);
+                                    setCurrentLocation(newLocation);
+                                    setPickupLocation(newLocation);
+                                    setIsLocationManual(true);
+                                    
+                                    // Update map
+                                    if (map) {
+                                      map.setCenter(newLocation);
+                                      map.setZoom(13);
+                                      addCurrentLocationMarker(map, newLocation);
+                                    }
+                                    
+                                    showNotification(`✅ Location updated: ${place.formatted_address}`, 'success');
+                                  } else {
+                                    showNotification('❌ Could not set that location. Please try again.', 'error');
+                                  }
+                                }
+                              );
+                            } else {
+                              showNotification('❌ Could not find that location. Please try a different format.', 'error');
+                            }
+                          }
+                        );
+                      }
                     }
                   }}
+                  defaultValue="use_gps"
                   style={{
                     padding: '6px 12px',
                     backgroundColor: '#3b82f6',
@@ -2628,37 +2571,92 @@ export default function RiderApp() {
                     borderRadius: '6px',
                     fontSize: '12px',
                     fontWeight: '600',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px'
+                    cursor: 'pointer'
                   }}
                 >
-                  📍 Fix GPS
-                </button>
+                  <option value="use_gps">📍 Use GPS</option>
+                  <option value="fix_gps">📍 Fix GPS</option>
+                </select>
+                
+                {/* Enter Location Section */}
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
+                  <span style={{ fontSize: '12px', fontWeight: '600', color: '#374151' }}>Enter your exact location</span>
+                  <input
+                    type="text"
+                    placeholder="Type address to move red pin..."
+                    style={{
+                      padding: '6px 8px',
+                      fontSize: '12px',
+                      border: '1px solid #d1d5db',
+                      borderRadius: '6px',
+                      width: '200px'
+                    }}
+                    onChange={(e) => {
+                      const address = e.target.value;
+                      if (address.length > 3 && autocompleteService) {
+                        autocompleteService.getPlacePredictions(
+                          {
+                            input: address,
+                            componentRestrictions: { country: 'us' }
+                          },
+                          (predictions: any[], status: any) => {
+                            if (status === window.google.maps.places.PlacesServiceStatus.OK && predictions && predictions.length > 0) {
+                              const placesService = new window.google.maps.places.PlacesService(map);
+                              
+                              placesService.getDetails(
+                                {
+                                  placeId: predictions[0].place_id,
+                                  fields: ['geometry', 'formatted_address']
+                                },
+                                (place: any, status: any) => {
+                                  if (status === window.google.maps.places.PlacesServiceStatus.OK && place.geometry) {
+                                    const newLocation = {
+                                      lat: place.geometry.location.lat(),
+                                      lng: place.geometry.location.lng()
+                                    };
+                                    
+                                    console.log('📍 Address location:', newLocation);
+                                    setCurrentLocation(newLocation);
+                                    setPickupLocation(newLocation);
+                                    
+                                    // Update map and move red pin
+                                    if (map) {
+                                      map.setCenter(newLocation);
+                                      map.setZoom(15);
+                                      addCurrentLocationMarker(map, newLocation);
+                                    }
+                                  }
+                                }
+                              );
+                            }
+                          }
+                        );
+                      }
+                    }}
+                  />
+                </div>
               </div>
             </div>
 
-            {showPickupDetails && (
-              <div style={{ 
-                padding: '12px', 
-                backgroundColor: '#f8fafc', 
-                borderRadius: '8px',
-                fontSize: '14px',
-                color: '#6b7280',
-                textAlign: 'center'
-              }}>
-                <div style={{ fontWeight: '600', color: '#374151', marginBottom: '4px' }}>
-                  Current Pickup Location
-                </div>
-                <div style={{ fontSize: '12px' }}>
-                  Lat: {currentLocation.lat.toFixed(6)}, Lng: {currentLocation.lng.toFixed(6)}
-                </div>
-                <div style={{ fontSize: '12px', marginTop: '8px', fontStyle: 'italic' }}>
-                  💡 Tip: Drag the red pin on the map to adjust your exact pickup spot
-                </div>
+            <div style={{ 
+              padding: '12px', 
+              backgroundColor: '#f8fafc', 
+              borderRadius: '8px',
+              fontSize: '14px',
+              color: '#6b7280',
+              textAlign: 'center',
+              marginTop: '12px'
+            }}>
+              <div style={{ fontWeight: '600', color: '#374151', marginBottom: '4px' }}>
+                Current Pickup Location
               </div>
-            )}
+              <div style={{ fontSize: '12px' }}>
+                Lat: {currentLocation.lat.toFixed(6)}, Lng: {currentLocation.lng.toFixed(6)}
+              </div>
+              <div style={{ fontSize: '12px', marginTop: '8px', fontStyle: 'italic' }}>
+                💡 Tip: Drag the red pin on the map to adjust your exact pickup spot
+              </div>
+            </div>
           </div>
         )}
 
