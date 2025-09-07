@@ -212,20 +212,37 @@ export default function RiderApp() {
 
   // Book Again function to pre-fill ride form
   const bookAgain = (trip: any) => {
-    // Pre-fill pickup and destination
+    console.log('📱 Book Again clicked for trip:', trip.from, '→', trip.to);
+    console.log('📍 Trip coordinates:', trip.pickupCoords, '→', trip.destinationCoords);
+    
+    // Set pickup location (object with lat/lng)
     setPickupLocation({
-      address: trip.from,
-      coords: trip.pickupCoords
+      lat: trip.pickupCoords.lat,
+      lng: trip.pickupCoords.lng
     });
-    setDestination({
-      address: trip.to,  
-      coords: trip.destinationCoords
+    
+    // Set destination as address string
+    setDestination(trip.to);
+    
+    // Set destination coordinates 
+    setDestinationCoords({
+      lat: trip.destinationCoords.lat,
+      lng: trip.destinationCoords.lng
+    });
+    
+    // Set destination location (used for map markers)
+    setDestinationLocation({
+      lat: trip.destinationCoords.lat,
+      lng: trip.destinationCoords.lng
     });
 
     // Close the trips panel and switch to main booking view
     setActivePanel('none');
     
-    console.log('📱 Book Again clicked for trip:', trip.from, '→', trip.to);
+    // Process the destination to update map and get fare estimates
+    handleDestinationInput(trip.to);
+    
+    console.log('✅ Book Again form pre-filled successfully');
   };
 
   // Chat functions
