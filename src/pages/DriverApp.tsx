@@ -145,7 +145,7 @@ const DriverApp: React.FC = () => {
   const [authError, setAuthError] = useState('');
   const [loginFormData, setLoginFormData] = useState({
     email: 'demo@driver.com',
-    password: 'demo123'
+    password: 'secret'
   });
   const [showPassword, setShowPassword] = useState(false);
   const [user, setUser] = useState<any>(null);
@@ -2051,7 +2051,7 @@ const DriverApp: React.FC = () => {
               </p>
               <p style={{ fontSize: '12px', color: '#374151' }}>
                 <strong>Email:</strong> demo@driver.com<br />
-                <strong>Password:</strong> demo123
+                <strong>Password:</strong> secret
               </p>
             </div>
           </form>
