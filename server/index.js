@@ -3327,7 +3327,7 @@ function removeDriverFromAirportQueue(driverId, airport) {
   airportDriverQueues.set(airport, filteredQueue);
 }
 
-// Calculate distance between two points using Haversine formula
+// Calculate distance between two points using Haversine formula (for proximity checks only)
 function calculateDistance(lat1, lng1, lat2, lng2) {
   const R = 6371; // Earth's radius in kilometers
   const dLat = (lat2 - lat1) * Math.PI / 180;
@@ -3337,6 +3337,75 @@ function calculateDistance(lat1, lng1, lat2, lng2) {
     Math.sin(dLng/2) * Math.sin(dLng/2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
   return R * c; // Distance in kilometers
+}
+
+// Calculate REAL driving distance using Google Maps Directions API
+async function calculateDrivingDistance(pickup, destination) {
+  try {
+    const googleMapsApiKey = process.env.GOOGLE_MAPS_API_KEY;
+    if (!googleMapsApiKey) {
+      console.warn('⚠️ Google Maps API key not found, falling back to straight-line distance');
+      const fallbackDistance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
+      return {
+        distanceKm: fallbackDistance,
+        distanceMiles: fallbackDistance * 0.621371,
+        durationMinutes: Math.round(fallbackDistance / 0.4 + 2), // Rough estimate
+        source: 'fallback'
+      };
+    }
+
+    const directionsUrl = `https://maps.googleapis.com/maps/api/directions/json?` +
+      `origin=${pickup.lat},${pickup.lng}&` +
+      `destination=${destination.lat},${destination.lng}&` +
+      `mode=driving&` +
+      `avoid=tolls&` +
+      `key=${googleMapsApiKey}`;
+
+    console.log('🗺️ Fetching real driving distance from Google Maps...');
+    const response = await fetch(directionsUrl);
+    const data = await response.json();
+
+    if (data.status === 'OK' && data.routes && data.routes.length > 0) {
+      const route = data.routes[0];
+      const leg = route.legs[0];
+      
+      const distanceMeters = leg.distance.value;
+      const durationSeconds = leg.duration.value;
+      
+      const distanceKm = distanceMeters / 1000;
+      const distanceMiles = distanceKm * 0.621371;
+      const durationMinutes = Math.round(durationSeconds / 60);
+
+      console.log(`✅ Real driving distance: ${distanceMiles.toFixed(2)} miles (${distanceKm.toFixed(2)} km)`);
+      
+      return {
+        distanceKm,
+        distanceMiles,
+        durationMinutes,
+        source: 'google_maps'
+      };
+    } else {
+      console.warn('⚠️ Google Directions API failed:', data.status);
+      // Fallback to straight-line distance
+      const fallbackDistance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
+      return {
+        distanceKm: fallbackDistance,
+        distanceMiles: fallbackDistance * 0.621371,
+        durationMinutes: Math.round(fallbackDistance / 0.4 + 2),
+        source: 'fallback'
+      };
+    }
+  } catch (error) {
+    console.error('❌ Error calculating driving distance:', error);
+    // Fallback to straight-line distance
+    const fallbackDistance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
+    return {
+      distanceKm: fallbackDistance,
+      distanceMiles: fallbackDistance * 0.621371,
+      durationMinutes: Math.round(fallbackDistance / 0.4 + 2),
+      source: 'fallback'
+    };
+  }
 }
 
 // Database-driven surge pricing calculation with configurable rules
@@ -3996,9 +4065,13 @@ async function calculateFare(pickup, destination, rideType) {
   const perMile = pricingSettings.perMileFare;
   const perMinute = pricingSettings.perMinuteFare;
 
-  // Calculate actual distance between pickup and destination
-  const estimatedDistance = calculateDistance(pickup.lat, pickup.lng, destination.lat, destination.lng);
-  const distanceInMiles = estimatedDistance * 0.621371; // Convert km to miles
+  // Calculate REAL driving distance using Google Maps Directions API
+  console.log('🚗 Calculating fare with real driving distance...');
+  const drivingData = await calculateDrivingDistance(pickup, destination);
+  const distanceInMiles = drivingData.distanceMiles;
+  const realDrivingTime = drivingData.durationMinutes;
+
+  console.log(`📊 Distance calculation: ${distanceInMiles.toFixed(2)} miles (${drivingData.source})`);
 
   // Get detailed surge information (now async)
   const surgeInfo = await calculateSurgeMultiplier(pickup.lat, pickup.lng);
@@ -4010,8 +4083,8 @@ async function calculateFare(pickup, destination, rideType) {
   const baseFareAmount = baseFare;
   const distanceFare = distanceInMiles * perMile;
 
-  // Estimated time includes driving time (wait time will be calculated separately during actual ride)
-  const estimatedTravelTime = Math.max(5, Math.round(distanceInMiles / 0.4 + 2)); // More realistic city speed
+  // Use real driving time from Google Maps instead of rough estimate
+  const estimatedTravelTime = Math.max(5, realDrivingTime); // Minimum 5 minutes
   const timeFare = estimatedTravelTime * perMinute;
 
   const subtotal = baseFareAmount + distanceFare + timeFare;
