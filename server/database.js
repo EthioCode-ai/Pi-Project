@@ -1,4 +1,5 @@
 const { Pool } = require('pg');
+const { v4: uuidv4 } = require('uuid');
 
 // Database connection pool with Replit PostgreSQL integration
 const pool = new Pool({

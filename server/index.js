@@ -1465,7 +1465,7 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
       console.error('Database error creating ride:', dbError);
       // Create a mock ride for demo purposes
       ride = {
-        id: `ride_${Date.now()}`,
+        id: require('uuid').v4(),
         rider_id: req.user.userId,
         pickup_address: pickup.address || 'Current Location',
         pickup_lat: pickup.coordinates.lat,
@@ -3720,7 +3720,7 @@ async function calculateSurgeMultiplier(pickupLat, pickupLng) {
     return {
       multiplier: adjustedMultiplier,
       isActive: adjustedMultiplier > 1.0 && requestCount > 0,
-      factors: requestCount === 0 ? ['No Pending Requests'] : surgeFactors,
+      factors: requestCount === 0 ? ['Normal'] : surgeFactors,
       demandLevel: demandLevel,
       availableDrivers: driverCount,
       pendingRequests: requestCount
