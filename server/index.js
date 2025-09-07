@@ -1669,16 +1669,43 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
   }
 });
 
-app.get('/api/rides/history', authenticateToken, (req, res) => {
+app.get('/api/rides/history', authenticateToken, async (req, res) => {
   try {
-    const userRides = database.rides.filter(ride =>
-      ride.riderId === req.user.userId ||
-      (ride.driver && ride.driver.id === req.user.userId)
-    );
+    const result = await db.query(`
+      SELECT 
+        r.id,
+        r.pickup_address,
+        r.destination_address,
+        r.final_fare,
+        r.tip_amount,
+        r.ride_type,
+        r.status,
+        r.completed_at,
+        r.created_at,
+        r.requested_at
+      FROM rides r
+      WHERE r.rider_id = $1 
+      AND r.status IN ('completed', 'cancelled')
+      ORDER BY r.completed_at DESC, r.created_at DESC
+      LIMIT 20
+    `, [req.user.userId]);
 
-    res.json({ rides: userRides });
+    const rides = result.rows.map(ride => ({
+      id: ride.id,
+      from: ride.pickup_address,
+      to: ride.destination_address,
+      fare: ride.final_fare ? `$${parseFloat(ride.final_fare).toFixed(2)}` : '$0.00',
+      tip: ride.tip_amount ? `$${parseFloat(ride.tip_amount).toFixed(2)}` : '$0.00',
+      rideType: ride.ride_type,
+      status: ride.status,
+      date: ride.completed_at || ride.created_at,
+      timestamp: ride.completed_at || ride.created_at
+    }));
+
+    res.json({ rides });
   } catch (error) {
-    res.status(500).json({ error: 'Server error' });
+    console.error('Rides history error:', error);
+    res.status(500).json({ error: 'Failed to fetch ride history' });
   }
 });
 

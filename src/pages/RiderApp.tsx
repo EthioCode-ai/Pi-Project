@@ -147,6 +147,9 @@ export default function RiderApp() {
   // Saved places data
   const [savedPlaces, setSavedPlaces] = useState([]);
 
+  // Recent trips data
+  const [recentTrips, setRecentTrips] = useState([]);
+
   // Edit place state
   const [editingPlace, setEditingPlace] = useState(null);
 
@@ -226,6 +229,7 @@ export default function RiderApp() {
     initializeStripe();
     loadUserProfile();
     loadSavedPlaces();
+    loadRecentTrips();
   }, []);
 
   const loadUserProfile = async () => {
@@ -465,6 +469,61 @@ export default function RiderApp() {
       console.error('Delete saved place error:', error);
       showNotification('❌ Failed to delete place', 'error');
       return false;
+    }
+  };
+
+  // Load recent trips from database
+  const loadRecentTrips = async () => {
+    try {
+      const response = await fetch('/api/rides/history', {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'demo-rider-token'}`
+        }
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        const formattedTrips = data.rides.map(ride => ({
+          id: ride.id,
+          date: formatTripDate(ride.date),
+          from: ride.from,
+          to: ride.to,
+          fare: ride.fare,
+          status: ride.status,
+          timestamp: ride.timestamp
+        }));
+        setRecentTrips(formattedTrips);
+        console.log('✅ Recent trips loaded:', formattedTrips.length);
+      }
+    } catch (error) {
+      console.warn('❌ Failed to load recent trips:', error);
+      // Use fallback data if database fails
+      setRecentTrips([
+        { id: '1', date: 'Today 2:30 PM', from: 'Home', to: 'Downtown Mall', fare: '$18.50', status: 'completed' },
+        { id: '2', date: 'Yesterday 9:15 AM', from: 'Coffee Shop', to: 'Office', fare: '$12.75', status: 'completed' }
+      ]);
+    }
+  };
+
+  // Format trip date for display
+  const formatTripDate = (dateString: string) => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
+    const tripDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+    if (tripDate.getTime() === today.getTime()) {
+      return `Today ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+    } else if (tripDate.getTime() === yesterday.getTime()) {
+      return `Yesterday ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+    } else {
+      return date.toLocaleDateString('en-US', { 
+        month: 'short', 
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit'
+      });
     }
   };
 
@@ -3918,12 +3977,7 @@ export default function RiderApp() {
               <button onClick={() => setActivePanel('none')} style={{ background: 'none', border: 'none', fontSize: '20px', cursor: 'pointer' }}>×</button>
             </div>
 
-            {[
-              { id: '1', date: 'Today 2:30 PM', from: 'Home', to: 'Downtown Mall', fare: '$18.50', status: 'completed' },
-              { id: '2', date: 'Yesterday 9:15 AM', from: 'Coffee Shop', to: 'Office', fare: '$12.75', status: 'completed' },
-              { id: '3', date: 'Jan 23, 11:45 PM', from: 'Restaurant', to: 'Home', fare: '$22.30', status: 'completed' },
-              { id: '4', date: 'Jan 22, 6:20 PM', from: 'Airport', to: 'Hotel', fare: '$45.80', status: 'completed' }
-            ].map((trip) => (
+            {recentTrips.length > 0 ? recentTrips.map((trip) => (
               <div key={trip.id} style={{
                 padding: '16px',
                 backgroundColor: '#f8fafc',
@@ -3955,7 +4009,17 @@ export default function RiderApp() {
                   </button>
                 </div>
               </div>
-            ))}
+            )) : (
+              <div style={{
+                textAlign: 'center',
+                padding: '40px 20px',
+                color: '#6b7280'
+              }}>
+                <div style={{ fontSize: '48px', marginBottom: '16px' }}>🚗</div>
+                <div style={{ fontSize: '16px', fontWeight: '600', marginBottom: '8px' }}>No Recent Trips</div>
+                <div style={{ fontSize: '14px' }}>Your completed rides will appear here</div>
+              </div>
+            )}
           </div>
         )}
 
