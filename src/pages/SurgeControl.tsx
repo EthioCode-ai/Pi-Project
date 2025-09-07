@@ -131,10 +131,12 @@ const SurgeControl: React.FC = () => {
         .filter(zone => zone.isManualOverride || unsavedChanges.has(zone.id))
         .map(zone => ({
           zoneId: zone.id,
-          surgeMultiplier: zone.surgeMultiplier,
+          surgeMultiplier: zone.surgeMultiplier - 1.0, // Convert display (1.5x) to database (0.5)
           isManualOverride: zone.isManualOverride,
           overrideReason: 'Admin panel manual adjustment'
         }));
+
+      console.log(`💾 Saving ${overridesToSave.length} zone overrides:`, overridesToSave);
 
       const response = await fetch('/api/admin/surge/bulk-save', {
         method: 'POST',
