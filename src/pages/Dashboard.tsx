@@ -136,16 +136,10 @@ const Dashboard: React.FC = () => {
     
     // Listen for driver availability updates
     socketConnection.on('driver-availability-update', (data) => {
-      console.log('🚗 Driver availability update:', data);
-      console.log('📊 Updating onlineDrivers to:', data.totalDrivers || 0);
-      setLiveStats(prev => {
-        const newStats = {
-          ...prev,
-          onlineDrivers: data.totalDrivers || 0
-        };
-        console.log('📊 New liveStats:', newStats);
-        return newStats;
-      });
+      setLiveStats(prev => ({
+        ...prev,
+        onlineDrivers: data.totalDrivers || 0
+      }));
       
       // Also handle individual driver status changes
       if (data.driverId) {
@@ -165,9 +159,6 @@ const Dashboard: React.FC = () => {
               last_update: 'Live'
             };
             updated.push(newDriver);
-            console.log('✅ Driver came online:', data.driverId, data.location);
-            console.log('🗺️ Adding driver to realDrivers array:', newDriver);
-            console.log('🗺️ Total drivers in array:', updated.length);
           }
           return updated;
         });
@@ -215,10 +206,6 @@ const Dashboard: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
   
-  // Debug: Log current state (commented out to prevent re-renders)
-  // console.log('🔍 Current liveStats:', liveStats);
-  // console.log('🔍 Current realDrivers count:', realDrivers.length);
-  // console.log('🔍 Current realDrivers:', realDrivers);
 
   // Dynamic stats based on real-time data
   const stats = [

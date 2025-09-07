@@ -734,23 +734,26 @@ const db = {
   async getNearbyDrivers(lat, lng, radiusKm = 10) {
     try {
       const query = `
-        SELECT id, first_name, last_name, phone, latitude, longitude, rating
-        FROM users 
-        WHERE user_type = 'driver' 
-        AND latitude IS NOT NULL 
-        AND longitude IS NOT NULL
+        SELECT u.id, u.first_name, u.last_name, u.phone, u.rating,
+               dl.latitude, dl.longitude, dl.is_available
+        FROM users u
+        INNER JOIN driver_locations dl ON u.id = dl.driver_id
+        WHERE u.user_type = 'driver' 
+        AND dl.latitude IS NOT NULL 
+        AND dl.longitude IS NOT NULL
+        AND dl.is_available = true
         AND (
           6371 * acos(
-            cos(radians($1)) * cos(radians(latitude)) * 
-            cos(radians(longitude) - radians($2)) + 
-            sin(radians($1)) * sin(radians(latitude))
+            cos(radians($1)) * cos(radians(dl.latitude)) * 
+            cos(radians(dl.longitude) - radians($2)) + 
+            sin(radians($1)) * sin(radians(dl.latitude))
           )
         ) <= $3
         ORDER BY (
           6371 * acos(
-            cos(radians($1)) * cos(radians(latitude)) * 
-            cos(radians(longitude) - radians($2)) + 
-            sin(radians($1)) * sin(radians(latitude))
+            cos(radians($1)) * cos(radians(dl.latitude)) * 
+            cos(radians(dl.longitude) - radians($2)) + 
+            sin(radians($1)) * sin(radians(dl.latitude))
           )
         )
         LIMIT 10
