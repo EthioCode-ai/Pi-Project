@@ -3944,7 +3944,7 @@ app.post('/api/admin/surge/bulk-save', async (req, res) => {
         const { zoneId, surgeMultiplier, isManualOverride, overrideReason } = override;
 
         // Find the zone in surge_zones table (support ID, zone_code, or zone_name)
-        const zoneResult = await db.query('SELECT id FROM surge_zones WHERE id = $1 OR zone_code = $1 OR zone_name = $1', [zoneId]);
+        const zoneResult = await db.query('SELECT id FROM surge_zones WHERE id::text = $1 OR zone_code = $1 OR zone_name = $1', [zoneId]);
         
         if (zoneResult.rows.length === 0) {
           console.warn(`Zone not found: ${zoneId}`);

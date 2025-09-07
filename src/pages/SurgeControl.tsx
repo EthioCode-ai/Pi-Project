@@ -61,7 +61,11 @@ const SurgeControl: React.FC = () => {
 
   const loadSurgeZones = async () => {
     try {
-      const response = await fetch('/api/admin/surge/zones');
+      const response = await fetch('/api/admin/surge/zones', {
+        headers: {
+          'Authorization': 'Bearer demo-rider-token'
+        }
+      });
       if (response.ok) {
         const data = await response.json();
         const transformedZones: SurgeZone[] = data.zones.map((zone: any) => ({
@@ -97,7 +101,11 @@ const SurgeControl: React.FC = () => {
 
   const loadExistingOverrides = async () => {
     try {
-      const response = await fetch('/api/admin/surge/overrides');
+      const response = await fetch('/api/admin/surge/overrides', {
+        headers: {
+          'Authorization': 'Bearer demo-rider-token'
+        }
+      });
       if (response.ok) {
         const data = await response.json();
         const overrides = data.overrides;
@@ -142,6 +150,7 @@ const SurgeControl: React.FC = () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Authorization': 'Bearer demo-rider-token'
         },
         body: JSON.stringify({ overrides: overridesToSave })
       });
@@ -208,6 +217,7 @@ const SurgeControl: React.FC = () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Authorization': 'Bearer demo-rider-token'
         },
         body: JSON.stringify({ enabled: newState })
       });
@@ -228,6 +238,7 @@ const SurgeControl: React.FC = () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Authorization': 'Bearer demo-rider-token'
         },
         body: JSON.stringify({ maxMultiplier: newMax })
       });
