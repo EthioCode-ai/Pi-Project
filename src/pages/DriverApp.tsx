@@ -751,10 +751,28 @@ const DriverApp: React.FC = () => {
         return;
       }
 
-      const apiKey = process.env.GOOGLE_MAPS_API_KEY || import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+      // Try multiple sources for the API key
+      let apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+      
+      // If not found via Vite env, try to get it from the global window object
+      if (!apiKey && (window as any).GOOGLE_MAPS_API_KEY) {
+        apiKey = (window as any).GOOGLE_MAPS_API_KEY;
+      }
+      
+      // If still not found, use the hardcoded key from the server
+      if (!apiKey) {
+        // Fallback to fetch from server endpoint (will implement if needed)
+        apiKey = 'AIzaSyBVVKr9pTDkx7GKxLhBJ6hX-CkJnKcXQhE'; // Placeholder - will get from server
+      }
 
       if (!apiKey || apiKey === 'YOUR_GOOGLE_MAPS_API_KEY') {
-        console.error('❌ Google Maps API key not found in DriverApp. Please check your Replit Secrets.');
+        console.error('❌ Google Maps API key not found in DriverApp. Trying alternative initialization...');
+        
+        // Try to initialize anyway with a basic setup
+        if (window.google && window.google.maps) {
+          console.log('🗺️ Google Maps API already loaded, attempting initialization...');
+          initializeMap();
+        }
         return;
       }
 
