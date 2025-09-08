@@ -619,10 +619,11 @@ const DriverApp: React.FC = () => {
     console.log('🗺️ DriverApp Google Maps initializing immediately (auth-independent)');
 
     const initializeMap = () => {
-      if (mapRef.current && window.google && !map) {
-        console.log('🗺️ Initializing Google Maps...');
-
-        const mapInstance = new window.google.maps.Map(mapRef.current, {
+      if (mapRef.current && window.google && window.google.maps && !map) {
+        console.log('🗺️ Initializing Google Maps in DriverApp...');
+        
+        try {
+          const mapInstance = new window.google.maps.Map(mapRef.current, {
           zoom: 16,
           center: { lat: 36.3729, lng: -94.2088 }, // Bentonville, AR
           styles: [
@@ -725,74 +726,32 @@ const DriverApp: React.FC = () => {
         setDirectionsService(dirService);
         setDirectionsRenderer(dirRenderer);
 
-        console.log('✅ Google Maps initialized successfully');
+        console.log('✅ Google Maps initialized successfully in DriverApp');
+        } catch (error) {
+          console.error('❌ Error initializing Google Maps in DriverApp:', error);
+        }
+      } else {
+        console.log('⏳ Waiting for Google Maps API or map reference...', {
+          mapRef: !!mapRef.current,
+          google: !!window.google,
+          maps: !!(window.google && window.google.maps),
+          existingMap: !!map
+        });
       }
     };
 
-    if (window.google && window.google.maps) {
-      initializeMap();
-    } else {
-      // Remove any existing broken scripts first
-      const existingScripts = document.querySelectorAll('script[src*="maps.googleapis.com"]');
-      existingScripts.forEach(script => {
-        if (script.src.includes('%VITE_GMAPS_KEY%') || script.src.includes('YOUR_GOOGLE_MAPS_API_KEY')) {
-          console.log('🗺️ Removing broken Google Maps script from DriverApp');
-          script.remove();
-        }
-      });
-
-      // Check if a valid script already exists
-      const validScript = document.querySelector('script[src*="maps.googleapis.com"][src*="AIza"]');
-      if (validScript) {
-        console.log('🗺️ Valid Google Maps script already exists in DriverApp');
-        if (window.google && window.google.maps) {
-          initializeMap();
-        }
-        return;
+    // Google Maps is loaded via HTML head, so just wait for it to be available
+    const checkGoogleMaps = () => {
+      if (window.google && window.google.maps) {
+        console.log('🗺️ Google Maps API detected in DriverApp - initializing...');
+        setTimeout(initializeMap, 500); // Small delay to ensure DOM is ready
+      } else {
+        console.log('⏳ Waiting for Google Maps API to load in DriverApp...');
+        setTimeout(checkGoogleMaps, 1000);
       }
+    };
 
-      // Try multiple sources for the API key
-      let apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
-      
-      // If not found via Vite env, try to get it from the global window object
-      if (!apiKey && (window as any).GOOGLE_MAPS_API_KEY) {
-        apiKey = (window as any).GOOGLE_MAPS_API_KEY;
-      }
-      
-      // If still not found, use the hardcoded key from the server
-      if (!apiKey) {
-        // Fallback to fetch from server endpoint (will implement if needed)
-        apiKey = 'AIzaSyBVVKr9pTDkx7GKxLhBJ6hX-CkJnKcXQhE'; // Placeholder - will get from server
-      }
-
-      if (!apiKey || apiKey === 'YOUR_GOOGLE_MAPS_API_KEY') {
-        console.error('❌ Google Maps API key not found in DriverApp. Trying alternative initialization...');
-        
-        // Try to initialize anyway with a basic setup
-        if (window.google && window.google.maps) {
-          console.log('🗺️ Google Maps API already loaded, attempting initialization...');
-          initializeMap();
-        }
-        return;
-      }
-
-      console.log('🗺️ Loading Google Maps API for DriverApp with key:', apiKey.substring(0, 10) + '...');
-      const script = document.createElement('script');
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places,geometry&callback=initDriverMap&loading=async`;
-      script.async = true;
-      script.defer = true;
-
-      window.initDriverMap = () => {
-        console.log('✅ Google Maps API loaded successfully for DriverApp');
-        initializeMap();
-      };
-
-      script.onerror = (error) => {
-        console.error('❌ Failed to load Google Maps API in DriverApp:', error);
-      };
-
-      document.head.appendChild(script);
-    }
+    checkGoogleMaps();
   }, [map]);
 
   // Enhanced Navigation Functions
@@ -2629,7 +2588,9 @@ const DriverApp: React.FC = () => {
           ref={mapRef}
           style={{
             width: '100%',
-            height: '100%'
+            height: '100%',
+            minHeight: '400px',
+            backgroundColor: '#f3f4f6'
           }}
         />
 
