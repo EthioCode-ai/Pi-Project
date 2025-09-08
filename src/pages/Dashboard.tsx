@@ -165,6 +165,34 @@ const Dashboard: React.FC = () => {
       }
     });
     
+    // Listen for rider availability updates  
+    socketConnection.on('rider-availability-update', (data) => {
+      console.log('📡 Dashboard: Rider availability update received:', data);
+      
+      // Update riders list for map display
+      if (data.riders) {
+        const riders = data.riders.map((rider: any) => ({
+          id: rider.riderId,
+          name: rider.name || `Rider ${rider.riderId?.slice(-4)}`,
+          email: 'rider@example.com',
+          user_type: 'rider',
+          status: rider.status || 'online',
+          lat: rider.lat,
+          lng: rider.lng,
+          last_update: 'Live'
+        }));
+        
+        // Store riders in a format the map can use
+        setRealDrivers(prevDrivers => {
+          // Keep existing drivers, add/update riders
+          const driversOnly = prevDrivers.filter(d => d.user_type !== 'rider');
+          return [...driversOnly, ...riders];
+        });
+        
+        console.log(`👤 Dashboard: ${data.totalRiders} riders online, added to map`);
+      }
+    });
+    
     return () => {
       socketConnection.disconnect();
     };

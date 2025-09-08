@@ -5656,6 +5656,35 @@ io.on('connection', (socket) => {
     });
   });
 
+  // Handle rider connection for Dashboard tracking
+  socket.on('rider-connect', (data) => {
+    const { riderId, name, location, status } = data;
+    socket.userId = riderId;
+    socket.userType = 'rider';
+    socket.join(`user-${riderId}`);
+    socket.join('riders');
+    
+    console.log(`👤 Rider ${riderId} connected for Dashboard tracking`);
+    
+    // Add/update rider in global tracking map
+    if (!global.riderAvailability) global.riderAvailability = new Map();
+    global.riderAvailability.set(riderId, {
+      riderId: riderId,
+      name: name,
+      lat: location?.lat,
+      lng: location?.lng,
+      status: status,
+      lastUpdate: Date.now()
+    });
+    
+    // Broadcast updated rider data to Dashboard
+    io.emit('rider-availability-update', {
+      totalRiders: Array.from(global.riderAvailability.values()).length,
+      riders: Array.from(global.riderAvailability.values()),
+      timestamp: new Date().toISOString()
+    });
+  });
+
   // In-ride messaging
   socket.on('message', async (data) => {
     try {

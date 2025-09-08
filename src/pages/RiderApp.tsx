@@ -307,6 +307,17 @@ export default function RiderApp() {
         const socket = window.io();
         socketRef.current = socket;
 
+        // Send rider location to server for Dashboard tracking (like drivers do)
+        socket.emit('rider-connect', {
+          riderId: user?.id,
+          name: `${user?.first_name || 'Rider'} ${user?.last_name || ''}`,
+          location: {
+            lat: pickup.lat || 36.3729,
+            lng: pickup.lng || -94.2088
+          },
+          status: 'online'
+        });
+
         // Listen for driver availability updates
         socket.on('driver-availability-update', (data: any) => {
           console.log('📡 Received driver availability update:', data);
