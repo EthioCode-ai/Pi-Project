@@ -63,6 +63,7 @@ interface LocationSuggestion {
 export default function RiderApp() {
   const mapRef = useRef<HTMLDivElement>(null);
   const socketRef = useRef<any>(null);
+  const [user, setUser] = useState<any>(null);
   const [map, setMap] = useState<any>(null);
   const [currentLocation, setCurrentLocation] = useState<Location | null>(null);
   const [destination, setDestination] = useState<string>('');
@@ -289,6 +290,24 @@ export default function RiderApp() {
     { id: 'premium', name: 'Premium', description: 'Luxury vehicles • Premium experience', icon: '🏎️', price: 22.90, eta: 7, multiplier: 1.8, hasSurge: false, surgeMultiplier: 1.0 }
   ]);
 
+  // Load user data from localStorage
+  useEffect(() => {
+    const token = localStorage.getItem('userToken');
+    const userData = localStorage.getItem('userData');
+    
+    if (token && userData) {
+      try {
+        const parsedUser = JSON.parse(userData);
+        setUser(parsedUser);
+        console.log('✅ Rider user loaded:', parsedUser);
+      } catch (error) {
+        console.error('Error parsing user data:', error);
+        localStorage.removeItem('userToken');
+        localStorage.removeItem('userData');
+      }
+    }
+  }, []);
+
   // Initialize Google Maps and load data (auto-refresh paused)
   useEffect(() => {
     console.log('🗺️ RiderApp Google Maps initializing (auto-refresh paused)');
@@ -302,18 +321,20 @@ export default function RiderApp() {
 
   // WebSocket connection for real-time driver availability updates
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.io) {
+    if (typeof window !== 'undefined' && window.io && user) {
       try {
         const socket = window.io();
         socketRef.current = socket;
 
+        console.log('📡 Rider connecting to Socket.IO with user:', user);
+
         // Send rider location to server for Dashboard tracking (like drivers do)
         socket.emit('rider-connect', {
-          riderId: user?.id,
-          name: `${user?.first_name || 'Rider'} ${user?.last_name || ''}`,
+          riderId: user.id,
+          name: `${user.firstName || 'Rider'} ${user.lastName || ''}`,
           location: {
-            lat: pickup.lat || 36.3729,
-            lng: pickup.lng || -94.2088
+            lat: pickupLocation?.lat || 36.3729,
+            lng: pickupLocation?.lng || -94.2088
           },
           status: 'online'
         });
@@ -419,7 +440,7 @@ export default function RiderApp() {
         console.error('❌ Error initializing WebSocket:', error);
       }
     }
-  }, [pickupLocation, destinationLocation]);
+  }, [user, pickupLocation, destinationLocation]);
 
   const loadUserProfile = async () => {
     try {
