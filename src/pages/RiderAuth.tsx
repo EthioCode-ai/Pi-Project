@@ -119,6 +119,49 @@ export default function RiderAuth() {
 
   const [errors, setErrors] = useState<{[key: string]: string}>({});
 
+  // Notification system
+  const showNotification = (message: string, type: 'success' | 'error' | 'info' | 'warning' = 'info') => {
+    const notification = document.createElement('div');
+    notification.textContent = message;
+    notification.style.cssText = `
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      padding: 16px 20px;
+      border-radius: 8px;
+      color: white;
+      font-weight: 600;
+      font-size: 14px;
+      z-index: 10000;
+      min-width: 300px;
+      max-width: 500px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      transform: translateX(100%);
+      transition: transform 0.3s ease-in-out;
+      ${type === 'success' ? 'background-color: #10b981;' : ''}
+      ${type === 'error' ? 'background-color: #ef4444;' : ''}
+      ${type === 'warning' ? 'background-color: #f59e0b;' : ''}
+      ${type === 'info' ? 'background-color: #3b82f6;' : ''}
+    `;
+    
+    document.body.appendChild(notification);
+    
+    // Slide in
+    setTimeout(() => {
+      notification.style.transform = 'translateX(0)';
+    }, 100);
+    
+    // Auto remove after 4 seconds
+    setTimeout(() => {
+      notification.style.transform = 'translateX(100%)';
+      setTimeout(() => {
+        if (document.body.contains(notification)) {
+          document.body.removeChild(notification);
+        }
+      }, 300);
+    }, 4000);
+  };
+
   useEffect(() => {
     // Check if user is already authenticated
     const savedAuth = localStorage.getItem('rideflow_auth');
