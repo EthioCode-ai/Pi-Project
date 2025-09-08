@@ -4424,12 +4424,22 @@ class RealTimeMatchingEngine {
     const startTime = Date.now();
 
     try {
-      // Find actual nearby drivers from database
-      const nearbyDrivers = await db.getNearbyDrivers(
-        rideRequest.pickup.lat, 
-        rideRequest.pickup.lng, 
-        10 // 10km radius
-      );
+      // 🔧 CRITICAL FIX: Use driverAvailability Map (same as Dashboard) instead of failing database query
+      const nearbyDrivers = Array.from(driverAvailability.values())
+        .filter(driver => driver.isAvailable && driver.lat && driver.lng &&
+          calculateDistance(rideRequest.pickup.lat, rideRequest.pickup.lng, driver.lat, driver.lng) <= 10)
+        .map(driver => ({
+          id: driver.driverId,
+          first_name: driver.first_name || 'Driver',
+          last_name: driver.last_name || '',
+          phone: driver.phone || '',
+          rating: driver.rating || 4.8,
+          latitude: driver.lat,
+          longitude: driver.lng,
+          is_available: true
+        }));
+
+      console.log(`🔍 Found ${nearbyDrivers.length} available drivers using driverAvailability Map`);
 
       if (nearbyDrivers.length === 0) {
         return {
