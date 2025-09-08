@@ -1522,9 +1522,16 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
 
     console.log(`🚀 Ride created with ID: ${ride.id}`);
 
-    // Start real driver matching process
+    // Start cascading driver matching process
     try {
-      console.log(`🎯 Starting driver matching for ride ${ride.id}`);
+      console.log(`🎯 Starting cascading driver matching for ride ${ride.id}`);
+      
+      // Notify rider that we're finding a driver
+      io.to(`user-${req.user.userId}`).emit('finding-driver', {
+        rideId: ride.id,
+        message: 'Finding the best π driver for you...',
+        status: 'searching'
+      });
       
       // Find available drivers using the matching engine
       const matchResult = await findBestDriver({
@@ -1537,11 +1544,10 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
       });
 
       if (matchResult && matchResult.length > 0) {
-        console.log(`✅ Driver found for ride ${ride.id}`);
+        console.log(`✅ Drivers found for ride ${ride.id} - starting cascading sequence`);
         
-        // Notify the best matched driver
-        const bestDriver = matchResult[0];
-        io.to(`user-${bestDriver.id}`).emit('new-ride-request', {
+        // Initialize cascading ride request data
+        const rideRequestData = {
           rideId: ride.id,
           pickup: pickup.coordinates,
           destination: destination.coordinates,
@@ -1549,16 +1555,24 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
           destinationAddress: destination.address || 'Destination',
           estimatedFare: estimatedFare.total || estimatedFare,
           rideType: rideType || 'standard',
-          estimatedArrival: bestDriver.estimatedArrival || 5,
-          requestTimeout: 30, // 30 seconds to respond
           riderPreferences: riderPreferences || {
             music: false,
             conversation: false,
             temperature: 'no-preference'
-          }
-        });
+          },
+          riderId: req.user.userId,
+          availableDrivers: matchResult,
+          currentDriverIndex: 0,
+          attemptCount: 0,
+          startTime: Date.now()
+        };
         
-        console.log(`📲 Ride request sent to driver ${bestDriver.id}`);
+        // Store cascading request data
+        cascadingRequests.set(ride.id, rideRequestData);
+        
+        // Start the cascading sequence
+        startCascadingDriverRequest(rideRequestData);
+        
       } else {
         console.log(`❌ No drivers available for ride ${ride.id}`);
         
@@ -3360,6 +3374,7 @@ app.get('/api/admin/drivers/applications', authenticateToken, async (req, res) =
 // Driver-Rider Matching Algorithm
 const activeRideRequests = new Map(); // Store active ride requests
 const driverAvailability = new Map(); // Track driver availability in real-time
+const cascadingRequests = new Map(); // Track cascading driver requests with 7-second timeouts
 const airportDriverQueues = new Map(); // Airport-specific driver queues
 
 // Track pending ride requests for surge pricing
@@ -4911,6 +4926,163 @@ class RealTimeMatchingEngine {
 
 // Initialize the matching engine
 const matchingEngine = new RealTimeMatchingEngine();
+
+// Cascading Driver Request System - 7-second timeout with automatic progression
+function startCascadingDriverRequest(requestData) {
+  const { rideId, availableDrivers, currentDriverIndex } = requestData;
+  
+  if (currentDriverIndex >= availableDrivers.length) {
+    console.log(`❌ No more drivers available for ride ${rideId}`);
+    handleNoCascadingDriversLeft(requestData);
+    return;
+  }
+  
+  const currentDriver = availableDrivers[currentDriverIndex];
+  console.log(`🎯 Cascading attempt ${currentDriverIndex + 1}/${availableDrivers.length} for ride ${rideId} - trying driver ${currentDriver.id}`);
+  
+  // Update request data
+  requestData.currentDriverId = currentDriver.id;
+  requestData.attemptCount++;
+  requestData.attemptStartTime = Date.now();
+  
+  // Send ride request to current driver with 7-second timeout
+  io.to(`user-${currentDriver.id}`).emit('cascading-ride-request', {
+    rideId: requestData.rideId,
+    pickup: requestData.pickup,
+    destination: requestData.destination,
+    pickupAddress: requestData.pickupAddress,
+    destinationAddress: requestData.destinationAddress,
+    estimatedFare: requestData.estimatedFare,
+    rideType: requestData.rideType,
+    estimatedArrival: currentDriver.estimatedArrival || 5,
+    requestTimeout: 7, // 7 seconds to respond (for audio duration)
+    driverInfo: {
+      name: `${currentDriver.first_name} ${currentDriver.last_name}`,
+      rating: currentDriver.rating,
+      distance: currentDriver.distance
+    },
+    riderPreferences: requestData.riderPreferences,
+    cascadeInfo: {
+      attempt: currentDriverIndex + 1,
+      totalDrivers: availableDrivers.length,
+      timeRemaining: 7
+    }
+  });
+  
+  console.log(`📲 Cascading ride request sent to driver ${currentDriver.id} (attempt ${currentDriverIndex + 1})`);
+  
+  // Set 7-second timeout for driver response
+  const timeoutId = setTimeout(() => {
+    handleDriverTimeout(requestData);
+  }, 7000); // 7 seconds
+  
+  // Store timeout ID for potential cleanup
+  requestData.currentTimeout = timeoutId;
+}
+
+function handleDriverTimeout(requestData) {
+  const { rideId, currentDriverId, currentDriverIndex } = requestData;
+  
+  console.log(`⏰ Driver ${currentDriverId} timed out for ride ${rideId} after 7 seconds`);
+  
+  // Clear the timeout
+  if (requestData.currentTimeout) {
+    clearTimeout(requestData.currentTimeout);
+    requestData.currentTimeout = null;
+  }
+  
+  // Notify the driver that the request has expired
+  io.to(`user-${currentDriverId}`).emit('ride-request-expired', {
+    rideId,
+    reason: 'timeout',
+    message: 'Request timed out - moved to next driver'
+  });
+  
+  // Try next driver
+  tryNextDriver(requestData);
+}
+
+function tryNextDriver(requestData) {
+  const { rideId, availableDrivers } = requestData;
+  
+  // Move to next driver
+  requestData.currentDriverIndex++;
+  
+  if (requestData.currentDriverIndex >= availableDrivers.length) {
+    console.log(`❌ All drivers exhausted for ride ${rideId}`);
+    handleNoCascadingDriversLeft(requestData);
+    return;
+  }
+  
+  console.log(`🔄 Moving to next driver for ride ${rideId}`);
+  
+  // Continue the cascade
+  startCascadingDriverRequest(requestData);
+}
+
+function handleNoCascadingDriversLeft(requestData) {
+  const { rideId, riderId, attemptCount, startTime } = requestData;
+  const totalTime = Date.now() - startTime;
+  
+  console.log(`❌ Cascading failed for ride ${rideId} after ${attemptCount} attempts in ${totalTime}ms`);
+  
+  // Remove from cascading requests
+  cascadingRequests.delete(rideId);
+  
+  // Notify rider that no drivers accepted
+  io.to(`user-${riderId}`).emit('no-drivers-accepted', {
+    rideId,
+    message: 'No drivers are available to accept your ride right now. Please try again in a few minutes.',
+    stats: {
+      driversContacted: attemptCount,
+      totalTime: Math.round(totalTime / 1000),
+      suggestedActions: ['try_later', 'change_pickup_location', 'increase_fare']
+    }
+  });
+  
+  // Remove from active ride requests
+  activeRideRequests.delete(rideId);
+  
+  // Update pending requests count
+  pendingRequestsCount = activeRideRequests.size;
+  console.log(`📋 Cascading failed - Pending requests updated: ${pendingRequestsCount}`);
+  
+  // Broadcast pending requests update
+  io.emit('pending-requests-update', {
+    pendingRequests: pendingRequestsCount,
+    rideId: rideId,
+    action: 'failed',
+    timestamp: new Date().toISOString()
+  });
+}
+
+function handleCascadingDriverAcceptance(rideId, driverId) {
+  const requestData = cascadingRequests.get(rideId);
+  
+  if (!requestData) {
+    console.log(`⚠️ No cascading request found for ride ${rideId}`);
+    return false;
+  }
+  
+  console.log(`✅ Driver ${driverId} accepted cascading ride ${rideId}`);
+  
+  // Clear timeout
+  if (requestData.currentTimeout) {
+    clearTimeout(requestData.currentTimeout);
+    requestData.currentTimeout = null;
+  }
+  
+  // Remove from cascading requests
+  cascadingRequests.delete(rideId);
+  
+  // Calculate cascade stats
+  const totalTime = Date.now() - requestData.startTime;
+  const driverFound = requestData.availableDrivers.find(d => d.id === driverId);
+  
+  console.log(`📊 Cascade success: ${requestData.attemptCount} attempts, ${totalTime}ms, found: ${driverFound?.first_name} ${driverFound?.last_name}`);
+  
+  return true;
+}
 
 // Enhanced smart driver matching algorithm with real-time processing
 async function findBestDriver(rideRequest) {
