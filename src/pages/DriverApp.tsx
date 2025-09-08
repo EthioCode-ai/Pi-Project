@@ -359,6 +359,12 @@ const DriverApp: React.FC = () => {
   const [showVerificationModal, setShowVerificationModal] = useState(false);
   const [verificationRiderInfo, setVerificationRiderInfo] = useState<any>(null);
   const [pendingRideId, setPendingRideId] = useState<string | null>(null);
+
+  // Cascading ride request system state (7-second timeout with audio)
+  const [cascadingRequest, setCascadingRequest] = useState<any>(null);
+  const [cascadingTimeout, setCascadingTimeout] = useState(0);
+  const [isAudioPlaying, setIsAudioPlaying] = useState(false);
+  const audioRef = useRef<HTMLAudioElement>(null);
   const [rideRequest, setRideRequest] = useState<RideRequest | null>(null);
   const [currentTrip, setCurrentTrip] = useState<Trip | null>(null);
   const [showEarnings, setShowEarnings] = useState(false);
@@ -1580,6 +1586,60 @@ const DriverApp: React.FC = () => {
               riderPreferences: rideData.riderPreferences || {
                 music: false,
                 conversation: false,
+                temperature: 'no-preference'
+              }
+            });
+            setRequestTimeout(30);
+          } catch (error) {
+            console.error('❌ Error processing ride request:', error);
+          }
+        });
+
+        // Listen for cascading ride requests (7-second timeout with audio)
+        socket.on('cascading-ride-request', (rideData: any) => {
+          try {
+            console.log('🎯 Cascading ride request received:', rideData);
+            
+            setCascadingRequest({
+              id: rideData.rideId,
+              rider: { name: 'Rider', rating: 4.8, phone: '+1234567890' },
+              pickup: {
+                address: rideData.pickupAddress,
+                coordinates: rideData.pickup
+              },
+              destination: {
+                address: rideData.destinationAddress,
+                coordinates: rideData.destination
+              },
+              fare: rideData.estimatedFare || 12.50,
+              distance: rideData.driverInfo?.distance ? `${rideData.driverInfo.distance} mi` : '2.3 miles',
+              duration: rideData.estimatedArrival ? `${rideData.estimatedArrival} min` : '8 minutes',
+              estimatedFare: rideData.estimatedFare?.toString() || '$12.50',
+              estimatedTime: rideData.estimatedArrival ? `${rideData.estimatedArrival} min` : '8 min',
+              rideType: rideData.rideType || 'standard',
+              riderPreferences: rideData.riderPreferences || {
+                music: false,
+                conversation: false,
+                temperature: 'no-preference'
+              },
+              cascadeInfo: rideData.cascadeInfo || {
+                attempt: 1,
+                totalDrivers: 1,
+                timeRemaining: 7
+              }
+            });
+            
+            // Start 7-second countdown
+            setCascadingTimeout(7);
+            
+            // Start audio chime
+            startCascadingAudio();
+            
+            console.log('🔔 Cascading request set up with 7-second countdown and audio');
+          } catch (error) {
+            console.error('❌ Error handling cascading ride request:', error);
+          }
+        });
                 temperature: 'no-preference'
               }
             });

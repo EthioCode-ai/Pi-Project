@@ -341,6 +341,60 @@ export default function RiderApp() {
           }
         });
 
+        // Listen for cascading driver search updates
+        socket.on('finding-driver', (data: any) => {
+          try {
+            console.log('🎯 Finding driver event received:', data);
+            
+            // Update booking status to show we're searching for drivers
+            setBookingStatus('requesting');
+            
+            // Show the cascading search message
+            showNotification('🔍 Finding the best π driver for you...', 'info');
+            
+            console.log('📍 Cascading driver search started for ride:', data.rideId);
+          } catch (error) {
+            console.error('❌ Error handling finding-driver event:', error);
+          }
+        });
+
+        // Listen for ride acceptance (when cascading succeeds)
+        socket.on('ride-accepted', (data: any) => {
+          try {
+            console.log('✅ Ride accepted by driver:', data);
+            
+            // Update ride state with driver info
+            setCurrentRide(data.ride);
+            setBookingStatus('matched');
+            setActivePanel('tracking');
+            
+            // Show success notification with driver name
+            const driverName = data.driver?.name || 'Your driver';
+            showNotification(`🚗 ${driverName} accepted your ride! Heading your way.`, 'success');
+            
+            console.log('🎉 Driver matched successfully via cascading system');
+          } catch (error) {
+            console.error('❌ Error handling ride acceptance:', error);
+          }
+        });
+
+        // Listen for no drivers available (when cascading fails)
+        socket.on('no-drivers-accepted', (data: any) => {
+          try {
+            console.log('❌ No drivers accepted ride:', data);
+            
+            // Reset booking status
+            setBookingStatus('idle');
+            
+            // Show error notification with retry suggestion
+            showNotification('😔 No drivers available right now. Please try again in a few minutes.', 'error');
+            
+            console.log('💔 Cascading driver search failed after trying all available drivers');
+          } catch (error) {
+            console.error('❌ Error handling no-drivers-accepted event:', error);
+          }
+        });
+
         console.log('🔗 Rider app connected to WebSocket for driver updates');
 
         return () => {
