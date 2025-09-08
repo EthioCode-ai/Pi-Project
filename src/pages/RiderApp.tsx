@@ -6357,46 +6357,11 @@ export default function RiderApp() {
               </div>
             </div>
 
-            {/* Trip Status */}
-            {/* <div style={{
-              padding: '16px',
-              backgroundColor: '#f0fdf4',
-              borderRadius: '12px',
-              marginBottom: '16px',
-              border: '1px solid #bbf7d0'
-            }}>
-              <div style={{ fontSize: '16px', fontWeight: '600', color: '#10b981', marginBottom: '8px' }}>
-                ✅ Trip in Progress
-              </div>
-              <div style={{ fontSize: '14px', color: '#6b7280' }}>
-                Estimated arrival: 5 minutes
-              </div>
-            </div> */
+            {/* Trip Status - commented out */}
 
             {/* Action Buttons */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {/* <button
-                onClick={() => {
-                  // Simulate trip completion
-                  setTimeout(() => {
-                    setActivePanel('trip-complete');
-                  }, 1000);
-                  showNotification('🏁 Trip completed!', 'success');
-                }}
-                style={{
-                  width: '100%',
-                  padding: '16px',
-                  backgroundColor: '#10b981',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '12px',
-                  fontSize: '16px',
-                  fontWeight: '600',
-                  cursor: 'pointer'
-                }}
-              >
-                🏁 Mark as Completed (Demo)
-              </button> */
+              {/* Mark as Completed button - commented out */}
 
               <button
                 onClick={() => cancelRide(currentRide.id, 'Rider cancelled')}
