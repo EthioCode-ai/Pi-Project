@@ -4428,17 +4428,20 @@ class RealTimeMatchingEngine {
       const nearbyDrivers = Array.from(driverAvailability.values())
         .filter(driver => driver.isAvailable && driver.lat && driver.lng &&
           calculateDistance(rideRequest.pickup.lat, rideRequest.pickup.lng, driver.lat, driver.lng) <= 10)
-        .map(driver => ({
-          id: driver.driverId,
-          driverId: driver.driverId, // Ensure both id and driverId are set
-          first_name: driver.first_name || 'Driver',
-          last_name: driver.last_name || '',
-          phone: driver.phone || '',
-          rating: driver.rating || 4.8,
-          latitude: driver.lat,
-          longitude: driver.lng,
-          is_available: true
-        }));
+        .map(driver => {
+          console.log(`🔍 Mapping driver: ${driver.driverId}`);
+          return {
+            id: driver.driverId,
+            driverId: driver.driverId,
+            first_name: driver.first_name || 'Driver',
+            last_name: driver.last_name || '',
+            phone: driver.phone || '',
+            rating: driver.rating || 4.8,
+            latitude: driver.lat,
+            longitude: driver.lng,
+            is_available: true
+          };
+        });
 
       console.log(`🔍 Found ${nearbyDrivers.length} available drivers using driverAvailability Map`);
 
