@@ -5761,6 +5761,147 @@ io.on('connection', (socket) => {
     }
   });
 
+  // Driver accepts cascading ride request
+  socket.on('accept-cascading-ride', async (data) => {
+    try {
+      const { rideId } = data;
+      
+      // Check if this is a valid cascading request
+      const isValidCascade = handleCascadingDriverAcceptance(rideId, socket.userId);
+      
+      if (!isValidCascade) {
+        socket.emit('ride-already-taken', { 
+          rideId,
+          message: 'This ride request is no longer available.'
+        });
+        return;
+      }
+      
+      // Process like a normal ride acceptance
+      const rideRequest = activeRideRequests.get(rideId);
+      
+      if (!rideRequest) {
+        socket.emit('ride-already-taken', { rideId });
+        return;
+      }
+      
+      // Update ride status
+      const updatedRide = await db.updateRideStatus(rideId, 'accepted', {
+        driver_id: socket.userId,
+        accepted_at: new Date()
+      });
+      
+      const driver = await db.getUserById(socket.userId);
+      const driverData = driverAvailability.get(socket.userId);
+      
+      // Remove driver from airport queue if they were in one
+      if (driverData && driverData.currentAirport) {
+        removeDriverFromAirportQueue(socket.userId, driverData.currentAirport);
+      }
+      
+      // Update driver availability
+      updateDriverAvailability(socket.userId, {
+        isAvailable: false,
+        currentRideId: rideId,
+        currentAirport: null,
+        acceptanceRate: (driverAvailability.get(socket.userId)?.acceptanceRate || 0.85) + 0.01
+      });
+      
+      // Remove ride request from active requests and broadcast update
+      activeRideRequests.delete(rideId);
+      pendingRequestsCount = activeRideRequests.size;
+      console.log(`📋 Cascading ride accepted - Pending requests updated: ${pendingRequestsCount}`);
+      
+      // Broadcast pending requests decrease to all connected clients
+      io.emit('pending-requests-update', {
+        pendingRequests: pendingRequestsCount,
+        rideId: rideId,
+        action: 'accepted',
+        timestamp: new Date().toISOString()
+      });
+      
+      // Notify rider
+      const riderId = updatedRide.rider_id;
+      io.to(`user-${riderId}`).emit('ride-accepted', {
+        ride: updatedRide,
+        driver: {
+          id: driver.id,
+          name: `${driver.first_name} ${driver.last_name}`,
+          rating: driver.rating,
+          phone: driver.phone,
+          vehicle: {
+            model: driverData?.vehicleType || 'Vehicle',
+            color: driverData?.vehicleColor || 'Blue',
+            plate: driverData?.licensePlate || 'ABC-123'
+          },
+          location: driverAvailability.get(socket.userId)
+        }
+      });
+      
+      // Notify driver of successful acceptance
+      socket.emit('cascading-ride-accepted', {
+        rideId,
+        message: 'Ride accepted successfully!',
+        rider: {
+          name: 'Rider', // In production, fetch from rider profile
+          pickup: rideRequest.pickup,
+          destination: rideRequest.destination
+        }
+      });
+      
+      console.log(`✅ Driver ${socket.userId} accepted cascading ride ${rideId}`);
+      
+    } catch (error) {
+      console.error('Cascading ride acceptance error:', error);
+      socket.emit('cascading-ride-failed', { 
+        rideId: data.rideId, 
+        error: 'Failed to accept cascading ride'
+      });
+    }
+  });
+
+  // Driver rejects cascading ride request
+  socket.on('reject-cascading-ride', async (data) => {
+    try {
+      const { rideId, reason } = data;
+      const requestData = cascadingRequests.get(rideId);
+      
+      if (!requestData) {
+        console.log(`⚠️ No cascading request found for rejected ride ${rideId}`);
+        return;
+      }
+      
+      console.log(`❌ Driver ${socket.userId} rejected cascading ride ${rideId} - reason: ${reason || 'unspecified'}`);
+      
+      // Clear the timeout for this driver
+      if (requestData.currentTimeout) {
+        clearTimeout(requestData.currentTimeout);
+        requestData.currentTimeout = null;
+      }
+      
+      // Update driver stats (decrease acceptance rate slightly)
+      const currentData = driverAvailability.get(socket.userId);
+      if (currentData) {
+        updateDriverAvailability(socket.userId, {
+          ...currentData,
+          acceptanceRate: Math.max(0.1, (currentData.acceptanceRate || 0.85) - 0.05)
+        });
+      }
+      
+      // Confirm rejection to driver
+      socket.emit('cascading-ride-rejected', {
+        rideId,
+        message: 'Ride request rejected. Looking for other available rides.'
+      });
+      
+      // Try next driver in the cascade
+      tryNextDriver(requestData);
+      
+    } catch (error) {
+      console.error('Cascading ride rejection error:', error);
+    }
+  });
+
   // Driver manually joins airport queue
   socket.on('join-airport-queue', async (data) => {
     try {
