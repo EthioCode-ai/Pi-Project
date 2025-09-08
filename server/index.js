@@ -5122,7 +5122,22 @@ async function findBestDriverFallback(rideRequest) {
   const maxSearchRadius = rideType === 'premium' ? 20 : 15;
 
   try {
-    const nearbyDrivers = await db.getNearbyDrivers(pickup.lat, pickup.lng, maxSearchRadius);
+    // 🔧 CRITICAL FIX: Use driverAvailability Map instead of broken database query
+    const nearbyDrivers = Array.from(driverAvailability.values())
+      .filter(driver => driver.isAvailable && driver.lat && driver.lng &&
+        calculateDistance(pickup.lat, pickup.lng, driver.lat, driver.lng) <= maxSearchRadius)
+      .map(driver => ({
+        id: driver.driverId,
+        first_name: driver.first_name || 'Driver',
+        last_name: driver.last_name || '',
+        phone: driver.phone || '',
+        rating: driver.rating || 4.8,
+        latitude: driver.lat,
+        longitude: driver.lng,
+        is_available: true
+      }));
+
+    console.log(`🔍 Fallback found ${nearbyDrivers.length} available drivers using driverAvailability Map`);
 
     if (nearbyDrivers.length === 0) {
       return null;
