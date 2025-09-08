@@ -1976,7 +1976,8 @@ const DriverApp: React.FC = () => {
               destination: cascadingRequest.destination,
               fare: cascadingRequest.fare,
               status: 'accepted',
-              rider: cascadingRequest.rider
+              rider: cascadingRequest.rider,
+              startTime: new Date().toISOString()
             });
             
           } else {
