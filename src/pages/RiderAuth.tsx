@@ -628,50 +628,6 @@ export default function RiderAuth() {
     showNotification('👋 Signed out successfully!', 'info');
   };
 
-  const showNotification = (message: string, type: 'success' | 'error' | 'info' | 'warning') => {
-    // Create notification element
-    const notification = document.createElement('div');
-    notification.style.cssText = `
-      position: fixed;
-      top: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: ${type === 'success' ? '#10b981' : type === 'error' ? '#ef4444' : type === 'warning' ? '#f59e0b' : '#3b82f6'};
-      color: white;
-      padding: 12px 20px;
-      border-radius: 8px;
-      font-weight: 600;
-      font-size: 14px;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-      z-index: 10000;
-      animation: slideDown 0.3s ease-out;
-      max-width: 90%;
-      text-align: center;
-    `;
-
-    notification.textContent = message;
-    document.body.appendChild(notification);
-
-    // Add animation styles
-    const style = document.createElement('style');
-    style.textContent = `
-      @keyframes slideDown {
-        from { opacity: 0; transform: translateX(-50%) translateY(-20px); }
-        to { opacity: 1; transform: translateX(-50%) translateY(0); }
-      }
-    `;
-    document.head.appendChild(style);
-
-    // Remove notification after 4 seconds
-    setTimeout(() => {
-      if (document.body.contains(notification)) {
-        document.body.removeChild(notification);
-      }
-      if (document.head.contains(style)) {
-        document.head.removeChild(style);
-      }
-    }, 4000);
-  };
 
   // Format card number with spaces
   const formatCardNumber = (value: string) => {
