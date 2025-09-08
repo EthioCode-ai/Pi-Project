@@ -100,7 +100,15 @@ export default function RiderAuthFixed() {
 
       if (response.ok) {
         showNotification('✅ Welcome back! Signed in successfully.', 'success');
-        // Handle successful login here
+        
+        // Store user data and token
+        localStorage.setItem('userToken', data.token);
+        localStorage.setItem('userData', JSON.stringify(data.user));
+        
+        // Redirect to rider app
+        setTimeout(() => {
+          window.location.href = '/rider';
+        }, 1000);
       } else {
         setErrors({ general: data.error || 'Invalid email or password' });
       }
