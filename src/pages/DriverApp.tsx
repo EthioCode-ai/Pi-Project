@@ -3623,8 +3623,8 @@ const DriverApp: React.FC = () => {
         </div>
       )}
 
-      {/* Current Trip Modal */}
-      {currentTrip && (
+      {/* Current Trip Modal - DISABLED FOR CASCADING TESTING */}
+      {false && currentTrip && (
         <div style={{
           position: 'fixed',
           bottom: 0,

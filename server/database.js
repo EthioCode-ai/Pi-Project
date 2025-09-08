@@ -731,9 +731,20 @@ const db = {
 
   async getNearbyDrivers(lat, lng, radiusKm = 10) {
     try {
+      // Use simpler distance calculation that handles identical coordinates
       const query = `
         SELECT u.id, u.first_name, u.last_name, u.phone, u.rating,
-               dl.latitude, dl.longitude, dl.is_available
+               dl.latitude, dl.longitude, dl.is_available,
+               CASE 
+                 WHEN dl.latitude = $1 AND dl.longitude = $2 THEN 0
+                 ELSE (
+                   6371 * 2 * asin(sqrt(
+                     power(sin(radians($1 - dl.latitude) / 2), 2) +
+                     cos(radians($1)) * cos(radians(dl.latitude)) *
+                     power(sin(radians($2 - dl.longitude) / 2), 2)
+                   ))
+                 )
+               END as distance
         FROM users u
         INNER JOIN driver_locations dl ON u.id = dl.driver_id
         WHERE u.user_type = 'driver' 
@@ -741,19 +752,18 @@ const db = {
         AND dl.longitude IS NOT NULL
         AND dl.is_available = true
         AND (
-          6371 * acos(
-            cos(radians($1)) * cos(radians(dl.latitude)) * 
-            cos(radians(dl.longitude) - radians($2)) + 
-            sin(radians($1)) * sin(radians(dl.latitude))
-          )
+          CASE 
+            WHEN dl.latitude = $1 AND dl.longitude = $2 THEN 0
+            ELSE (
+              6371 * 2 * asin(sqrt(
+                power(sin(radians($1 - dl.latitude) / 2), 2) +
+                cos(radians($1)) * cos(radians(dl.latitude)) *
+                power(sin(radians($2 - dl.longitude) / 2), 2)
+              ))
+            )
+          END
         ) <= $3
-        ORDER BY (
-          6371 * acos(
-            cos(radians($1)) * cos(radians(dl.latitude)) * 
-            cos(radians(dl.longitude) - radians($2)) + 
-            sin(radians($1)) * sin(radians(dl.latitude))
-          )
-        )
+        ORDER BY distance
         LIMIT 10
       `;
 
