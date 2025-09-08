@@ -2942,8 +2942,8 @@ const DriverApp: React.FC = () => {
         </div>
       </div>
 
-      {/* Ride Request Modal */}
-      {rideRequest && (
+      {/* Ride Request Modal - DISABLED FOR CASCADING TESTING */}
+      {false && rideRequest && (
         <div style={{
           position: 'fixed',
           top: 0,
