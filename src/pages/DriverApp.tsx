@@ -2157,7 +2157,7 @@ const DriverApp: React.FC = () => {
                   borderRadius: '8px',
                   fontSize: '14px'
                 }}
-                placeholder="demo@driver.com"
+                placeholder="driver@example.com"
               />
             </div>
 
@@ -2224,21 +2224,6 @@ const DriverApp: React.FC = () => {
               {isLoading ? '🔄 Signing in...' : '🚗 Sign in as Driver'}
             </button>
 
-            <div style={{
-              textAlign: 'center',
-              marginTop: '20px',
-              padding: '16px',
-              backgroundColor: '#F3F4F6',
-              borderRadius: '8px'
-            }}>
-              <p style={{ fontSize: '12px', color: '#6B7280', marginBottom: '8px' }}>
-                Demo Driver Credentials:
-              </p>
-              <p style={{ fontSize: '12px', color: '#374151' }}>
-                <strong>Email:</strong> jahselassiei@gmail.com<br />
-                <strong>Password:</strong> myDriver1!
-              </p>
-            </div>
           </form>
         </div>
       </div>
