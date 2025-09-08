@@ -347,7 +347,7 @@ export default function RiderApp() {
             console.log('🎯 Finding driver event received:', data);
             
             // Update booking status to show we're searching for drivers
-            setBookingStatus('requesting');
+            setBookingStatus('searching');
             
             // Show the cascading search message
             showNotification('🔍 Finding the best π driver for you...', 'info');
@@ -1764,8 +1764,8 @@ export default function RiderApp() {
       };
 
       setCurrentRide(newRide);
-      setBookingStatus('matched');
-      setActivePanel('tracking');
+      setBookingStatus('searching'); // Wait for driver acceptance via cascading
+      setActivePanel('none'); // Don't show tracking until driver accepts
 
       // Update user's total rides count locally
       setUserProfile(prev => ({
