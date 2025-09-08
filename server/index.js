@@ -5534,6 +5534,18 @@ io.on('connection', (socket) => {
     if (userType === 'driver') {
       socket.join('drivers');
       console.log(`🚗 Driver ${userId} joined and available for rides`);
+      
+      // 🔧 CRITICAL FIX: Update database to mark driver as available when they join
+      try {
+        // Use direct SQL to update only the is_available field
+        await db.query(
+          `UPDATE driver_locations SET is_available = true, updated_at = CURRENT_TIMESTAMP WHERE driver_id = $1`,
+          [userId]
+        );
+        console.log(`✅ Driver ${userId} marked as AVAILABLE in database`);
+      } catch (error) {
+        console.error(`❌ Error updating driver availability:`, error);
+      }
     } else {
       console.log(`👤 Rider ${userId} connected`);
     }
