@@ -1951,8 +1951,41 @@ const DriverApp: React.FC = () => {
         
         console.log('✅ Cascading ride accepted, notifying server');
         
-        // Show brief acceptance feedback
-        showNotification('🎉 Ride accepted! Preparing navigation...', 'success');
+        // Show acceptance feedback
+        showNotification('🎉 Ride accepted! Starting navigation to pickup...', 'success');
+        
+        // 🗺️ START GOOGLE MAPS NAVIGATION TO PICKUP LOCATION
+        try {
+          if (cascadingRequest.pickup?.coordinates) {
+            // Clear any existing navigation first
+            clearNavigation();
+            
+            // Start navigation to pickup location after brief delay
+            setTimeout(() => {
+              navigateToDestination(
+                cascadingRequest.pickup.coordinates,
+                cascadingRequest.pickup.address || 'Pickup Location'
+              );
+              console.log('🧭 Navigation started to pickup:', cascadingRequest.pickup.address);
+            }, 1000);
+            
+            // Set current trip status for tracking
+            setCurrentTrip({
+              id: cascadingRequest.id,
+              pickup: cascadingRequest.pickup,
+              destination: cascadingRequest.destination,
+              fare: cascadingRequest.fare,
+              status: 'accepted',
+              rider: cascadingRequest.rider
+            });
+            
+          } else {
+            console.warn('⚠️ No pickup coordinates available for navigation');
+          }
+        } catch (navError) {
+          console.error('❌ Error starting navigation:', navError);
+          showNotification('⚠️ Navigation unavailable, proceed manually to pickup', 'warning');
+        }
         
       } catch (error) {
         console.error('❌ Error accepting cascading ride:', error);
