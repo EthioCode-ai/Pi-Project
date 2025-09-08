@@ -6347,7 +6347,7 @@ export default function RiderApp() {
             </div>
 
             {/* Trip Status */}
-            <div style={{
+            {/* <div style={{
               padding: '16px',
               backgroundColor: '#f0fdf4',
               borderRadius: '12px',
@@ -6360,11 +6360,11 @@ export default function RiderApp() {
               <div style={{ fontSize: '14px', color: '#6b7280' }}>
                 Estimated arrival: 5 minutes
               </div>
-            </div>
+            </div> */
 
             {/* Action Buttons */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <button
+              {/* <button
                 onClick={() => {
                   // Simulate trip completion
                   setTimeout(() => {
@@ -6385,7 +6385,7 @@ export default function RiderApp() {
                 }}
               >
                 🏁 Mark as Completed (Demo)
-              </button>
+              </button> */
 
               <button
                 onClick={() => cancelRide(currentRide.id, 'Rider cancelled')}
