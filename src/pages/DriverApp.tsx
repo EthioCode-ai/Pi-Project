@@ -1238,6 +1238,38 @@ const DriverApp: React.FC = () => {
     }
   };
 
+  // Cascading ride request audio chime (7-second continuous ringer)
+  const startCascadingAudio = () => {
+    if (!audioRef.current) {
+      // Create audio element for ride request chime
+      audioRef.current = new Audio();
+      audioRef.current.src = 'data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmAcBkLT3u/LeCsFJnjI8N2QQAoUXrTp66hVFAlGn+DyvmEcBz+a2/LDcyUGLIHO8tiJOQcZZ7zs6J1NEQxQp+PwtmQcBjiO2PLNeSsFJHbH8N2QQAoUXrTp66hVFApGn+DyvmAcBkLT3u/LeSsFJnjI8N2QQAoUXrTp66hVFAlGn+DyvmEcBz+a2/LDcyUGLIHO8tiJOQcZZ7zs6J1NEQ==';
+      audioRef.current.loop = true;
+      audioRef.current.volume = 0.8;
+    }
+
+    try {
+      setIsAudioPlaying(true);
+      audioRef.current.play();
+      console.log('🔔 Cascading ride request audio chime started');
+    } catch (error) {
+      console.error('❌ Error starting cascading audio:', error);
+    }
+  };
+
+  const stopCascadingAudio = () => {
+    if (audioRef.current && isAudioPlaying) {
+      try {
+        audioRef.current.pause();
+        audioRef.current.currentTime = 0;
+        setIsAudioPlaying(false);
+        console.log('🔇 Cascading ride request audio chime stopped');
+      } catch (error) {
+        console.error('❌ Error stopping cascading audio:', error);
+      }
+    }
+  };
+
   // Update online hours in real-time
   useEffect(() => {
     let interval: NodeJS.Timeout;
@@ -1640,14 +1672,6 @@ const DriverApp: React.FC = () => {
             console.error('❌ Error handling cascading ride request:', error);
           }
         });
-                temperature: 'no-preference'
-              }
-            });
-            setRequestTimeout(30);
-          } catch (error) {
-            console.error('❌ Error processing ride request:', error);
-          }
-        });
 
         // Listen for ride acceptance confirmations
         socket.on('ride-assignment-confirmed', (data: any) => {
@@ -1728,6 +1752,36 @@ const DriverApp: React.FC = () => {
       }
     };
   }, [requestTimeout]);
+
+  // Cascading timeout countdown (7-second countdown)
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (cascadingTimeout > 0) {
+      interval = setInterval(() => {
+        try {
+          setCascadingTimeout(prev => {
+            if (prev <= 1) {
+              // Time's up - stop audio and clear request
+              stopCascadingAudio();
+              setCascadingRequest(null);
+              console.log('⏰ Cascading timeout reached - moving to next driver');
+              return 0;
+            }
+            return prev - 1;
+          });
+        } catch (error) {
+          console.error('❌ Error updating cascading timeout:', error);
+        }
+      }, 1000);
+    }
+    return () => {
+      try {
+        clearInterval(interval);
+      } catch (error) {
+        console.error('❌ Error clearing cascading timeout interval:', error);
+      }
+    };
+  }, [cascadingTimeout]);
 
   const toggleDriverStatus = () => {
     const newStatus = driverStatus === 'offline' ? 'online' : 'offline';
@@ -1899,6 +1953,58 @@ const DriverApp: React.FC = () => {
   const declineRide = () => {
     setRideRequest(null);
     setRequestTimeout(0);
+  };
+
+  // Cascading ride request accept/reject functions
+  const acceptCascadingRide = () => {
+    if (cascadingRequest && socketRef.current) {
+      try {
+        // Stop audio immediately
+        stopCascadingAudio();
+        
+        // Send acceptance to server
+        socketRef.current.emit('accept-cascading-ride', {
+          rideId: cascadingRequest.id,
+          driverId: user?.id
+        });
+
+        // Clear cascading request and timeout
+        setCascadingRequest(null);
+        setCascadingTimeout(0);
+        
+        console.log('✅ Cascading ride accepted, notifying server');
+        
+        // Show brief acceptance feedback
+        showNotification('🎉 Ride accepted! Preparing navigation...', 'success');
+        
+      } catch (error) {
+        console.error('❌ Error accepting cascading ride:', error);
+      }
+    }
+  };
+
+  const rejectCascadingRide = () => {
+    if (cascadingRequest && socketRef.current) {
+      try {
+        // Stop audio immediately
+        stopCascadingAudio();
+        
+        // Send rejection to server
+        socketRef.current.emit('reject-cascading-ride', {
+          rideId: cascadingRequest.id,
+          driverId: user?.id
+        });
+
+        // Clear cascading request and timeout
+        setCascadingRequest(null);
+        setCascadingTimeout(0);
+        
+        console.log('❌ Cascading ride rejected, notifying server');
+        
+      } catch (error) {
+        console.error('❌ Error rejecting cascading ride:', error);
+      }
+    }
   };
 
   const updateTripStatus = (status: Trip['status']) => {
@@ -3123,6 +3229,204 @@ const DriverApp: React.FC = () => {
                 }}
               >
                 Accept
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cascading Ride Request Popup (7-second countdown with audio) */}
+      {cascadingRequest && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(139, 69, 19, 0.8)', // Warm brown overlay to distinguish from regular popup
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '20px',
+          zIndex: 1100 // Higher than regular popup
+        }}>
+          <div style={{
+            background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)',
+            borderRadius: '24px',
+            padding: '28px',
+            width: '100%',
+            maxWidth: '420px',
+            border: '3px solid #f59e0b',
+            boxShadow: '0 25px 50px rgba(0,0,0,0.3)'
+          }}>
+            {/* Cascading Progress Bar (7-second countdown) */}
+            <div style={{
+              width: '100%',
+              height: '6px',
+              backgroundColor: '#fef3c7',
+              borderRadius: '3px',
+              marginBottom: '24px',
+              overflow: 'hidden',
+              border: '1px solid #f59e0b'
+            }}>
+              <div style={{
+                width: `${(cascadingTimeout / 7) * 100}%`,
+                height: '100%',
+                backgroundColor: cascadingTimeout <= 3 ? '#ef4444' : '#f59e0b',
+                transition: 'width 1s linear, background-color 0.3s ease',
+                boxShadow: '0 0 8px rgba(245, 158, 11, 0.6)'
+              }} />
+            </div>
+
+            {/* Header with cascading indicator */}
+            <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+              <div style={{ 
+                fontSize: '26px', 
+                fontWeight: '800', 
+                color: '#92400e',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px'
+              }}>
+                🎯 Priority Ride Request
+              </div>
+              <div style={{ 
+                fontSize: '15px', 
+                color: '#f59e0b', 
+                fontWeight: '600',
+                marginTop: '4px'
+              }}>
+                {cascadingTimeout} seconds to respond • {isAudioPlaying ? '🔔 Chiming' : '🔇'}
+              </div>
+              <div style={{ 
+                fontSize: '12px', 
+                color: '#6b7280', 
+                marginTop: '4px',
+                fontStyle: 'italic'
+              }}>
+                Attempt #{cascadingRequest.cascadeInfo?.attempt || 1} of {cascadingRequest.cascadeInfo?.totalDrivers || 1}
+              </div>
+            </div>
+
+            {/* Ride Details */}
+            <div style={{
+              padding: '20px',
+              backgroundColor: '#fffbeb',
+              borderRadius: '16px',
+              marginBottom: '20px',
+              border: '2px solid #fbbf24'
+            }}>
+              <div style={{ marginBottom: '16px' }}>
+                <div style={{ 
+                  fontSize: '14px', 
+                  color: '#92400e', 
+                  fontWeight: '700',
+                  marginBottom: '8px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}>
+                  📍 Pickup
+                </div>
+                <div style={{ 
+                  fontSize: '16px', 
+                  color: '#1f2937', 
+                  fontWeight: '600',
+                  lineHeight: '1.4'
+                }}>
+                  {cascadingRequest.pickup?.address || 'Pickup location'}
+                </div>
+              </div>
+              
+              <div style={{ marginBottom: '16px' }}>
+                <div style={{ 
+                  fontSize: '14px', 
+                  color: '#92400e', 
+                  fontWeight: '700',
+                  marginBottom: '8px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}>
+                  🎯 Destination
+                </div>
+                <div style={{ 
+                  fontSize: '16px', 
+                  color: '#1f2937', 
+                  fontWeight: '600',
+                  lineHeight: '1.4'
+                }}>
+                  {cascadingRequest.destination?.address || 'Destination'}
+                </div>
+              </div>
+
+              {/* Trip Stats */}
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr 1fr',
+                gap: '16px',
+                marginTop: '16px',
+                paddingTop: '16px',
+                borderTop: '1px solid #f59e0b'
+              }}>
+                <div style={{ textAlign: 'center' }}>
+                  <div style={{ fontSize: '20px', fontWeight: '800', color: '#059669' }}>
+                    ${cascadingRequest.fare || '12.50'}
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#6b7280' }}>Fare</div>
+                </div>
+                <div style={{ textAlign: 'center' }}>
+                  <div style={{ fontSize: '20px', fontWeight: '800', color: '#3b82f6' }}>
+                    {cascadingRequest.distance || '2.3 mi'}
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#6b7280' }}>Distance</div>
+                </div>
+                <div style={{ textAlign: 'center' }}>
+                  <div style={{ fontSize: '20px', fontWeight: '800', color: '#f59e0b' }}>
+                    {cascadingRequest.duration || '8 min'}
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#6b7280' }}>Duration</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div style={{ display: 'flex', gap: '16px' }}>
+              <button
+                onClick={rejectCascadingRide}
+                style={{
+                  flex: 1,
+                  background: 'linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%)',
+                  color: '#374151',
+                  border: '2px solid #d1d5db',
+                  borderRadius: '16px',
+                  padding: '18px',
+                  fontSize: '17px',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                ❌ Reject
+              </button>
+              <button
+                onClick={acceptCascadingRide}
+                style={{
+                  flex: 1,
+                  background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+                  color: 'white',
+                  border: '2px solid #f59e0b',
+                  borderRadius: '16px',
+                  padding: '18px',
+                  fontSize: '17px',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                  boxShadow: '0 8px 20px rgba(245, 158, 11, 0.3)',
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                ✅ Accept
               </button>
             </div>
           </div>
