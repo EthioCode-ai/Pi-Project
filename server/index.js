@@ -4430,6 +4430,7 @@ class RealTimeMatchingEngine {
           calculateDistance(rideRequest.pickup.lat, rideRequest.pickup.lng, driver.lat, driver.lng) <= 10)
         .map(driver => ({
           id: driver.driverId,
+          driverId: driver.driverId, // Ensure both id and driverId are set
           first_name: driver.first_name || 'Driver',
           last_name: driver.last_name || '',
           phone: driver.phone || '',
@@ -5128,6 +5129,7 @@ async function findBestDriverFallback(rideRequest) {
         calculateDistance(pickup.lat, pickup.lng, driver.lat, driver.lng) <= maxSearchRadius)
       .map(driver => ({
         id: driver.driverId,
+        driverId: driver.driverId, // Ensure both id and driverId are set  
         first_name: driver.first_name || 'Driver',
         last_name: driver.last_name || '',
         phone: driver.phone || '',
