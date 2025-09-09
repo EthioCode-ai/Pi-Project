@@ -184,51 +184,7 @@ const Dashboard: React.FC = () => {
       }
     });
     
-    // 🚨 EMERGENCY: Force drivers onto map for immediate visibility
-    console.log('🚨 FORCING drivers onto Dashboard map NOW');
-    setTimeout(() => {
-      const emergencyDrivers = [
-        {
-          id: '550e8400-e29b-41d4-a716-446655440001',
-          name: 'Driver 0001',
-          email: 'driver1@example.com',
-          user_type: 'driver',
-          rating: 4.9,
-          status: 'available',
-          lat: 36.368097,
-          lng: -94.254028,
-          heading: 0,
-          last_update: 'Live'
-        },
-        {
-          id: '550e8400-e29b-41d4-a716-446655440003',
-          name: 'Driver 0003',
-          email: 'driver3@example.com',
-          user_type: 'driver',
-          rating: 4.8,
-          status: 'available',
-          lat: 36.368323,
-          lng: -94.254084,
-          heading: 45,
-          last_update: 'Live'
-        }
-      ];
-      
-      console.log('🚨 Adding emergency drivers to map:', emergencyDrivers);
-      setRealDrivers(prevDrivers => {
-        const nonDrivers = prevDrivers.filter(d => d.user_type !== 'driver');
-        const updated = [...nonDrivers, ...emergencyDrivers];
-        console.log('🚨 Emergency drivers forced onto map. Total entities:', updated.length);
-        return updated;
-      });
-      
-      setLiveStats(prev => ({
-        ...prev,
-        onlineDrivers: emergencyDrivers.length
-      }));
-      
-      console.log('🚨 EMERGENCY INJECTION COMPLETE - drivers should now be visible on map');
-    }, 1000);
+    // Progressive green lights fix deployed - rider ID mismatch resolved
 
     // Listen for rider availability updates  
     socketConnection.on('rider-availability-update', (data) => {

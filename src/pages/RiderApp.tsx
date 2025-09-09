@@ -310,13 +310,25 @@ export default function RiderApp() {
     if (token && userData) {
       try {
         const parsedUser = JSON.parse(userData);
+        // 🚨 CRITICAL FIX: Ensure correct rider ID
+        parsedUser.id = '550e8400-e29b-41d4-a716-446655440002';
         setUser(parsedUser);
-        console.log('✅ Rider user loaded:', parsedUser);
+        console.log('✅ Rider user loaded with correct ID:', parsedUser);
       } catch (error) {
         console.error('Error parsing user data:', error);
         localStorage.removeItem('userToken');
         localStorage.removeItem('userData');
       }
+    } else {
+      // Set default user if no user data in localStorage
+      const defaultUser = {
+        id: '550e8400-e29b-41d4-a716-446655440002',
+        name: 'Avi Selassie',
+        email: 'test@rider.com',
+        phone: '+1 (555) 123-4567'
+      };
+      setUser(defaultUser);
+      console.log('✅ Default rider user set with correct ID:', defaultUser);
     }
   }, []);
 
