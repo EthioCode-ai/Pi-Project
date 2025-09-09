@@ -145,8 +145,9 @@ const Dashboard: React.FC = () => {
       
       // Also handle individual driver status changes
       if (data.driverId) {
+        console.log('🔧 Processing driver update:', data.driverId, 'status:', data.status, 'location:', data.location);
         setRealDrivers(prevDrivers => {
-          const updated = prevDrivers.filter(d => d.id !== data.driverId);
+          const updated = prevDrivers.filter(d => d.id !== data.driverId && d.user_type !== 'driver');
           if (data.status === 'online' && data.location) {
             const newDriver = {
               id: data.driverId,
@@ -161,12 +162,16 @@ const Dashboard: React.FC = () => {
               last_update: 'Live'
             };
             updated.push(newDriver);
+            console.log('✅ Added driver to map:', newDriver.name, 'at', newDriver.lat, newDriver.lng);
           }
+          console.log('📊 Total entities on map after driver update:', updated.length);
           return updated;
         });
       }
     });
     
+    // Real-time driver processing is working - no need for test injection
+
     // Listen for rider availability updates  
     socketConnection.on('rider-availability-update', (data) => {
       console.log('📡 Dashboard: Rider availability update received:', data);
