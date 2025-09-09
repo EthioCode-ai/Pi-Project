@@ -5160,15 +5160,16 @@ async function findBestDriver(rideRequest) {
   console.log(`🎯 Real-time matching initiated for ride: ${rideRequest.id}`);
 
   try {
-    const result = await matchingEngine.findAndAssignBestDriver(rideRequest);
+    // 🎯 CASCADING FIX: Don't use findAndAssignBestDriver - it's for immediate assignment
+    // Instead, get multiple drivers for cascading
+    const result = await matchingEngine.findOptimalDrivers(rideRequest.pickup, 15, rideRequest.rideType);
 
-    if (result.success) {
-      console.log(`✅ Driver matched: ${result.driver.first_name} ${result.driver.last_name}`);
-      console.log(`📊 Match stats: ${result.matchTime}ms, ${result.matchType}, Phase ${result.phase}`);
-      return [result.driver]; // Return as array for compatibility
+    if (result && result.length > 0) {
+      console.log(`✅ Found ${result.length} drivers for cascading:`, result.map(d => `${d.first_name} ${d.last_name} (score: ${d.score})`));
+      return result; // Return multiple drivers for cascading
     } else {
-      console.log(`❌ Matching failed: ${result.reason}`);
-      return null;
+      console.log(`❌ No drivers found by matching engine, trying fallback`);
+      return findBestDriverFallback(rideRequest);
     }
   } catch (error) {
     console.error('Real-time matching error:', error);
