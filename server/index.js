@@ -5022,13 +5022,27 @@ function tryNextDriver(requestData) {
   // Move to next driver
   requestData.currentDriverIndex++;
   
-  if (requestData.currentDriverIndex >= availableDrivers.length) {
-    console.log(`❌ All drivers exhausted for ride ${rideId}`);
+  // 🎯 NEW: Max 7 attempts limit
+  const MAX_ATTEMPTS = 7;
+  if (requestData.currentDriverIndex >= MAX_ATTEMPTS || requestData.currentDriverIndex >= availableDrivers.length) {
+    console.log(`❌ Max attempts reached (${requestData.currentDriverIndex}/${MAX_ATTEMPTS}) or all drivers exhausted for ride ${rideId}`);
     handleNoCascadingDriversLeft(requestData);
     return;
   }
   
-  console.log(`🔄 Moving to next driver for ride ${rideId}`);
+  // 🔥 NEW: Surge pricing after 2 timeout attempts
+  if (!requestData.timeoutCount) requestData.timeoutCount = 0;
+  requestData.timeoutCount++;
+  
+  if (requestData.timeoutCount >= 2 && !requestData.surgeApplied) {
+    console.log(`🔥 SURGE: Applying surge pricing after ${requestData.timeoutCount} timeouts for ride ${rideId}`);
+    requestData.surgeApplied = true;
+    
+    // Apply surge pricing to the ride
+    applySurgePricingToRide(rideId, 1.5); // 1.5x surge multiplier
+  }
+  
+  console.log(`🔄 Moving to next driver for ride ${rideId} (attempt ${requestData.currentDriverIndex + 1}/${MAX_ATTEMPTS})`);
   
   // Continue the cascade
   startCascadingDriverRequest(requestData);
@@ -5046,7 +5060,7 @@ function handleNoCascadingDriversLeft(requestData) {
   // Notify rider that no drivers accepted
   io.to(`user-${riderId}`).emit('no-drivers-accepted', {
     rideId,
-    message: 'No drivers are available to accept your ride right now. Please try again in a few minutes.',
+    message: 'No π Drivers found at this time. Please try in a few minutes',
     stats: {
       driversContacted: attemptCount,
       totalTime: Math.round(totalTime / 1000),
@@ -5096,6 +5110,40 @@ function handleCascadingDriverAcceptance(rideId, driverId) {
   console.log(`📊 Cascade success: ${requestData.attemptCount} attempts, ${totalTime}ms, found: ${driverFound?.first_name} ${driverFound?.last_name}`);
   
   return true;
+}
+
+// 🔥 NEW: Apply surge pricing to ride after timeouts
+async function applySurgePricingToRide(rideId, surgeMultiplier) {
+  try {
+    console.log(`🔥 SURGE: Applying ${surgeMultiplier}x surge pricing to ride ${rideId}`);
+    
+    // Update ride with surge pricing
+    const updateQuery = `
+      UPDATE rides 
+      SET estimated_fare = estimated_fare * $1,
+          surge_multiplier = $2,
+          updated_at = NOW()
+      WHERE id = $3
+      RETURNING *
+    `;
+    
+    const result = await db.query(updateQuery, [surgeMultiplier, surgeMultiplier, rideId]);
+    
+    if (result.rows.length > 0) {
+      const updatedRide = result.rows[0];
+      console.log(`✅ SURGE: Applied to ride ${rideId}, new fare: $${updatedRide.estimated_fare}`);
+      
+      // Notify rider about surge pricing
+      io.to(`user-${updatedRide.rider_id}`).emit('surge-pricing-applied', {
+        rideId,
+        surgeMultiplier,
+        newEstimatedFare: updatedRide.estimated_fare,
+        message: `Due to high demand, surge pricing (${surgeMultiplier}x) has been applied to increase driver availability.`
+      });
+    }
+  } catch (error) {
+    console.error('❌ SURGE: Error applying surge pricing:', error);
+  }
 }
 
 // Enhanced smart driver matching algorithm with real-time processing
@@ -5957,7 +6005,7 @@ io.on('connection', (socket) => {
         driverLocation = driverAvailability.get(socket.userId) || { lat: 36.3729, lng: -94.2088 };
       }
 
-      // Notify rider with driver's actual location
+      // 🎉 NEW: Notify rider with FLASHING success and driver location
       const riderId = updatedRide.rider_id;
       io.to(`user-${riderId}`).emit('ride-accepted', {
         ride: updatedRide,
@@ -5974,7 +6022,10 @@ io.on('connection', (socket) => {
             type: driverData?.vehicleType || 'sedan'
           },
           location: driverLocation
-        }
+        },
+        // 🎉 SPECIAL: Trigger flashing green lights + success message
+        triggerFlashingSuccess: true,
+        successMessage: 'We found your Driver!'
       });
       
       console.log(`✅ Sent driver location to rider ${riderId}:`, driverLocation);
