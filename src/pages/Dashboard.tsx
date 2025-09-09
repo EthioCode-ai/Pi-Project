@@ -586,6 +586,14 @@ const Dashboard: React.FC = () => {
     }
   }, [showDrivers, showRiders, map, isMapLoaded]);
 
+  // Update markers when driver/rider data changes
+  useEffect(() => {
+    if (map && isMapLoaded) {
+      console.log('🔄 Dashboard: Updating markers due to realDrivers change, count:', realDrivers.length);
+      updateMarkers();
+    }
+  }, [realDrivers, realRiders, map, isMapLoaded]);
+
   // Update map when market changes
   useEffect(() => {
     if (selectedMarket && map && isMapLoaded) {
