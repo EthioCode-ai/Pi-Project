@@ -5935,9 +5935,8 @@ io.on('connection', (socket) => {
       // 🚗 CRITICAL: Get driver's actual GPS location from database
       const driverLocationQuery = `
         SELECT lat, lng, heading, speed, updated_at
-        FROM driver_locations 
-        WHERE driver_id = $1 
-        ORDER BY updated_at DESC 
+        FROM users 
+        WHERE id = $1 
         LIMIT 1
       `;
       const driverLocationResult = await db.query(driverLocationQuery, [socket.userId]);
