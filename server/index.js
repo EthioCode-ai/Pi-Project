@@ -1446,7 +1446,7 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
   try {
     console.log('🚗 Ride request received:', req.body);
     
-    const { pickup, destination, rideType, scheduledTime, paymentMethodId, riderPreferences } = req.body;
+    const { pickup, destination, rideType, scheduledTime, paymentMethodId, riderPreferences, rider_id } = req.body;
 
     // Validate request data
     if (!pickup || !destination || !pickup.coordinates || !destination.coordinates) {
@@ -1467,7 +1467,7 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
     let ride;
     try {
       ride = await db.createRide({
-        rider_id: req.user.userId,
+        rider_id: rider_id || req.user.userId,
         pickup_address: pickup.address || 'Current Location',
         pickup_lat: pickup.coordinates.lat,
         pickup_lng: pickup.coordinates.lng,
@@ -1484,7 +1484,7 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
       // Create a mock ride for demo purposes
       ride = {
         id: require('uuid').v4(),
-        rider_id: req.user.userId,
+        rider_id: rider_id || req.user.userId,
         pickup_address: pickup.address || 'Current Location',
         pickup_lat: pickup.coordinates.lat,
         pickup_lng: pickup.coordinates.lng,
@@ -1505,7 +1505,7 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
       destination: destination.coordinates,
       rideType: rideType || 'standard',
       requestedAt: new Date(),
-      riderId: req.user.userId
+      riderId: rider_id || req.user.userId
     });
 
     // Update pending requests count and broadcast
