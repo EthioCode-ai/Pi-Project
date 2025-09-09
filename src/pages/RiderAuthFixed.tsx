@@ -102,7 +102,8 @@ export default function RiderAuthFixed() {
         showNotification('✅ Welcome back! Signed in successfully.', 'success');
         
         // Store user data and token
-        localStorage.setItem('userToken', data.token);
+        localStorage.setItem('authToken', data.token);
+        localStorage.setItem('token', data.token);  // Fallback key
         localStorage.setItem('userData', JSON.stringify(data.user));
         
         // Redirect to rider app
