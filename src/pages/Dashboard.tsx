@@ -683,102 +683,100 @@ const Dashboard: React.FC = () => {
     const newDriverMarkers: any[] = [];
     const newRiderMarkers: any[] = [];
 
-    // Add driver markers
-    if (showDrivers && selectedMarket) {
-      realDrivers.forEach(driver => {
-        const color = driver.status === 'available' ? '#10b981' :
-                     driver.status === 'busy' ? '#f59e0b' : '#6b7280';
+    // Add driver and rider markers (they're both in realDrivers array)
+    if (selectedMarket) {
+      realDrivers.forEach(user => {
+        if (user.user_type === 'driver' && showDrivers) {
+          const color = user.status === 'available' ? '#10b981' :
+                       user.status === 'busy' ? '#f59e0b' : '#6b7280';
 
-        const icon = {
-          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-            <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
-              <g transform="rotate(${driver.heading} 16 16)">
-                <circle cx="16" cy="16" r="14" fill="${color}" stroke="white" stroke-width="2"/>
-                <polygon points="16,8 20,20 16,16 12,20" fill="white"/>
-              </g>
-            </svg>
-          `),
-          scaledSize: new window.google.maps.Size(32, 32),
-          anchor: new window.google.maps.Point(16, 16)
-        };
+          const icon = {
+            url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+              <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+                <g transform="rotate(${user.heading || 0} 16 16)">
+                  <circle cx="16" cy="16" r="14" fill="${color}" stroke="white" stroke-width="2"/>
+                  <polygon points="16,8 20,20 16,16 12,20" fill="white"/>
+                </g>
+              </svg>
+            `),
+            scaledSize: new window.google.maps.Size(32, 32),
+            anchor: new window.google.maps.Point(16, 16)
+          };
 
-        const marker = new window.google.maps.Marker({
-          position: { lat: driver.lat, lng: driver.lng },
-          map: currentMap,
-          icon: icon,
-          title: `Driver: ${driver.name}`
-        });
+          const marker = new window.google.maps.Marker({
+            position: { lat: user.lat, lng: user.lng },
+            map: currentMap,
+            icon: icon,
+            title: `Driver: ${user.name}`
+          });
 
-        const infoWindow = new window.google.maps.InfoWindow({
-          content: `
-            <div style="padding: 8px; font-family: Arial, sans-serif;">
-              <div style="font-weight: bold; color: #1f2937;">🚗 ${driver.name}</div>
-              <div style="font-size: 12px; color: #6b7280; margin: 4px 0;">ID: ${driver.id}</div>
-              <div style="font-size: 12px; margin: 2px 0;">
-                <span style="color: ${color}; font-weight: bold;">●</span> ${driver.status.toUpperCase()}
+          const infoWindow = new window.google.maps.InfoWindow({
+            content: `
+              <div style="padding: 8px; font-family: Arial, sans-serif;">
+                <div style="font-weight: bold; color: #1f2937;">🚗 ${user.name}</div>
+                <div style="font-size: 12px; color: #6b7280; margin: 4px 0;">ID: ${user.id}</div>
+                <div style="font-size: 12px; margin: 2px 0;">
+                  <span style="color: ${color}; font-weight: bold;">●</span> ${user.status.toUpperCase()}
+                </div>
+                <div style="font-size: 12px; margin: 2px 0;">
+                  ⭐ ${user.rating || 5.0} rating
+                </div>
               </div>
-              <div style="font-size: 12px; margin: 2px 0;">
-                ⭐ ${driver.rating} rating
+            `
+          });
+
+          marker.addListener('click', () => {
+            infoWindow.open(currentMap, marker);
+          });
+
+          newDriverMarkers.push(marker);
+        } else if (user.user_type === 'rider' && showRiders) {
+          const color = user.status === 'waiting' ? '#ef4444' :
+                       user.status === 'matched' ? '#f59e0b' : '#8b5cf6';
+
+          const icon = {
+            url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+              <svg width="24" height="30" viewBox="0 0 24 30" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 0C5.372 0 0 5.372 0 12c0 12 12 18 12 18s12-6 12-18C24 5.372 18.628 0 12 0z" fill="${color}"/>
+                <circle cx="12" cy="12" r="6" fill="white"/>
+                <text x="12" y="16" text-anchor="middle" fill="${color}" font-size="8" font-weight="bold">👤</text>
+              </svg>
+            `),
+            scaledSize: new window.google.maps.Size(24, 30),
+            anchor: new window.google.maps.Point(12, 30)
+          };
+
+          const marker = new window.google.maps.Marker({
+            position: { lat: user.lat, lng: user.lng },
+            map: currentMap,
+            icon: icon,
+            title: `Rider: ${user.name}`
+          });
+
+          const infoWindow = new window.google.maps.InfoWindow({
+            content: `
+              <div style="padding: 8px; font-family: Arial, sans-serif;">
+                <div style="font-weight: bold; color: #1f2937;">👤 ${user.name}</div>
+                <div style="font-size: 12px; color: #6b7280; margin: 4px 0;">ID: ${user.id}</div>
+                <div style="font-size: 12px; margin: 2px 0;">
+                  <span style="color: ${color}; font-weight: bold;">●</span> ${user.status.toUpperCase()}
+                </div>
+                <div style="font-size: 12px; margin: 2px 0;">
+                  📍 Live Location
+                </div>
               </div>
-            </div>
-          `
-        });
+            `
+          });
 
-        marker.addListener('click', () => {
-          infoWindow.open(currentMap, marker);
-        });
+          marker.addListener('click', () => {
+            infoWindow.open(currentMap, marker);
+          });
 
-        newDriverMarkers.push(marker);
+          newRiderMarkers.push(marker);
+        }
       });
     }
 
-    // Add rider markers
-    if (showRiders && selectedMarket) {
-      realRiders.forEach(rider => {
-        const color = rider.status === 'waiting' ? '#ef4444' :
-                     rider.status === 'matched' ? '#f59e0b' : '#3b82f6';
-
-        const icon = {
-          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-            <svg width="24" height="30" viewBox="0 0 24 30" xmlns="http://www.w3.org/2000/svg">
-              <path d="M12 0C5.372 0 0 5.372 0 12c0 12 12 18 12 18s12-6 12-18C24 5.372 18.628 0 12 0z" fill="${color}"/>
-              <circle cx="12" cy="12" r="6" fill="white"/>
-              <text x="12" y="16" text-anchor="middle" fill="${color}" font-size="8" font-weight="bold">👤</text>
-            </svg>
-          `),
-          scaledSize: new window.google.maps.Size(24, 30),
-          anchor: new window.google.maps.Point(12, 30)
-        };
-
-        const marker = new window.google.maps.Marker({
-          position: { lat: rider.lat, lng: rider.lng },
-          map: currentMap,
-          icon: icon,
-          title: `Rider: ${rider.name}`
-        });
-
-        const infoWindow = new window.google.maps.InfoWindow({
-          content: `
-            <div style="padding: 8px; font-family: Arial, sans-serif;">
-              <div style="font-weight: bold; color: #1f2937;">👤 ${rider.name}</div>
-              <div style="font-size: 12px; color: #6b7280; margin: 4px 0;">ID: ${rider.id}</div>
-              <div style="font-size: 12px; margin: 2px 0;">
-                <span style="color: ${color}; font-weight: bold;">●</span> ${rider.status.toUpperCase()}
-              </div>
-              <div style="font-size: 12px; margin: 2px 0;">
-                📍 To: ${rider.destination}
-              </div>
-            </div>
-          `
-        });
-
-        marker.addListener('click', () => {
-          infoWindow.open(currentMap, marker);
-        });
-
-        newRiderMarkers.push(marker);
-      });
-    }
 
     setDriverMarkers(newDriverMarkers);
     setRiderMarkers(newRiderMarkers);
