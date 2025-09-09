@@ -397,20 +397,7 @@ export default function RiderApp() {
             
             console.log('📍 Cascading driver search started for ride:', data.rideId);
             
-            // 🧪 DIRECT TEST: Trigger acceptance immediately to test the flow
-            console.log('🧪 TESTING: Current rideRequestPromptStatus:', rideRequestPromptStatus);
-            
-            setTimeout(() => {
-              console.log('🧪 STEP 1: Setting status to "found"');
-              setRideRequestPromptStatus('found');
-              console.log('🧪 STEP 1 COMPLETE: Status should now be "found"');
-              
-              setTimeout(() => {
-                console.log('🧪 STEP 2: Setting status to "hidden" after 2 seconds');
-                setRideRequestPromptStatus('hidden');
-                console.log('🧪 STEP 2 COMPLETE: Status should now be "hidden"');
-              }, 2000);
-            }, 3000);
+            // Progressive green lights will show until driver accepts
           } catch (error) {
             console.error('❌ Error handling finding-driver event:', error);
           }
