@@ -133,6 +133,14 @@ export default function RiderApp() {
   const [locationSuggestions, setLocationSuggestions] = useState<LocationSuggestion[]>([]);
   const [showLocationSuggestions, setShowLocationSuggestions] = useState(false);
   const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null);
+  
+  // 🚗 Driver tracking state - CRITICAL FEATURE
+  const [driverLocation, setDriverLocation] = useState<Location | null>(null);
+  const [driverMarker, setDriverMarker] = useState<any>(null);
+  const [driverInfo, setDriverInfo] = useState<any>(null);
+  const [trackingActive, setTrackingActive] = useState(false);
+  const [driverETA, setDriverETA] = useState<number | null>(null);
+  const [driverDistance, setDriverDistance] = useState<string | null>(null);
   const [newPaymentForm, setNewPaymentForm] = useState({
     cardNumber: '',
     expiryDate: '',
@@ -401,7 +409,15 @@ export default function RiderApp() {
             
             // Update ride state with driver info
             setCurrentRide(data.ride);
+            setDriverInfo(data.driver);
             setRideRequestPromptStatus('found'); // Show "We found your Driver"
+            
+            // 🚗 CRITICAL: Initialize driver tracking
+            if (data.driver?.location) {
+              setDriverLocation(data.driver.location);
+              setTrackingActive(true);
+              console.log('🗺️ Driver tracking initialized:', data.driver.location);
+            }
             
             // After brief delay, transition to tracking
             setTimeout(() => {
@@ -437,6 +453,26 @@ export default function RiderApp() {
           }
         });
 
+        // 🚗 CRITICAL: Listen for real-time driver location updates during active ride
+        socket.on('driver-location-update', (data: any) => {
+          try {
+            console.log('📍 Driver location update received:', data);
+            
+            // Only update if we have an active ride and tracking is enabled
+            if (trackingActive && currentRide && data.driverId === driverInfo?.driverId) {
+              setDriverLocation(data.location);
+              
+              // Update ETA and distance if provided
+              if (data.eta) setDriverETA(data.eta);
+              if (data.distance) setDriverDistance(data.distance);
+              
+              console.log('🗺️ Driver location updated on map:', data.location);
+            }
+          } catch (error) {
+            console.error('❌ Error handling driver location update:', error);
+          }
+        });
+
         console.log('🔗 Rider app connected to WebSocket for driver updates');
 
         return () => {
@@ -451,6 +487,53 @@ export default function RiderApp() {
       }
     }
   }, [user, pickupLocation, destinationLocation]);
+
+  // 🚗 CRITICAL: Driver marker management - visually track driver on map
+  useEffect(() => {
+    if (map && driverLocation && trackingActive) {
+      // Remove existing driver marker if it exists
+      if (driverMarker) {
+        driverMarker.setMap(null);
+      }
+
+      // Create new driver marker with car icon
+      const marker = new window.google.maps.Marker({
+        position: driverLocation,
+        map: map,
+        title: `${driverInfo?.name || 'Your Driver'} - ${driverInfo?.vehicle?.type || 'Vehicle'}`,
+        icon: {
+          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+            <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="16" cy="16" r="15" fill="#3b82f6" stroke="#ffffff" stroke-width="2"/>
+              <text x="16" y="20" text-anchor="middle" fill="white" font-size="16" font-family="Arial">🚗</text>
+            </svg>
+          `),
+          scaledSize: new window.google.maps.Size(32, 32),
+          anchor: new window.google.maps.Point(16, 16)
+        },
+        animation: window.google.maps.Animation.DROP
+      });
+
+      setDriverMarker(marker);
+      console.log('🗺️ Driver marker created at:', driverLocation);
+
+      // Center map to show both rider and driver
+      if (currentLocation) {
+        const bounds = new window.google.maps.LatLngBounds();
+        bounds.extend(currentLocation);
+        bounds.extend(driverLocation);
+        map.fitBounds(bounds, { padding: 50 });
+      }
+    }
+
+    // Cleanup function
+    return () => {
+      if (driverMarker && !trackingActive) {
+        driverMarker.setMap(null);
+        setDriverMarker(null);
+      }
+    };
+  }, [map, driverLocation, trackingActive, driverInfo]);
 
   const loadUserProfile = async () => {
     try {
