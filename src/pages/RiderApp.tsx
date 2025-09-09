@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { MapPin, Navigation, Clock, Phone, MessageCircle, Star, User, CreditCard, Menu, Search, Mic, Building2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import RideRequestPrompt from '../components/RideRequestPrompt';
 
 declare global {
   interface Window {
@@ -100,9 +101,12 @@ export default function RiderApp() {
   const [pickupLocation, setPickupLocation] = useState<Location | null>(null);
   const [destinationLocation, setDestinationLocation] = useState<Location | null>(null);
   const [selectedVehicle, setSelectedVehicle] = useState<RideOption | null>(null);
-  const [bookingStatus, setBookingStatus] = useState<'idle' | 'requesting' | 'matched' | 'booked' | 'cancelled'>('idle');
+  const [bookingStatus, setBookingStatus] = useState<'idle' | 'requesting' | 'searching' | 'matched' | 'booked' | 'cancelled'>('idle');
   const [currentRide, setCurrentRide] = useState<any>(null); // Replace 'any' with a proper Ride interface if defined
   const [isLoadingPayments, setIsLoadingPayments] = useState(false);
+  
+  // Ride request prompt state
+  const [rideRequestPromptStatus, setRideRequestPromptStatus] = useState<'searching' | 'found' | 'hidden'>('hidden');
   
   // Scheduled rides state
   const [showScheduleCard, setShowScheduleCard] = useState(false);
@@ -397,8 +401,14 @@ export default function RiderApp() {
             
             // Update ride state with driver info
             setCurrentRide(data.ride);
-            setBookingStatus('matched');
-            setActivePanel('tracking');
+            setRideRequestPromptStatus('found'); // Show "We found your Driver"
+            
+            // After brief delay, transition to tracking
+            setTimeout(() => {
+              setBookingStatus('matched');
+              setActivePanel('tracking');
+              setRideRequestPromptStatus('hidden'); // Hide prompt
+            }, 2000);
             
             // Show success notification with driver name
             const driverName = data.driver?.name || 'Your driver';
@@ -1678,6 +1688,7 @@ export default function RiderApp() {
 
   const bookRide = async () => {
     setBookingStatus('requesting');
+    setRideRequestPromptStatus('searching'); // Show progressive circles
     setIsProcessingPayment(true);
 
     try {
@@ -6480,6 +6491,12 @@ export default function RiderApp() {
           )}
         </button>
       </div>
+
+      {/* Ride Request Prompt with Progressive Circles */}
+      <RideRequestPrompt 
+        status={rideRequestPromptStatus}
+        onClose={() => setRideRequestPromptStatus('hidden')}
+      />
 
       <style>
         {`
