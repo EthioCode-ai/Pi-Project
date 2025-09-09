@@ -393,8 +393,7 @@ export default function RiderApp() {
             // Update booking status to show we're searching for drivers
             setBookingStatus('searching');
             
-            // Show the cascading search message
-            showNotification('🔍 Finding the best π driver for you...', 'info');
+            // Progressive green lights prompt will handle the visual feedback
             
             console.log('📍 Cascading driver search started for ride:', data.rideId);
             
