@@ -6165,6 +6165,54 @@ io.on('connection', (socket) => {
     }
   });
 
+  // 🚗 TESTING: Driver location simulation for testing complete tracking system
+  socket.on('simulate-driver-movement', async (data) => {
+    try {
+      const { driverId, startLat, startLng, endLat, endLng, duration = 30000 } = data;
+      
+      console.log(`🧪 Starting driver movement simulation for driver ${driverId}`);
+      
+      const steps = 10; // Number of location updates
+      const interval = duration / steps;
+      
+      let currentStep = 0;
+      
+      const simulationInterval = setInterval(() => {
+        if (currentStep >= steps) {
+          clearInterval(simulationInterval);
+          console.log(`✅ Driver simulation completed for ${driverId}`);
+          return;
+        }
+        
+        // Calculate interpolated position
+        const progress = currentStep / (steps - 1);
+        const lat = startLat + (endLat - startLat) * progress;
+        const lng = startLng + (endLng - startLng) * progress;
+        
+        // Simulate driver location update
+        const locationUpdate = {
+          driverId: driverId,
+          location: { lat, lng },
+          heading: Math.random() * 360, // Random heading
+          speed: 25 + Math.random() * 10, // 25-35 mph
+          timestamp: new Date().toISOString()
+        };
+        
+        // Emit the location update (will be processed by existing handler)
+        socket.emit('driver-location-update', locationUpdate);
+        
+        console.log(`📍 Simulated location ${currentStep + 1}/${steps}: ${lat.toFixed(6)}, ${lng.toFixed(6)}`);
+        currentStep++;
+      }, interval);
+      
+      socket.emit('simulation-started', { driverId, message: 'Driver movement simulation started' });
+      
+    } catch (error) {
+      console.error('❌ Driver simulation error:', error);
+      socket.emit('simulation-error', { error: error.message });
+    }
+  });
+
   socket.on('disconnect', () => {
     console.log('📴 User disconnected:', socket.id);
 
