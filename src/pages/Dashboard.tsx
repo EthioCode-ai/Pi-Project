@@ -16,6 +16,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { marketService, Market } from '../utils/marketService';
 import GoogleMapsError from '../components/GoogleMapsError';
 import { io, Socket } from 'socket.io-client';
+import TopDownCar from '../components/TopDownCar';
 
 declare global {
   interface Window {
@@ -599,6 +600,71 @@ const Dashboard: React.FC = () => {
     }
   }, [marketRadius, selectedMarket, map, isMapLoaded]);
 
+  // Helper function to create professional TopDown car SVG for Google Maps
+  const createTopDownCarIcon = (color: string, rotation: number = 0, size: number = 40) => {
+    const width = size;
+    const height = size * 1.5;
+    
+    return {
+      url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+        <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
+          <g transform="rotate(${rotation} ${width/2} ${height/2})">
+            <!-- Car Body -->
+            <rect x="2" y="2" width="${width-4}" height="${height-4}" 
+                  fill="${color}" 
+                  rx="6" ry="6" 
+                  stroke="rgba(0,0,0,0.2)" 
+                  stroke-width="2"/>
+            
+            <!-- Windshield -->
+            <rect x="${width*0.15}" y="${height*0.2}" 
+                  width="${width*0.7}" height="${height*0.25}" 
+                  fill="rgba(135, 206, 235, 0.6)" 
+                  rx="3" ry="3" 
+                  stroke="rgba(0,0,0,0.3)" 
+                  stroke-width="1"/>
+            
+            <!-- Rear Window -->
+            <rect x="${width*0.15}" y="${height*0.55}" 
+                  width="${width*0.7}" height="${height*0.2}" 
+                  fill="rgba(135, 206, 235, 0.6)" 
+                  rx="2" ry="2" 
+                  stroke="rgba(0,0,0,0.3)" 
+                  stroke-width="1"/>
+            
+            <!-- Side Windows -->
+            <rect x="${width*0.1}" y="${height*0.35}" 
+                  width="${width*0.8}" height="${height*0.3}" 
+                  fill="rgba(135, 206, 235, 0.4)" 
+                  rx="2" ry="2"/>
+            
+            <!-- Headlights -->
+            <rect x="${width*0.2}" y="${height*0.05}" 
+                  width="${width*0.15}" height="${height*0.08}" 
+                  fill="rgba(255, 255, 255, 0.8)" 
+                  rx="2" ry="2"/>
+            <rect x="${width*0.65}" y="${height*0.05}" 
+                  width="${width*0.15}" height="${height*0.08}" 
+                  fill="rgba(255, 255, 255, 0.8)" 
+                  rx="2" ry="2"/>
+            
+            <!-- Taillights -->
+            <rect x="${width*0.2}" y="${height*0.87}" 
+                  width="${width*0.15}" height="${height*0.08}" 
+                  fill="rgba(220, 38, 38, 0.8)" 
+                  rx="2" ry="2"/>
+            <rect x="${width*0.65}" y="${height*0.87}" 
+                  width="${width*0.15}" height="${height*0.08}" 
+                  fill="rgba(220, 38, 38, 0.8)" 
+                  rx="2" ry="2"/>
+          </g>
+        </svg>
+      `),
+      scaledSize: new window.google.maps.Size(width, height),
+      anchor: new window.google.maps.Point(width/2, height/2)
+    };
+  };
+
   const initializeGoogleMaps = () => {
     // Prevent multiple initializations during hot reload
     if (map || (window.google && window.google.maps && isMapLoaded)) {
@@ -721,18 +787,7 @@ const Dashboard: React.FC = () => {
           const color = user.status === 'available' ? '#10b981' :
                        user.status === 'busy' ? '#f59e0b' : '#6b7280';
 
-          const icon = {
-            url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-              <svg width="32" height="32" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
-                <g transform="rotate(${user.heading || 0} 16 16)">
-                  <circle cx="16" cy="16" r="14" fill="${color}" stroke="white" stroke-width="2"/>
-                  <polygon points="16,8 20,20 16,16 12,20" fill="white"/>
-                </g>
-              </svg>
-            `),
-            scaledSize: new window.google.maps.Size(32, 32),
-            anchor: new window.google.maps.Point(16, 16)
-          };
+          const icon = createTopDownCarIcon(color, user.heading || 0, 40);
 
           const marker = new window.google.maps.Marker({
             position: { lat: user.lat, lng: user.lng },
