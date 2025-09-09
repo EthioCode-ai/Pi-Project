@@ -5932,23 +5932,53 @@ io.on('connection', (socket) => {
         timestamp: new Date().toISOString()
       });
       
-      // Notify rider
+      // 🚗 CRITICAL: Get driver's actual GPS location from database
+      const driverLocationQuery = `
+        SELECT lat, lng, heading, speed, updated_at
+        FROM driver_locations 
+        WHERE driver_id = $1 
+        ORDER BY updated_at DESC 
+        LIMIT 1
+      `;
+      const driverLocationResult = await db.query(driverLocationQuery, [socket.userId]);
+      
+      let driverLocation = null;
+      if (driverLocationResult.rows.length > 0) {
+        const loc = driverLocationResult.rows[0];
+        driverLocation = {
+          lat: parseFloat(loc.lat),
+          lng: parseFloat(loc.lng),
+          heading: loc.heading || 0,
+          speed: loc.speed || 0
+        };
+        console.log(`📍 Driver ${socket.userId} actual location: ${driverLocation.lat}, ${driverLocation.lng}`);
+      } else {
+        // Fallback to availability data
+        console.log(`⚠️ No GPS location found for driver ${socket.userId}, using fallback`);
+        driverLocation = driverAvailability.get(socket.userId) || { lat: 36.3729, lng: -94.2088 };
+      }
+
+      // Notify rider with driver's actual location
       const riderId = updatedRide.rider_id;
       io.to(`user-${riderId}`).emit('ride-accepted', {
         ride: updatedRide,
         driver: {
           id: driver.id,
+          driverId: socket.userId, // Add driverId for tracking
           name: `${driver.first_name} ${driver.last_name}`,
           rating: driver.rating,
           phone: driver.phone,
           vehicle: {
             model: driverData?.vehicleType || 'Vehicle',
             color: driverData?.vehicleColor || 'Blue',
-            plate: driverData?.licensePlate || 'ABC-123'
+            plate: driverData?.licensePlate || 'ABC-123',
+            type: driverData?.vehicleType || 'sedan'
           },
-          location: driverAvailability.get(socket.userId)
+          location: driverLocation
         }
       });
+      
+      console.log(`✅ Sent driver location to rider ${riderId}:`, driverLocation);
       
       // Notify driver of successful acceptance
       socket.emit('cascading-ride-accepted', {
