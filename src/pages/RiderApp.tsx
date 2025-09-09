@@ -418,8 +418,14 @@ export default function RiderApp() {
               setTrackingActive(true);
               console.log('🗺️ Driver tracking initialized:', data.driver.location);
               
-              // 🗺️ SHOW DIRECTIONS: Display route from driver to rider pickup
-              showDriverToRiderDirections(data.driver.location, currentLocation);
+              // 🗺️ SHOW DIRECTIONS: Display route from driver to rider pickup location
+              const riderPickupLocation = data.ride?.pickup_location || pickupLocation;
+              if (riderPickupLocation) {
+                showDriverToRiderDirections(data.driver.location, riderPickupLocation);
+                console.log('🗺️ Showing route from driver to pickup:', data.driver.location, 'to', riderPickupLocation);
+              } else {
+                console.log('⚠️ No pickup location available for driver directions');
+              }
             }
             
             // After brief delay, transition to tracking
