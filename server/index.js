@@ -4965,6 +4965,12 @@ function startCascadingDriverRequest(requestData) {
   requestData.attemptCount++;
   requestData.attemptStartTime = Date.now();
   
+  // Calculate driver earnings from total fare
+  const totalFare = requestData.estimatedFare;
+  const driverEarnings = totalFare * (pricingSettings.driverCommission / 100);
+  
+  console.log(`💰 Driver earnings calculation: $${totalFare} × ${pricingSettings.driverCommission}% = $${driverEarnings.toFixed(2)}`);
+  
   // Send ride request to current driver with 7-second timeout
   io.to(`user-${currentDriver.id}`).emit('cascading-ride-request', {
     rideId: requestData.rideId,
@@ -4972,7 +4978,9 @@ function startCascadingDriverRequest(requestData) {
     destination: requestData.destination,
     pickupAddress: requestData.pickupAddress,
     destinationAddress: requestData.destinationAddress,
-    estimatedFare: requestData.estimatedFare,
+    estimatedFare: driverEarnings, // Show driver earnings instead of total fare
+    totalFare: totalFare, // Include total fare for reference
+    driverCommission: pricingSettings.driverCommission,
     rideType: requestData.rideType,
     estimatedArrival: currentDriver.estimatedArrival || 5,
     requestTimeout: 7, // 7 seconds to respond (for audio duration)
