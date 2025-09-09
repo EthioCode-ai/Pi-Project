@@ -1567,6 +1567,12 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
           startTime: Date.now()
         };
         
+        // 📊 DEBUG: Log driver queue details
+        console.log(`🎯 QUEUE SETUP: ${matchResult.length} drivers found for ride ${ride.id}:`);
+        matchResult.forEach((driver, index) => {
+          console.log(`   ${index + 1}. Driver ${driver.id} (${driver.first_name} ${driver.last_name}) - Score: ${driver.score}, Distance: ${driver.distance}km`);
+        });
+        
         // Store cascading request data
         cascadingRequests.set(ride.id, rideRequestData);
         
@@ -5005,6 +5011,11 @@ function handleDriverTimeout(requestData) {
     requestData.currentTimeout = null;
   }
   
+  // 🔥 INCREMENT TIMEOUT COUNT (only for actual timeouts, not rejections)
+  if (!requestData.timeoutCount) requestData.timeoutCount = 0;
+  requestData.timeoutCount++;
+  console.log(`⏰ Timeout count for ride ${rideId}: ${requestData.timeoutCount}`);
+  
   // Notify the driver that the request has expired
   io.to(`user-${currentDriverId}`).emit('ride-request-expired', {
     rideId,
@@ -5030,19 +5041,17 @@ function tryNextDriver(requestData) {
     return;
   }
   
-  // 🔥 NEW: Surge pricing after 2 timeout attempts
-  if (!requestData.timeoutCount) requestData.timeoutCount = 0;
-  requestData.timeoutCount++;
-  
-  if (requestData.timeoutCount >= 2 && !requestData.surgeApplied) {
-    console.log(`🔥 SURGE: Applying surge pricing after ${requestData.timeoutCount} timeouts for ride ${rideId}`);
+  // 🔥 SURGE: Apply surge pricing after 2 TIMEOUT attempts (not rejections)
+  const timeoutCount = requestData.timeoutCount || 0;
+  if (timeoutCount >= 2 && !requestData.surgeApplied) {
+    console.log(`🔥 SURGE: Applying surge pricing after ${timeoutCount} timeouts for ride ${rideId}`);
     requestData.surgeApplied = true;
     
     // Apply surge pricing to the ride
     applySurgePricingToRide(rideId, 1.5); // 1.5x surge multiplier
   }
   
-  console.log(`🔄 Moving to next driver for ride ${rideId} (attempt ${requestData.currentDriverIndex + 1}/${MAX_ATTEMPTS})`);
+  console.log(`🔄 Moving to next driver for ride ${rideId} (attempt ${requestData.currentDriverIndex + 1}/${MAX_ATTEMPTS}, timeouts: ${timeoutCount})`);
   
   // Continue the cascade
   startCascadingDriverRequest(requestData);
@@ -6064,6 +6073,7 @@ io.on('connection', (socket) => {
       }
       
       console.log(`❌ Driver ${socket.userId} rejected cascading ride ${rideId} - reason: ${reason || 'unspecified'}`);
+      console.log(`📊 REJECTION: Current index: ${requestData.currentDriverIndex}, Total drivers: ${requestData.availableDrivers?.length || 0}`);
       
       // Clear the timeout for this driver
       if (requestData.currentTimeout) {
@@ -6086,7 +6096,8 @@ io.on('connection', (socket) => {
         message: 'Ride request rejected. Looking for other available rides.'
       });
       
-      // Try next driver in the cascade
+      // Try next driver in the cascade (this will move to next driver without incrementing timeout count)
+      console.log(`🔄 REJECTION CASCADE: Moving to next driver after rejection...`);
       tryNextDriver(requestData);
       
     } catch (error) {
