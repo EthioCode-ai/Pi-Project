@@ -1987,7 +1987,7 @@ export default function RiderApp() {
         totalRides: prev.totalRides + 1
       }));
 
-      showNotification('🚗 Ride requested successfully! Finding driver...', 'success');
+      // Progressive green lights prompt will handle the visual feedback
       console.log('✅ Ride created:', newRide.id);
     } catch (error) {
       console.error('Booking error:', error);
