@@ -1886,6 +1886,7 @@ export default function RiderApp() {
           'Authorization': `Bearer ${localStorage.getItem('authToken') || localStorage.getItem('token') || ''}`
         },
         body: JSON.stringify({
+          rider_id: user?.id || '550e8400-e29b-41d4-a716-446655440002', // 🚨 CRITICAL FIX: Explicit rider ID
           pickup: {
             address: 'Current Location',
             coordinates: pickupLocation
