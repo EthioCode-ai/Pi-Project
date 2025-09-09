@@ -420,15 +420,13 @@ export default function RiderApp() {
           try {
             console.log('✅ Ride accepted by driver:', data);
             
-            // 🎉 FLASHING: Check for special flashing trigger
-            if (data.triggerFlashingSuccess) {
-              console.log('🎉 FLASHING GREEN LIGHTS: Triggering success animation!');
-            }
+            // 🎉 IMMEDIATE FLASHING: Stop searching and trigger flashing animation
+            setRideRequestPromptStatus('found'); // Show "We found your Driver" with flashing
+            console.log('🎉 FLASHING GREEN LIGHTS: Progressive lights now flashing - driver found!');
             
             // Update ride state with driver info
             setCurrentRide(data.ride);
             setDriverInfo(data.driver);
-            setRideRequestPromptStatus('found'); // Show "We found your Driver" with flashing
             
             // 🚗 CRITICAL: Initialize driver tracking
             if (data.driver?.location) {
