@@ -993,7 +993,7 @@ const Dashboard: React.FC = () => {
               }}
             >
               {showDrivers ? <Eye size={14} /> : <EyeOff size={14} />}
-              Drivers ({realDrivers.filter(d => d.status !== 'offline').length})
+              Drivers ({realDrivers.filter(d => d.user_type === 'driver' && d.status !== 'offline').length})
             </button>
 
             <button
@@ -1014,7 +1014,7 @@ const Dashboard: React.FC = () => {
               }}
             >
               {showRiders ? <Eye size={14} /> : <EyeOff size={14} />}
-              Riders ({realRiders.length})
+              Riders ({realDrivers.filter(d => d.user_type === 'rider').length})
             </button>
           </div>
         </div>
@@ -1070,27 +1070,38 @@ const Dashboard: React.FC = () => {
               boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
               fontSize: '12px'
             }}>
-              <div style={{ fontWeight: '600', marginBottom: '8px', color: '#1e293b' }}>Legend</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <div style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#10b981' }}></div>
-                  <span>Available Drivers</span>
+              <div style={{ fontWeight: '600', marginBottom: '8px', color: '#1e293b' }}>Map Legend</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div style={{ fontWeight: '600', fontSize: '11px', color: '#64748b', marginBottom: '2px', borderBottom: '1px solid #e2e8f0', paddingBottom: '2px' }}>
+                  DRIVERS (🚗 Car Icons)
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <div style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#f59e0b' }}></div>
-                  <span>Busy Drivers</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: '8px' }}>
+                  <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#10b981' }}></div>
+                  <span style={{ fontSize: '11px' }}>Available</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <div style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#ef4444' }}></div>
-                  <span>Waiting Riders</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: '8px' }}>
+                  <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#f59e0b' }}></div>
+                  <span style={{ fontSize: '11px' }}>Busy</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <div style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#3b82f6' }}></div>
-                  <span>Active Rides</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: '8px' }}>
+                  <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#6b7280' }}></div>
+                  <span style={{ fontSize: '11px' }}>Offline</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <div style={{ width: '12px', height: '12px', borderRadius: '50%', backgroundColor: '#dc2626' }}></div>
-                  <span>Admin Location</span>
+                
+                <div style={{ fontWeight: '600', fontSize: '11px', color: '#64748b', marginTop: '6px', marginBottom: '2px', borderBottom: '1px solid #e2e8f0', paddingBottom: '2px' }}>
+                  RIDERS (📍 Location Pins)
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: '8px' }}>
+                  <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#8b5cf6' }}></div>
+                  <span style={{ fontSize: '11px' }}>Online</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: '8px' }}>
+                  <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#ef4444' }}></div>
+                  <span style={{ fontSize: '11px' }}>Waiting for Ride</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: '8px' }}>
+                  <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#f59e0b' }}></div>
+                  <span style={{ fontSize: '11px' }}>Matched</span>
                 </div>
               </div>
             </div>
