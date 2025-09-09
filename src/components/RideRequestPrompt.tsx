@@ -8,11 +8,13 @@ interface RideRequestPromptProps {
 const RideRequestPrompt: React.FC<RideRequestPromptProps> = ({ status, onClose }) => {
   const [activeCircle, setActiveCircle] = useState(0);
   const [allGreen, setAllGreen] = useState(false);
+  const [isFlashing, setIsFlashing] = useState(false);
 
   // Progressive circle animation (>>>>> direction)
   useEffect(() => {
     if (status === 'searching') {
       setAllGreen(false);
+      setIsFlashing(false);
       const interval = setInterval(() => {
         setActiveCircle(prev => (prev + 1) % 7);
       }, 500); // Animate every 500ms
@@ -20,8 +22,12 @@ const RideRequestPrompt: React.FC<RideRequestPromptProps> = ({ status, onClose }
       return () => clearInterval(interval);
     } else if (status === 'found') {
       setAllGreen(true);
-      // Auto-close after showing "We found your Driver" for 2 seconds
+      // 🎉 FLASHING GREEN LIGHTS for 2 seconds!
+      setIsFlashing(true);
+      
+      // Stop flashing after 2 seconds and auto-close
       setTimeout(() => {
+        setIsFlashing(false);
         onClose?.();
       }, 2000);
     }
@@ -69,7 +75,9 @@ const RideRequestPrompt: React.FC<RideRequestPromptProps> = ({ status, onClose }
                 borderRadius: '50%',
                 backgroundColor: isActive ? '#10b981' : '#ffffff',
                 transition: 'background-color 0.3s ease',
-                opacity: isActive ? 1 : 0.3
+                opacity: isActive ? 1 : 0.3,
+                // 🎉 FLASHING animation when found!
+                animation: isFlashing && isActive ? 'flashGreen 0.3s ease-in-out infinite alternate' : 'none'
               }}
             />
           );
@@ -86,7 +94,7 @@ const RideRequestPrompt: React.FC<RideRequestPromptProps> = ({ status, onClose }
         {message}
       </div>
 
-      {/* Add fade-in animation CSS */}
+      {/* Add fade-in and flashing animation CSS */}
       <style dangerouslySetInnerHTML={{
         __html: `
           @keyframes fadeIn {
@@ -97,6 +105,19 @@ const RideRequestPrompt: React.FC<RideRequestPromptProps> = ({ status, onClose }
             to {
               opacity: 1;
               transform: translate(-50%, -50%) scale(1);
+            }
+          }
+          
+          @keyframes flashGreen {
+            from {
+              background-color: #10b981;
+              opacity: 1;
+              transform: scale(1);
+            }
+            to {
+              background-color: #22d3ee;
+              opacity: 0.7;
+              transform: scale(1.2);
             }
           }
         `
