@@ -417,6 +417,9 @@ export default function RiderApp() {
               setDriverLocation(data.driver.location);
               setTrackingActive(true);
               console.log('🗺️ Driver tracking initialized:', data.driver.location);
+              
+              // 🗺️ SHOW DIRECTIONS: Display route from driver to rider pickup
+              showDriverToRiderDirections(data.driver.location, currentLocation);
             }
             
             // After brief delay, transition to tracking
@@ -1117,6 +1120,71 @@ export default function RiderApp() {
         console.log(`🗺️ Route calculated with ${waypoints.length} stops`);
       } else {
         console.error('Route calculation failed:', status);
+      }
+    });
+  };
+
+  // 🚗 DRIVER TRACKING: Show directions from driver to rider pickup location
+  const showDriverToRiderDirections = (driverLocation: Location | null, riderLocation: Location | null) => {
+    if (!driverLocation || !riderLocation || !map || !window.google || !window.google.maps) {
+      console.log('❌ Cannot show driver directions - missing required data');
+      return;
+    }
+
+    const directionsService = new window.google.maps.DirectionsService();
+    
+    // Create a directions renderer specifically for driver tracking (green route)
+    const driverRenderer = new window.google.maps.DirectionsRenderer({
+      suppressMarkers: true, // We'll use our custom driver marker
+      polylineOptions: {
+        strokeColor: '#22c55e', // Green color for driver route
+        strokeOpacity: 0.8,
+        strokeWeight: 4,
+      }
+    });
+
+    driverRenderer.setMap(map);
+
+    const routeRequest = {
+      origin: driverLocation,
+      destination: riderLocation,
+      travelMode: window.google.maps.TravelMode.DRIVING,
+      optimizeWaypoints: false,
+      avoidHighways: false,
+      avoidTolls: false
+    };
+
+    console.log('🗺️ Calculating driver route from:', driverLocation, 'to rider:', riderLocation);
+
+    directionsService.route(routeRequest, (result: any, status: any) => {
+      if (status === 'OK') {
+        driverRenderer.setDirections(result);
+        
+        // Calculate bounds to show both driver and rider
+        const bounds = new window.google.maps.LatLngBounds();
+        bounds.extend(driverLocation);
+        bounds.extend(riderLocation);
+        
+        map.fitBounds(bounds, { padding: 80 });
+        
+        // Extract route info for display
+        const route = result.routes[0];
+        const leg = route.legs[0];
+        const duration = leg.duration?.text || 'Unknown';
+        const distance = leg.distance?.text || 'Unknown';
+        
+        console.log(`✅ Driver route calculated: ${distance}, ${duration}`);
+        
+        // Update driver ETA if we have those state variables
+        if (typeof setDriverETA === 'function') {
+          setDriverETA(duration);
+        }
+        if (typeof setDriverDistance === 'function') {
+          setDriverDistance(distance);
+        }
+        
+      } else {
+        console.error('❌ Driver route calculation failed:', status);
       }
     });
   };
