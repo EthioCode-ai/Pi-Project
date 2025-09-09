@@ -5597,14 +5597,54 @@ io.on('connection', (socket) => {
         lastLocationUpdate: timestamp
       });
 
-      // Broadcast to riders tracking this driver
-      socket.broadcast.emit('driver-location-update', {
-        driverId: driverId,
-        location,
-        heading,
-        speed,
-        timestamp
-      });
+      // 🚗 CRITICAL: Check if driver has an active ride to send targeted updates to rider
+      try {
+        const activeRideQuery = `
+          SELECT rider_id, id as ride_id 
+          FROM rides 
+          WHERE driver_id = $1 
+          AND status IN ('accepted', 'en_route', 'arrived') 
+          ORDER BY created_at DESC 
+          LIMIT 1
+        `;
+        
+        const activeRideResult = await db.query(activeRideQuery, [driverId]);
+        
+        if (activeRideResult.rows.length > 0) {
+          const { rider_id, ride_id } = activeRideResult.rows[0];
+          
+          // Send targeted location update to the specific rider waiting for this driver
+          io.to(`user-${rider_id}`).emit('driver-location-update', {
+            driverId: driverId,
+            location,
+            heading,
+            speed,
+            timestamp,
+            rideId: ride_id
+          });
+          
+          console.log(`📍 Driver ${driverId} location sent to rider ${rider_id} for ride ${ride_id}`);
+        } else {
+          // If no active ride, broadcast generally (for dashboard, etc.)
+          socket.broadcast.emit('driver-location-update', {
+            driverId: driverId,
+            location,
+            heading,
+            speed,
+            timestamp
+          });
+        }
+      } catch (queryError) {
+        console.error('❌ Error checking active ride for location update:', queryError);
+        // Fallback to general broadcast
+        socket.broadcast.emit('driver-location-update', {
+          driverId: driverId,
+          location,
+          heading,
+          speed,
+          timestamp
+        });
+      }
 
     } catch (error) {
       console.error('Driver location update error:', error);
