@@ -3765,7 +3765,7 @@ let pricingSettings = {
   baseFarePremium: 4.50,
   perMileFare: 1.25,
   perMinuteFare: 0.35,
-  driverCommission: 20, // percentage
+  driverCommission: 75, // percentage
   surgePricing: true,
   maxSurgeMultiplier: 3.0
 };
