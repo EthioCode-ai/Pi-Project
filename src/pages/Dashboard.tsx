@@ -781,8 +781,8 @@ const Dashboard: React.FC = () => {
     const newRiderMarkers: any[] = [];
 
     // Add driver and rider markers (they're both in realDrivers array)
-    if (selectedMarket) {
-      realDrivers.forEach(user => {
+    console.log('🔧 Dashboard: Creating markers for', realDrivers.length, 'users. Selected market:', selectedMarket?.name || 'none');
+    realDrivers.forEach(user => {
         if (user.user_type === 'driver' && showDrivers) {
           const color = user.status === 'available' ? '#10b981' :
                        user.status === 'busy' ? '#f59e0b' : '#6b7280';
@@ -816,7 +816,12 @@ const Dashboard: React.FC = () => {
           });
 
           newDriverMarkers.push(marker);
-        } else if (user.user_type === 'rider' && showRiders) {
+        }
+      });
+
+    // Also add riders
+    realRiders.forEach(user => {
+        if (user.user_type === 'rider' && showRiders) {
           const color = user.status === 'waiting' ? '#ef4444' :
                        user.status === 'matched' ? '#f59e0b' : '#8b5cf6';
 
@@ -861,7 +866,6 @@ const Dashboard: React.FC = () => {
           newRiderMarkers.push(marker);
         }
       });
-    }
 
 
     setDriverMarkers(newDriverMarkers);
