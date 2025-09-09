@@ -394,6 +394,15 @@ const DriverApp: React.FC = () => {
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(true);
   const [lastAnnouncedStep, setLastAnnouncedStep] = useState<number>(-1);
 
+  // 🛣️ ENHANCED NAVIGATION: Custom Route Guidance State
+  const [routePolylines, setRoutePolylines] = useState<any[]>([]);
+  const [completedSegments, setCompletedSegments] = useState<Set<number>>(new Set());
+  const [currentRoutePoint, setCurrentRoutePoint] = useState<number>(0);
+  const [isOffRoute, setIsOffRoute] = useState<boolean>(false);
+  const [upcomingStreetName, setUpcomingStreetName] = useState<string>('');
+  const [lastKnownPosition, setLastKnownPosition] = useState<{lat: number; lng: number} | null>(null);
+  const [routeCheckInterval, setRouteCheckInterval] = useState<NodeJS.Timeout | null>(null);
+
   // Enhanced gyroscope and device orientation state
   const [gyroscopeHeading, setGyroscopeHeading] = useState<number | null>(null);
   const [deviceOrientation, setDeviceOrientation] = useState<number | null>(null);
@@ -775,8 +784,7 @@ const DriverApp: React.FC = () => {
       directionsService.route(request, (result: any, status: any) => {
         try {
           if (status === 'OK' && result) {
-            directionsRenderer.setDirections(result);
-
+            // 🛣️ ENHANCED NAVIGATION: Custom Route Guidance System
             const route = result.routes[0];
             const leg = route.legs[0];
 
@@ -788,11 +796,17 @@ const DriverApp: React.FC = () => {
             setCurrentStepIndex(0);
             setTotalSteps(steps.length);
 
+            // 🛣️ CREATE CUSTOM BLACK ROUTE POLYLINES (instead of default renderer)
+            createCustomRoutePolylines(route, map);
+            
+            // 🗺️ EXTRACT STREET NAMES for upcoming turn highlighting
+            extractStreetNamesFromRoute(steps);
+
             addCustomMarkers(currentLocation, destination, map);
-            startRouteProgressTracking(steps);
+            startEnhancedRouteTracking(steps);
             map.fitBounds(result.routes[0].bounds);
 
-            console.log('✅ Navigation route calculated successfully');
+            console.log('✅ Enhanced navigation route created with custom polylines');
           } else {
             console.error('Directions request failed:', status);
             setIsNavigating(false);
@@ -876,6 +890,305 @@ const DriverApp: React.FC = () => {
         zIndex: 2000
       });
       setRiderMarker(marker);
+    }
+  };
+
+  // 🛣️ ENHANCED NAVIGATION: Custom Route Polylines System
+  const createCustomRoutePolylines = (route: any, mapInstance: any) => {
+    try {
+      // Clear existing polylines
+      routePolylines.forEach(polyline => polyline.setMap(null));
+      setRoutePolylines([]);
+      setCompletedSegments(new Set());
+      setCurrentRoutePoint(0);
+
+      console.log('🛣️ Creating custom black route polylines...');
+
+      const path = route.overview_path;
+      const segmentSize = Math.max(1, Math.floor(path.length / 20)); // Create ~20 segments
+      const newPolylines = [];
+
+      for (let i = 0; i < path.length - 1; i += segmentSize) {
+        const segmentPath = path.slice(i, Math.min(i + segmentSize + 1, path.length));
+        
+        // 🖤 BLACK POLYLINES for upcoming route segments
+        const polyline = new window.google.maps.Polyline({
+          path: segmentPath,
+          geodesic: true,
+          strokeColor: '#000000', // Black for upcoming segments
+          strokeOpacity: 1.0,
+          strokeWeight: 6,
+          zIndex: 100
+        });
+
+        polyline.setMap(mapInstance);
+        newPolylines.push(polyline);
+      }
+
+      setRoutePolylines(newPolylines);
+      console.log(`✅ Created ${newPolylines.length} custom route segments`);
+    } catch (error) {
+      console.error('❌ Error creating custom polylines:', error);
+    }
+  };
+
+  // 🗺️ ENHANCED NAVIGATION: Extract Street Names from Route
+  const extractStreetNamesFromRoute = (steps: any[]) => {
+    try {
+      console.log('🗺️ Extracting street names for enhanced turn highlighting...');
+      
+      steps.forEach((step, index) => {
+        const instruction = step.instructions || '';
+        // Extract street/road names from turn instructions
+        const streetMatches = instruction.match(/(?:onto|on|toward|turn\s+(?:left|right)\s+onto)\s+([\w\s]+?)(?:\s|$|,|\.|\/)/gi);
+        
+        if (streetMatches) {
+          streetMatches.forEach(match => {
+            const cleanStreet = match.replace(/(?:onto|on|toward|turn\s+(?:left|right)\s+onto)\s+/gi, '').trim();
+            console.log(`🛣️ Step ${index}: Street "${cleanStreet}" identified`);
+          });
+        }
+      });
+    } catch (error) {
+      console.error('❌ Error extracting street names:', error);
+    }
+  };
+
+  // 🧭 ENHANCED NAVIGATION: Enhanced Route Tracking with Off-Route Detection
+  const startEnhancedRouteTracking = (steps: any[]) => {
+    try {
+      console.log('🧭 Starting enhanced route tracking with off-route detection...');
+      
+      // Clear existing intervals
+      if (routeProgressInterval) {
+        clearInterval(routeProgressInterval);
+      }
+      if (routeCheckInterval) {
+        clearInterval(routeCheckInterval);
+      }
+
+      setTotalSteps(steps.length);
+      setLastAnnouncedStep(-1);
+
+      if (steps.length > 0) {
+        const currentStep = steps[0];
+        const cleanInstruction = currentStep.instructions.replace(/<[^>]*>/g, '');
+        setCurrentInstruction(cleanInstruction);
+        setTurnIcon(getTurnIcon(cleanInstruction));
+
+        // Initial voice announcement
+        if (voiceEnabled) {
+          setTimeout(() => {
+            try {
+              announceInstruction('Starting enhanced navigation. ' + cleanInstruction, currentStep.distance ? currentStep.distance.text : '');
+              setLastAnnouncedStep(0);
+            } catch (error) {
+              console.error('❌ Error in initial voice announcement:', error);
+            }
+          }, 1000);
+        }
+      }
+
+      // 📍 ROUTE PROGRESS TRACKING (every 2 seconds)
+      const progressInterval = setInterval(() => {
+        try {
+          if (currentLocation && routeSteps.length > 0) {
+            updateEnhancedRouteProgress();
+          }
+        } catch (error) {
+          console.error('❌ Error in enhanced route progress tracking:', error);
+        }
+      }, 2000);
+
+      // 🚨 OFF-ROUTE DETECTION (every 5 seconds)  
+      const routeCheckIntervalId = setInterval(() => {
+        try {
+          if (currentLocation && routeSteps.length > 0) {
+            checkOffRouteStatus();
+          }
+        } catch (error) {
+          console.error('❌ Error in off-route detection:', error);
+        }
+      }, 5000);
+
+      setRouteProgressInterval(progressInterval);
+      setRouteCheckInterval(routeCheckIntervalId);
+    } catch (error) {
+      console.error('❌ Error starting enhanced route tracking:', error);
+    }
+  };
+
+  // 📍 ENHANCED NAVIGATION: Update Route Progress with Segment Coloring
+  const updateEnhancedRouteProgress = () => {
+    if (!currentLocation || !window.google || routeSteps.length === 0) return;
+
+    let closestStepIndex = currentStepIndex;
+    let minDistance = Infinity;
+
+    // Find closest step
+    for (let i = currentStepIndex; i < Math.min(routeSteps.length, currentStepIndex + 3); i++) {
+      const step = routeSteps[i];
+      if (step.start_location) {
+        const stepLat = step.start_location.lat();
+        const stepLng = step.start_location.lng();
+        const distance = calculateDistance(currentLocation.lat, currentLocation.lng, stepLat, stepLng);
+
+        if (distance < minDistance) {
+          minDistance = distance;
+          closestStepIndex = i;
+        }
+      }
+    }
+
+    // 🔄 UPDATE ROUTE SEGMENT COLORS (black → light gray for passed segments)
+    if (closestStepIndex !== currentStepIndex) {
+      updateRouteSegmentColors(closestStepIndex);
+      setCurrentStepIndex(closestStepIndex);
+
+      // Extract and highlight upcoming street name
+      if (closestStepIndex < routeSteps.length) {
+        const currentStep = routeSteps[closestStepIndex];
+        const cleanInstruction = currentStep.instructions.replace(/<[^>]*>/g, '');
+        setCurrentInstruction(cleanInstruction);
+        setNextTurn(cleanInstruction);
+        
+        const stepDistance = currentStep.distance ? currentStep.distance.text : '';
+        setDistanceToNextTurn(stepDistance);
+        setTurnIcon(getTurnIcon(cleanInstruction));
+
+        // 🛣️ HIGHLIGHT UPCOMING STREET NAME
+        const streetMatch = cleanInstruction.match(/(?:onto|on|toward)\s+([\w\s]+?)(?:\s|$|,|\.|\/)/i);
+        if (streetMatch) {
+          const streetName = streetMatch[1].trim();
+          setUpcomingStreetName(streetName);
+          console.log(`🛣️ HIGHLIGHTING STREET: ${streetName}`);
+        } else {
+          setUpcomingStreetName('');
+        }
+
+        // Voice announcement
+        if (closestStepIndex !== lastAnnouncedStep && voiceEnabled) {
+          try {
+            announceInstruction(cleanInstruction, stepDistance);
+            setLastAnnouncedStep(closestStepIndex);
+          } catch (error) {
+            console.error('❌ Error in voice announcement:', error);
+          }
+        }
+
+        // Check if at destination
+        if (closestStepIndex === routeSteps.length - 1 && lastAnnouncedStep !== -999) {
+          try {
+            announceInstruction('Destination ahead', '');
+            setLastAnnouncedStep(-999);
+          } catch (error) {
+            console.error('❌ Error announcing destination:', error);
+          }
+        }
+      }
+    }
+
+    // Update last known position for off-route detection
+    setLastKnownPosition(currentLocation);
+  };
+
+  // 🎨 ENHANCED NAVIGATION: Update Route Segment Colors (Black → Light Gray)
+  const updateRouteSegmentColors = (currentStep: number) => {
+    try {
+      const segmentsPerStep = Math.max(1, Math.floor(routePolylines.length / routeSteps.length));
+      const completedSegmentIndex = currentStep * segmentsPerStep;
+
+      // Mark segments as completed and turn them light gray
+      const newCompletedSegments = new Set(completedSegments);
+      for (let i = 0; i < completedSegmentIndex && i < routePolylines.length; i++) {
+        if (!newCompletedSegments.has(i)) {
+          // 🩶 TURN COMPLETED SEGMENTS LIGHT GRAY
+          routePolylines[i].setOptions({
+            strokeColor: '#d1d5db', // Light gray for passed segments
+            strokeOpacity: 0.7,
+            strokeWeight: 4
+          });
+          newCompletedSegments.add(i);
+          console.log(`🩶 Segment ${i} marked as completed (turned gray)`);
+        }
+      }
+
+      setCompletedSegments(newCompletedSegments);
+      setCurrentRoutePoint(completedSegmentIndex);
+    } catch (error) {
+      console.error('❌ Error updating route segment colors:', error);
+    }
+  };
+
+  // 🚨 ENHANCED NAVIGATION: Off-Route Detection and Re-routing
+  const checkOffRouteStatus = () => {
+    try {
+      if (!currentLocation || routeSteps.length === 0 || currentStepIndex >= routeSteps.length) return;
+
+      const currentStep = routeSteps[currentStepIndex];
+      if (!currentStep.start_location) return;
+
+      const stepLat = currentStep.start_location.lat();
+      const stepLng = currentStep.start_location.lng();
+      const distanceFromRoute = calculateDistance(currentLocation.lat, currentLocation.lng, stepLat, stepLng);
+
+      // 🚨 OFF-ROUTE THRESHOLD: 100 meters
+      const OFF_ROUTE_THRESHOLD = 0.1; // 100 meters in kilometers
+
+      if (distanceFromRoute > OFF_ROUTE_THRESHOLD && !isOffRoute) {
+        console.log('🚨 DRIVER OFF-ROUTE DETECTED! Re-routing...');
+        setIsOffRoute(true);
+        
+        // 🔄 TRIGGER RE-ROUTING
+        triggerReRouting();
+        
+        // Voice announcement
+        if (voiceEnabled) {
+          announceInstruction('Re-calculating route', '');
+        }
+      } else if (distanceFromRoute <= OFF_ROUTE_THRESHOLD && isOffRoute) {
+        console.log('✅ Driver back on route');
+        setIsOffRoute(false);
+      }
+    } catch (error) {
+      console.error('❌ Error in off-route detection:', error);
+    }
+  };
+
+  // 🔄 ENHANCED NAVIGATION: Trigger Re-routing
+  const triggerReRouting = () => {
+    try {
+      if (!currentTrip || !currentLocation) return;
+
+      console.log('🔄 Re-routing from current position...');
+      
+      // Get current destination based on trip status
+      let destination;
+      if (currentTrip.status === 'pickup') {
+        // If heading to pickup, parse pickup coordinates
+        const pickup = currentTrip.pickup;
+        if (pickup.includes(',')) {
+          const [lat, lng] = pickup.split(',').map(coord => parseFloat(coord.trim()));
+          destination = { lat, lng };
+        }
+      } else {
+        // If heading to destination, parse destination coordinates
+        const dest = currentTrip.destination;
+        if (dest.includes(',')) {
+          const [lat, lng] = dest.split(',').map(coord => parseFloat(coord.trim()));
+          destination = { lat, lng };
+        }
+      }
+
+      if (destination) {
+        // Re-calculate route from current position
+        navigateToDestination(destination, currentTrip.status === 'pickup' ? 'Pickup Location' : 'Destination');
+        console.log('✅ Re-routing initiated successfully');
+      } else {
+        console.log('❌ Could not parse destination coordinates for re-routing');
+      }
+    } catch (error) {
+      console.error('❌ Error triggering re-routing:', error);
     }
   };
 
