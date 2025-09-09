@@ -136,6 +136,8 @@ const Dashboard: React.FC = () => {
     
     // Listen for driver availability updates
     socketConnection.on('driver-availability-update', (data) => {
+      console.log('🚗 Dashboard: Driver availability update received:', data);
+      
       setLiveStats(prev => ({
         ...prev,
         onlineDrivers: data.totalDrivers || 0
