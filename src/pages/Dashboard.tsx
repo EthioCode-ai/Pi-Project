@@ -206,10 +206,11 @@ const Dashboard: React.FC = () => {
       
       const response = await fetch('/api/admin/analytics', {
         headers: { 'Authorization': `Bearer ${token}` }
-      });
+      }).catch(() => null);
       
-      if (response.ok) {
-        const data = await response.json();
+      if (response && response.ok) {
+        const data = await response.json().catch(() => null);
+        if (!data) return;
         setLiveStats(prev => ({
           ...prev,
           totalRevenue: data.totalRevenue || 0,
@@ -318,11 +319,11 @@ const Dashboard: React.FC = () => {
       const headers = { 'Authorization': `Bearer ${token}` };
 
       const [zonesRes, timeRulesRes, weatherRulesRes, configRes, statusRes] = await Promise.all([
-        fetch('/api/admin/surge/zones', { headers }),
-        fetch('/api/admin/surge/time-rules', { headers }),
-        fetch('/api/admin/surge/weather-rules', { headers }),
-        fetch('/api/admin/surge/algorithm-config', { headers }),
-        fetch('/api/admin/surge/current-status', { headers })
+        fetch('/api/admin/surge/zones', { headers }).catch(() => ({ ok: false, json: () => Promise.resolve([]) })),
+        fetch('/api/admin/surge/time-rules', { headers }).catch(() => ({ ok: false, json: () => Promise.resolve([]) })),
+        fetch('/api/admin/surge/weather-rules', { headers }).catch(() => ({ ok: false, json: () => Promise.resolve([]) })),
+        fetch('/api/admin/surge/algorithm-config', { headers }).catch(() => ({ ok: false, json: () => Promise.resolve({}) })),
+        fetch('/api/admin/surge/current-status', { headers }).catch(() => ({ ok: false, json: () => Promise.resolve({}) }))
       ]);
 
       if (zonesRes.ok) {
@@ -438,8 +439,17 @@ const Dashboard: React.FC = () => {
     const loadGoogleMaps = async () => {
       try {
         // Get API key from server
-        const response = await fetch('/api/config/maps-key');
-        const data = await response.json();
+        const response = await fetch('/api/config/maps-key').catch(() => null);
+        if (!response || !response.ok) {
+          console.warn('Maps API key not available, using environment variable');
+          initializeMap();
+          return;
+        }
+        const data = await response.json().catch(() => null);
+        if (!data) {
+          initializeMap();
+          return;
+        }
 
         if (!data.key) {
           setMapError('Google Maps API key not configured. Please add GMaps_Key to your environment variables.');
@@ -1262,8 +1272,8 @@ const Dashboard: React.FC = () => {
                           map.setZoom(13);
                           
                           // Update admin marker if it exists
-                          if (window.adminMarker) {
-                            window.adminMarker.setPosition(newLocation);
+                          if ((window as any).adminMarker) {
+                            (window as any).adminMarker.setPosition(newLocation);
                           }
                         }
                         
