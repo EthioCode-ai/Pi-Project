@@ -398,66 +398,20 @@ export default function RiderApp() {
             
             console.log('📍 Cascading driver search started for ride:', data.rideId);
             
-            // 🧪 TEMPORARY TEST: Auto-simulate driver acceptance after 3 seconds for testing
+            // 🧪 DIRECT TEST: Trigger acceptance immediately to test the flow
+            console.log('🧪 TESTING: Current rideRequestPromptStatus:', rideRequestPromptStatus);
+            
             setTimeout(() => {
-              console.log('🧪 TEST: Simulating driver acceptance...');
-              const mockRideAcceptedData = {
-                ride: {
-                  id: data.rideId,
-                  pickup_location: pickupLocation,
-                  destination_location: destinationLocation,
-                  status: 'accepted'
-                },
-                driver: {
-                  id: 'test-driver-123',
-                  driverId: '550e8400-e29b-41d4-a716-446655440001',
-                  name: 'Test Driver',
-                  rating: 4.9,
-                  phone: '+1234567890',
-                  vehicle: {
-                    model: 'Toyota Camry',
-                    color: 'Blue',
-                    plate: 'TEST-123',
-                    type: 'sedan'
-                  },
-                  location: {
-                    lat: 36.368323,
-                    lng: -94.254084,
-                    heading: 0,
-                    speed: 0
-                  }
-                }
-              };
-              
-              // Manually trigger the ride-accepted logic
-              console.log('✅ TEST: Triggering ride accepted logic with mock data');
-              
-              setCurrentRide(mockRideAcceptedData.ride);
-              setDriverInfo(mockRideAcceptedData.driver);
-              setRideRequestPromptStatus('found'); // Show "We found your Driver"
-              
-              if (mockRideAcceptedData.driver?.location) {
-                setDriverLocation(mockRideAcceptedData.driver.location);
-                setTrackingActive(true);
-                console.log('🗺️ TEST: Driver tracking initialized:', mockRideAcceptedData.driver.location);
-                
-                const riderPickupLocation = mockRideAcceptedData.ride?.pickup_location || pickupLocation;
-                if (riderPickupLocation) {
-                  showDriverToRiderDirections(mockRideAcceptedData.driver.location, riderPickupLocation);
-                  console.log('🗺️ TEST: Showing route from driver to pickup:', mockRideAcceptedData.driver.location, 'to', riderPickupLocation);
-                }
-              }
+              console.log('🧪 STEP 1: Setting status to "found"');
+              setRideRequestPromptStatus('found');
+              console.log('🧪 STEP 1 COMPLETE: Status should now be "found"');
               
               setTimeout(() => {
-                setBookingStatus('matched');
-                setActivePanel('tracking');
+                console.log('🧪 STEP 2: Setting status to "hidden" after 2 seconds');
                 setRideRequestPromptStatus('hidden');
+                console.log('🧪 STEP 2 COMPLETE: Status should now be "hidden"');
               }, 2000);
-              
-              showNotification(`🚗 ${mockRideAcceptedData.driver.name} accepted your ride! Heading your way.`, 'success');
-              console.log('🎉 TEST: Driver matched successfully via test simulation');
-              
-            }, 3000); // Wait 3 seconds to simulate driver acceptance
+            }, 3000);
           } catch (error) {
             console.error('❌ Error handling finding-driver event:', error);
           }
