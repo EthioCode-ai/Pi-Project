@@ -4425,14 +4425,14 @@ class RealTimeMatchingEngine {
 
     try {
       // 🔧 CRITICAL FIX: Use driverAvailability Map (same as Dashboard) instead of failing database query
-      const nearbyDrivers = Array.from(driverAvailability.values())
-        .filter(driver => driver.isAvailable && driver.lat && driver.lng &&
+      const nearbyDrivers = Array.from(driverAvailability.entries())
+        .filter(([driverId, driver]) => driver.isAvailable && driver.lat && driver.lng &&
           calculateDistance(rideRequest.pickup.lat, rideRequest.pickup.lng, driver.lat, driver.lng) <= 10)
-        .map(driver => {
-          console.log(`🔍 Mapping driver: ${driver.driverId}`);
+        .map(([driverId, driver]) => {
+          console.log(`🔍 Mapping driver: ${driverId} (${driver.driverId || 'legacy'})`);
           return {
-            id: driver.driverId,
-            driverId: driver.driverId,
+            id: driverId,
+            driverId: driverId,
             first_name: driver.first_name || 'Driver',
             last_name: driver.last_name || '',
             phone: driver.phone || '',
@@ -5522,6 +5522,7 @@ function updateDriverAvailability(driverId, data) {
   const updatedData = {
     ...existing,
     ...data,
+    driverId: driverId, // 🔧 CRITICAL FIX: Always include driverId in stored object
     lastLocationUpdate: new Date()
   };
 
