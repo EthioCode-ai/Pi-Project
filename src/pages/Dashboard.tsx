@@ -795,7 +795,7 @@ const Dashboard: React.FC = () => {
           const color = user.status === 'available' ? '#10b981' :
                        user.status === 'busy' ? '#f59e0b' : '#6b7280';
 
-          const icon = createTopDownCarIcon(color, user.heading || 0, 40);
+          const icon = createTopDownCarIcon(color, user.heading || 0, 24);
 
           const marker = new window.google.maps.Marker({
             position: { lat: user.lat, lng: user.lng },
