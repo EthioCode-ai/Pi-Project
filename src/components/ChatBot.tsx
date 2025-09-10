@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { MessageCircle, Send, Minimize2, X, Bot, User } from 'lucide-react';
+import { MessageCircle, Send, Minimize2, X, Bot, User, Mic, MicOff } from 'lucide-react';
 
 interface Message {
   id: string;
@@ -29,6 +29,8 @@ const ChatBot: React.FC<ChatBotProps> = ({
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [isListening, setIsListening] = useState(false);
+  const [speechRecognition, setSpeechRecognition] = useState<any>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -50,6 +52,47 @@ const ChatBot: React.FC<ChatBotProps> = ({
       initializeChat();
     }
   }, [sessionId]);
+
+  // Initialize speech recognition
+  useEffect(() => {
+    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      const recognition = new SpeechRecognition();
+      
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.lang = 'en-US';
+      
+      recognition.onstart = () => {
+        setIsListening(true);
+      };
+      
+      recognition.onresult = (event: any) => {
+        const transcript = event.results[0][0].transcript;
+        setInputMessage(transcript);
+        setIsListening(false);
+      };
+      
+      recognition.onerror = () => {
+        setIsListening(false);
+      };
+      
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+      
+      setSpeechRecognition(recognition);
+    }
+  }, []);
+
+  // Cleanup speech recognition on unmount
+  useEffect(() => {
+    return () => {
+      if (speechRecognition && isListening) {
+        speechRecognition.stop();
+      }
+    };
+  }, [speechRecognition, isListening]);
 
   const initializeChat = async () => {
     try {
@@ -156,10 +199,23 @@ const ChatBot: React.FC<ChatBotProps> = ({
     }
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
+  const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       sendMessage();
+    }
+  };
+
+  const toggleVoiceInput = () => {
+    if (!speechRecognition) {
+      alert('Speech recognition is not supported in this browser');
+      return;
+    }
+
+    if (isListening) {
+      speechRecognition.stop();
+    } else {
+      speechRecognition.start();
     }
   };
 
@@ -169,11 +225,32 @@ const ChatBot: React.FC<ChatBotProps> = ({
 
   if (isMinimized) {
     return (
-      <div 
-        className={`fixed bottom-4 right-4 bg-blue-600 text-white p-3 rounded-full cursor-pointer shadow-lg hover:bg-blue-700 transition-colors z-50 ${className}`}
-        onClick={onToggleMinimize}
-      >
-        <MessageCircle size={24} />
+      <div className={`fixed bottom-4 right-4 z-50 ${className}`}>
+        {/* Compact Pi Assistant FAB - won't obstruct driver controls */}
+        <div className="bg-blue-600 text-white p-3 rounded-full shadow-xl cursor-pointer hover:bg-blue-700 transition-colors"
+             onClick={onToggleMinimize}
+             title="Expand Pi Assistant">
+          <div className="flex items-center space-x-2">
+            <Bot size={20} />
+            <span className="text-sm font-medium">Pi</span>
+          </div>
+        </div>
+        
+        {/* Quick voice input indicator (floating above FAB when listening) */}
+        {speechRecognition && isListening && (
+          <div className="absolute bottom-16 right-0 bg-red-600 text-white p-2 rounded-lg shadow-lg">
+            <div className="flex items-center space-x-2">
+              <MicOff size={16} />
+              <span className="text-xs">Listening...</span>
+              <button 
+                onClick={toggleVoiceInput}
+                className="text-white hover:text-red-200"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -265,11 +342,25 @@ const ChatBot: React.FC<ChatBotProps> = ({
             type="text"
             value={inputMessage}
             onChange={(e) => setInputMessage(e.target.value)}
-            onKeyPress={handleKeyPress}
-            placeholder="Type your message..."
+            onKeyDown={handleKeyDown}
+            placeholder="Type your message or click mic to speak..."
             className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500"
             disabled={isLoading}
           />
+          {speechRecognition && (
+            <button
+              onClick={toggleVoiceInput}
+              disabled={isLoading}
+              className={`px-3 py-2 rounded-lg transition-colors ${
+                isListening 
+                  ? 'bg-red-600 text-white' 
+                  : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+              }`}
+              title={isListening ? 'Stop listening' : 'Start voice input'}
+            >
+              {isListening ? <MicOff size={16} /> : <Mic size={16} />}
+            </button>
+          )}
           <button
             onClick={sendMessage}
             disabled={!inputMessage.trim() || isLoading}

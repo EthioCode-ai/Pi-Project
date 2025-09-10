@@ -156,6 +156,7 @@ const DriverApp: React.FC = () => {
   const [messages, setMessages] = useState<any[]>([]);
   const [showChat, setShowChat] = useState(false);
   const [newMessage, setNewMessage] = useState('');
+  const [isPiAssistantMinimized, setIsPiAssistantMinimized] = useState(true);
 
   // Check for existing authentication on component mount
   useEffect(() => {
@@ -4823,6 +4824,8 @@ const DriverApp: React.FC = () => {
         userType="driver" 
         userId={user?.id?.toString()} 
         className="driver-chatbot"
+        isMinimized={isPiAssistantMinimized}
+        onToggleMinimize={() => setIsPiAssistantMinimized(!isPiAssistantMinimized)}
       />
     </div>
   );
