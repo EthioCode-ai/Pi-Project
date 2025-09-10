@@ -48,7 +48,7 @@ const DriverManagement: React.FC = () => {
       try {
         const response = await fetch('/api/admin/drivers', {
           headers: {
-            'X-API-Key': 'admin_key_12345',
+            'x-api-key': 'admin_key_12345',
             'Content-Type': 'application/json'
           }
         });

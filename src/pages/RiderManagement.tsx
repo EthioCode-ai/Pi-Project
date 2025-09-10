@@ -27,7 +27,7 @@ const RiderManagement: React.FC = () => {
       try {
         const response = await fetch('/api/admin/riders', {
           headers: {
-            'X-API-Key': 'admin_key_12345',
+            'x-api-key': 'admin_key_12345',
             'Content-Type': 'application/json'
           }
         });

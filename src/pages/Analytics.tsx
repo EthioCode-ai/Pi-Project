@@ -95,19 +95,19 @@ const Analytics: React.FC = () => {
         const [ridesResponse, driversResponse, ridersResponse] = await Promise.all([
           fetch('/api/admin/rides', {
             headers: {
-              'X-API-Key': 'admin_key_12345',
+              'x-api-key': 'admin_key_12345',
               'Content-Type': 'application/json'
             }
           }),
           fetch('/api/admin/drivers', {
             headers: {
-              'X-API-Key': 'admin_key_12345',
+              'x-api-key': 'admin_key_12345',
               'Content-Type': 'application/json'
             }
           }),
           fetch('/api/admin/riders', {
             headers: {
-              'X-API-Key': 'admin_key_12345',
+              'x-api-key': 'admin_key_12345',
               'Content-Type': 'application/json'
             }
           })
