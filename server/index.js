@@ -261,6 +261,24 @@ app.post('/api/stripe-webhook', express.raw({ type: 'application/json' }), async
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
+// Authentication middleware - moved to top for early access
+const authenticateToken = (req, res, next) => {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
+
+  if (!token) {
+    return res.status(401).json({ error: 'Access token required' });
+  }
+
+  jwt.verify(token, process.env.JWT_SECRET, (err, user) => {
+    if (err) {
+      return res.status(403).json({ error: 'Invalid or expired token' });
+    }
+    req.user = user;
+    next();
+  });
+};
+
 // Mount chat routes - AI Customer Support Chatbot
 app.use('/api/chat', chatRoutes);
 
@@ -594,34 +612,7 @@ app.get('/api/config/maps-key', (req, res) => {
   });
 });
 
-// Authentication middleware
-const authenticateToken = (req, res, next) => {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
-
-  if (!token) {
-    return res.status(401).json({ error: 'Access token required' });
-  }
-
-  // Handle demo tokens for development
-  // Demo rider token removed - only real authentication now
-  
-  // Demo driver removed - only real authentication now
-
-  // Demo admin token removed - only real authentication now
-  
-  // Test rider token removed - only real authentication now
-  
-  // Test driver token removed - only real authentication now
-
-  jwt.verify(token, JWT_SECRET, (err, user) => {
-    if (err) {
-      return res.status(403).json({ error: 'Invalid or expired token' });
-    }
-    req.user = user;
-    next();
-  });
-};
+// Duplicate authenticateToken removed - using the one at top of file
 
 // Auth Routes with rate limiting
 app.post('/api/auth/register', authLimiter, async (req, res) => {
