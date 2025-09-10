@@ -6,18 +6,12 @@ import ChatBot from '../components/ChatBot';
 
 declare global {
   interface Window {
-    google: {
-      maps: any;
-      payments?: {
-        api: {
-          PaymentsClient: any;
-        };
-      };
-    };
+    google: any;
     initMap: () => void;
     SpeechRecognition: any;
     webkitSpeechRecognition: any;
-    ApplePaySession: {
+    ApplePaySession?: {
+      new(version: number, paymentRequest: any): any;
       canMakePayments(): boolean;
       canMakePaymentsWithActiveCard(merchantIdentifier: string): Promise<boolean>;
       STATUS_SUCCESS: number;
@@ -377,7 +371,7 @@ export default function RiderApp() {
           
           // Force refresh of fare estimates to get updated driver count
           if (pickupLocation && destinationLocation) {
-            updateRideOptions(pickupLocation, destinationLocation);
+            calculateFareEstimate(pickupLocation, destinationLocation, selectedRide);
           }
         });
 
@@ -394,7 +388,7 @@ export default function RiderApp() {
           
           // Force refresh of fare estimates to get updated pending requests count
           if (pickupLocation && destinationLocation) {
-            updateRideOptions(pickupLocation, destinationLocation);
+            calculateFareEstimate(pickupLocation, destinationLocation, selectedRide);
           }
         });
 
@@ -1572,19 +1566,19 @@ export default function RiderApp() {
       
       // Fallback to demo data
       console.log('💳 Using demo payment methods');
-      const demoMethods = [
-        { id: 'demo_1', name: 'Visa ****1234', details: 'Expires 12/25', icon: '💳', isDefault: true, type: 'credit' },
-        { id: 'demo_2', name: 'Apple Pay', details: 'iPhone 15 Pro', icon: '🍎', isDefault: false, type: 'apple_pay' },
-        { id: 'demo_3', name: 'Google Pay', details: 'Gmail Account', icon: '🔵', isDefault: false, type: 'google_pay' }
+      const demoMethods: PaymentMethod[] = [
+        { id: 'demo_1', name: 'Visa ****1234', details: 'Expires 12/25', icon: '💳', isDefault: true, type: 'credit' as const },
+        { id: 'demo_2', name: 'Apple Pay', details: 'iPhone 15 Pro', icon: '🍎', isDefault: false, type: 'apple_pay' as const },
+        { id: 'demo_3', name: 'Google Pay', details: 'Gmail Account', icon: '🔵', isDefault: false, type: 'google_pay' as const }
       ];
       setPaymentMethods(demoMethods);
       setSelectedPaymentMethod(demoMethods[0]);
     } catch (error) {
       console.warn('Error loading payment methods, using fallback:', error);
       // Fallback to demo data
-      const demoMethods = [
-        { id: 'demo_1', name: 'Visa ****1234', details: 'Expires 12/25', icon: '💳', isDefault: true, type: 'credit' },
-        { id: 'demo_2', name: 'Apple Pay', details: 'iPhone 15 Pro', icon: '🍎', isDefault: false, type: 'apple_pay' }
+      const demoMethods: PaymentMethod[] = [
+        { id: 'demo_1', name: 'Visa ****1234', details: 'Expires 12/25', icon: '💳', isDefault: true, type: 'credit' as const },
+        { id: 'demo_2', name: 'Apple Pay', details: 'iPhone 15 Pro', icon: '🍎', isDefault: false, type: 'apple_pay' as const }
       ];
       setPaymentMethods(demoMethods);
       setSelectedPaymentMethod(demoMethods[0]);
@@ -2349,11 +2343,11 @@ export default function RiderApp() {
   const initializeApplePay = async () => {
     try {
       // Check if Apple Pay is available
-      if (window.ApplePaySession && ApplePaySession.canMakePayments()) {
+      if (window.ApplePaySession && window.ApplePaySession.canMakePayments()) {
         console.log('Apple Pay is available');
 
         // Check if user has cards set up
-        const canMakePaymentsWithActiveCard = await ApplePaySession.canMakePaymentsWithActiveCard('merchant.your-app-id');
+        const canMakePaymentsWithActiveCard = await window.ApplePaySession.canMakePaymentsWithActiveCard('merchant.your-app-id');
 
         if (canMakePaymentsWithActiveCard) {
           console.log('Apple Pay can make payments with active card');
@@ -2375,8 +2369,8 @@ export default function RiderApp() {
   const initializeGooglePay = async () => {
     try {
       // Check if Google Pay is available
-      if (window.google && window.google.payments) {
-        const paymentsClient = new google.payments.api.PaymentsClient({
+      if (window.google && (window.google as any).payments) {
+        const paymentsClient = new (window.google as any).payments.api.PaymentsClient({
           environment: 'TEST' // Change to 'PRODUCTION' for live
         });
 
@@ -2426,7 +2420,7 @@ export default function RiderApp() {
         }
       };
 
-      const session = new ApplePaySession(3, paymentRequest);
+      const session = new window.ApplePaySession!(3, paymentRequest);
 
       return new Promise((resolve, reject) => {
         const timeout = setTimeout(() => {
@@ -2476,15 +2470,15 @@ export default function RiderApp() {
             clearTimeout(timeout);
 
             if (result.success) {
-              session.completePayment(ApplePaySession.STATUS_SUCCESS);
+              session.completePayment(window.ApplePaySession!.STATUS_SUCCESS);
               resolve(result);
             } else {
-              session.completePayment(ApplePaySession.STATUS_FAILURE);
+              session.completePayment(window.ApplePaySession!.STATUS_FAILURE);
               reject(new Error(result.error || 'Payment failed'));
             }
           } catch (error) {
             clearTimeout(timeout);
-            session.completePayment(ApplePaySession.STATUS_FAILURE);
+            session.completePayment(window.ApplePaySession!.STATUS_FAILURE);
             reject(error);
           }
         };
@@ -2508,7 +2502,7 @@ export default function RiderApp() {
         throw new Error('Google Pay not available on this device');
       }
 
-      const paymentsClient = new google.payments.api.PaymentsClient({
+      const paymentsClient = new (window.google as any).payments.api.PaymentsClient({
         environment: 'TEST' // Change to 'PRODUCTION' for live
       });
 
@@ -5656,7 +5650,7 @@ export default function RiderApp() {
                 }}
                 onMouseEnter={(e) => {
                   (e.target as HTMLElement).style.backgroundColor = '#f0fdf4';
-                  e.target.style.borderColor = '#10b981';
+                  (e.target as HTMLElement).style.borderColor = '#10b981';
                 }}
                 onMouseLeave={(e) => {
                   (e.target as HTMLElement).style.backgroundColor = '#f8fafc';
@@ -6400,18 +6394,18 @@ export default function RiderApp() {
                   }}
                   onKeyPress={(e) => {
                     if (e.key === 'Enter') {
-                      const customAmount = parseFloat(e.target.value);
+                      const customAmount = parseFloat((e.target as HTMLInputElement).value);
                       if (customAmount > 0) {
                         const percentage = Math.round((customAmount / (currentRide.fare?.total || 24.50)) * 100);
                         processTip(currentRide.id, customAmount, percentage);
-                        e.target.value = '';
+                        (e.target as HTMLInputElement).value = '';
                       }
                     }
                   }}
                 />
                 <button
                   onClick={(e) => {
-                    const input = (e.target as HTMLElement).previousElementSibling;
+                    const input = (e.target as HTMLElement).previousElementSibling as HTMLInputElement;
                     const customAmount = parseFloat(input.value);
                     if (customAmount > 0) {
                       const percentage = Math.round((customAmount / (currentRide.fare?.total || 24.50)) * 100);
