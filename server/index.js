@@ -39,6 +39,7 @@ const rateLimit = require('express-rate-limit');
 const helmet = require('helmet');
 const slowDown = require('express-slow-down');
 const googleAuthRoutes = require('./google-auth'); // Added for Google OAuth routes
+const chatRoutes = require('./chatbot/chat-routes'); // AI Customer Support Chatbot
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs').promises;
@@ -154,6 +155,9 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Mount chat routes - AI Customer Support Chatbot
+app.use('/api/chat', chatRoutes);
 
 // Serve static files from the React build (if available)
 if (process.env.NODE_ENV === 'production') {
