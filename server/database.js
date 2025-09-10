@@ -485,6 +485,42 @@ const initializeDatabase = async () => {
       );
     `);
 
+    // Chat Sessions table - AI Customer Support Chatbot
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS chat_sessions (
+        id VARCHAR(255) PRIMARY KEY,
+        user_id UUID REFERENCES users(id) NOT NULL,
+        user_type VARCHAR(20) NOT NULL, -- 'rider', 'driver', 'admin'
+        session_context JSONB DEFAULT '{}',
+        status VARCHAR(20) DEFAULT 'active', -- 'active', 'ended', 'expired'
+        end_reason VARCHAR(50), -- 'user_ended', 'timeout', 'escalated'
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        ended_at TIMESTAMP
+      );
+    `);
+
+    // Chat Messages table - Store conversation history
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS chat_messages (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        session_id VARCHAR(255) REFERENCES chat_sessions(id) NOT NULL,
+        role VARCHAR(20) NOT NULL, -- 'user', 'assistant', 'system'
+        content TEXT NOT NULL,
+        timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        tokens_used INTEGER DEFAULT 0,
+        intent_analysis JSONB -- Store AI analysis of user intent
+      );
+    `);
+
+    // Create indexes for chat messages performance
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_chat_messages_session_id ON chat_messages(session_id);
+    `);
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS idx_chat_messages_timestamp ON chat_messages(timestamp);
+    `);
+
     // Create demo users for testing (Demo Driver removed - only real drivers now)
     await client.query(`
       INSERT INTO users (id, email, password_hash, first_name, last_name, phone, user_type, is_verified, rating, total_rides)
