@@ -59,14 +59,19 @@ export const useChat = (options: UseChatOptions) => {
       setSessionId(data.sessionId);
       setIsConnected(true);
       
-      // Add welcome message
+      // Use server-provided welcome message instead of hardcoded one
       const welcomeMessage: ChatMessage = {
         id: `welcome-${Date.now()}`,
-        content: getWelcomeMessage(userType),
+        content: data.welcomeMessage || getWelcomeMessage(userType),
         role: 'assistant',
         timestamp: new Date()
       };
       setMessages([welcomeMessage]);
+      
+      // TODO: Handle server-provided quick replies
+      // if (data.quickReplies && data.quickReplies.length > 0) {
+      //   setQuickReplies(data.quickReplies);
+      // }
       
       return data.sessionId;
     } catch (err) {

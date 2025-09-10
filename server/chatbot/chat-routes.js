@@ -4,8 +4,8 @@ const conversationManager = require('./conversation-manager');
 const chatbotService = require('./openai-service');
 const { authenticateToken, apiKeyMiddleware } = require('../middleware/auth');
 
-// Middleware to authenticate API requests
-const authMiddleware = apiKeyMiddleware(['admin', 'rider', 'driver']);
+// Use JWT token authentication (same as other user endpoints)
+const authMiddleware = authenticateToken;
 
 // Health check for chatbot service
 router.get('/health', async (req, res) => {

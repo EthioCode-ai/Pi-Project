@@ -69,14 +69,19 @@ const ChatBot: React.FC<ChatBotProps> = ({
         const data = await response.json();
         setSessionId(data.sessionId);
         
-        // Add welcome message
+        // Use server-provided welcome message instead of hardcoded one
         const welcomeMessage: Message = {
           id: Date.now().toString(),
-          content: getWelcomeMessage(userType),
+          content: data.welcomeMessage || getWelcomeMessage(userType),
           role: 'assistant',
           timestamp: new Date()
         };
         setMessages([welcomeMessage]);
+        
+        // TODO: Add support for quick replies from server
+        // if (data.quickReplies && data.quickReplies.length > 0) {
+        //   setQuickReplies(data.quickReplies);
+        // }
       }
     } catch (error) {
       console.error('Failed to initialize chat:', error);
