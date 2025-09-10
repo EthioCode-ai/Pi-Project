@@ -351,6 +351,7 @@ const DriverApp: React.FC = () => {
   };
 
   const mapRef = useRef<HTMLDivElement>(null);
+  const mapInstanceRef = useRef<any>(null); // For rotation access
   const [map, setMap] = useState<any>(null);
   const [driverStatus, setDriverStatus] = useState<'offline' | 'online' | 'busy'>('offline');
   const [currentLocation, setCurrentLocation] = useState<{lat: number; lng: number} | null>(null);
@@ -633,89 +634,19 @@ const DriverApp: React.FC = () => {
         console.log('🗺️ Initializing Google Maps in DriverApp...');
         
         try {
+          // 🗺️ VECTOR MAP: Required for map rotation (setHeading)
           const mapInstance = new window.google.maps.Map(mapRef.current, {
-          zoom: 16,
-          center: { lat: 36.3729, lng: -94.2088 }, // Bentonville, AR
-          styles: [
-            {
-              featureType: 'all',
-              elementType: 'geometry',
-              stylers: [{ color: '#f8fafc' }]
-            },
-            {
-              featureType: 'road',
-              elementType: 'geometry',
-              stylers: [{ color: '#ffffff' }]
-            },
-            {
-              featureType: 'road',
-              elementType: 'geometry.stroke',
-              stylers: [{ color: '#e5e7eb' }, { weight: 1 }]
-            },
-            // Enhanced visibility for local/minor roads
-            {
-              featureType: 'road.local',
-              elementType: 'geometry',
-              stylers: [{ color: '#ffffff' }] // Bright white background for contrast
-            },
-            {
-              featureType: 'road.local',
-              elementType: 'geometry.stroke',
-              stylers: [{ color: '#475569' }, { weight: 2 }] // Darker, thicker stroke
-            },
-            {
-              featureType: 'road.local',
-              elementType: 'labels.text.fill',
-              stylers: [{ color: '#1e293b' }] // Much darker text for readability
-            },
-            {
-              featureType: 'road.local',
-              elementType: 'labels.text.stroke',
-              stylers: [{ color: '#ffffff' }, { weight: 2 }] // White outline on text
-            },
-            // Additional styling for arterial roads
-            {
-              featureType: 'road.arterial',
-              elementType: 'geometry.stroke',
-              stylers: [{ color: '#374151' }, { weight: 2.5 }]
-            },
-            {
-              featureType: 'road.arterial',
-              elementType: 'labels.text.fill',
-              stylers: [{ color: '#111827' }]
-            },
-            {
-              featureType: 'road.highway',
-              elementType: 'geometry',
-              stylers: [{ color: '#fef3c7' }]
-            },
-            {
-              featureType: 'road.highway',
-              elementType: 'geometry.stroke',
-              stylers: [{ color: '#f59e0b' }, { weight: 2 }]
-            },
-            {
-              featureType: 'water',
-              elementType: 'geometry',
-              stylers: [{ color: '#bfdbfe' }]
-            },
-            {
-              featureType: 'landscape.natural',
-              elementType: 'geometry',
-              stylers: [{ color: '#f0fdf4' }]
-            },
-            {
-              featureType: 'poi.park',
-              elementType: 'geometry',
-              stylers: [{ color: '#dcfce7' }]
-            }
-          ],
-          mapTypeControl: false,
-          streetViewControl: false,
-          fullscreenControl: false,
-          zoomControl: true,
-          gestureHandling: 'greedy'
-        });
+            mapId: 'DEMO_MAP_ID', // Vector map enables rotation
+            zoom: 16,
+            center: { lat: 36.3729, lng: -94.2088 }, // Bentonville, AR
+            tilt: 0, // Flat view for driving navigation
+            heading: 0, // Initial heading (will be updated)
+            mapTypeControl: false,
+            streetViewControl: false,
+            fullscreenControl: false,
+            zoomControl: true,
+            gestureHandling: 'greedy'
+          });
 
         const dirService = new window.google.maps.DirectionsService();
         const dirRenderer = new window.google.maps.DirectionsRenderer({
@@ -732,9 +663,20 @@ const DriverApp: React.FC = () => {
 
         dirRenderer.setMap(mapInstance);
 
+        // Store in both state and ref for rotation access
+        mapInstanceRef.current = mapInstance;
         setMap(mapInstance);
         setDirectionsService(dirService);
         setDirectionsRenderer(dirRenderer);
+        
+        // 🗺️ Map rotation: Reapply heading after camera changes
+        mapInstance.addListener('idle', () => {
+          if (mapInstanceRef.current && driverHeading !== null && driverHeading !== undefined) {
+            const normalizedHeading = ((driverHeading % 360) + 360) % 360;
+            console.log(`🗺️ Reapplying heading after camera idle: ${normalizedHeading.toFixed(1)}°`);
+            mapInstanceRef.current.setHeading(-normalizedHeading);
+          }
+        });
 
         console.log('✅ Google Maps initialized successfully in DriverApp');
         } catch (error) {
@@ -763,6 +705,26 @@ const DriverApp: React.FC = () => {
 
     checkGoogleMaps();
   }, [map]);
+
+  // 🗺️ NAVIGATION MODE: Map rotation effect (car always faces top)
+  useEffect(() => {
+    if (!mapInstanceRef.current || driverHeading === null || driverHeading === undefined) {
+      return;
+    }
+
+    try {
+      const normalizedHeading = ((driverHeading % 360) + 360) % 360;
+      const mapBearing = -normalizedHeading; // Negative to keep car pointing up
+      
+      console.log(`🗺️ Setting map heading: ${mapBearing.toFixed(1)}° (driver: ${normalizedHeading.toFixed(1)}°)`);
+      mapInstanceRef.current.setHeading(mapBearing);
+      
+    } catch (error) {
+      console.error('❌ Error setting map heading:', error);
+      // Fallback: If vector map fails, at least log the attempt
+      console.warn('⚠️ Vector map rotation not available - using DEMO_MAP_ID. Consider setting up real Map ID in Google Cloud Console.');
+    }
+  }, [driverHeading]);
 
   // Enhanced Navigation Functions
   const navigateToDestination = (destination: { lat: number; lng: number }, address: string) => {
@@ -1388,16 +1350,11 @@ const DriverApp: React.FC = () => {
       }
     }
     
-    // 🗺️ ROTATE MAP instead of car icon - Navigation Mode
-    if (map && heading !== null && heading !== undefined) {
-      try {
-        // Map bearing: negative heading so car always faces "forward" on route
-        const mapBearing = -heading;
-        map.setHeading(mapBearing);
-        console.log(`🗺️ Map rotated to bearing ${mapBearing.toFixed(1)}° (car heading: ${heading.toFixed(1)}°)`);
-      } catch (error) {
-        console.error('❌ Error setting map heading:', error);
-      }
+    // 🗺️ NAVIGATION MODE: Set driver heading for map rotation effect
+    if (heading !== null && heading !== undefined) {
+      const normalizedHeading = ((heading % 360) + 360) % 360;
+      setDriverHeading(normalizedHeading);
+      console.log(`🗺️ Driver heading updated: ${normalizedHeading.toFixed(1)}°`);
     }
   };
 
