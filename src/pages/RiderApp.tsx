@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { MapPin, Navigation, Clock, Phone, MessageCircle, Star, User, CreditCard, Menu, Search, Mic, Building2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import RideRequestPrompt from '../components/RideRequestPrompt';
+import ChatBot from '../components/ChatBot';
 
 declare global {
   interface Window {
@@ -6670,6 +6671,13 @@ export default function RiderApp() {
       <RideRequestPrompt 
         status={rideRequestPromptStatus}
         onClose={() => setRideRequestPromptStatus('hidden')}
+      />
+
+      {/* AI Customer Support Chatbot for Riders */}
+      <ChatBot 
+        userType="rider" 
+        userId={user?.id?.toString()} 
+        className="rider-chatbot"
       />
 
       <style>

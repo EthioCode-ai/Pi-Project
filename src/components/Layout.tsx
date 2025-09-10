@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import AdminLogin from './AdminLogin';
+import ChatBot from './ChatBot';
 import { 
   LayoutDashboard, 
   Users, 
@@ -194,6 +195,13 @@ export default function Layout() {
           <Outlet />
         </main>
       </div>
+
+      {/* AI Customer Support Chatbot for Admin Dashboard */}
+      <ChatBot 
+        userType="admin" 
+        userId={user?.id?.toString()} 
+        className="admin-chatbot"
+      />
 
       <style>
         {`

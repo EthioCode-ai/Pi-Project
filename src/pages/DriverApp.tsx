@@ -28,6 +28,7 @@ import {
 import { Link } from 'react-router-dom';
 import TopDownCar from '../components/TopDownCar';
 import DriverVerificationModal from '../components/DriverVerificationModal';
+import ChatBot from '../components/ChatBot';
 
 // A simple ToggleSwitch component for settings
 const ToggleSwitch = ({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) => (
@@ -4845,6 +4846,13 @@ const DriverApp: React.FC = () => {
         riderInfo={verificationRiderInfo}
         onConfirm={handleVerificationConfirm}
         onCancel={handleVerificationCancel}
+      />
+      
+      {/* AI Customer Support Chatbot for Drivers */}
+      <ChatBot 
+        userType="driver" 
+        userId={user?.id?.toString()} 
+        className="driver-chatbot"
       />
     </div>
   );
