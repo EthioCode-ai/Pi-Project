@@ -1843,52 +1843,26 @@ const DriverApp: React.FC = () => {
     }
   }, [map, driverMarker, driverStatus, isNavigating]);
 
-  // WebSocket connection for real-time ride requests
+  // 🔧 FIXED: Stable WebSocket connection (SINGLE connection for entire session)
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.io) {
+    if (typeof window !== 'undefined' && window.io && !socketRef.current) {
       try {
+        console.log('🔗 Creating SINGLE stable socket connection...');
         const socket = window.io();
         socketRef.current = socket;
 
-        // Join driver room when online AND authenticated
-        if (driverStatus === 'online' && isAuthenticated && user) {
-          socket.emit('join-room', {
-            userId: user?.id, // Use actual logged-in user ID only
-            userType: 'driver'
-          });
+        // Set up socket event listeners once
+        socket.on('connect', () => {
+          console.log('🟢 Socket connected successfully');
+        });
 
-          // CRITICAL: Also emit driver-connect to add to availability map (only for authenticated drivers)
-          if (user?.id) {
-            socket.emit('driver-connect', {
-              driverId: user.id,
-              status: 'online',
-            location: {
-              lat: currentLocation?.lat || 36.3729,
-              lng: currentLocation?.lng || -94.2088,
-              heading: 0,
-              speed: 0
-            },
-            vehicle: {
-              type: driverSettings.vehicleType || 'sedan',
-              license: 'ABC-123',
-              color: driverSettings.vehicleColor || '#3b82f6'
-            },
-            preferences: driverSettings,
-            isAvailable: true
-          });
+        socket.on('disconnect', () => {
+          console.log('🔴 Socket disconnected');
+        });
 
-            console.log('🚗 Driver-connect event sent with vehicle data:', {
-            driverId: user.id,
-            status: 'online',
-            hasLocation: !!(currentLocation?.lat),
-            hasVehicle: true
-            });
-          } else {
-            console.log('❌ Cannot connect driver - no authenticated user');
-          }
-
-          console.log('🔗 Driver connected to WebSocket and added to availability map');
-        }
+        socket.on('connect_error', (error: any) => {
+          console.error('❌ Socket connection error:', error);
+        });
 
         // Listen for ride requests with error handling
         socket.on('new-ride-request', (rideData: any) => {
@@ -2014,7 +1988,41 @@ const DriverApp: React.FC = () => {
         }
       };
     }
-  }, [driverStatus, rideRequest, currentTrip, currentLocation, driverSettings]);
+  }, []); // 🔧 CRITICAL: Empty dependency array - only create socket ONCE
+
+  // 🔧 SEPARATE useEffect for driver status management (without recreating socket)
+  useEffect(() => {
+    if (socketRef.current && driverStatus === 'online' && isAuthenticated && user) {
+      console.log('🔄 Driver status changed to online - updating socket connection...');
+      
+      // Join driver room
+      socketRef.current.emit('join-room', {
+        userId: user.id,
+        userType: 'driver'
+      });
+
+      // Emit driver-connect with current status
+      socketRef.current.emit('driver-connect', {
+        driverId: user.id,
+        status: 'online',
+        location: {
+          lat: currentLocation?.lat || 36.3729,
+          lng: currentLocation?.lng || -94.2088,
+          heading: 0,
+          speed: 0
+        },
+        vehicle: {
+          type: driverSettings.vehicleType || 'sedan',
+          license: 'ABC-123',
+          color: driverSettings.vehicleColor || '#3b82f6'
+        },
+        preferences: driverSettings,
+        isAvailable: true
+      });
+
+      console.log('✅ Driver status updated via existing socket connection');
+    }
+  }, [driverStatus, isAuthenticated, user, currentLocation, driverSettings]);
 
   // Request timeout countdown
   useEffect(() => {
@@ -2162,11 +2170,12 @@ const DriverApp: React.FC = () => {
 
   const proceedWithRideAcceptance = () => {
     if (rideRequest) {
-      // Send acceptance to backend via WebSocket if available
-      if (typeof window !== 'undefined' && window.io) {
-        const socket = window.io();
-        socket.emit('accept-ride', { rideId: rideRequest.id });
-        console.log('✅ Ride acceptance sent to backend:', rideRequest.id);
+      // 🔧 FIXED: Use existing socket connection instead of creating new one
+      if (socketRef.current) {
+        socketRef.current.emit('accept-ride', { rideId: rideRequest.id });
+        console.log('✅ Ride acceptance sent via existing socket:', rideRequest.id);
+      } else {
+        console.log('⚠️ No socket connection available for ride acceptance');
       }
 
       setCurrentTrip({
