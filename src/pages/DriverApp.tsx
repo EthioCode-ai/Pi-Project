@@ -1349,6 +1349,7 @@ const DriverApp: React.FC = () => {
   };
 
   const updateDriverMarkerHeading = (heading: number) => {
+    // 🚗 NAVIGATION MODE: Car always faces TOP of device, map rotates instead
     if (driverMarker) {
       const icon = driverMarker.getIcon();
       if (icon && typeof icon === 'object') {
@@ -1356,8 +1357,8 @@ const DriverApp: React.FC = () => {
           ...icon,
           url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
             <svg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
-              <g transform="rotate(${heading} 30 30)">
-                <!-- Car Body -->
+              <g transform="rotate(0 30 30)">
+                <!-- Car Body (ALWAYS pointing UP) -->
                 <rect x="20" y="10" width="20" height="40" fill="${driverSettings.vehicleColor}" rx="8" stroke="white" stroke-width="2"/>
 
                 <!-- Windshield -->
@@ -1377,13 +1378,25 @@ const DriverApp: React.FC = () => {
                 <circle cx="25" cy="46" r="2" fill="#ff4444" stroke="#cc0000" stroke-width="0.5"/>
                 <circle cx="35" cy="46" r="2" fill="#ff4444" stroke="#cc0000" stroke-width="0.5"/>
 
-                <!-- Direction Indicator -->
+                <!-- Direction Indicator (GREEN arrow pointing UP) -->
                 <polygon points="30,8 35,15 25,15" fill="#10b981" stroke="white" stroke-width="1"/>
               </g>
             </svg>
           `)
         };
         driverMarker.setIcon(newIcon);
+      }
+    }
+    
+    // 🗺️ ROTATE MAP instead of car icon - Navigation Mode
+    if (map && heading !== null && heading !== undefined) {
+      try {
+        // Map bearing: negative heading so car always faces "forward" on route
+        const mapBearing = -heading;
+        map.setHeading(mapBearing);
+        console.log(`🗺️ Map rotated to bearing ${mapBearing.toFixed(1)}° (car heading: ${heading.toFixed(1)}°)`);
+      } catch (error) {
+        console.error('❌ Error setting map heading:', error);
       }
     }
   };
@@ -1726,7 +1739,7 @@ const DriverApp: React.FC = () => {
               try {
                 driverMarker.setPosition(location);
 
-                // Update car rotation with new heading
+                // Update map rotation (car stays pointing up)
                 updateDriverMarkerHeading(heading);
 
                 // Update rider marker position to follow driver's actual location
@@ -1744,8 +1757,8 @@ const DriverApp: React.FC = () => {
                   icon: {
                     url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
                       <svg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
-                        <g transform="rotate(${heading || 0} 30 30)">
-                          <!-- Car Body -->
+                        <g transform="rotate(0 30 30)">
+                          <!-- Car Body (ALWAYS pointing UP) -->
                           <rect x="20" y="10" width="20" height="40" fill="${driverSettings.vehicleColor}" rx="8" stroke="white" stroke-width="2"/>
 
                           <!-- Windshield -->
@@ -1765,7 +1778,7 @@ const DriverApp: React.FC = () => {
                           <circle cx="25" cy="46" r="2" fill="#ff4444" stroke="#cc0000" stroke-width="0.5"/>
                           <circle cx="35" cy="46" r="2" fill="#ff4444" stroke="#cc0000" stroke-width="0.5"/>
 
-                          <!-- Direction Indicator -->
+                          <!-- Direction Indicator (GREEN arrow pointing UP) -->
                           <polygon points="30,8 35,15 25,15" fill="#10b981" stroke="white" stroke-width="1"/>
                         </g>
                       </svg>
