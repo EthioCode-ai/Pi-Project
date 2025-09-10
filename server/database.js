@@ -1,18 +1,24 @@
 const { Pool } = require('pg');
 const { v4: uuidv4 } = require('uuid');
 
-// Database connection pool with Replit PostgreSQL integration
+// Production-optimized database connection pool
+const isProduction = process.env.NODE_ENV === 'production';
+
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false,
-  max: 20,
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 10000, // Increased timeout
-  acquireTimeoutMillis: 10000,
-  createTimeoutMillis: 10000,
-  destroyTimeoutMillis: 5000,
+  // Production settings for better performance and reliability
+  max: isProduction ? 50 : 20, // More connections in production
+  min: isProduction ? 10 : 2,  // Keep minimum connections open
+  idleTimeoutMillis: isProduction ? 10000 : 30000,
+  connectionTimeoutMillis: isProduction ? 5000 : 10000, 
+  acquireTimeoutMillis: isProduction ? 5000 : 10000,
+  createTimeoutMillis: isProduction ? 5000 : 10000,
+  destroyTimeoutMillis: isProduction ? 3000 : 5000,
   reapIntervalMillis: 1000,
   createRetryIntervalMillis: 2000,
+  // Production query logging
+  log: isProduction ? false : (msg) => console.log('DB Log:', msg),
 });
 
 // Database schema initialization
@@ -98,6 +104,17 @@ const initializeDatabase = async () => {
     `);
     await client.query(`
       ALTER TABLE users ADD COLUMN IF NOT EXISTS temperature_preference VARCHAR(20) DEFAULT 'cool';
+    `);
+
+    // Add payment processing columns to rides table
+    await client.query(`
+      ALTER TABLE rides ADD COLUMN IF NOT EXISTS payment_status VARCHAR(20) DEFAULT 'pending';
+    `);
+    await client.query(`
+      ALTER TABLE rides ADD COLUMN IF NOT EXISTS payment_intent_id VARCHAR(255);
+    `);
+    await client.query(`
+      ALTER TABLE rides ADD COLUMN IF NOT EXISTS amount_paid DECIMAL(10,2);
     `);
 
     // Payment methods table

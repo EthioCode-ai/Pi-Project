@@ -1,31 +1,60 @@
 require('dotenv').config();
 
-// Validate required environment variables for production
-const requiredEnvVars = [
+// Production environment configuration
+const isProduction = process.env.NODE_ENV === 'production';
+
+// Core required environment variables for production
+const coreRequiredEnvVars = [
   'DATABASE_URL',
   'JWT_SECRET',
   'STRIPE_SECRET_KEY',
-  // Background check service
+  'VITE_STRIPE_PUBLISHABLE_KEY'
+];
+
+// Production required environment variables for webhooks
+const webhookRequiredEnvVars = [
+  'STRIPE_WEBHOOK_SECRET'
+];
+
+// Optional environment variables for extended features
+const optionalEnvVars = [
   'CHECKR_API_KEY',
-  // Document verification
-  'GOOGLE_VISION_API_KEY',
-  // Banking verification
+  'GOOGLE_VISION_API_KEY', 
   'PLAID_CLIENT_ID',
   'PLAID_SECRET',
-  // Email/SMS
   'SMTP_HOST',
-  'SMTP_USER',
+  'SMTP_USER', 
   'SMTP_PASS',
   'TWILIO_SID',
   'TWILIO_AUTH_TOKEN'
 ];
 
-if (process.env.NODE_ENV === 'production') {
-  const missingVars = requiredEnvVars.filter(varName => !process.env[varName]);
-  if (missingVars.length > 0) {
-    console.error('❌ Missing required environment variables:', missingVars);
+// Check for core required environment variables in production
+if (isProduction) {
+  const missingCoreVars = coreRequiredEnvVars.filter(varName => !process.env[varName]);
+  if (missingCoreVars.length > 0) {
+    console.error('❌ Missing required environment variables:', missingCoreVars);
     process.exit(1);
   }
+  
+  // Check for webhook required environment variables in production
+  const missingWebhookVars = webhookRequiredEnvVars.filter(varName => !process.env[varName]);
+  if (missingWebhookVars.length > 0) {
+    console.error('❌ Missing required webhook environment variables:', missingWebhookVars);
+    console.error('Payment processing will not work without proper webhook configuration');
+    process.exit(1);
+  }
+  
+  // Warn about missing optional variables 
+  const missingOptionalVars = optionalEnvVars.filter(varName => !process.env[varName]);
+  if (missingOptionalVars.length > 0) {
+    console.warn('⚠️ Optional environment variables not set:', missingOptionalVars);
+    console.warn('Some features may be limited without these variables');
+  }
+  
+  console.log('✅ Production environment variables validated');
+} else {
+  console.log('🔧 Development mode - skipping strict environment validation');
 }
 const express = require('express');
 const http = require('http');
@@ -40,6 +69,7 @@ const helmet = require('helmet');
 const slowDown = require('express-slow-down');
 const googleAuthRoutes = require('./google-auth'); // Added for Google OAuth routes
 const chatRoutes = require('./chatbot/chat-routes'); // AI Customer Support Chatbot
+const Stripe = require('stripe');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs').promises;
@@ -49,6 +79,14 @@ const app = express();
 // Configure trust proxy for rate limiting
 app.set('trust proxy', 1);
 
+// Initialize Stripe for production payment processing
+if (!process.env.STRIPE_SECRET_KEY) {
+  console.error('❌ STRIPE_SECRET_KEY is required for payment processing');
+  process.exit(1);
+}
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+
 const server = http.createServer(app);
 const io = socketIo(server, {
   cors: {
@@ -57,25 +95,25 @@ const io = socketIo(server, {
   }
 });
 
-// Security middleware
+// Enhanced Security middleware for production
 app.use(helmet({
-  contentSecurityPolicy: {
+  contentSecurityPolicy: isProduction ? {
     directives: {
       defaultSrc: ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       fontSrc: ["'self'", "https://fonts.gstatic.com"],
-      scriptSrc: ["'self'", "'unsafe-inline'", "https://maps.googleapis.com", "https://maps.gstatic.com"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "https://maps.googleapis.com", "https://maps.gstatic.com", "https://js.stripe.com"],
       imgSrc: ["'self'", "data:", "https:"],
-      connectSrc: ["'self'", "ws:", "wss:"],
-      frameSrc: ["'none'"],
+      connectSrc: ["'self'", "ws:", "wss:", "https://api.stripe.com"],
+      frameSrc: ["'self'", "https://js.stripe.com", "https://hooks.stripe.com"],
       objectSrc: ["'none'"]
     }
-  },
-  hsts: {
+  } : false,
+  hsts: isProduction ? {
     maxAge: 31536000,
     includeSubDomains: true,
     preload: true
-  }
+  } : false
 }));
 
 // Rate limiting configurations
@@ -153,11 +191,123 @@ app.use(cors({
     : true,
   credentials: true
 }));
+
+// CRITICAL: Stripe webhook must come BEFORE express.json() to preserve raw body
+app.post('/api/stripe-webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+  const sig = req.headers['stripe-signature'];
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+
+  if (!webhookSecret) {
+    console.warn('Stripe webhook secret not configured');
+    return res.status(400).send('Webhook secret not configured');
+  }
+
+  let event;
+  try {
+    event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
+  } catch (err) {
+    console.error('Webhook signature verification failed:', err.message);
+    return res.status(400).send(`Webhook Error: ${err.message}`);
+  }
+
+  // Handle the event
+  switch (event.type) {
+    case 'payment_intent.succeeded':
+      const paymentIntent = event.data.object;
+      const { rideId, driverId, platformFee, driverEarnings } = paymentIntent.metadata;
+      
+      try {
+        // Update ride payment status in database
+        await db.query(
+          'UPDATE rides SET payment_status = $1, payment_intent_id = $2, amount_paid = $3 WHERE id = $4',
+          ['completed', paymentIntent.id, paymentIntent.amount / 100, rideId]
+        );
+
+        // Record driver earnings
+        if (driverId && driverEarnings) {
+          await db.query(
+            'INSERT INTO driver_earnings (driver_id, ride_id, base_fare, platform_fee, total_earned, earned_at) VALUES ($1, $2, $3, $4, $5, NOW())',
+            [driverId, rideId, parseFloat(driverEarnings) / 100, parseFloat(platformFee) / 100, parseFloat(driverEarnings) / 100]
+          );
+        }
+
+        console.log('✅ Payment confirmed for ride:', rideId);
+      } catch (dbError) {
+        console.error('Database update error after payment:', dbError);
+      }
+      break;
+
+    case 'payment_intent.payment_failed':
+      const failedPayment = event.data.object;
+      console.log('❌ Payment failed:', failedPayment.id);
+      
+      try {
+        await db.query(
+          'UPDATE rides SET payment_status = $1 WHERE id = $2',
+          ['failed', failedPayment.metadata.rideId]
+        );
+      } catch (dbError) {
+        console.error('Database update error after payment failure:', dbError);
+      }
+      break;
+
+    default:
+      console.log(`Unhandled event type ${event.type}`);
+  }
+
+  res.json({ received: true });
+});
+
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Mount chat routes - AI Customer Support Chatbot
 app.use('/api/chat', chatRoutes);
+
+// Production Stripe Payment Intent endpoint for ride payments
+app.post('/api/create-payment-intent', authenticateToken, async (req, res) => {
+  try {
+    const { amount, rideId, driverId } = req.body;
+    
+    if (!amount || !rideId) {
+      return res.status(400).json({ error: 'Amount and rideId are required' });
+    }
+
+    // Convert to cents for Stripe
+    const amountInCents = Math.round(amount * 100);
+    
+    // Calculate platform fee (25%) and driver earnings
+    const platformFee = Math.round(amountInCents * 0.25);
+    const driverEarnings = amountInCents - platformFee;
+
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount: amountInCents,
+      currency: 'usd',
+      automatic_payment_methods: {
+        enabled: true,
+      },
+      metadata: {
+        rideId: rideId.toString(),
+        driverId: driverId ? driverId.toString() : '',
+        platformFee: platformFee.toString(),
+        driverEarnings: driverEarnings.toString(),
+        type: 'ride_payment'
+      }
+    });
+
+    res.json({
+      clientSecret: paymentIntent.client_secret,
+      paymentIntentId: paymentIntent.id,
+      amount: amount,
+      platformFee: platformFee / 100,
+      driverEarnings: driverEarnings / 100
+    });
+  } catch (error) {
+    console.error('Payment intent creation error:', error);
+    res.status(500).json({ error: 'Failed to create payment intent' });
+  }
+});
+
 
 // Serve static files from the React build (if available)
 if (process.env.NODE_ENV === 'production') {
@@ -4410,8 +4560,7 @@ app.post('/api/rides/estimate', async (req, res) => {
   }
 });
 
-// Missing variables and modules
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY || 'sk_test_demo');
+// Missing variables and modules - stripe already declared above
 
 // Simplified Real-Time Matching Engine to prevent errors
 class RealTimeMatchingEngine {

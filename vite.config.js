@@ -8,6 +8,20 @@ export default defineConfig({
     'process.env.GMAPS_KEY': JSON.stringify(process.env.GMAPS_KEY),
     'import.meta.env.VITE_GMAPS_KEY': JSON.stringify(process.env.GMAPS_KEY)
   },
+  build: {
+    outDir: 'dist',
+    sourcemap: false,
+    minify: 'esbuild',
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          vendor: ['react', 'react-dom'],
+          stripe: ['@stripe/stripe-js', '@stripe/react-stripe-js'],
+          charts: ['recharts']
+        }
+      }
+    }
+  },
   server: {
     host: '0.0.0.0',
     port: 5000,
