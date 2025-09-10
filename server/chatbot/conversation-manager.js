@@ -15,7 +15,7 @@ class ConversationManager {
       // Create session in database
       await db.query(`
         INSERT INTO chat_sessions (id, user_id, user_type, session_context, created_at, status)
-        VALUES (?, ?, ?, ?, NOW(), 'active')
+        VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP, 'active')
       `, [sessionId, userId, userType, JSON.stringify(initialContext)]);
 
       // Cache session in memory
@@ -64,7 +64,7 @@ class ConversationManager {
         // Store in database
         await db.query(`
           INSERT INTO chat_messages (session_id, role, content, timestamp, tokens_used)
-          VALUES (?, 'user', ?, NOW(), 0)
+          VALUES ($1, 'user', $2, CURRENT_TIMESTAMP, 0)
         `, [sessionId, message]);
 
         // Add to session cache
@@ -94,7 +94,7 @@ class ConversationManager {
           // Store AI response in database
           await db.query(`
             INSERT INTO chat_messages (session_id, role, content, timestamp, tokens_used, intent_analysis)
-            VALUES (?, 'assistant', ?, NOW(), ?, ?)
+            VALUES ($1, 'assistant', $2, CURRENT_TIMESTAMP, $3, $4)
           `, [sessionId, aiResponse.message, aiResponse.tokensUsed, JSON.stringify(intentAnalysis)]);
 
           // Add to session cache
@@ -141,7 +141,7 @@ class ConversationManager {
     // Load from database
     try {
       const sessionResult = await db.query(`
-        SELECT * FROM chat_sessions WHERE id = ? AND status = 'active'
+        SELECT * FROM chat_sessions WHERE id = $1 AND status = 'active'
       `, [sessionId]);
 
       if (sessionResult.length === 0) {
@@ -153,9 +153,9 @@ class ConversationManager {
       // Load recent messages
       const messagesResult = await db.query(`
         SELECT role, content, timestamp FROM chat_messages 
-        WHERE session_id = ? 
+        WHERE session_id = $1 
         ORDER BY timestamp DESC 
-        LIMIT ?
+        LIMIT $2
       `, [sessionId, this.maxMessageHistory]);
 
       const messages = messagesResult.reverse().map(msg => ({
@@ -196,8 +196,8 @@ class ConversationManager {
       // Update database
       await db.query(`
         UPDATE chat_sessions 
-        SET session_context = ?, updated_at = NOW()
-        WHERE id = ?
+        SET session_context = $1, updated_at = CURRENT_TIMESTAMP
+        WHERE id = $2
       `, [JSON.stringify(session.context), sessionId]);
 
       return true;
@@ -212,8 +212,8 @@ class ConversationManager {
     try {
       await db.query(`
         UPDATE chat_sessions 
-        SET status = 'ended', ended_at = NOW(), end_reason = ?
-        WHERE id = ?
+        SET status = 'ended', ended_at = CURRENT_TIMESTAMP, end_reason = $1
+        WHERE id = $2
       `, [reason, sessionId]);
 
       // Remove from memory cache
@@ -235,10 +235,10 @@ class ConversationManager {
                MAX(m.timestamp) as last_message_at
         FROM chat_sessions s
         LEFT JOIN chat_messages m ON s.id = m.session_id
-        WHERE s.user_id = ?
+        WHERE s.user_id = $1
         GROUP BY s.id
         ORDER BY s.created_at DESC
-        LIMIT ?
+        LIMIT $2
       `, [userId, limit]);
 
       return sessions;
@@ -294,9 +294,9 @@ How can I help you manage the platform today?`
       // End sessions older than 24 hours
       await db.query(`
         UPDATE chat_sessions 
-        SET status = 'expired', ended_at = NOW(), end_reason = 'timeout'
+        SET status = 'expired', ended_at = CURRENT_TIMESTAMP, end_reason = 'timeout'
         WHERE status = 'active' 
-        AND created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR)
+        AND created_at < NOW() - INTERVAL '24 hours'
       `);
 
       // Clean memory cache
