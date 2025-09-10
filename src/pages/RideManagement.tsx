@@ -26,7 +26,7 @@ const RideManagement: React.FC = () => {
       try {
         const response = await fetch('/api/admin/rides', {
           headers: {
-            'Authorization': 'Bearer demo-admin-token',
+            'X-API-Key': 'admin_key_12345',
             'Content-Type': 'application/json'
           }
         });
