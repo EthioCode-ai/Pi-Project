@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { MapPin, Navigation, Clock, Phone, MessageCircle, Star, User, CreditCard, Menu, Search, Mic, Building2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import RideRequestPrompt from '../components/RideRequestPrompt';
+import RiderAuthFixed from './RiderAuthFixed';
 
 declare global {
   interface Window {
@@ -297,33 +298,34 @@ export default function RiderApp() {
     { id: 'premium', name: 'Premium', description: 'Luxury vehicles • Premium experience', icon: '🏎️', price: 22.90, eta: 7, multiplier: 1.8, hasSurge: false, surgeMultiplier: 1.0 }
   ]);
 
-  // Load user data from localStorage
+  // Authentication state
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+
+  // Load user data from localStorage with proper authentication
   useEffect(() => {
-    const token = localStorage.getItem('userToken');
-    const userData = localStorage.getItem('userData');
+    const token = localStorage.getItem('token');
+    const userData = localStorage.getItem('user');
     
     if (token && userData) {
       try {
         const parsedUser = JSON.parse(userData);
-        // 🚨 CRITICAL FIX: Ensure correct rider ID
-        parsedUser.id = '550e8400-e29b-41d4-a716-446655440002';
-        setUser(parsedUser);
-        console.log('✅ Rider user loaded with correct ID:', parsedUser);
+        if (parsedUser.userType === 'rider' || parsedUser.userType === 'user') {
+          setUser(parsedUser);
+          setIsAuthenticated(true);
+          console.log('✅ Rider authenticated from localStorage:', parsedUser);
+        } else {
+          console.log('❌ User is not a rider, clearing storage');
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+        }
       } catch (error) {
-        console.error('Error parsing user data:', error);
-        localStorage.removeItem('userToken');
-        localStorage.removeItem('userData');
+        console.error('❌ Error parsing user data:', error);
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
       }
     } else {
-      // Set default user if no user data in localStorage
-      const defaultUser = {
-        id: '550e8400-e29b-41d4-a716-446655440002',
-        name: 'Avi Selassie',
-        email: 'test@rider.com',
-        phone: '+1 (555) 123-4567'
-      };
-      setUser(defaultUser);
-      console.log('✅ Default rider user set with correct ID:', defaultUser);
+      console.log('❌ No authentication found, rider needs to login');
+      setIsAuthenticated(false);
     }
   }, []);
 
@@ -340,7 +342,7 @@ export default function RiderApp() {
 
   // WebSocket connection for real-time driver availability updates
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.io && user) {
+    if (typeof window !== 'undefined' && window.io && user && isAuthenticated) {
       try {
         // 🔐 SECURITY FIX: Include JWT token in Socket.IO authentication
         const token = localStorage.getItem('token');
@@ -2574,6 +2576,11 @@ export default function RiderApp() {
       throw error;
     }
   };
+
+  // Show authentication screen if not logged in
+  if (!isAuthenticated) {
+    return <RiderAuthFixed />;
+  }
 
   return (
     <div style={{ 
