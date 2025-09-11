@@ -2047,15 +2047,13 @@ const DriverApp: React.FC = () => {
                   showNotification(
                     `🔥 Surge zones updated! ${zoneCount} active zones`,
                     `Highest surge: ${maxMultiplier.toFixed(1)}x pricing`,
-                    'success',
-                    false // No spam reduction for important updates
+                    'success'
                   );
                 } else {
                   showNotification(
                     '📍 Market conditions changed',
                     'No active surge zones in your area',
-                    'info',
-                    false
+                    'info'
                   );
                 }
               }
@@ -2091,7 +2089,7 @@ const DriverApp: React.FC = () => {
               };
               
               const message = changeMessages[data.changeType] || '🔥 Surge zone changed';
-              showNotification(message, 'Check the map for updated demand areas', 'info', false);
+              showNotification(message, 'Check the map for updated demand areas', 'info');
             }
           } catch (error) {
             console.error('❌ Error processing surge zone change:', error);
@@ -2933,20 +2931,6 @@ const DriverApp: React.FC = () => {
               <span style={{ color: '#60a5fa' }}>Driver</span>
             </div>
             <div style={{ fontSize: '11px', opacity: 0.8 }}>{getStatusText()}</div>
-            {wakeLock && (
-              <div style={{
-                fontSize: '10px',
-                backgroundColor: 'rgba(16, 185, 129, 0.3)',
-                color: '#10b981',
-                padding: '2px 6px',
-                borderRadius: '8px',
-                border: '1px solid rgba(16, 185, 129, 0.5)',
-                fontWeight: '600',
-                marginTop: '2px'
-              }}>
-                📱 Screen Stay-On
-              </div>
-            )}
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
