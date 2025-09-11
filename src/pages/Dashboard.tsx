@@ -17,6 +17,7 @@ import { marketService, Market } from '../utils/marketService';
 import GoogleMapsError from '../components/GoogleMapsError';
 import { io, Socket } from 'socket.io-client';
 import TopDownCar from '../components/TopDownCar';
+import SurgeHeatmapOverlay from '../components/SurgeHeatmapOverlay';
 
 declare global {
   interface Window {
@@ -66,6 +67,10 @@ const Dashboard: React.FC = () => {
   const [selectedZone, setSelectedZone] = useState<any>(null);
   const [surgeModalType, setSurgeModalType] = useState('');
   const [formData, setFormData] = useState<any>({});
+  
+  // Heatmap State
+  const [heatmapZones, setHeatmapZones] = useState<any[]>([]);
+  const [heatmapStats, setHeatmapStats] = useState<any>({});
 
   useEffect(() => {
     // Load markets from shared service
@@ -249,6 +254,7 @@ const Dashboard: React.FC = () => {
   useEffect(() => {
     fetchRealAnalytics();
     fetchSurgeData();
+    fetchHeatmapData();
   }, [selectedMarket]);
   
   // Auto-refresh analytics every 30 seconds
@@ -331,6 +337,32 @@ const Dashboard: React.FC = () => {
       avatar: '🚗'
     }
   ];
+
+  // Fetch surge heatmap data for visualization
+  const fetchHeatmapData = async () => {
+    try {
+      const token = localStorage.getItem('authToken');
+      if (!token) return;
+
+      console.log('🗺️ Dashboard: Fetching surge heatmap data...');
+      const response = await fetch('/api/admin/surge/heatmap', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data.success) {
+          setHeatmapZones(data.surgeZones || []);
+          setHeatmapStats(data.marketStats || {});
+          console.log(`🗺️ Dashboard: Loaded ${data.surgeZones?.length || 0} surge zones for heatmap`);
+        }
+      }
+    } catch (error) {
+      console.error('❌ Error fetching heatmap data:', error);
+      setHeatmapZones([]);
+      setHeatmapStats({});
+    }
+  };
 
   // Fetch surge configuration data
   const fetchSurgeData = async () => {
@@ -1114,6 +1146,30 @@ const Dashboard: React.FC = () => {
               {showRiders ? <Eye size={14} /> : <EyeOff size={14} />}
               Riders ({realDrivers.filter(d => d.user_type === 'rider').length})
             </button>
+
+            <button
+              onClick={() => {
+                setShowHeatmap(!showHeatmap);
+                if (!showHeatmap) fetchHeatmapData(); // Refresh data when enabling
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '8px 12px',
+                backgroundColor: showHeatmap ? '#ef4444' : '#f1f5f9',
+                color: showHeatmap ? 'white' : '#64748b',
+                border: `2px solid ${showHeatmap ? '#ef4444' : '#e2e8f0'}`,
+                borderRadius: '8px',
+                fontSize: '12px',
+                fontWeight: '600',
+                cursor: 'pointer',
+                transition: 'all 0.2s'
+              }}
+            >
+              {showHeatmap ? <TrendingUp size={14} /> : <MapPin size={14} />}
+              Surge Heatmap ({heatmapZones.length})
+            </button>
           </div>
         </div>
 
@@ -1127,6 +1183,19 @@ const Dashboard: React.FC = () => {
           overflow: 'hidden'
         }}>
           <div ref={mapRef} style={{ width: '100%', height: '100%' }} />
+          
+          {/* Surge Heatmap Overlay */}
+          {showHeatmap && map && (
+            <SurgeHeatmapOverlay
+              map={map}
+              surgeZones={heatmapZones}
+              showLabels={true}
+              onZoneClick={(zone) => {
+                console.log('🗺️ Surge zone clicked:', zone);
+                // Could open zone details modal here
+              }}
+            />
+          )}
 
           {!isMapLoaded && (
             <div style={{
@@ -1201,6 +1270,35 @@ const Dashboard: React.FC = () => {
                   <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#f59e0b' }}></div>
                   <span style={{ fontSize: '11px' }}>Matched</span>
                 </div>
+
+                {/* Surge Heatmap Legend */}
+                {showHeatmap && (
+                  <>
+                    <div style={{ fontWeight: '600', fontSize: '11px', color: '#64748b', marginTop: '6px', marginBottom: '2px', borderBottom: '1px solid #e2e8f0', paddingBottom: '2px' }}>
+                      SURGE ZONES (🎯 Color Overlays)
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: '8px' }}>
+                      <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#10b981' }}></div>
+                      <span style={{ fontSize: '11px' }}>Normal (1.0-1.2x)</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: '8px' }}>
+                      <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#84cc16' }}></div>
+                      <span style={{ fontSize: '11px' }}>Low Surge (1.2-1.5x)</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: '8px' }}>
+                      <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#eab308' }}></div>
+                      <span style={{ fontSize: '11px' }}>Medium Surge (1.5-2.0x)</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: '8px' }}>
+                      <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#f97316' }}></div>
+                      <span style={{ fontSize: '11px' }}>High Surge (2.0-2.5x)</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: '8px' }}>
+                      <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: '#ef4444' }}></div>
+                      <span style={{ fontSize: '11px' }}>Extreme Surge (2.5x+)</span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           )}
