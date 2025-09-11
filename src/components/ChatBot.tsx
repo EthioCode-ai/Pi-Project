@@ -336,7 +336,7 @@ const ChatBot: React.FC<ChatBotProps> = ({
 
       {/* Input */}
       <div className="p-4 border-t">
-        <div className="flex space-x-2">
+        <div className="flex space-x-3">
           <input
             ref={inputRef}
             type="text"
@@ -344,29 +344,29 @@ const ChatBot: React.FC<ChatBotProps> = ({
             onChange={(e) => setInputMessage(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Type your message or click mic to speak..."
-            className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500"
+            className="flex-1 border border-gray-300 rounded-lg px-4 py-3 text-base focus:outline-none focus:border-blue-500"
             disabled={isLoading}
           />
           {speechRecognition && (
             <button
               onClick={toggleVoiceInput}
               disabled={isLoading}
-              className={`px-3 py-2 rounded-lg transition-colors ${
+              className={`px-4 py-3 rounded-lg transition-colors ${
                 isListening 
                   ? 'bg-red-600 text-white' 
                   : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
               }`}
               title={isListening ? 'Stop listening' : 'Start voice input'}
             >
-              {isListening ? <MicOff size={16} /> : <Mic size={16} />}
+              {isListening ? <MicOff size={24} /> : <Mic size={24} />}
             </button>
           )}
           <button
             onClick={sendMessage}
             disabled={!inputMessage.trim() || isLoading}
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
+            className="bg-blue-600 text-white px-4 py-3 rounded-lg hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors"
           >
-            <Send size={16} />
+            <Send size={20} />
           </button>
         </div>
       </div>
