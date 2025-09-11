@@ -4165,7 +4165,10 @@ app.post('/api/admin/surge/update', async (req, res) => {
       console.log(`✅ Manual override saved to database for zone ${zoneId}: ${surgeMultiplier}x`);
     }
 
-    // Broadcast to all connected clients
+    // 🔥 WIRE SURGE BROADCASTING: Surge updated
+    await broadcastSurgeZoneUpdate('multiplier_changed', { zoneId, multiplier: surgeMultiplier, reason: overrideReason });
+
+    // Legacy broadcast for backward compatibility
     io.emit('surge-updated', {
       zoneId,
       surgeMultiplier,
@@ -5869,13 +5872,158 @@ function updateDriverAvailability(driverId, data) {
   }
 }
 
+// 🔥 SOCKET.IO SURGE HEATMAP FUNCTIONS
+// Helper function to send current surge heatmap data to a specific socket or all drivers
+async function sendSurgeHeatmapUpdate(targetSocket = null, forceUpdate = false) {
+  try {
+    console.log('🗺️ Socket.IO: Preparing real-time surge heatmap update...');
+    
+    // Get active surge zones with current multipliers
+    const zonesQuery = `
+      SELECT 
+        sz.id,
+        sz.zone_name as name,
+        sz.zone_code as code,
+        sz.latitude as lat,
+        sz.longitude as lng,
+        sz.radius,
+        GREATEST(sz.base_multiplier, 1.0) as surgeMultiplier,
+        CASE 
+          WHEN sz.base_multiplier >= 2.5 THEN 'extreme'
+          WHEN sz.base_multiplier >= 2.0 THEN 'high'
+          WHEN sz.base_multiplier >= 1.5 THEN 'medium'
+          ELSE 'low'
+        END as demandLevel,
+        sz.updated_at
+      FROM surge_zones sz
+      WHERE sz.is_active = true 
+      AND sz.base_multiplier > 1.0
+      ORDER BY sz.base_multiplier DESC
+    `;
+    
+    const zonesResult = await db.query(zonesQuery);
+    const surgeZones = zonesResult.rows.map(zone => ({
+      id: zone.id,
+      name: zone.name,
+      center: { lat: parseFloat(zone.lat), lng: parseFloat(zone.lng) },
+      radius: parseFloat(zone.radius),
+      multiplier: parseFloat(zone.surgemultiplier),
+      demandLevel: zone.demandlevel,
+      lastUpdated: zone.updated_at
+    }));
+
+    // Get basic market stats
+    const statsQuery = `
+      SELECT 
+        COUNT(*) as active_zones,
+        AVG(sz.base_multiplier) as avg_multiplier,
+        MAX(sz.base_multiplier) as max_multiplier
+      FROM surge_zones sz
+      WHERE sz.is_active = true 
+      AND sz.base_multiplier > 1.0
+    `;
+    
+    const statsResult = await db.query(statsQuery);
+    const marketStats = statsResult.rows[0] || {};
+
+    const surgeHeatmapData = {
+      success: true,
+      surgeZones,
+      marketStats: {
+        activeZones: parseInt(marketStats.active_zones || 0),
+        avgMultiplier: parseFloat(marketStats.avg_multiplier || 1.0),
+        maxMultiplier: parseFloat(marketStats.max_multiplier || 1.0)
+      },
+      timestamp: new Date(),
+      isRealTimeUpdate: true
+    };
+
+    if (targetSocket) {
+      // Send to specific socket (e.g., newly connected driver)
+      targetSocket.emit('surge-heatmap-update', surgeHeatmapData);
+      console.log(`🎯 Socket.IO: Sent surge heatmap to specific driver`);
+    } else {
+      // Broadcast to all online drivers
+      io.to('drivers').emit('surge-heatmap-update', surgeHeatmapData);
+      console.log(`📡 Socket.IO: Broadcasted surge heatmap to all ${surgeZones.length} zones to online drivers`);
+    }
+    
+    return surgeHeatmapData;
+    
+  } catch (error) {
+    console.error('❌ Socket.IO Surge Heatmap Error:', error);
+    const errorData = {
+      success: false,
+      error: 'Failed to fetch surge heatmap data',
+      message: 'Please try again later',
+      timestamp: new Date(),
+      isRealTimeUpdate: true
+    };
+    
+    if (targetSocket) {
+      targetSocket.emit('surge-heatmap-error', errorData);
+    } else {
+      io.to('drivers').emit('surge-heatmap-error', errorData);
+    }
+  }
+}
+
+// Function to trigger surge zone update broadcast (called when zones change)
+async function broadcastSurgeZoneUpdate(changeType, zoneData = null) {
+  try {
+    console.log(`🔥 SURGE CHANGE DETECTED: ${changeType} - Broadcasting to all drivers`);
+    
+    // Send updated heatmap data to all drivers
+    await sendSurgeHeatmapUpdate();
+    
+    // Also emit specific change notification with sound alert
+    io.to('drivers').emit('surge-zone-changed', {
+      changeType, // 'new_zone', 'zone_updated', 'zone_removed', 'multiplier_changed'
+      zoneData,
+      timestamp: new Date(),
+      shouldPlayAlert: true // Drivers can use this to play notification sounds
+    });
+    
+  } catch (error) {
+    console.error('❌ Error broadcasting surge zone update:', error);
+  }
+}
+
+// JWT authentication middleware for Socket.IO
+const authenticateSocket = (socket, next) => {
+  const token = socket.handshake.auth.token || socket.handshake.query.token;
+
+  if (!token) {
+    console.log('❌ Socket connection rejected: No token provided');
+    return next(new Error('Authentication token required'));
+  }
+
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    socket.user = {
+      userId: decoded.userId,
+      email: decoded.email,
+      userType: decoded.userType
+    };
+    console.log('✅ Socket authenticated:', socket.user.userId, socket.user.userType);
+    next();
+  } catch (error) {
+    console.log('❌ Socket authentication failed:', error.message);
+    next(new Error('Invalid authentication token'));
+  }
+};
+
+// Apply authentication middleware to all Socket.IO connections
+io.use(authenticateSocket);
+
 // Real-time WebSocket handling
 io.on('connection', (socket) => {
-  console.log('🔗 User connected:', socket.id);
+  console.log('🔗 Authenticated user connected:', socket.id, socket.user.userId, socket.user.userType);
 
   // User joins their personal room
   socket.on('join-room', async (data) => {
-    const { userId, userType } = data;
+    // 🔒 SECURITY FIX: Use verified user data from JWT token instead of client data
+    const { userId, userType } = socket.user;
     socket.userId = userId;
     socket.userType = userType;
     socket.join(`user-${userId}`);
@@ -5903,7 +6051,16 @@ io.on('connection', (socket) => {
   // Real-time driver location updates
   socket.on('driver-location-update', async (data) => {
     try {
-      const { driverId, location, heading, speed, timestamp } = data;
+      // 🔒 SECURITY FIX: Use verified driverId from JWT token
+      const driverId = socket.user.userId;
+      const { location, heading, speed, timestamp } = data;
+      
+      // Verify user is a driver
+      if (socket.user.userType !== 'driver') {
+        console.log('❌ Unauthorized location update attempt from non-driver:', socket.user.userId);
+        socket.emit('error', { message: 'Unauthorized: Only drivers can update locations' });
+        return;
+      }
 
       // Update driver location in database
       await db.updateDriverLocation(driverId, {
@@ -5970,13 +6127,23 @@ io.on('connection', (socket) => {
   });
 
   // Driver connection event with status and preferences
-  socket.on('driver-connect', (data) => {
-    const { driverId, status, location, vehicle, preferences } = data;
+  socket.on('driver-connect', async (data) => {
+    // 🔒 SECURITY FIX: Use verified driverId from JWT token instead of client data
+    const driverId = socket.user.userId;
+    
+    // Verify user is actually a driver
+    if (socket.user.userType !== 'driver') {
+      console.log('❌ Unauthorized driver-connect attempt from non-driver:', socket.user.userId);
+      socket.emit('error', { message: 'Unauthorized: Only drivers can use driver-connect' });
+      return;
+    }
+    
+    const { status, location, vehicle, preferences } = data;
     socket.userId = driverId;
     socket.userType = 'driver';
     socket.join(`user-${driverId}`);
     socket.join('drivers');
-    console.log(`🚗 Driver ${driverId} connected. Status: ${status}`);
+    console.log(`🚗 Driver ${driverId} connected (verified via JWT). Status: ${status}`);
     console.log(`🔍 Driver data received:`, JSON.stringify(data, null, 2));
 
     // Update driver availability and location
@@ -6013,11 +6180,32 @@ io.on('connection', (socket) => {
       isAvailable: driverData?.isAvailable || false,
       timestamp: new Date().toISOString()
     });
+    
+    // 🔥 NEW: Send current surge heatmap data to newly connected driver
+    if (status === 'online') {
+      setTimeout(async () => {
+        try {
+          await sendSurgeHeatmapUpdate(socket);
+        } catch (error) {
+          console.error('❌ Error sending initial surge heatmap to driver:', error);
+        }
+      }, 1000); // Small delay to ensure driver is fully connected
+    }
   });
 
   // Handle rider connection for Dashboard tracking
   socket.on('rider-connect', (data) => {
-    const { riderId, name, location, status } = data;
+    // 🔒 SECURITY FIX: Use verified riderId from JWT token instead of client data
+    const riderId = socket.user.userId;
+    
+    // Verify user is actually a rider
+    if (socket.user.userType !== 'rider') {
+      console.log('❌ Unauthorized rider-connect attempt from non-rider:', socket.user.userId);
+      socket.emit('error', { message: 'Unauthorized: Only riders can use rider-connect' });
+      return;
+    }
+    
+    const { name, location, status } = data;
     socket.userId = riderId;
     socket.userType = 'rider';
     socket.join(`user-${riderId}`);
@@ -6047,12 +6235,14 @@ io.on('connection', (socket) => {
   // In-ride messaging
   socket.on('message', async (data) => {
     try {
+      // 🔒 SECURITY FIX: Use verified userId from JWT token
+      const senderId = socket.user.userId;
       const { rideId, recipientId, text } = data;
 
       // Save message to database
       const result = await db.query(
         'INSERT INTO messages (ride_id, sender_id, recipient_id, message_text) VALUES ($1, $2, $3, $4) RETURNING *',
-        [rideId, socket.userId, recipientId, text]
+        [rideId, senderId, recipientId, text]
       );
 
       const message = result.rows[0];
@@ -6061,8 +6251,8 @@ io.on('connection', (socket) => {
       io.to(`user-${recipientId}`).emit('new-message', {
         id: message.id,
         rideId,
-        senderId: socket.userId,
-        senderName: 'Driver', // In real app, get from user data
+        senderId: senderId,
+        senderName: socket.user.userType === 'driver' ? 'Driver' : 'Rider',
         recipientId,
         text,
         timestamp: message.sent_at
@@ -6076,7 +6266,17 @@ io.on('connection', (socket) => {
   // Driver arrival notification
   socket.on('driver-arrived', async (data) => {
     try {
-      const { rideId, driverId, arrivalTime } = data;
+      // 🔒 SECURITY FIX: Use verified driverId from JWT token
+      const driverId = socket.user.userId;
+      
+      // Verify user is a driver
+      if (socket.user.userType !== 'driver') {
+        console.log('❌ Unauthorized driver-arrived attempt from non-driver:', socket.user.userId);
+        socket.emit('error', { message: 'Unauthorized: Only drivers can mark arrival' });
+        return;
+      }
+      
+      const { rideId, arrivalTime } = data;
 
       // Update ride status to driver arrived
       const updatedRide = await db.updateRideStatus(rideId, 'driver_arrived', {
@@ -6109,6 +6309,16 @@ io.on('connection', (socket) => {
   // Driver accepts ride
   socket.on('accept-ride', async (data) => {
     try {
+      // 🔒 SECURITY FIX: Use verified userId from JWT token
+      const driverId = socket.user.userId;
+      
+      // Verify user is a driver
+      if (socket.user.userType !== 'driver') {
+        console.log('❌ Unauthorized accept-ride attempt from non-driver:', socket.user.userId);
+        socket.emit('error', { message: 'Unauthorized: Only drivers can accept rides' });
+        return;
+      }
+      
       const { rideId } = data;
       const rideRequest = activeRideRequests.get(rideId);
 
@@ -6124,24 +6334,24 @@ io.on('connection', (socket) => {
 
       // Update ride status
       const updatedRide = await db.updateRideStatus(rideId, 'accepted', {
-        driver_id: socket.userId,
+        driver_id: driverId,
         accepted_at: new Date()
       });
 
-      const driver = await db.getUserById(socket.userId);
-      const driverData = driverAvailability.get(socket.userId);
+      const driver = await db.getUserById(driverId);
+      const driverData = driverAvailability.get(driverId);
 
       // Remove driver from airport queue if they were in one
       if (driverData && driverData.currentAirport) {
-        removeDriverFromAirportQueue(socket.userId, driverData.currentAirport);
+        removeDriverFromAirportQueue(driverId, driverData.currentAirport);
       }
 
       // Update driver availability
-      updateDriverAvailability(socket.userId, {
+      updateDriverAvailability(driverId, {
         isAvailable: false,
         currentRideId: rideId,
         currentAirport: null,
-        acceptanceRate: (driverAvailability.get(socket.userId)?.acceptanceRate || 0.85) + 0.01
+        acceptanceRate: (driverAvailability.get(driverId)?.acceptanceRate || 0.85) + 0.01
       });
 
       // Remove ride request from active requests and broadcast update
@@ -7638,6 +7848,9 @@ app.post('/api/admin/surge/zones', authenticateToken, async (req, res) => {
       RETURNING *
     `, [zoneName, zoneType, zoneCode, latitude, longitude, radius, baseMultiplier, queueBonus, tierLevel, req.user.userId]);
     
+    // 🔥 WIRE SURGE BROADCASTING: New zone created
+    await broadcastSurgeZoneUpdate('new_zone', result.rows[0]);
+    
     res.json({ success: true, zone: result.rows[0] });
   } catch (error) {
     console.error('Error creating surge zone:', error);
@@ -7663,6 +7876,9 @@ app.put('/api/admin/surge/zones/:id', authenticateToken, async (req, res) => {
       return res.status(404).json({ error: 'Zone not found' });
     }
     
+    // 🔥 WIRE SURGE BROADCASTING: Zone updated
+    await broadcastSurgeZoneUpdate('zone_updated', result.rows[0]);
+    
     res.json({ success: true, zone: result.rows[0] });
   } catch (error) {
     console.error('Error updating surge zone:', error);
@@ -7679,6 +7895,9 @@ app.delete('/api/admin/surge/zones/:id', authenticateToken, async (req, res) => 
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Zone not found' });
     }
+    
+    // 🔥 WIRE SURGE BROADCASTING: Zone removed
+    await broadcastSurgeZoneUpdate('zone_removed', result.rows[0]);
     
     res.json({ success: true, message: 'Zone deleted successfully' });
   } catch (error) {
@@ -8037,6 +8256,9 @@ app.post('/api/admin/surge/override/:zoneId', authenticateToken, async (req, res
       RETURNING *
     `, [zoneId, manualMultiplier, overrideReason, req.user.userId, expiresAt]);
     
+    // 🔥 WIRE SURGE BROADCASTING: Override set
+    await broadcastSurgeZoneUpdate('multiplier_changed', { zoneId, multiplier: manualMultiplier, reason: overrideReason });
+    
     res.json({ success: true, override: result.rows[0] });
   } catch (error) {
     console.error('Error setting surge override:', error);
@@ -8049,6 +8271,9 @@ app.delete('/api/admin/surge/override/:zoneId', authenticateToken, async (req, r
   try {
     const { zoneId } = req.params;
     const result = await db.query('DELETE FROM surge_zone_overrides WHERE zone_id = $1 RETURNING *', [zoneId]);
+    
+    // 🔥 WIRE SURGE BROADCASTING: Override removed
+    await broadcastSurgeZoneUpdate('multiplier_changed', { zoneId, multiplier: 'auto', reason: 'Override removed' });
     
     res.json({ success: true, message: 'Override removed successfully' });
   } catch (error) {

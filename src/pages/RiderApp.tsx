@@ -342,7 +342,18 @@ export default function RiderApp() {
   useEffect(() => {
     if (typeof window !== 'undefined' && window.io && user) {
       try {
-        const socket = window.io();
+        // 🔐 SECURITY FIX: Include JWT token in Socket.IO authentication
+        const token = localStorage.getItem('token');
+        if (!token) {
+          console.error('❌ No authentication token found, cannot connect to Socket.IO');
+          return;
+        }
+        
+        const socket = window.io({
+          auth: {
+            token: token
+          }
+        });
         socketRef.current = socket;
 
         console.log('📡 Rider connecting to Socket.IO with user:', user);
