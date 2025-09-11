@@ -7687,6 +7687,141 @@ app.delete('/api/admin/surge/zones/:id', authenticateToken, async (req, res) => 
   }
 });
 
+// Get surge heatmap data for real-time visualization
+app.get('/api/admin/surge/heatmap', apiKeyMiddleware(['admin', 'driver']), async (req, res) => {
+  try {
+    console.log('🗺️ Surge Heatmap: Fetching real-time surge zone data...');
+    
+    // Get active surge zones with current multipliers
+    const zonesQuery = `
+      SELECT 
+        sz.id,
+        sz.zone_name as name,
+        sz.zone_code as code,
+        sz.latitude as lat,
+        sz.longitude as lng,
+        sz.radius,
+        GREATEST(sz.base_multiplier, 1.0) as surgeMultiplier,
+        CASE 
+          WHEN sz.base_multiplier >= 2.5 THEN 'extreme'
+          WHEN sz.base_multiplier >= 2.0 THEN 'high'
+          WHEN sz.base_multiplier >= 1.5 THEN 'medium'
+          ELSE 'low'
+        END as demandLevel,
+        sz.zone_type as type,
+        sz.is_active
+      FROM surge_zones sz
+      WHERE sz.is_active = true
+      ORDER BY sz.base_multiplier DESC, sz.tier_level
+    `;
+    
+    const zonesResult = await db.query(zonesQuery);
+    
+    // Get real-time ride demand data for context
+    const demandQuery = `
+      SELECT 
+        COUNT(*) FILTER (WHERE status = 'requested') as pendingRides,
+        COUNT(*) FILTER (WHERE status = 'in_progress') as activeRides,
+        COUNT(DISTINCT driver_id) FILTER (WHERE status = 'in_progress') as busyDrivers
+      FROM rides
+      WHERE requested_at > NOW() - INTERVAL '1 hour'
+    `;
+    
+    const demandResult = await db.query(demandQuery);
+    
+    // Get online drivers count
+    const driversQuery = `
+      SELECT COUNT(*) as onlineDrivers
+      FROM drivers d
+      JOIN users u ON d.user_id = u.id
+      WHERE d.is_online = true AND d.is_available = true
+    `;
+    
+    const driversResult = await db.query(driversQuery);
+    
+    // Format surge zones for heatmap
+    const surgeZones = zonesResult.rows.map(zone => ({
+      id: zone.id.toString(),
+      name: zone.name,
+      coordinates: {
+        lat: parseFloat(zone.lat),
+        lng: parseFloat(zone.lng)
+      },
+      surgeMultiplier: parseFloat(zone.surgeMultiplier || 1.0),
+      demandLevel: zone.demandLevel,
+      radius: parseFloat(zone.radius || 2.0), // Default 2km radius
+      type: zone.type || 'city',
+      isActive: zone.is_active
+    }));
+    
+    // Add default city zones if no zones exist
+    if (surgeZones.length === 0) {
+      console.log('🗺️ No active surge zones found, providing default zones');
+      surgeZones.push(
+        {
+          id: 'downtown',
+          name: 'Downtown',
+          coordinates: { lat: 40.7589, lng: -73.9851 }, // NYC Times Square
+          surgeMultiplier: 1.3,
+          demandLevel: 'medium',
+          radius: 2.5,
+          type: 'city',
+          isActive: true
+        },
+        {
+          id: 'airport',
+          name: 'Airport Zone',
+          coordinates: { lat: 40.6892, lng: -74.1745 }, // Newark Airport
+          surgeMultiplier: 1.8,
+          demandLevel: 'high',
+          radius: 3.0,
+          type: 'airport',
+          isActive: true
+        },
+        {
+          id: 'financial',
+          name: 'Financial District',
+          coordinates: { lat: 40.7074, lng: -74.0113 }, // Wall Street
+          surgeMultiplier: 1.5,
+          demandLevel: 'medium',
+          radius: 1.8,
+          type: 'city',
+          isActive: true
+        }
+      );
+    }
+    
+    const response = {
+      success: true,
+      surgeZones: surgeZones,
+      marketStats: {
+        pendingRides: parseInt(demandResult.rows[0]?.pendingRides || 0),
+        activeRides: parseInt(demandResult.rows[0]?.activeRides || 0),
+        onlineDrivers: parseInt(driversResult.rows[0]?.onlineDrivers || 0),
+        busyDrivers: parseInt(demandResult.rows[0]?.busyDrivers || 0),
+        timestamp: new Date().toISOString()
+      }
+    };
+    
+    console.log(`🗺️ Surge Heatmap: Returning ${surgeZones.length} zones`);
+    res.json(response);
+    
+  } catch (error) {
+    console.error('❌ Surge heatmap error:', error);
+    res.status(500).json({ 
+      error: 'Failed to fetch surge heatmap data',
+      surgeZones: [],
+      marketStats: {
+        pendingRides: 0,
+        activeRides: 0,
+        onlineDrivers: 0,
+        busyDrivers: 0,
+        timestamp: new Date().toISOString()
+      }
+    });
+  }
+});
+
 // Get all time rules
 app.get('/api/admin/surge/time-rules', authenticateToken, async (req, res) => {
   try {
