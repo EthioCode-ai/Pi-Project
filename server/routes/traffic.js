@@ -15,7 +15,8 @@ const zones = [
   { name: 'downtown', lat: 36.3729, lng: -94.2088 },
   { name: 'airport', lat: 36.3850, lng: -94.2200 },
   { name: 'business', lat: 36.3650, lng: -94.2000 },
-  { name: 'residential', lat: 36.3800, lng: -94.1950 }
+  { name: 'residential', lat: 36.3800, lng: -94.1950 },
+  { name: 'retail', lat: 36.3680, lng: -94.2080 }
 ];
 
 class TrafficService {
