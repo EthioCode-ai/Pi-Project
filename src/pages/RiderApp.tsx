@@ -123,6 +123,9 @@ export default function RiderApp() {
   
   // Location calibration state
   const [showLocationCalibration, setShowLocationCalibration] = useState(false);
+  
+  // Pi Assistant popup state
+  const [showPiAssistant, setShowPiAssistant] = useState(false);
   const [isLocationManual, setIsLocationManual] = useState(false);
   const [manualLocationInput, setManualLocationInput] = useState('');
   const [locationSuggestions, setLocationSuggestions] = useState<LocationSuggestion[]>([]);
@@ -6603,6 +6606,32 @@ export default function RiderApp() {
           </div>
         )}
 
+        {/* Pi Assistant Button */}
+        <button
+          onClick={() => setShowPiAssistant(true)}
+          style={{
+            width: '100%',
+            background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
+            color: 'white',
+            border: 'none',
+            borderRadius: '12px',
+            padding: '12px',
+            fontSize: '16px',
+            fontWeight: '600',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginTop: '12px',
+            marginBottom: '8px'
+          }}
+        >
+          <div style={{ textAlign: 'center', lineHeight: '1.2' }}>
+            <div>Pi</div>
+            <div>Assistant</div>
+          </div>
+        </button>
+
         {/* Book Ride Button */}
         <button
           onClick={bookRide}
@@ -6623,7 +6652,7 @@ export default function RiderApp() {
             alignItems: 'center',
             justifyContent: 'center',
             gap: '8px',
-            marginTop: '16px' // Add some margin top
+            marginTop: '8px' // Reduced margin since Pi Assistant button is above
           }}
         >
           {isProcessingPayment ? (
