@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { MapPin, Navigation, Clock, Phone, MessageCircle, Star, User, CreditCard, Menu, Search, Mic, Building2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import RideRequestPrompt from '../components/RideRequestPrompt';
-import ChatBot from '../components/ChatBot';
 
 declare global {
   interface Window {
@@ -124,8 +123,6 @@ export default function RiderApp() {
   // Location calibration state
   const [showLocationCalibration, setShowLocationCalibration] = useState(false);
   
-  // Pi Assistant popup state
-  const [showPiAssistant, setShowPiAssistant] = useState(false);
   const [isLocationManual, setIsLocationManual] = useState(false);
   const [manualLocationInput, setManualLocationInput] = useState('');
   const [locationSuggestions, setLocationSuggestions] = useState<LocationSuggestion[]>([]);
@@ -2608,26 +2605,6 @@ export default function RiderApp() {
           <p style={{ fontSize: '12px', opacity: 0.8, margin: 0, color: '#3b82f6' }}>Your VIP Ride</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {/* Pi Assistant Button */}
-          <button 
-            onClick={() => setShowPiAssistant(true)}
-            style={{ 
-              background: '#3b82f6', 
-              border: 'none',
-              borderRadius: '6px',
-              padding: '6px 10px',
-              color: 'white',
-              cursor: 'pointer',
-              fontSize: '11px',
-              fontWeight: '600',
-              transition: 'all 0.2s ease',
-              lineHeight: '1.1'
-            }}
-            onMouseEnter={(e) => (e.target as HTMLElement).style.background = '#2563eb'}
-            onMouseLeave={(e) => (e.target as HTMLElement).style.background = '#3b82f6'}
-          >
-            Pi<br />Assistant
-          </button>
           <button 
             onClick={() => setShowProfile(!showProfile)}
             style={{ 
@@ -6693,76 +6670,6 @@ export default function RiderApp() {
         onClose={() => setRideRequestPromptStatus('hidden')}
       />
 
-      {/* Pi Assistant Popup Modal */}
-      {showPiAssistant && (
-        <div 
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.5)',
-            zIndex: 9999,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '20px'
-          }}
-          onClick={() => setShowPiAssistant(false)}
-        >
-          <div 
-            style={{
-              position: 'relative',
-              backgroundColor: 'white',
-              borderRadius: '12px',
-              width: '100%',
-              maxWidth: '400px',
-              height: '70vh',
-              maxHeight: '500px',
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-              boxShadow: '0 20px 60px rgba(0, 0, 0, 0.3)'
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Close Button */}
-            <button
-              onClick={() => setShowPiAssistant(false)}
-              style={{
-                position: 'absolute',
-                top: '12px',
-                right: '12px',
-                background: 'none',
-                border: 'none',
-                fontSize: '24px',
-                cursor: 'pointer',
-                zIndex: 10000,
-                color: '#6b7280',
-                padding: '4px',
-                borderRadius: '4px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-              title="Close Pi Assistant"
-            >
-              ✕
-            </button>
-            
-            {/* ChatBot Component */}
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-              <ChatBot 
-                userType="rider" 
-                userId={user?.id?.toString()} 
-                className="rider-chatbot-popup"
-                onClose={() => setShowPiAssistant(false)}
-              />
-            </div>
-          </div>
-        </div>
-      )}
 
       <style>
         {`

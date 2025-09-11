@@ -4,7 +4,14 @@ This is a comprehensive premium rideshare platform called "π" (Pi) that provide
 
 ## Recent Critical Updates
 
-### September 10, 2025 - Pi Assistant Collapsible Implementation COMPLETE
+### September 11, 2025 - Pi Assistant Removed from Rider App
+- **USER DECISION**: Pi Assistant removed from Rider App due to implementation quality concerns
+- **PLACEMENT REFERENCE**: For future implementation, header placement (small blue button next to profile) was identified as optimal UX approach
+- **CLEAN REMOVAL**: Completely removed ChatBot import, state management, header button, and popup modal from RiderApp.tsx
+- **DRIVER APP**: Pi Assistant remains functional in Driver app with collapsible FAB design
+- **LESSON**: Focus on core rideshare functionality over auxiliary AI features unless they provide clear, polished value
+
+### September 10, 2025 - Pi Assistant Collapsible Implementation COMPLETE (Driver App Only)
 - **MAJOR UX BREAKTHROUGH**: Successfully implemented collapsible Pi Assistant with voice commands in Driver app
 - **SPACE OPTIMIZATION**: Fixed critical layout issue where Pi Assistant obstructed Online/Offline button by implementing compact FAB design
 - **VOICE INTEGRATION**: Added Web Speech API functionality with microphone button for hands-free interaction during driving
