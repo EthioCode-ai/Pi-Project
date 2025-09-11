@@ -76,7 +76,7 @@ interface DemandPrediction {
 
 const Analytics: React.FC = () => {
   const [selectedPeriod, setSelectedPeriod] = useState<'24h' | '7d' | '30d' | '90d'>('7d');
-  const [selectedView, setSelectedView] = useState<'overview' | 'revenue' | 'operations' | 'predictions'>('overview');
+  const [selectedView, setSelectedView] = useState<'overview' | 'revenue' | 'operations' | 'predictions' | 'ml-analytics'>('overview');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [realAnalytics, setRealAnalytics] = useState<any>({
@@ -85,6 +85,8 @@ const Analytics: React.FC = () => {
     onlineDrivers: 0,
     totalRiders: 0
   });
+  const [mlAnalytics, setMlAnalytics] = useState<any>(null);
+  const [mlLoading, setMlLoading] = useState(false);
 
   // Fetch real analytics data from database
   React.useEffect(() => {
@@ -155,6 +157,40 @@ const Analytics: React.FC = () => {
 
     fetchAnalytics();
   }, []);
+
+  // Fetch ML analytics data
+  const fetchMLAnalytics = async () => {
+    try {
+      setMlLoading(true);
+      console.log('🤖 ML ANALYTICS: Fetching ML data...');
+      
+      const response = await fetch('/api/admin/ml-analytics', {
+        headers: {
+          'x-api-key': 'admin_key_12345',
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        console.log('✅ ML ANALYTICS: Data received:', data);
+        setMlAnalytics(data);
+      } else {
+        console.error('❌ ML ANALYTICS: Failed to fetch data');
+      }
+    } catch (error) {
+      console.error('❌ ML ANALYTICS: Error:', error);
+    } finally {
+      setMlLoading(false);
+    }
+  };
+
+  // Fetch ML analytics when ML tab is selected
+  React.useEffect(() => {
+    if (selectedView === 'ml-analytics' && !mlAnalytics) {
+      fetchMLAnalytics();
+    }
+  }, [selectedView, mlAnalytics]);
 
   // Real data based on database  
   const kpiData: KPIData[] = [
@@ -468,7 +504,8 @@ const Analytics: React.FC = () => {
           { key: 'overview', label: 'Overview', icon: BarChart3 },
           { key: 'revenue', label: 'Revenue', icon: DollarSign },
           { key: 'operations', label: 'Operations', icon: Activity },
-          { key: 'predictions', label: 'Predictions', icon: Zap }
+          { key: 'predictions', label: 'Predictions', icon: Zap },
+          { key: 'ml-analytics', label: 'ML Analytics', icon: Eye }
         ].map((tab) => (
           <button
             key={tab.key}
@@ -1157,6 +1194,317 @@ const Analytics: React.FC = () => {
               </div>
             </div>
           </div>
+        </>
+      )}
+
+      {selectedView === 'ml-analytics' && (
+        <>
+          {/* ML System Health Header */}
+          <div style={{
+            background: 'white',
+            borderRadius: '16px',
+            padding: '24px',
+            boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+            marginBottom: '32px'
+          }}>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '20px'
+            }}>
+              <h3 style={{
+                fontSize: '18px',
+                fontWeight: '700',
+                color: '#1f2937',
+                margin: 0
+              }}>
+                Machine Learning System Health
+              </h3>
+              <button
+                onClick={fetchMLAnalytics}
+                disabled={mlLoading}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '8px 12px',
+                  background: '#3b82f6',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '8px',
+                  fontSize: '12px',
+                  fontWeight: '500',
+                  cursor: mlLoading ? 'not-allowed' : 'pointer',
+                  opacity: mlLoading ? 0.7 : 1
+                }}
+              >
+                <RefreshCw size={12} style={{
+                  animation: mlLoading ? 'spin 1s linear infinite' : 'none'
+                }} />
+                Refresh ML Data
+              </button>
+            </div>
+
+            {mlLoading ? (
+              <div style={{ textAlign: 'center', padding: '20px' }}>
+                Loading ML analytics...
+              </div>
+            ) : mlAnalytics ? (
+              <>
+                {/* System Health Summary */}
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                  gap: '16px',
+                  marginBottom: '24px'
+                }}>
+                  <div style={{
+                    background: mlAnalytics.system_health.status === 'healthy' ? '#f0f9ff' : '#fef2f2',
+                    border: `1px solid ${mlAnalytics.system_health.status === 'healthy' ? '#0ea5e9' : '#ef4444'}`,
+                    borderRadius: '8px',
+                    padding: '16px'
+                  }}>
+                    <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>
+                      System Status
+                    </div>
+                    <div style={{
+                      fontSize: '18px',
+                      fontWeight: '700',
+                      color: mlAnalytics.system_health.status === 'healthy' ? '#0369a1' : '#dc2626',
+                      textTransform: 'capitalize'
+                    }}>
+                      {mlAnalytics.system_health.status}
+                    </div>
+                  </div>
+
+                  <div style={{
+                    background: '#f0f9ff',
+                    border: '1px solid #0ea5e9',
+                    borderRadius: '8px',
+                    padding: '16px'
+                  }}>
+                    <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>
+                      Active Models
+                    </div>
+                    <div style={{ fontSize: '18px', fontWeight: '700', color: '#0369a1' }}>
+                      {mlAnalytics.system_health.active_models}
+                    </div>
+                  </div>
+
+                  <div style={{
+                    background: '#f0f9ff',
+                    border: '1px solid #0ea5e9',
+                    borderRadius: '8px',
+                    padding: '16px'
+                  }}>
+                    <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>
+                      Average Accuracy
+                    </div>
+                    <div style={{ fontSize: '18px', fontWeight: '700', color: '#0369a1' }}>
+                      {(mlAnalytics.system_health.average_accuracy * 100).toFixed(1)}%
+                    </div>
+                  </div>
+
+                  <div style={{
+                    background: '#f0f9ff',
+                    border: '1px solid #0ea5e9',
+                    borderRadius: '8px',
+                    padding: '16px'
+                  }}>
+                    <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>
+                      Total Predictions
+                    </div>
+                    <div style={{ fontSize: '18px', fontWeight: '700', color: '#0369a1' }}>
+                      {mlAnalytics.system_health.total_predictions}
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div style={{ textAlign: 'center', padding: '20px', color: '#6b7280' }}>
+                Click "Refresh ML Data" to load ML analytics
+              </div>
+            )}
+          </div>
+
+          {/* ML Model Performance */}
+          {mlAnalytics && (
+            <>
+              <div style={{
+                background: 'white',
+                borderRadius: '16px',
+                padding: '24px',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+                marginBottom: '32px'
+              }}>
+                <h3 style={{
+                  fontSize: '18px',
+                  fontWeight: '700',
+                  color: '#1f2937',
+                  marginBottom: '20px'
+                }}>
+                  ML Model Performance
+                </h3>
+                
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                  gap: '20px'
+                }}>
+                  {mlAnalytics.model_performance.map((model: any, index: number) => (
+                    <div key={index} style={{
+                      border: '1px solid #e5e7eb',
+                      borderRadius: '12px',
+                      padding: '20px',
+                      background: '#f9fafb'
+                    }}>
+                      <div style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginBottom: '16px'
+                      }}>
+                        <h4 style={{
+                          fontSize: '16px',
+                          fontWeight: '600',
+                          color: '#1f2937',
+                          margin: 0
+                        }}>
+                          {model.name}
+                        </h4>
+                        <span style={{
+                          background: model.status === 'healthy' ? '#dcfce7' : '#fef2f2',
+                          color: model.status === 'healthy' ? '#166534' : '#dc2626',
+                          padding: '4px 8px',
+                          borderRadius: '6px',
+                          fontSize: '12px',
+                          fontWeight: '500',
+                          textTransform: 'capitalize'
+                        }}>
+                          {model.status}
+                        </span>
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span style={{ fontSize: '14px', color: '#6b7280' }}>Accuracy:</span>
+                          <span style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
+                            {(model.accuracy * 100).toFixed(1)}%
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span style={{ fontSize: '14px', color: '#6b7280' }}>Confidence:</span>
+                          <span style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
+                            {(model.confidence * 100).toFixed(1)}%
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span style={{ fontSize: '14px', color: '#6b7280' }}>Predictions:</span>
+                          <span style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
+                            {model.predictions}
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span style={{ fontSize: '14px', color: '#6b7280' }}>Response Time:</span>
+                          <span style={{ fontSize: '14px', fontWeight: '600', color: '#1f2937' }}>
+                            {model.response_time}ms
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* ML Insights */}
+              <div style={{
+                background: 'white',
+                borderRadius: '16px',
+                padding: '24px',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+                marginBottom: '32px'
+              }}>
+                <h3 style={{
+                  fontSize: '18px',
+                  fontWeight: '700',
+                  color: '#1f2937',
+                  marginBottom: '20px'
+                }}>
+                  Automated ML Insights
+                </h3>
+                
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {mlAnalytics.insights.map((insight: string, index: number) => (
+                    <div key={index} style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '12px',
+                      padding: '12px',
+                      background: '#f8fafc',
+                      borderRadius: '8px',
+                      border: '1px solid #e2e8f0'
+                    }}>
+                      <div style={{
+                        width: '6px',
+                        height: '6px',
+                        background: '#3b82f6',
+                        borderRadius: '50%',
+                        marginTop: '8px',
+                        flexShrink: 0
+                      }} />
+                      <span style={{
+                        fontSize: '14px',
+                        color: '#374151',
+                        lineHeight: '1.5'
+                      }}>
+                        {insight}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Performance Trends Chart */}
+              <div style={{
+                background: 'white',
+                borderRadius: '16px',
+                padding: '24px',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+              }}>
+                <h3 style={{
+                  fontSize: '18px',
+                  fontWeight: '700',
+                  color: '#1f2937',
+                  marginBottom: '20px'
+                }}>
+                  ML Performance Trends
+                </h3>
+                
+                <ResponsiveContainer width="100%" height={300}>
+                  <LineChart data={mlAnalytics.performance_trends.accuracy_trend}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                    <XAxis dataKey="time" stroke="#6b7280" fontSize={12} />
+                    <YAxis stroke="#6b7280" fontSize={12} />
+                    <Tooltip
+                      contentStyle={{
+                        background: 'white',
+                        border: '1px solid #e5e7eb',
+                        borderRadius: '8px'
+                      }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="value"
+                      stroke="#3b82f6"
+                      strokeWidth={3}
+                      dot={{ fill: '#3b82f6', strokeWidth: 2, r: 4 }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </>
+          )}
         </>
       )}
 
