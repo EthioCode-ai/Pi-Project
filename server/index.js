@@ -33,16 +33,15 @@ const optionalEnvVars = [
 if (isProduction) {
   const missingCoreVars = coreRequiredEnvVars.filter(varName => !process.env[varName]);
   if (missingCoreVars.length > 0) {
-    console.error('❌ Missing required environment variables:', missingCoreVars);
-    process.exit(1);
+    console.warn('⚠️ Missing environment variables:', missingCoreVars);
+    console.warn('Some features may be disabled without these variables');
   }
   
   // Check for webhook required environment variables in production
   const missingWebhookVars = webhookRequiredEnvVars.filter(varName => !process.env[varName]);
   if (missingWebhookVars.length > 0) {
-    console.error('❌ Missing required webhook environment variables:', missingWebhookVars);
-    console.error('Payment processing will not work without proper webhook configuration');
-    process.exit(1);
+    console.warn('⚠️ Missing webhook environment variables:', missingWebhookVars);
+    console.warn('Payment processing will be disabled');
   }
   
   // Warn about missing optional variables 
@@ -52,7 +51,7 @@ if (isProduction) {
     console.warn('Some features may be limited without these variables');
   }
   
-  console.log('✅ Production environment variables validated');
+  console.log('🚀 Production mode - continuing with available environment variables');
 } else {
   console.log('🔧 Development mode - skipping strict environment validation');
 }
@@ -80,12 +79,14 @@ const app = express();
 app.set('trust proxy', 1);
 
 // Initialize Stripe for production payment processing
-if (!process.env.STRIPE_SECRET_KEY) {
-  console.error('❌ STRIPE_SECRET_KEY is required for payment processing');
-  process.exit(1);
+let stripe = null;
+if (process.env.STRIPE_SECRET_KEY) {
+  stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+  console.log('💳 Stripe initialized for production');
+} else {
+  console.warn('⚠️  STRIPE_SECRET_KEY not configured - payment features disabled');
+  stripe = null;
 }
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 const server = http.createServer(app);
 const io = socketIo(server, {

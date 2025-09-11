@@ -29,7 +29,7 @@ export default defineConfig({
     // Normal caching for stable performance
     hmr: {
       port: 5000,
-      host: '0.0.0.0'
+      clientPort: 443
     },
     watch: {
       usePolling: true,
