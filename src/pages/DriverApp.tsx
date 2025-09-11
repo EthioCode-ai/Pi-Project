@@ -409,6 +409,25 @@ const DriverApp: React.FC = () => {
   // Enhanced gyroscope and device orientation state
   const [gyroscopeHeading, setGyroscopeHeading] = useState<number | null>(null);
   const [deviceOrientation, setDeviceOrientation] = useState<number | null>(null);
+  const [routeBearing, setRouteBearing] = useState<number | null>(null);
+  
+  // Refs for idle listener to avoid stale closure capture
+  const isNavigatingRef = useRef(isNavigating);
+  const routeBearingRef = useRef(routeBearing);
+  const driverHeadingRef = useRef(driverHeading);
+  
+  // Keep refs updated with current state values
+  useEffect(() => {
+    isNavigatingRef.current = isNavigating;
+  }, [isNavigating]);
+  
+  useEffect(() => {
+    routeBearingRef.current = routeBearing;
+  }, [routeBearing]);
+  
+  useEffect(() => {
+    driverHeadingRef.current = driverHeading;
+  }, [driverHeading]);
 
   // Floating Pi overlay for minimized app navigation
   useEffect(() => {
@@ -670,12 +689,23 @@ const DriverApp: React.FC = () => {
         setDirectionsService(dirService);
         setDirectionsRenderer(dirRenderer);
         
-        // 🗺️ Map rotation: Reapply heading after camera changes
+        // 🗺️ Map rotation: Reapply heading after camera changes (use route bearing during navigation)
         mapInstance.addListener('idle', () => {
-          if (mapInstanceRef.current && driverHeading !== null && driverHeading !== undefined) {
-            const normalizedHeading = ((driverHeading % 360) + 360) % 360;
-            console.log(`🗺️ Reapplying heading after camera idle: ${normalizedHeading.toFixed(1)}°`);
-            mapInstanceRef.current.setHeading(-normalizedHeading);
+          if (mapInstanceRef.current) {
+            // Read from refs to avoid stale closure capture
+            const currentIsNavigating = isNavigatingRef.current;
+            const currentRouteBearing = routeBearingRef.current;
+            const currentDriverHeading = driverHeadingRef.current;
+            
+            // Use same heading logic as rotation effect: route bearing during navigation, compass heading otherwise
+            const headingToUse = currentIsNavigating && currentRouteBearing !== null ? currentRouteBearing : currentDriverHeading;
+            
+            if (headingToUse !== null && headingToUse !== undefined) {
+              const normalizedHeading = ((headingToUse % 360) + 360) % 360;
+              const headingType = currentIsNavigating && currentRouteBearing !== null ? 'route' : 'compass';
+              console.log(`🗺️ Reapplying heading after camera idle: ${normalizedHeading.toFixed(1)}° (${headingType})`);
+              mapInstanceRef.current.setHeading(-normalizedHeading);
+            }
           }
         });
 
@@ -709,15 +739,23 @@ const DriverApp: React.FC = () => {
 
   // 🗺️ NAVIGATION MODE: Map rotation effect (car always faces top)
   useEffect(() => {
-    if (!mapInstanceRef.current || driverHeading === null || driverHeading === undefined) {
+    if (!mapInstanceRef.current) {
       return;
     }
 
     try {
-      const normalizedHeading = ((driverHeading % 360) + 360) % 360;
+      // During navigation, use route bearing; otherwise use compass heading
+      const headingToUse = isNavigating && routeBearing !== null ? routeBearing : driverHeading;
+      
+      if (headingToUse === null || headingToUse === undefined) {
+        return;
+      }
+
+      const normalizedHeading = ((headingToUse % 360) + 360) % 360;
       const mapBearing = -normalizedHeading; // Negative to keep car pointing up
       
-      console.log(`🗺️ Setting map heading: ${mapBearing.toFixed(1)}° (driver: ${normalizedHeading.toFixed(1)}°)`);
+      const headingType = isNavigating && routeBearing !== null ? 'route' : 'compass';
+      console.log(`🗺️ Setting map heading: ${mapBearing.toFixed(1)}° (${headingType}: ${normalizedHeading.toFixed(1)}°)`);
       mapInstanceRef.current.setHeading(mapBearing);
       
     } catch (error) {
@@ -725,7 +763,7 @@ const DriverApp: React.FC = () => {
       // Fallback: If vector map fails, at least log the attempt
       console.warn('⚠️ Vector map rotation not available - using DEMO_MAP_ID. Consider setting up real Map ID in Google Cloud Console.');
     }
-  }, [driverHeading]);
+  }, [driverHeading, routeBearing, isNavigating]);
 
   // Enhanced Navigation Functions
   const navigateToDestination = (destination: { lat: number; lng: number }, address: string) => {
@@ -1052,6 +1090,29 @@ const DriverApp: React.FC = () => {
       }
     }
 
+    // 🧭 CALCULATE ROUTE BEARING: From current position to next route point for map rotation
+    if (isNavigating && currentStepIndex < routeSteps.length) {
+      try {
+        const nextStep = routeSteps[currentStepIndex];
+        if (nextStep.end_location) {
+          const nextLat = nextStep.end_location.lat();
+          const nextLng = nextStep.end_location.lng();
+          
+          const bearing = calculateBearing(
+            currentLocation.lat, 
+            currentLocation.lng, 
+            nextLat, 
+            nextLng
+          );
+          
+          setRouteBearing(bearing);
+          console.log(`🧭 Route bearing updated: ${bearing.toFixed(1)}° (step ${currentStepIndex})`);
+        }
+      } catch (error) {
+        console.error('❌ Error calculating route bearing:', error);
+      }
+    }
+
     // Update last known position for off-route detection
     setLastKnownPosition(currentLocation);
   };
@@ -1299,6 +1360,7 @@ const DriverApp: React.FC = () => {
     setRouteSteps([]);
     setDistanceToNextTurn('');
     setTurnIcon('');
+    setRouteBearing(null); // 🧭 Reset route bearing - map will return to compass heading
     setCurrentInstruction('');
     setUpcomingTurn('');
     setUpcomingDistance('');
@@ -1368,6 +1430,19 @@ const DriverApp: React.FC = () => {
       Math.sin(dLng/2) * Math.sin(dLng/2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
     return R * c;
+  };
+
+  // 🧭 Calculate bearing between two points for route-based map rotation
+  const calculateBearing = (lat1: number, lng1: number, lat2: number, lng2: number): number => {
+    const dLng = (lng2 - lng1) * Math.PI / 180;
+    const lat1Rad = lat1 * Math.PI / 180;
+    const lat2Rad = lat2 * Math.PI / 180;
+    
+    const y = Math.sin(dLng) * Math.cos(lat2Rad);
+    const x = Math.cos(lat1Rad) * Math.sin(lat2Rad) - Math.sin(lat1Rad) * Math.cos(lat2Rad) * Math.cos(dLng);
+    
+    const bearing = Math.atan2(y, x);
+    return (bearing * 180 / Math.PI + 360) % 360; // Convert to degrees and normalize
   };
 
   const updateDriverPreference = (key: string, value: boolean) => {
