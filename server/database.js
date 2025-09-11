@@ -4,22 +4,109 @@ const { v4: uuidv4 } = require('uuid');
 // Production-optimized database connection pool
 const isProduction = process.env.NODE_ENV === 'production';
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false,
-  // Production settings for better performance and reliability  
-  max: isProduction ? 15 : 10, // Reduced max connections to prevent Neon limits
-  min: isProduction ? 2 : 1,   // Reduced min connections 
-  idleTimeoutMillis: 30000,    // 30 seconds before closing idle connections
-  connectionTimeoutMillis: 10000, 
-  acquireTimeoutMillis: 10000,
-  createTimeoutMillis: 10000,
-  destroyTimeoutMillis: 5000,
-  reapIntervalMillis: 1000,
-  createRetryIntervalMillis: 2000,
-  // Production query logging
-  log: isProduction ? false : (msg) => console.log('DB Log:', msg),
+// Resilient PostgreSQL connection pool with Neon-specific optimizations
+let pool = null;
+
+const createPool = () => {
+  return new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false,
+    
+    // Neon-optimized connection settings
+    max: 5,                      // Lower limit for Neon serverless
+    min: 0,                      // Allow complete pool drain for serverless
+    maxUses: 7500,               // Recycle connections to prevent stale ones
+    idleTimeoutMillis: 30000,    // Close idle connections quickly
+    connectionTimeoutMillis: 10000,
+    acquireTimeoutMillis: 10000,
+    createTimeoutMillis: 10000,
+    destroyTimeoutMillis: 5000,
+    reapIntervalMillis: 1000,
+    createRetryIntervalMillis: 2000,
+    
+    // Enable keep-alive to prevent connection drops
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
+    
+    // Production query logging
+    log: isProduction ? false : (msg) => console.log('DB Log:', msg),
+  });
+};
+
+// Initialize pool
+pool = createPool();
+
+// Pool error handler with automatic reset
+pool.on('error', (err) => {
+  console.error('🚨 Database pool error:', err.message);
+  if (isPgFatalError(err)) {
+    console.log('🔄 Resetting database pool due to fatal error...');
+    resetPool();
+  }
 });
+
+// Helper function to identify PostgreSQL fatal errors
+const isPgFatalError = (err) => {
+  const fatalCodes = ['57P01', '57P02', '57P03', '53300', '55000'];
+  const fatalMessages = ['ECONNRESET', 'ETIMEDOUT', 'terminating connection'];
+  
+  return fatalCodes.includes(err.code) || 
+         fatalMessages.some(msg => err.message.includes(msg));
+};
+
+// Pool reset function for recovery
+const resetPool = async () => {
+  try {
+    if (pool) {
+      await pool.end();
+    }
+    pool = createPool();
+    console.log('✅ Database pool reset successfully');
+  } catch (error) {
+    console.error('❌ Error resetting pool:', error);
+  }
+};
+
+// Safe query wrapper with retry logic
+const safeQuery = async (text, params, options = {}) => {
+  const maxRetries = options.maxRetries || 3;
+  const baseDelay = options.baseDelay || 100;
+  
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      return await pool.query(text, params);
+    } catch (error) {
+      console.error(`🔄 Query attempt ${attempt} failed:`, error.message);
+      
+      if (attempt === maxRetries) {
+        throw error; // Final attempt failed
+      }
+      
+      // Check if this is a retryable error
+      if (isPgFatalError(error)) {
+        console.log('🔄 Resetting pool before retry...');
+        await resetPool();
+        
+        // Exponential backoff: 100ms, 300ms, 900ms
+        const delay = baseDelay * Math.pow(3, attempt - 1);
+        await new Promise(resolve => setTimeout(resolve, delay));
+      } else {
+        throw error; // Non-retryable error
+      }
+    }
+  }
+};
+
+// Health check to maintain connection
+if (process.env.DATABASE_URL) {
+  setInterval(async () => {
+    try {
+      await safeQuery('SELECT 1');
+    } catch (error) {
+      console.warn('🔌 Database health check failed:', error.message);
+    }
+  }, 30000); // Every 30 seconds
+}
 
 // Database schema initialization
 const initializeDatabase = async () => {
@@ -587,14 +674,18 @@ const initializeDatabase = async () => {
     console.error('❌ Database initialization error:', error);
     throw error;
   } finally {
-    if (client) client.release();
+    if (client) {
+      client.release();
+    }
   }
-}
+};
 
 // Database query helpers
 const db = {
   query: (text, params) => pool.query(text, params),
+  safeQuery: safeQuery, // Resilient query method
   getClient: () => pool.connect(),
+  resetPool: resetPool, // Export for emergency use
 
   // User operations
   async createUser(userData) {

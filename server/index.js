@@ -585,7 +585,22 @@ app.use(ipSecurityMiddleware);
 app.use(requestLogger);
 
 // Initialize database
-initializeDatabase().catch(console.error);
+// Initialize database on startup with resilient error handling
+initializeDatabase()
+  .then(() => {
+    console.log('💾 Database: Connected and initialized');
+  })
+  .catch(error => {
+    console.error('💥 Database initialization failed:', error);
+    if (isPgFatalError(error)) {
+      console.log('🔄 Initial database connection failed, but continuing server startup...');
+      console.log('📡 Socket.IO and API endpoints will remain available');
+      // Don't exit - let the server start anyway
+    } else {
+      console.error('💥 Critical startup error - exiting');
+      process.exit(1);
+    }
+  });
 
 // Global error handlers to prevent unhandled promise rejections
 process.on('unhandledRejection', (reason, promise) => {
