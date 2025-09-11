@@ -98,17 +98,13 @@ class MLDatabaseConnection:
         SELECT 
             r.id,
             r.created_at,
-            r.pickup_latitude,
-            r.pickup_longitude,
-            r.dropoff_latitude,
-            r.dropoff_longitude,
-            r.distance_miles,
-            r.duration_minutes,
-            r.base_fare,
+            r.pickup_lat as pickup_latitude,
+            r.pickup_lng as pickup_longitude,
+            r.destination_lat as dropoff_latitude,
+            r.destination_lng as dropoff_longitude,
             r.final_fare,
-            r.surge_multiplier,
             r.status,
-            r.vehicle_type,
+            r.ride_type as vehicle_type,
             EXTRACT(hour FROM r.created_at) as hour_of_day,
             EXTRACT(dow FROM r.created_at) as day_of_week,
             EXTRACT(month FROM r.created_at) as month
@@ -126,8 +122,8 @@ class MLDatabaseConnection:
         """
         query = """
         SELECT 
-            ROUND(pickup_latitude::numeric, 3) as lat_zone,
-            ROUND(pickup_longitude::numeric, 3) as lng_zone,
+            ROUND(pickup_lat::numeric, 3) as lat_zone,
+            ROUND(pickup_lng::numeric, 3) as lng_zone,
             COUNT(*) as ride_count,
             AVG(final_fare) as avg_fare,
             EXTRACT(hour FROM created_at) as hour
@@ -146,18 +142,15 @@ class MLDatabaseConnection:
         """
         query = """
         SELECT 
-            d.id as driver_id,
-            d.current_latitude,
-            d.current_longitude,
-            d.is_online,
-            d.status,
-            da.vehicle_make,
-            da.vehicle_model,
-            da.vehicle_type
-        FROM driver_availability d
-        LEFT JOIN driver_applications da ON d.driver_id = da.user_id
-        WHERE d.current_latitude IS NOT NULL 
-        AND d.current_longitude IS NOT NULL
+            u.id as driver_id,
+            u.lat as current_latitude,
+            u.lng as current_longitude,
+            'online' as status,
+            'standard' as vehicle_type
+        FROM users u
+        WHERE u.user_type = 'driver'
+        AND u.lat IS NOT NULL 
+        AND u.lng IS NOT NULL
         """
         
         return self.execute_query_dataframe(query)

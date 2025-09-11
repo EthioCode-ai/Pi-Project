@@ -102,6 +102,30 @@ class MLDataProcessor:
         rides_df['is_weekend'] = rides_df['ride_day_of_week'].isin([5, 6])
         rides_df['is_rush_hour'] = rides_df['ride_hour'].isin([7, 8, 9, 17, 18, 19])
         
+        # Calculate distance using Haversine formula and fare efficiency
+        def haversine_distance(lat1, lon1, lat2, lon2):
+            """Calculate distance in miles using Haversine formula"""
+            from math import radians, cos, sin, asin, sqrt
+            
+            # Convert to radians
+            lat1, lon1, lat2, lon2 = map(radians, [lat1, lon1, lat2, lon2])
+            
+            # Haversine formula
+            dlat = lat2 - lat1
+            dlon = lon2 - lon1
+            a = sin(dlat/2)**2 + cos(lat1) * cos(lat2) * sin(dlon/2)**2
+            c = 2 * asin(sqrt(a))
+            r = 3956  # Earth's radius in miles
+            return c * r
+        
+        # Calculate distance between pickup and dropoff
+        rides_df['distance_miles'] = rides_df.apply(
+            lambda row: haversine_distance(
+                row['pickup_latitude'], row['pickup_longitude'],
+                row['dropoff_latitude'], row['dropoff_longitude']
+            ), axis=1
+        )
+        
         # Calculate fare efficiency (fare per mile)
         rides_df['fare_per_mile'] = rides_df['final_fare'] / rides_df['distance_miles'].replace(0, np.nan)
         
@@ -221,15 +245,21 @@ class MLDataProcessor:
         
         # Add demand features by joining on zone and time
         if not zone_demand.empty:
-            # Create zone-hour keys for joining
+            # First, classify lat/lng zones to named zones for proper matching
+            if 'lat_zone' in zone_demand.columns and 'lng_zone' in zone_demand.columns:
+                zone_demand['pickup_zone'] = zone_demand.apply(
+                    lambda row: self._classify_location_to_zone(row['lat_zone'], row['lng_zone']), 
+                    axis=1
+                )
+            
+            # Create consistent zone-hour keys for joining
             base_dataset['zone_hour_key'] = (
                 base_dataset['pickup_zone'] + '_' + 
                 base_dataset['ride_hour'].astype(str)
             )
             
             zone_demand['zone_hour_key'] = (
-                zone_demand['lat_zone'].astype(str) + '_' + 
-                zone_demand['lng_zone'].astype(str) + '_' +
+                zone_demand['pickup_zone'] + '_' + 
                 zone_demand['hour'].astype(str)
             )
             
@@ -249,13 +279,17 @@ class MLDataProcessor:
                 driver_positions_renamed = driver_positions_renamed.rename(columns={'driver_zone': 'pickup_zone'})
                 base_dataset = base_dataset.merge(driver_positions_renamed, on='pickup_zone', how='left')
         
-        # Add live condition features
+        # Add live condition features (weather and traffic)
         if not live_conditions.empty:
-            conditions_columns = ['zone', 'temperature', 'precipitation', 'traffic_severity', 'congestion_level', 'weather_severity', 'traffic_multiplier']
+            conditions_columns = ['zone', 'temperature', 'precipitation', 'traffic_severity', 'congestion_level', 'weather_severity', 'traffic_multiplier', 'weather_temp', 'weather_humidity', 'weather_condition', 'traffic_delay_minutes']
             available_columns = [col for col in conditions_columns if col in live_conditions.columns]
             conditions_simplified = live_conditions[available_columns].copy()
             if 'zone' in conditions_simplified.columns:
-                conditions_simplified.rename(columns={'zone': 'pickup_zone'}, inplace=True)
+                conditions_simplified.rename(columns={
+                    'zone': 'pickup_zone',
+                    'temperature': 'weather_temp',
+                    'precipitation': 'weather_humidity'
+                }, inplace=True)
             base_dataset = base_dataset.merge(conditions_simplified, on='pickup_zone', how='left')
         
         # Fill missing values with reasonable defaults
