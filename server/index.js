@@ -282,6 +282,16 @@ const authenticateToken = (req, res, next) => {
 // Mount chat routes - AI Customer Support Chatbot
 app.use('/api/chat', chatRoutes);
 
+// Import secure Phase 1 data foundation routes
+const weatherRoutes = require('./routes/weather');
+const trafficRoutes = require('./routes/traffic');
+const ridesRoutes = require('./routes/rides');
+
+// Mount secure API routes for real smart driver positioning
+app.use('/api/weather', weatherRoutes);
+app.use('/api/traffic', trafficRoutes);
+app.use('/api/rides', ridesRoutes);
+
 // Production Stripe Payment Intent endpoint for ride payments
 app.post('/api/create-payment-intent', authenticateToken, async (req, res) => {
   try {
