@@ -640,6 +640,30 @@ app.get('/api/config/maps-key', (req, res) => {
 
 // Duplicate authenticateToken removed - using the one at top of file
 
+// Admin verification endpoint
+app.get('/api/auth/verify-admin', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.userId;
+    const user = await db.getUserById(userId);
+    
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    
+    // Check if user is admin type
+    const isAdmin = user.user_type === 'admin';
+    
+    res.json({
+      isAdmin,
+      userId: user.id,
+      userType: user.user_type
+    });
+  } catch (error) {
+    console.error('Admin verification error:', error);
+    res.status(500).json({ error: 'Verification failed' });
+  }
+});
+
 // Auth Routes with rate limiting
 app.post('/api/auth/register', authLimiter, async (req, res) => {
   try {

@@ -118,37 +118,6 @@ const AppSelector: React.FC = () => {
             <span>Start Driving</span>
           </button>
 
-          {/* Admin Dashboard */}
-          <button
-            onClick={() => navigate('/dashboard')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '16px',
-              padding: '20px 24px',
-              backgroundColor: '#8b5cf6',
-              color: 'white',
-              border: 'none',
-              borderRadius: '12px',
-              fontSize: '18px',
-              fontWeight: '600',
-              cursor: 'pointer',
-              transition: 'all 0.3s ease',
-              boxShadow: '0 4px 12px rgba(139, 92, 246, 0.3)'
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = '#7c3aed';
-              e.currentTarget.style.transform = 'translateY(-2px)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = '#8b5cf6';
-              e.currentTarget.style.transform = 'translateY(0)';
-            }}
-          >
-            <BarChart3 size={24} />
-            <span>Admin Dashboard</span>
-          </button>
         </div>
 
         {/* Footer */}
