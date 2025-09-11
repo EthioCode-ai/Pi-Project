@@ -7,14 +7,14 @@ const isProduction = process.env.NODE_ENV === 'production';
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false,
-  // Production settings for better performance and reliability
-  max: isProduction ? 50 : 20, // More connections in production
-  min: isProduction ? 10 : 2,  // Keep minimum connections open
-  idleTimeoutMillis: isProduction ? 10000 : 30000,
-  connectionTimeoutMillis: isProduction ? 5000 : 10000, 
-  acquireTimeoutMillis: isProduction ? 5000 : 10000,
-  createTimeoutMillis: isProduction ? 5000 : 10000,
-  destroyTimeoutMillis: isProduction ? 3000 : 5000,
+  // Production settings for better performance and reliability  
+  max: isProduction ? 15 : 10, // Reduced max connections to prevent Neon limits
+  min: isProduction ? 2 : 1,   // Reduced min connections 
+  idleTimeoutMillis: 30000,    // 30 seconds before closing idle connections
+  connectionTimeoutMillis: 10000, 
+  acquireTimeoutMillis: 10000,
+  createTimeoutMillis: 10000,
+  destroyTimeoutMillis: 5000,
   reapIntervalMillis: 1000,
   createRetryIntervalMillis: 2000,
   // Production query logging

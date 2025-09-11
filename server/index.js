@@ -8320,6 +8320,20 @@ if (process.env.NODE_ENV === 'production') {
 
 const PORT = process.env.PORT || 3001;
 
+// ⚠️ CRITICAL: Global error handlers to prevent database crashes from killing server
+process.on('uncaughtException', (error) => {
+  console.error('❌ Uncaught Exception - Server continuing:', error.message);
+  if (error.message.includes('terminating connection due to administrator command')) {
+    console.error('🔄 Database connection terminated - this is expected with Neon');
+  }
+  // Don't exit - let the server continue running
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('❌ Unhandled Rejection - Server continuing:', reason);
+  // Don't exit - let the server continue running
+});
+
 // Server startup with proper error handling
 server.listen(PORT, '0.0.0.0', async () => {
   console.log(`🚀 Server running on http://0.0.0.0:${PORT}`);

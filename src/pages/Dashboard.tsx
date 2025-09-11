@@ -90,7 +90,11 @@ const Dashboard: React.FC = () => {
   useEffect(() => {
     console.log('📡 Dashboard: Connecting to Socket.IO...');
     const socketConnection = io('/', {
-      transports: ['websocket', 'polling']
+      transports: ['websocket', 'polling'],
+      auth: {
+        token: localStorage.getItem('adminToken') || localStorage.getItem('authToken') || 'admin_dashboard_token',
+        userType: 'admin'
+      }
     });
     
     setSocket(socketConnection);
