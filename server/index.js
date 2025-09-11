@@ -7687,6 +7687,82 @@ app.delete('/api/admin/surge/zones/:id', authenticateToken, async (req, res) => 
   }
 });
 
+// Driver-specific surge heatmap endpoint using JWT authentication
+app.get('/api/driver/surge/heatmap', authenticateToken, async (req, res) => {
+  try {
+    console.log('🗺️ Driver Surge Heatmap: Fetching real-time surge zone data for driver...');
+    
+    // Get active surge zones with current multipliers (driver-safe data only)
+    const zonesQuery = `
+      SELECT 
+        sz.id,
+        sz.zone_name as name,
+        sz.zone_code as code,
+        sz.latitude as lat,
+        sz.longitude as lng,
+        sz.radius,
+        GREATEST(sz.base_multiplier, 1.0) as surgeMultiplier,
+        CASE 
+          WHEN sz.base_multiplier >= 2.5 THEN 'extreme'
+          WHEN sz.base_multiplier >= 2.0 THEN 'high'
+          WHEN sz.base_multiplier >= 1.5 THEN 'medium'
+          ELSE 'low'
+        END as demandLevel,
+        sz.updated_at
+      FROM surge_zones sz
+      WHERE sz.is_active = true 
+      AND sz.base_multiplier > 1.0
+      ORDER BY sz.base_multiplier DESC
+    `;
+    
+    const zonesResult = await db.query(zonesQuery);
+    const surgeZones = zonesResult.rows.map(zone => ({
+      id: zone.id,
+      name: zone.name,
+      center: { lat: parseFloat(zone.lat), lng: parseFloat(zone.lng) },
+      radius: parseFloat(zone.radius),
+      multiplier: parseFloat(zone.surgemultiplier),
+      demandLevel: zone.demandlevel,
+      lastUpdated: zone.updated_at
+    }));
+
+    // Get basic market stats (driver-safe data only)
+    const statsQuery = `
+      SELECT 
+        COUNT(*) as active_zones,
+        AVG(sz.base_multiplier) as avg_multiplier,
+        MAX(sz.base_multiplier) as max_multiplier
+      FROM surge_zones sz
+      WHERE sz.is_active = true 
+      AND sz.base_multiplier > 1.0
+    `;
+    
+    const statsResult = await db.query(statsQuery);
+    const marketStats = statsResult.rows[0] || {};
+
+    console.log(`🗺️ Driver Surge Heatmap: Returning ${surgeZones.length} active zones for driver view`);
+    
+    res.json({
+      success: true,
+      surgeZones,
+      marketStats: {
+        activeZones: parseInt(marketStats.active_zones || 0),
+        avgMultiplier: parseFloat(marketStats.avg_multiplier || 1.0),
+        maxMultiplier: parseFloat(marketStats.max_multiplier || 1.0)
+      },
+      timestamp: new Date()
+    });
+    
+  } catch (error) {
+    console.error('❌ Driver Surge Heatmap API Error:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to fetch surge heatmap data',
+      message: 'Please try again later'
+    });
+  }
+});
+
 // Get surge heatmap data for real-time visualization
 app.get('/api/admin/surge/heatmap', apiKeyMiddleware(['admin', 'driver']), async (req, res) => {
   try {

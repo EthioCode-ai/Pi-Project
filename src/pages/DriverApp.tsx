@@ -29,6 +29,7 @@ import { Link } from 'react-router-dom';
 import TopDownCar from '../components/TopDownCar';
 import DriverVerificationModal from '../components/DriverVerificationModal';
 import ChatBot from '../components/ChatBot';
+import SurgeHeatmapOverlay from '../components/SurgeHeatmapOverlay';
 
 // A simple ToggleSwitch component for settings
 const ToggleSwitch = ({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) => (
@@ -303,6 +304,12 @@ const DriverApp: React.FC = () => {
         
         console.log('🚗 Driver logged in successfully');
         showNotification('✅ Welcome Driver!', `Hello ${data.user.firstName}`, 'success');
+        
+        // Trigger immediate heatmap fetch if heatmap is visible and map is ready
+        if (showHeatmap && map && driverStatus === 'online') {
+          console.log('🗺️ DriverApp: Post-login heatmap fetch');
+          setTimeout(() => fetchHeatmapData(true), 1000); // Small delay to ensure auth state is set
+        }
       } else {
         setAuthError(data.error || 'Login failed');
       }
@@ -376,6 +383,11 @@ const DriverApp: React.FC = () => {
   const [batteryLevel, setBatteryLevel] = useState(85);
   const [fuelLevel, setFuelLevel] = useState(75);
   const [showStatsOverlay, setShowStatsOverlay] = useState(true);
+
+  // Surge Heatmap State
+  const [showHeatmap, setShowHeatmap] = useState(false);
+  const [heatmapZones, setHeatmapZones] = useState<any[]>([]);
+  const [heatmapStats, setHeatmapStats] = useState<any>({});
 
   // Enhanced Navigation State
   const [driverMarker, setDriverMarker] = useState<any>(null);
@@ -689,6 +701,8 @@ const DriverApp: React.FC = () => {
         setDirectionsService(dirService);
         setDirectionsRenderer(dirRenderer);
         
+        // Map initialized - heatmap will load when conditions are met (auth + visibility)
+        
         // 🗺️ Map rotation: Reapply heading after camera changes (use route bearing during navigation)
         mapInstance.addListener('idle', () => {
           if (mapInstanceRef.current) {
@@ -764,6 +778,33 @@ const DriverApp: React.FC = () => {
       console.warn('⚠️ Vector map rotation not available - using DEMO_MAP_ID. Consider setting up real Map ID in Google Cloud Console.');
     }
   }, [driverHeading, routeBearing, isNavigating]);
+
+  // Immediate heatmap fetch when driver goes online or heatmap is toggled on
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    if (!token || !map) return; // Need authentication and map to be ready
+    
+    if (showHeatmap && driverStatus === 'online') {
+      console.log('🗺️ DriverApp: Immediate heatmap fetch (driver online + heatmap visible)');
+      fetchHeatmapData(true); // Show notifications for immediate fetches
+    }
+  }, [showHeatmap, driverStatus, map]);
+
+  // Periodic heatmap refresh while visible and driver is online
+  useEffect(() => {
+    if (!showHeatmap || driverStatus !== 'online') return;
+
+    console.log('🗺️ DriverApp: Starting periodic heatmap refresh (90s interval)');
+    const heatmapInterval = setInterval(() => {
+      console.log('🗺️ DriverApp: Periodic heatmap refresh triggered');
+      fetchHeatmapData(false); // No notifications for periodic refreshes
+    }, 90000); // Refresh every 90 seconds
+
+    return () => {
+      console.log('🗺️ DriverApp: Stopping periodic heatmap refresh');
+      clearInterval(heatmapInterval);
+    };
+  }, [showHeatmap, driverStatus]);
 
   // Enhanced Navigation Functions
   const navigateToDestination = (destination: { lat: number; lng: number }, address: string) => {
@@ -1430,6 +1471,66 @@ const DriverApp: React.FC = () => {
       Math.sin(dLng/2) * Math.sin(dLng/2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
     return R * c;
+  };
+
+  // Fetch surge heatmap data for drivers to see high-demand zones
+  const fetchHeatmapData = async (showSuccessNotification = false) => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        console.warn('🗺️ DriverApp: No auth token found, heatmap unavailable');
+        // Only show auth notification if user is actively trying to use heatmap
+        if (showHeatmap) {
+          showNotification('⚠️ Authentication Required', 'Please sign in to view demand zones', 'warning');
+        }
+        return;
+      }
+
+      console.log('🗺️ DriverApp: Fetching surge heatmap data...');
+      const response = await fetch('/api/driver/surge/heatmap', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data.success) {
+          const newZoneCount = data.surgeZones?.length || 0;
+          const oldZoneCount = heatmapZones.length;
+          
+          setHeatmapZones(data.surgeZones || []);
+          setHeatmapStats(data.marketStats || {});
+          console.log(`🗺️ DriverApp: Loaded ${newZoneCount} surge zones for driver heatmap`);
+          
+          // Only show success notification on first load or when zone count changes significantly
+          if (showSuccessNotification && (newZoneCount > 0 && (oldZoneCount === 0 || Math.abs(newZoneCount - oldZoneCount) > 2))) {
+            showNotification('🎯 Demand Zones Updated', `Found ${newZoneCount} high-demand areas`, 'success');
+          }
+        } else if (showSuccessNotification) {
+          showNotification('⚠️ No Surge Data', 'No demand zones currently available', 'info');
+        }
+      } else if (response.status === 401 || response.status === 403) {
+        console.warn('🗺️ DriverApp: Access denied to heatmap data');
+        if (showSuccessNotification) {
+          showNotification('🔒 Access Restricted', 'Heatmap unavailable for your account', 'warning');
+        }
+        setHeatmapZones([]);
+        setHeatmapStats({});
+      } else {
+        console.error('🗺️ DriverApp: Heatmap fetch failed:', response.status);
+        if (showSuccessNotification) {
+          showNotification('❌ Data Loading Failed', 'Unable to load demand zones. Try again later.', 'error');
+        }
+        setHeatmapZones([]);
+        setHeatmapStats({});
+      }
+    } catch (error) {
+      console.error('❌ DriverApp: Error fetching heatmap data:', error);
+      if (showSuccessNotification) {
+        showNotification('❌ Connection Error', 'Check your internet connection and try again', 'error');
+      }
+      setHeatmapZones([]);
+      setHeatmapStats({});
+    }
   };
 
   // 🧭 Calculate bearing between two points for route-based map rotation
@@ -2982,6 +3083,23 @@ const DriverApp: React.FC = () => {
           }}
         />
 
+        {/* Surge Heatmap Overlay for Drivers */}
+        {showHeatmap && map && (
+          <SurgeHeatmapOverlay
+            map={map}
+            surgeZones={heatmapZones}
+            showLabels={true}
+            onZoneClick={(zone) => {
+              console.log('🗺️ Driver clicked surge zone:', zone);
+              showNotification(
+                `🎯 High-Demand Zone: ${zone.surgeMultiplier}x surge pricing`,
+                `Drive to this area for more ride requests!`,
+                'info'
+              );
+            }}
+          />
+        )}
+
         {/* Stats Overlay */}
         {showStatsOverlay && !currentTrip && (
           <div style={{
@@ -3102,6 +3220,32 @@ const DriverApp: React.FC = () => {
           gap: '8px',
           zIndex: 1000
         }}>
+          {/* Surge Heatmap Toggle */}
+          <button
+            onClick={() => {
+              setShowHeatmap(!showHeatmap);
+              if (!showHeatmap) {
+                fetchHeatmapData(); // Refresh data when enabling
+              }
+            }}
+            style={{
+              width: '44px',
+              height: '44px',
+              borderRadius: '50%',
+              background: showHeatmap ? '#ef4444' : 'white',
+              border: `2px solid ${showHeatmap ? '#ef4444' : '#e5e7eb'}`,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
+              transition: 'all 0.2s ease'
+            }}
+            title={showHeatmap ? 'Hide Surge Zones' : 'Show High-Demand Zones'}
+          >
+            {showHeatmap ? '🎯' : '📊'}
+          </button>
+
           <button
             onClick={() => {
               if (currentLocation && map) {
