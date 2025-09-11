@@ -6696,12 +6696,76 @@ export default function RiderApp() {
         onClose={() => setRideRequestPromptStatus('hidden')}
       />
 
-      {/* AI Customer Support Chatbot for Riders */}
-      <ChatBot 
-        userType="rider" 
-        userId={user?.id?.toString()} 
-        className="rider-chatbot"
-      />
+      {/* Pi Assistant Popup Modal */}
+      {showPiAssistant && (
+        <div 
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px'
+          }}
+          onClick={() => setShowPiAssistant(false)}
+        >
+          <div 
+            style={{
+              position: 'relative',
+              backgroundColor: 'white',
+              borderRadius: '12px',
+              width: '100%',
+              maxWidth: '400px',
+              height: '70vh',
+              maxHeight: '500px',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              boxShadow: '0 20px 60px rgba(0, 0, 0, 0.3)'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Close Button */}
+            <button
+              onClick={() => setShowPiAssistant(false)}
+              style={{
+                position: 'absolute',
+                top: '12px',
+                right: '12px',
+                background: 'none',
+                border: 'none',
+                fontSize: '24px',
+                cursor: 'pointer',
+                zIndex: 10000,
+                color: '#6b7280',
+                padding: '4px',
+                borderRadius: '4px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}
+              title="Close Pi Assistant"
+            >
+              ✕
+            </button>
+            
+            {/* ChatBot Component */}
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+              <ChatBot 
+                userType="rider" 
+                userId={user?.id?.toString()} 
+                className="rider-chatbot-popup"
+                onClose={() => setShowPiAssistant(false)}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       <style>
         {`
