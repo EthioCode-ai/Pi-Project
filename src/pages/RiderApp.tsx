@@ -2607,26 +2607,48 @@ export default function RiderApp() {
           <h1 style={{ fontSize: '24px', fontWeight: '700', margin: 0 }}>π</h1>
           <p style={{ fontSize: '12px', opacity: 0.8, margin: 0, color: '#3b82f6' }}>Your VIP Ride</p>
         </div>
-        <button 
-          onClick={() => setShowProfile(!showProfile)}
-          style={{ 
-            width: '32px', 
-            height: '32px', 
-            borderRadius: '50%', 
-            background: 'rgba(255,255,255,0.1)', 
-            border: 'none',
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'center',
-            color: 'white',
-            cursor: 'pointer',
-            transition: 'all 0.2s ease'
-          }}
-          onMouseEnter={(e) => (e.target as HTMLElement).style.background = 'rgba(255,255,255,0.2)'}
-          onMouseLeave={(e) => (e.target as HTMLElement).style.background = 'rgba(255,255,255,0.1)'}
-        >
-          <User size={18} />
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {/* Pi Assistant Button */}
+          <button 
+            onClick={() => setShowPiAssistant(true)}
+            style={{ 
+              background: '#3b82f6', 
+              border: 'none',
+              borderRadius: '6px',
+              padding: '6px 10px',
+              color: 'white',
+              cursor: 'pointer',
+              fontSize: '11px',
+              fontWeight: '600',
+              transition: 'all 0.2s ease',
+              lineHeight: '1.1'
+            }}
+            onMouseEnter={(e) => (e.target as HTMLElement).style.background = '#2563eb'}
+            onMouseLeave={(e) => (e.target as HTMLElement).style.background = '#3b82f6'}
+          >
+            Pi<br />Assistant
+          </button>
+          <button 
+            onClick={() => setShowProfile(!showProfile)}
+            style={{ 
+              width: '32px', 
+              height: '32px', 
+              borderRadius: '50%', 
+              background: 'rgba(255,255,255,0.1)', 
+              border: 'none',
+              display: 'flex', 
+              alignItems: 'center', 
+              justifyContent: 'center',
+              color: 'white',
+              cursor: 'pointer',
+              transition: 'all 0.2s ease'
+            }}
+            onMouseEnter={(e) => (e.target as HTMLElement).style.background = 'rgba(255,255,255,0.2)'}
+            onMouseLeave={(e) => (e.target as HTMLElement).style.background = 'rgba(255,255,255,0.1)'}
+          >
+            <User size={18} />
+          </button>
+        </div>
       </div>
 
       {/* Content */}
@@ -6606,31 +6628,6 @@ export default function RiderApp() {
           </div>
         )}
 
-        {/* Pi Assistant Button */}
-        <button
-          onClick={() => setShowPiAssistant(true)}
-          style={{
-            width: '100%',
-            background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
-            color: 'white',
-            border: 'none',
-            borderRadius: '12px',
-            padding: '12px',
-            fontSize: '16px',
-            fontWeight: '600',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginTop: '12px',
-            marginBottom: '8px'
-          }}
-        >
-          <div style={{ textAlign: 'center', lineHeight: '1.2' }}>
-            <div>Pi</div>
-            <div>Assistant</div>
-          </div>
-        </button>
 
         {/* Book Ride Button */}
         <button
@@ -6652,7 +6649,7 @@ export default function RiderApp() {
             alignItems: 'center',
             justifyContent: 'center',
             gap: '8px',
-            marginTop: '8px' // Reduced margin since Pi Assistant button is above
+            marginTop: '16px'
           }}
         >
           {isProcessingPayment ? (
