@@ -305,8 +305,11 @@ const DriverApp: React.FC = () => {
         console.log('🚗 Driver logged in successfully');
         showNotification('✅ Welcome Driver!', `Hello ${data.user.firstName}`, 'success');
         
-        // 🔥 REAL-TIME ONLY: Surge heatmap data delivered automatically via Socket.IO
-        // No manual fetch needed - real-time updates provide instant market intelligence
+        // Trigger immediate heatmap fetch if heatmap is visible and map is ready
+        if (showHeatmap && map && driverStatus === 'online') {
+          console.log('🗺️ DriverApp: Post-login heatmap fetch');
+          setTimeout(() => fetchHeatmapData(true), 1000); // Small delay to ensure auth state is set
+        }
       } else {
         setAuthError(data.error || 'Login failed');
       }
@@ -776,13 +779,32 @@ const DriverApp: React.FC = () => {
     }
   }, [driverHeading, routeBearing, isNavigating]);
 
-  // 🔥 REAL-TIME SOCKET.IO: Surge data delivered automatically when driver joins
-  // Initial surge heatmap pushed immediately via Socket.IO when driver connects online
-  // Real-time updates follow automatically as market conditions change
+  // Immediate heatmap fetch when driver goes online or heatmap is toggled on
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    if (!token || !map) return; // Need authentication and map to be ready
+    
+    if (showHeatmap && driverStatus === 'online') {
+      console.log('🗺️ DriverApp: Immediate heatmap fetch (driver online + heatmap visible)');
+      fetchHeatmapData(true); // Show notifications for immediate fetches
+    }
+  }, [showHeatmap, driverStatus, map]);
 
-  // 🔥 REAL-TIME SOCKET.IO SURGE UPDATES ONLY
-  // No more 90-second polling needed! Socket.IO delivers instant surge zone changes
-  // providing immediate competitive advantage when market conditions change
+  // Periodic heatmap refresh while visible and driver is online
+  useEffect(() => {
+    if (!showHeatmap || driverStatus !== 'online') return;
+
+    console.log('🗺️ DriverApp: Starting periodic heatmap refresh (90s interval)');
+    const heatmapInterval = setInterval(() => {
+      console.log('🗺️ DriverApp: Periodic heatmap refresh triggered');
+      fetchHeatmapData(false); // No notifications for periodic refreshes
+    }, 90000); // Refresh every 90 seconds
+
+    return () => {
+      console.log('🗺️ DriverApp: Stopping periodic heatmap refresh');
+      clearInterval(heatmapInterval);
+    };
+  }, [showHeatmap, driverStatus]);
 
   // Enhanced Navigation Functions
   const navigateToDestination = (destination: { lat: number; lng: number }, address: string) => {
@@ -1974,19 +1996,7 @@ const DriverApp: React.FC = () => {
     if (typeof window !== 'undefined' && window.io && !socketRef.current) {
       try {
         console.log('🔗 Creating SINGLE stable socket connection...');
-        
-        // 🔐 SECURITY FIX: Include JWT token in Socket.IO authentication
-        const token = localStorage.getItem('token');
-        if (!token) {
-          console.error('❌ No authentication token found, cannot connect to Socket.IO');
-          return;
-        }
-        
-        const socket = window.io({
-          auth: {
-            token: token
-          }
-        });
+        const socket = window.io();
         socketRef.current = socket;
 
         // Set up socket event listeners once
@@ -2026,89 +2036,6 @@ const DriverApp: React.FC = () => {
             setRequestTimeout(30);
           } catch (error) {
             console.error('❌ Error processing ride request:', error);
-          }
-        });
-
-        // 🔥 REAL-TIME SURGE HEATMAP UPDATES
-        socket.on('surge-heatmap-update', (data: any) => {
-          try {
-            console.log('🗺️ Real-time surge heatmap update received:', data);
-            
-            if (data.success && data.surgeZones) {
-              setHeatmapZones(data.surgeZones);
-              setHeatmapStats(data.marketStats);
-              
-              // Only show success notification if heatmap is visible and this isn't initial load
-              if (showHeatmap && data.isRealTimeUpdate) {
-                const zoneCount = data.surgeZones.length;
-                const maxMultiplier = data.marketStats.maxMultiplier || 1.0;
-                
-                if (zoneCount > 0) {
-                  showNotification(
-                    `🔥 Surge zones updated! ${zoneCount} active zones`,
-                    `Highest surge: ${maxMultiplier.toFixed(1)}x pricing`,
-                    'success'
-                  );
-                } else {
-                  showNotification(
-                    '📍 Market conditions changed',
-                    'No active surge zones in your area',
-                    'info'
-                  );
-                }
-              }
-              
-              console.log(`✅ Updated heatmap with ${data.surgeZones.length} surge zones via Socket.IO`);
-            }
-          } catch (error) {
-            console.error('❌ Error processing real-time surge update:', error);
-          }
-        });
-
-        // Listen for specific surge zone changes with audio alerts
-        socket.on('surge-zone-changed', (data: any) => {
-          try {
-            console.log('🔥 Surge zone change detected:', data);
-            
-            if (showHeatmap && data.shouldPlayAlert) {
-              // Play notification sound for surge changes
-              try {
-                const audio = new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmMZBjiR2O/MeS0FJHfH8N2QQAoUXrPq66hVFApGn+DyvmMZBjiR2O/MeS0FJHfH8N2QQAoUXrPq66hVFApGn+DyvmMZBjiR2O/MeS0FJHfH8N2QQAoUXrPq66hVFApGn+DyvmMZBjiR2O/MeS0FJHfH8N2QQAoUXrPq66hVFApGn+DyvmMZBjiR2O/MeS0FJHfH8N2QQAoUXrPq66hVFApGn+DyvmMZBjiR2O/MeS0FJHfH8N2QQAoUXrPq66hVFApGn+DyvmMZBjiR2O/MeS0FJHfH8N2QQAoUXrPq66hVFApGn+DyvmMZBjiR2O/MeS0FJHfH8N2QQAoUXrPq66hVFApGn+DyvmMZBjiR2O/MeS0FJHfH8N2QQAoUXrPq66hVFApGn+DyvmMZBjiR2O/MeS0FJHfH8N2QQAoUXrPq66hVFApGn+DyvmMZ');
-                audio.volume = 0.3;
-                audio.play().catch(() => {}); // Ignore audio errors
-              } catch (audioError) {
-                // Audio not supported or blocked
-              }
-              
-              // Show change notification
-              const changeMessages = {
-                'new_zone': '🆕 New surge zone detected!',
-                'zone_updated': '🔄 Surge zone updated',
-                'zone_removed': '❌ Surge zone ended',
-                'multiplier_changed': '📈 Surge pricing changed'
-              };
-              
-              const message = changeMessages[data.changeType] || '🔥 Surge zone changed';
-              showNotification(message, 'Check the map for updated demand areas', 'info');
-            }
-          } catch (error) {
-            console.error('❌ Error processing surge zone change:', error);
-          }
-        });
-
-        // Handle surge heatmap errors
-        socket.on('surge-heatmap-error', (data: any) => {
-          try {
-            console.error('❌ Surge heatmap error received:', data);
-            if (showHeatmap) {
-              showNotification(
-                '⚠️ Surge data temporarily unavailable',
-                data.message || 'Please try again later',
-                'error'
-              );
-            }
-          } catch (error) {
-            console.error('❌ Error processing surge heatmap error:', error);
           }
         });
 
@@ -2931,6 +2858,20 @@ const DriverApp: React.FC = () => {
               <span style={{ color: '#60a5fa' }}>Driver</span>
             </div>
             <div style={{ fontSize: '11px', opacity: 0.8 }}>{getStatusText()}</div>
+            {wakeLock && (
+              <div style={{
+                fontSize: '10px',
+                backgroundColor: 'rgba(16, 185, 129, 0.3)',
+                color: '#10b981',
+                padding: '2px 6px',
+                borderRadius: '8px',
+                border: '1px solid rgba(16, 185, 129, 0.5)',
+                fontWeight: '600',
+                marginTop: '2px'
+              }}>
+                📱 Screen Stay-On
+              </div>
+            )}
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>

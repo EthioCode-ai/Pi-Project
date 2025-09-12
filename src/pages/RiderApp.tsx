@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { MapPin, Navigation, Clock, Phone, MessageCircle, Star, User, CreditCard, Menu, Search, Mic, Building2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import RideRequestPrompt from '../components/RideRequestPrompt';
-import RiderAuthFixed from './RiderAuthFixed';
 
 declare global {
   interface Window {
@@ -298,34 +297,33 @@ export default function RiderApp() {
     { id: 'premium', name: 'Premium', description: 'Luxury vehicles • Premium experience', icon: '🏎️', price: 22.90, eta: 7, multiplier: 1.8, hasSurge: false, surgeMultiplier: 1.0 }
   ]);
 
-  // Authentication state
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-
-  // Load user data from localStorage with proper authentication
+  // Load user data from localStorage
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    const userData = localStorage.getItem('user');
+    const token = localStorage.getItem('userToken');
+    const userData = localStorage.getItem('userData');
     
     if (token && userData) {
       try {
         const parsedUser = JSON.parse(userData);
-        if (parsedUser.userType === 'rider' || parsedUser.userType === 'user') {
-          setUser(parsedUser);
-          setIsAuthenticated(true);
-          console.log('✅ Rider authenticated from localStorage:', parsedUser);
-        } else {
-          console.log('❌ User is not a rider, clearing storage');
-          localStorage.removeItem('token');
-          localStorage.removeItem('user');
-        }
+        // 🚨 CRITICAL FIX: Ensure correct rider ID
+        parsedUser.id = '550e8400-e29b-41d4-a716-446655440002';
+        setUser(parsedUser);
+        console.log('✅ Rider user loaded with correct ID:', parsedUser);
       } catch (error) {
-        console.error('❌ Error parsing user data:', error);
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
+        console.error('Error parsing user data:', error);
+        localStorage.removeItem('userToken');
+        localStorage.removeItem('userData');
       }
     } else {
-      console.log('❌ No authentication found, rider needs to login');
-      setIsAuthenticated(false);
+      // Set default user if no user data in localStorage
+      const defaultUser = {
+        id: '550e8400-e29b-41d4-a716-446655440002',
+        name: 'Avi Selassie',
+        email: 'test@rider.com',
+        phone: '+1 (555) 123-4567'
+      };
+      setUser(defaultUser);
+      console.log('✅ Default rider user set with correct ID:', defaultUser);
     }
   }, []);
 
@@ -342,20 +340,9 @@ export default function RiderApp() {
 
   // WebSocket connection for real-time driver availability updates
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.io && user && isAuthenticated) {
+    if (typeof window !== 'undefined' && window.io && user) {
       try {
-        // 🔐 SECURITY FIX: Include JWT token in Socket.IO authentication
-        const token = localStorage.getItem('token');
-        if (!token) {
-          console.error('❌ No authentication token found, cannot connect to Socket.IO');
-          return;
-        }
-        
-        const socket = window.io({
-          auth: {
-            token: token
-          }
-        });
+        const socket = window.io();
         socketRef.current = socket;
 
         console.log('📡 Rider connecting to Socket.IO with user:', user);
@@ -2577,11 +2564,6 @@ export default function RiderApp() {
     }
   };
 
-  // Show authentication screen if not logged in
-  if (!isAuthenticated) {
-    return <RiderAuthFixed />;
-  }
-
   return (
     <div style={{ 
       maxWidth: '450px', 
@@ -2844,6 +2826,159 @@ export default function RiderApp() {
           )}
         </div>
 
+        {/* Pickup Location Adjustment */}
+        {currentLocation && (
+          <div style={{ 
+            backgroundColor: 'white', 
+            padding: '16px', 
+            borderRadius: '16px', 
+            marginBottom: '16px',
+            boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
+            border: '2px solid #f3f4f6'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginRight: '12px' }}>
+                <span>📍</span>
+                <span style={{ fontSize: '16px', fontWeight: '600' }}>Pickup Location</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'flex-end' }}>
+                {/* GPS Dropdown */}
+                <select
+                  onChange={(e) => {
+                    if (e.target.value === 'use_gps') {
+                      getCurrentLocation(map);
+                    } else if (e.target.value === 'fix_gps') {
+                      const userInput = prompt(
+                        '📍 GPS not accurate?\n\nEnter your current city and state:\n(e.g., "Seattle, WA" or "Dallas, TX")'
+                      );
+                      
+                      if (userInput && autocompleteService) {
+                        autocompleteService.getPlacePredictions(
+                          {
+                            input: userInput,
+                            types: ['(cities)'],
+                            componentRestrictions: { country: 'us' }
+                          },
+                          (predictions: any[], status: any) => {
+                            if (status === window.google.maps.places.PlacesServiceStatus.OK && predictions && predictions.length > 0) {
+                              const placesService = new window.google.maps.places.PlacesService(map);
+                              
+                              placesService.getDetails(
+                                {
+                                  placeId: predictions[0].place_id,
+                                  fields: ['geometry', 'formatted_address']
+                                },
+                                (place: any, status: any) => {
+                                  if (status === window.google.maps.places.PlacesServiceStatus.OK && place.geometry) {
+                                    const newLocation = {
+                                      lat: place.geometry.location.lat(),
+                                      lng: place.geometry.location.lng()
+                                    };
+                                    
+                                    console.log('📍 Manual location calibrated to:', newLocation);
+                                    setCurrentLocation(newLocation);
+                                    setPickupLocation(newLocation);
+                                    setIsLocationManual(true);
+                                    
+                                    // Update map
+                                    if (map) {
+                                      map.setCenter(newLocation);
+                                      map.setZoom(13);
+                                      addCurrentLocationMarker(map, newLocation);
+                                    }
+                                    
+                                    showNotification(`✅ Location updated: ${place.formatted_address}`, 'success');
+                                  } else {
+                                    showNotification('❌ Could not set that location. Please try again.', 'error');
+                                  }
+                                }
+                              );
+                            } else {
+                              showNotification('❌ Could not find that location. Please try a different format.', 'error');
+                            }
+                          }
+                        );
+                      }
+                    }
+                  }}
+                  defaultValue="use_gps"
+                  style={{
+                    padding: '6px 12px',
+                    backgroundColor: '#3b82f6',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                    fontWeight: '600',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <option value="use_gps">📍 Use GPS</option>
+                  <option value="fix_gps">📍 Fix GPS</option>
+                </select>
+                
+                {/* Enter Location Section */}
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
+                  <span style={{ fontSize: '12px', fontWeight: '600', color: '#374151' }}>Enter your exact location</span>
+                  <input
+                    type="text"
+                    placeholder="Type address to move red pin..."
+                    style={{
+                      padding: '6px 8px',
+                      fontSize: '12px',
+                      border: '1px solid #d1d5db',
+                      borderRadius: '6px',
+                      width: '200px'
+                    }}
+                    onChange={(e) => {
+                      const address = e.target.value;
+                      if (address.length > 3 && autocompleteService) {
+                        autocompleteService.getPlacePredictions(
+                          {
+                            input: address,
+                            componentRestrictions: { country: 'us' }
+                          },
+                          (predictions: any[], status: any) => {
+                            if (status === window.google.maps.places.PlacesServiceStatus.OK && predictions && predictions.length > 0) {
+                              const placesService = new window.google.maps.places.PlacesService(map);
+                              
+                              placesService.getDetails(
+                                {
+                                  placeId: predictions[0].place_id,
+                                  fields: ['geometry', 'formatted_address']
+                                },
+                                (place: any, status: any) => {
+                                  if (status === window.google.maps.places.PlacesServiceStatus.OK && place.geometry) {
+                                    const newLocation = {
+                                      lat: place.geometry.location.lat(),
+                                      lng: place.geometry.location.lng()
+                                    };
+                                    
+                                    console.log('📍 Address location:', newLocation);
+                                    setCurrentLocation(newLocation);
+                                    setPickupLocation(newLocation);
+                                    
+                                    // Update map and move red pin
+                                    if (map) {
+                                      map.setCenter(newLocation);
+                                      map.setZoom(15);
+                                      addCurrentLocationMarker(map, newLocation);
+                                    }
+                                  }
+                                }
+                              );
+                            }
+                          }
+                        );
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+
+          </div>
+        )}
 
         {/* Scheduled Rides */}
         <div style={{ 

@@ -110,9 +110,10 @@ export default function RiderAuthFixed() {
       if (response.ok) {
         showNotification('✅ Welcome back! Signed in successfully.', 'success');
         
-        // Store user data and token (consistent with DriverApp)
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('user', JSON.stringify(data.user));
+        // Store user data and token
+        localStorage.setItem('authToken', data.token);
+        localStorage.setItem('token', data.token);  // Fallback key
+        localStorage.setItem('userData', JSON.stringify(data.user));
         
         // Redirect to rider app
         setTimeout(() => {
@@ -186,9 +187,10 @@ export default function RiderAuthFixed() {
       if (response.ok) {
         showNotification('🎉 Welcome to π! Account created successfully.', 'success');
         
-        // Store user data and token (consistent with DriverApp)
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('user', JSON.stringify(data.user));
+        // Store user data and token
+        localStorage.setItem('authToken', data.token);
+        localStorage.setItem('token', data.token);  // Fallback key
+        localStorage.setItem('userData', JSON.stringify(data.user));
         
         // Redirect to rider app
         setTimeout(() => {

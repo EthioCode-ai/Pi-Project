@@ -30,7 +30,6 @@ import CarDemo from './pages/CarDemo';
 import AppSelector from './pages/AppSelector';
 import DownloadRider from './pages/DownloadRider';
 import DownloadDriver from './pages/DownloadDriver';
-import AdminProtectedRoute from './components/AdminProtectedRoute';
 
 export default function App() {
   return (
@@ -53,12 +52,8 @@ export default function App() {
         <Route path="/airport-queue" element={<AirportQueue />} />
         <Route path="/car-demo" element={<CarDemo />} />
 
-        {/* Admin Dashboard routes with Layout - PROTECTED */}
-        <Route path="/dashboard" element={
-          <AdminProtectedRoute>
-            <Layout />
-          </AdminProtectedRoute>
-        }>
+        {/* Admin Dashboard routes with Layout */}
+        <Route path="/dashboard" element={<Layout />}>
           <Route index element={<Dashboard />} />
           <Route path="drivers" element={<DriverManagement />} />
           <Route path="riders" element={<RiderManagement />} />
