@@ -88,11 +88,28 @@ const Dashboard: React.FC = () => {
 
   // Connect to real-time Socket.IO for live updates
   useEffect(() => {
-    const token = localStorage.getItem('token') || localStorage.getItem('authToken');
+    const token = localStorage.getItem('authToken');
     
     if (!token) {
-      console.warn('⚠️ Dashboard: No admin token found. Admin user must login first to receive live updates.');
-      console.warn('📋 To fix: Navigate to /dashboard and login with demo@rider.com / demo123');
+      console.warn('⚠️ Dashboard: No admin token found. Auto-login with admin credentials...');
+      
+      // Auto-login admin user to get valid JWT token
+      fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'demo@rider.com', password: 'demo123' })
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.token) {
+          localStorage.setItem('authToken', data.token);
+          console.log('✅ Dashboard: Admin auto-login successful, user type:', data.user?.userType);
+          window.location.reload(); // Reload to connect with new token
+        } else {
+          console.error('❌ Dashboard: Admin auto-login failed:', data);
+        }
+      })
+      .catch(error => console.error('❌ Dashboard: Auto-login error:', error));
       return;
     }
     
@@ -102,6 +119,9 @@ const Dashboard: React.FC = () => {
       auth: {
         token: token,
         userType: 'admin'
+      },
+      query: {
+        token: token
       }
     });
     
@@ -116,7 +136,8 @@ const Dashboard: React.FC = () => {
     });
     
     socketConnection.on('connect_error', (error) => {
-      console.log('🚫 Dashboard: Socket.IO connection error:', error);
+      console.log('🚫 Dashboard: Socket.IO connection error:', error.message, error);
+      console.log('🔍 Debug: Token exists in localStorage:', !!localStorage.getItem('authToken'));
     });
     
     // Listen for real-time driver updates
