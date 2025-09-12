@@ -6065,7 +6065,13 @@ async function broadcastSurgeZoneUpdate(changeType, zoneData = null) {
 
 // JWT authentication middleware for Socket.IO
 const authenticateSocket = (socket, next) => {
-  const token = socket.handshake.auth.token || socket.handshake.query.token;
+  const token = socket.handshake.auth?.token || socket.handshake.query?.token || socket.handshake.headers?.authorization?.replace('Bearer ', '');
+  
+  console.log('🔍 Socket auth debug:', {
+    auth: !!socket.handshake.auth?.token,
+    query: !!socket.handshake.query?.token,
+    headers: !!socket.handshake.headers?.authorization
+  });
 
   if (!token) {
     console.log('❌ Socket connection rejected: No token provided');
