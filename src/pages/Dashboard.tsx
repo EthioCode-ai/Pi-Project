@@ -15,7 +15,7 @@ import QRCodeGenerator from '../components/QRCodeGenerator';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { marketService, Market } from '../utils/marketService';
 import GoogleMapsError from '../components/GoogleMapsError';
-import { io, Socket } from 'socket.io-client';
+// Socket.IO removed for stability
 import TopDownCar from '../components/TopDownCar';
 import SurgeHeatmapOverlay from '../components/SurgeHeatmapOverlay';
 
@@ -47,7 +47,7 @@ const Dashboard: React.FC = () => {
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [realDrivers, setRealDrivers] = useState<any[]>([]);
   const [realRiders, setRealRiders] = useState<any[]>([]);
-  const [socket, setSocket] = useState<Socket | null>(null);
+  // Socket state removed for stability
   const [liveStats, setLiveStats] = useState({
     pendingRequests: 0,
     activeRides: 0,
@@ -55,61 +55,66 @@ const Dashboard: React.FC = () => {
     totalRevenue: 0,
     completedRides: 0
   });
+  
+  // Visible polling heartbeat for debugging
+  const [pollingTick, setPollingTick] = useState(0);
+  const [lastStatus, setLastStatus] = useState('Starting...');
 
-  // IMMEDIATE FIX: Simple REST API polling to get correct driver count
+  // Removed duplicate - using the existing polling below
+
+  // Consolidated polling: updates both stats and map markers
   useEffect(() => {
-    const updateDriverCount = async () => {
+    let cancelled = false;
+    const fetchAndPopulateDrivers = async () => {
       try {
-        const response = await fetch('/api/admin/drivers', {
-          headers: { 'x-api-key': 'admin_key_12345' }
-        });
-        
-        if (response.ok) {
-          const data = await response.json();
-          const onlineDrivers = data.drivers?.filter((d: any) => d.status === 'online').length || 0;
-          
-          setLiveStats(prev => ({ ...prev, onlineDrivers }));
-          console.log(`🎯 FIXED: Updated online drivers to ${onlineDrivers}`);
+        const token = localStorage.getItem('authToken');
+        const headers: Record<string,string> = token
+          ? { Authorization: `Bearer ${token}` }
+          : {}; // Fallback to no auth if no token
+
+        const res = await fetch('/api/admin/drivers', { headers });
+        if (!res.ok) {
+          // Don't return silently; surface status for debugging
+          console.error('🔴 Drivers fetch failed:', res.status, res.statusText);
+          setLastStatus(`ERROR: ${res.status} ${res.statusText}`);
+          return;
         }
-      } catch (error) {
-        console.error('❌ Error updating driver count:', error);
+        const payload = await res.json();
+        const drivers = payload.drivers || [];
+        const online = drivers.filter((d: any) => d.status === 'online');
+        setLiveStats(prev => ({ ...prev, onlineDrivers: online.length }));
+        const entities = online.map((d: any) => {
+          const loc = d.location || {};
+          const lat = loc.lat ?? d.lat;
+          const lng = loc.lng ?? d.lng;
+          if (typeof lat !== 'number' || typeof lng !== 'number') return null;
+          return {
+            id: d.id || d.driverId || d._id,
+            name: d.name || `Driver ${String(d.id || d.driverId || '').slice(-4)}`,
+            email: d.email || 'driver@example.com',
+            user_type: 'driver',
+            rating: d.rating || 5.0,
+            status: d.isAvailable === false ? 'busy' : (d.status || 'available'),
+            lat,
+            lng,
+            heading: loc.heading || d.heading || 0,
+            last_update: 'Live'
+          };
+        }).filter(Boolean);
+        if (!cancelled) {
+          setRealDrivers(entities as any[]);
+          setPollingTick(prev => prev + 1);
+          setLastStatus(`SUCCESS: ${online.length} drivers, ${entities.length} with location`);
+          document.title = `π Dashboard - Polling ${pollingTick + 1}`;
+        }
+      } catch (e) {
+        console.error('🔴 Error fetching drivers:', e);
+        setLastStatus(`EXCEPTION: ${e}`);
       }
     };
-
-    updateDriverCount(); // Run immediately
-    const interval = setInterval(updateDriverCount, 3000); // Update every 3 seconds
-    return () => clearInterval(interval);
-  }, []);
-
-  // Fetch live stats from REST API every 5 seconds (bypassing Socket.IO)
-  useEffect(() => {
-    const fetchLiveStats = async () => {
-      try {
-        const response = await fetch('/api/admin/drivers', {
-          headers: { 'x-api-key': 'admin_key_12345' }
-        });
-        
-        if (response.ok) {
-          const data = await response.json();
-          const onlineCount = data.drivers?.filter((d: any) => d.status === 'online').length || 0;
-          
-          setLiveStats(prev => ({
-            ...prev,
-            onlineDrivers: onlineCount
-          }));
-          
-          console.log(`✅ Dashboard: Updated online drivers count to ${onlineCount}`);
-        }
-      } catch (error) {
-        console.error('❌ Dashboard: Error fetching live stats:', error);
-      }
-    };
-
-    // Fetch immediately and then every 5 seconds
-    fetchLiveStats();
-    const interval = setInterval(fetchLiveStats, 5000);
-
-    return () => clearInterval(interval);
+    fetchAndPopulateDrivers();
+    const id = setInterval(fetchAndPopulateDrivers, 3000);
+    return () => { cancelled = true; clearInterval(id); };
   }, []);
   
   // Surge Management State
@@ -146,110 +151,6 @@ const Dashboard: React.FC = () => {
   useEffect(() => {
     console.log('📊 Dashboard: Using REST API polling instead of Socket.IO for maximum stability');
     // Socket.IO functionality disabled to avoid authentication issues
-  }, []);
-            lat: data.location.lat,
-            lng: data.location.lng,
-            heading: data.location.heading || 0,
-            last_update: 'Live'
-          });
-          console.log('✅ Added driver to map:', data.driverId, data.location);
-        }
-        return updated;
-      });
-    });
-    
-    // Listen for pending requests updates
-    socketConnection.on('pending-requests-update', (data) => {
-      console.log('📋 Pending requests update:', data);
-      setLiveStats(prev => ({
-        ...prev,
-        pendingRequests: data.pendingRequests || 0
-      }));
-    });
-    
-    // Listen for driver availability updates
-    socketConnection.on('driver-availability-update', (data) => {
-      console.log('🚗 Dashboard: Driver availability update received:', data);
-      
-      setLiveStats(prev => ({
-        ...prev,
-        onlineDrivers: data.totalDrivers || 0
-      }));
-      
-      // Also handle individual driver status changes
-      if (data.driverId) {
-        console.log('🔧 Processing driver update:', data.driverId, 'status:', data.status, 'location:', data.location);
-        console.log('🔧 Data isAvailable:', data.isAvailable, 'status check:', data.status === 'online', 'location check:', !!data.location);
-        
-        setRealDrivers(prevDrivers => {
-          console.log('🔧 Current drivers before update:', prevDrivers.length, prevDrivers.map(d => `${d.name}(${d.user_type})`));
-          
-          // Remove any existing driver with this ID
-          const updated = prevDrivers.filter(d => d.id !== data.driverId);
-          console.log('🔧 After removing existing driver:', updated.length);
-          
-          // Add driver if online and has location  
-          if (data.status === 'online' && data.location && data.isAvailable) {
-            const newDriver = {
-              id: data.driverId,
-              name: `Driver ${data.driverId.slice(-4)}`,
-              email: 'driver@example.com',
-              user_type: 'driver',
-              rating: 5.0,
-              status: 'available',
-              lat: data.location.lat,
-              lng: data.location.lng,
-              heading: data.location.heading || 0,
-              last_update: 'Live'
-            };
-            updated.push(newDriver);
-            console.log('✅ Added driver to map:', newDriver.name, 'at', newDriver.lat, newDriver.lng);
-          } else {
-            console.log('❌ Driver not added - status:', data.status, 'hasLocation:', !!data.location, 'isAvailable:', data.isAvailable);
-          }
-          
-          console.log('📊 Total entities on map after driver update:', updated.length);
-          console.log('📊 Updated drivers list:', updated.map(d => `${d.name}(${d.user_type}) at ${d.lat},${d.lng}`));
-          return updated;
-        });
-      } else {
-        console.log('❌ No driverId in driver update data');
-      }
-    });
-    
-    // Progressive green lights fix deployed - rider ID mismatch resolved
-
-    // Listen for rider availability updates  
-    socketConnection.on('rider-availability-update', (data) => {
-      console.log('📡 Dashboard: Rider availability update received:', data);
-      
-      // Update riders list for map display
-      if (data.riders) {
-        const riders = data.riders.map((rider: any) => ({
-          id: rider.riderId,
-          name: rider.name || `Rider ${rider.riderId?.slice(-4)}`,
-          email: 'rider@example.com',
-          user_type: 'rider',
-          status: rider.status || 'online',
-          lat: rider.lat,
-          lng: rider.lng,
-          last_update: 'Live'
-        }));
-        
-        // Store riders in a format the map can use
-        setRealDrivers(prevDrivers => {
-          // Keep existing drivers, add/update riders
-          const driversOnly = prevDrivers.filter(d => d.user_type !== 'rider');
-          return [...driversOnly, ...riders];
-        });
-        
-        console.log(`👤 Dashboard: ${data.totalRiders} riders online, added to map`);
-      }
-    });
-    
-    return () => {
-      socketConnection.disconnect();
-    };
   }, []);
   
   // Fetch real analytics data
@@ -764,7 +665,7 @@ const Dashboard: React.FC = () => {
       return;
     }
 
-    const apiKey = process.env.GMAPS_KEY || import.meta.env.VITE_GMAPS_KEY;
+    const apiKey = import.meta.env.VITE_GMAPS_KEY;
 
     if (!apiKey || apiKey === 'YOUR_GOOGLE_MAPS_API_KEY') {
       console.error('❌ Google Maps API key not found. Please check your Replit Secrets.');
@@ -1128,6 +1029,14 @@ const Dashboard: React.FC = () => {
             }}>
               Real-time overview of riders and drivers in the trade area
             </p>
+            <div style={{
+              fontSize: '11px',
+              color: '#10b981',
+              fontWeight: '500',
+              marginTop: '4px'
+            }}>
+              🔄 Polling: {pollingTick} ticks | Status: {lastStatus}
+            </div>
           </div>
 
           {/* Map Controls */}
