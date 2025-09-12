@@ -6614,6 +6614,12 @@ io.on('connection', (socket) => {
 
 // Periodic cleanup to sync database with actual socket connections (every 60 seconds)
 setInterval(async () => {
+  // Skip cleanup during testing mode to allow cascading rejection tests
+  if (process.env.TESTING_MODE === 'true') {
+    console.log('🧪 TESTING_MODE: Skipping driver cleanup to allow cascading rejection tests');
+    return;
+  }
+  
   try {
     // Get all drivers marked as online in database
     const onlineDriversInDb = await db.query(`
