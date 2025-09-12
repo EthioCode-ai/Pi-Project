@@ -59,6 +59,10 @@ const Dashboard: React.FC = () => {
   // Visible polling heartbeat for debugging
   const [pollingTick, setPollingTick] = useState(0);
   const [lastStatus, setLastStatus] = useState('Starting...');
+  
+  // BUILD MARKER to verify fresh code
+  const BUILD_ID = new Date().toISOString();
+  console.info('🆕 DASHBOARD BUILD:', BUILD_ID);
 
   // Removed duplicate - using the existing polling below
 
