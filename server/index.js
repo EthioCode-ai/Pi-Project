@@ -89,6 +89,8 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 const server = http.createServer(app);
 const io = socketIo(server, {
+  pingTimeout: 20000,    // Wait 20s for pong response before considering connection dead
+  pingInterval: 15000,   // Send ping every 15s to detect dead connections
   cors: {
     origin: "*",
     methods: ["GET", "POST"]
@@ -6565,8 +6567,8 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('disconnect', () => {
-    console.log('📴 User disconnected:', socket.id);
+  socket.on('disconnect', (reason) => {
+    console.log('📴 User disconnected:', socket.id, 'Reason:', reason);
 
     // If driver disconnects, mark as unavailable and remove from queues
     if (socket.userType === 'driver' && socket.userId) {
@@ -6609,6 +6611,57 @@ io.on('connection', (socket) => {
     }
   });
 });
+
+// Periodic cleanup to sync database with actual socket connections (every 60 seconds)
+setInterval(async () => {
+  try {
+    // Get all drivers marked as online in database
+    const onlineDriversInDb = await db.query(`
+      SELECT DISTINCT user_id 
+      FROM driver_locations 
+      WHERE is_available = true 
+      AND updated_at > NOW() - INTERVAL '5 minutes'
+    `);
+    
+    // Check which ones don't have active socket connections
+    const activeSocketDrivers = new Set();
+    io.sockets.sockets.forEach(socket => {
+      if (socket.userType === 'driver' && socket.userId) {
+        activeSocketDrivers.add(socket.userId);
+      }
+    });
+    
+    // Mark stale drivers as offline in database
+    for (const row of onlineDriversInDb.rows) {
+      const driverId = row.user_id;
+      if (!activeSocketDrivers.has(driverId)) {
+        console.log(`🧹 Cleaning up stale driver ${driverId} - marking offline`);
+        
+        await db.updateDriverLocation(driverId, {
+          latitude: 0,
+          longitude: 0,
+          heading: 0,
+          speed: 0,
+          is_available: false
+        });
+        
+        // Remove from in-memory availability
+        driverAvailability.delete(driverId);
+      }
+    }
+    
+    // Broadcast updated count to keep Dashboard in sync
+    const actualOnlineCount = activeSocketDrivers.size;
+    io.emit('driver-availability-update', {
+      totalDrivers: actualOnlineCount,
+      action: 'cleanup',
+      timestamp: new Date().toISOString()
+    });
+    
+  } catch (error) {
+    console.error('❌ Driver cleanup error:', error);
+  }
+}, 60000); // Run every 60 seconds
 
 // Driver Earnings Routes
 app.get('/api/driver/earnings/:driverId', async (req, res) => {
