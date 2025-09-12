@@ -1645,7 +1645,7 @@ app.get('/api/admin/analytics', authenticateToken, async (req, res) => {
         SELECT 
           status,
           COUNT(*) as count,
-          COALESCE(SUM(estimated_fare), 0) as revenue
+          COALESCE(SUM((estimated_fare->>'total')::DECIMAL), 0) as revenue
         FROM rides 
         WHERE created_at >= $1
         GROUP BY status
@@ -1653,7 +1653,7 @@ app.get('/api/admin/analytics', authenticateToken, async (req, res) => {
       
       // Get total revenue for today
       db.query(`
-        SELECT COALESCE(SUM(estimated_fare), 0) as total_revenue
+        SELECT COALESCE(SUM((estimated_fare->>'total')::DECIMAL), 0) as total_revenue
         FROM rides 
         WHERE created_at >= $1 AND status IN ('completed', 'in_progress')
       `, [today])

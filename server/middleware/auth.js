@@ -36,6 +36,7 @@ const apiKeyMiddleware = (requiredPermissions = []) => {
     // For this demo, we'll use predefined API keys
     // In production, these would be stored in a database with proper permissions
     const validApiKeys = {
+      'admin_key_12345': ['admin'], // Updated to match frontend
       'admin-key-demo-123': ['admin'],
       'rider-key-demo-456': ['rider'],  
       'driver-key-demo-789': ['driver'],
