@@ -88,11 +88,19 @@ const Dashboard: React.FC = () => {
 
   // Connect to real-time Socket.IO for live updates
   useEffect(() => {
-    console.log('📡 Dashboard: Connecting to Socket.IO...');
+    const token = localStorage.getItem('token') || localStorage.getItem('authToken');
+    
+    if (!token) {
+      console.warn('⚠️ Dashboard: No admin token found. Admin user must login first to receive live updates.');
+      console.warn('📋 To fix: Navigate to /dashboard and login with demo@rider.com / demo123');
+      return;
+    }
+    
+    console.log('📡 Dashboard: Connecting to Socket.IO with authenticated token...');
     const socketConnection = io('/', {
       transports: ['websocket', 'polling'],
       auth: {
-        token: localStorage.getItem('adminToken') || localStorage.getItem('authToken') || 'admin_dashboard_token',
+        token: token,
         userType: 'admin'
       }
     });
