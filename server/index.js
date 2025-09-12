@@ -1769,7 +1769,7 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
         destination_lng: destination.coordinates.lng,
         ride_type: rideType || 'standard',
         scheduled_time: scheduledTime,
-        estimated_fare: estimatedFare.total || estimatedFare,
+        estimated_fare: typeof estimatedFare === 'object' ? estimatedFare.total : estimatedFare,
         payment_method_id: paymentMethodId
       });
     } catch (dbError) {
@@ -1787,7 +1787,7 @@ app.post('/api/rides/request', rideLimiter, authenticateToken, async (req, res) 
         ride_type: rideType || 'standard',
         status: 'requested',
         created_at: new Date(),
-        estimated_fare: estimatedFare.total || estimatedFare
+        estimated_fare: typeof estimatedFare === 'object' ? estimatedFare.total : estimatedFare
       };
     }
 
@@ -4959,6 +4959,40 @@ class RealTimeMatchingEngine {
     });
 
     return scoredDrivers.sort((a, b) => b.score - a.score);
+  }
+
+  // Real-time adjustments for driver scoring
+  applyRealTimeAdjustments(score, driver, driverData) {
+    let adjustedScore = score;
+    
+    // Traffic condition adjustments
+    if (driverData.currentTraffic === 'heavy') {
+      adjustedScore -= 5;
+    } else if (driverData.currentTraffic === 'light') {
+      adjustedScore += 3;
+    }
+    
+    // Driver activity level adjustments
+    if (driverData.recentRides > 3) {
+      adjustedScore += 8; // Bonus for active drivers
+    }
+    
+    // Location-based real-time adjustments
+    const currentTime = new Date().getHours();
+    if (currentTime >= 7 && currentTime <= 9 || currentTime >= 17 && currentTime <= 19) {
+      // Rush hour bonus for experienced drivers
+      if (driverData.acceptanceRate >= 0.85) {
+        adjustedScore += 5;
+      }
+    }
+    
+    // Weather impact adjustments
+    if (driverData.weatherCondition === 'rain' || driverData.weatherCondition === 'snow') {
+      adjustedScore += 10; // Premium for driving in bad weather
+    }
+    
+    // Ensure score doesn't exceed 100 or go below 0
+    return Math.max(0, Math.min(100, adjustedScore));
   }
 
   // Machine learning optimization for driver selection
