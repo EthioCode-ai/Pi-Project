@@ -6617,7 +6617,7 @@ setInterval(async () => {
   try {
     // Get all drivers marked as online in database
     const onlineDriversInDb = await db.query(`
-      SELECT DISTINCT user_id 
+      SELECT DISTINCT driver_id 
       FROM driver_locations 
       WHERE is_available = true 
       AND updated_at > NOW() - INTERVAL '5 minutes'
@@ -6633,7 +6633,7 @@ setInterval(async () => {
     
     // Mark stale drivers as offline in database
     for (const row of onlineDriversInDb.rows) {
-      const driverId = row.user_id;
+      const driverId = row.driver_id;
       if (!activeSocketDrivers.has(driverId)) {
         console.log(`🧹 Cleaning up stale driver ${driverId} - marking offline`);
         
