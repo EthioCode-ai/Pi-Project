@@ -1607,7 +1607,7 @@ app.get('/api/admin/analytics', authenticateToken, async (req, res) => {
         SELECT 
           status,
           COUNT(*) as count,
-          COALESCE(SUM(estimated_fare), 0) as revenue
+          COALESCE(SUM((estimated_fare->>'finalFare')::numeric), 0) as revenue
         FROM rides 
         WHERE created_at >= $1
         GROUP BY status
@@ -1615,7 +1615,7 @@ app.get('/api/admin/analytics', authenticateToken, async (req, res) => {
       
       // Get total revenue for today
       db.query(`
-        SELECT COALESCE(SUM(estimated_fare), 0) as total_revenue
+        SELECT COALESCE(SUM((estimated_fare->>'finalFare')::numeric), 0) as total_revenue
         FROM rides 
         WHERE created_at >= $1 AND status IN ('completed', 'in_progress')
       `, [today])
@@ -6647,16 +6647,19 @@ setInterval(async () => {
         
         // Remove from in-memory availability
         driverAvailability.delete(driverId);
+        
+        // Emit individual cleanup event with driverId
+        io.emit('driver-availability-update', {
+          totalDrivers: activeSocketDrivers.size,
+          driverId: driverId,
+          status: 'offline',
+          location: null,
+          isAvailable: false,
+          action: 'cleanup',
+          timestamp: new Date().toISOString()
+        });
       }
     }
-    
-    // Broadcast updated count to keep Dashboard in sync
-    const actualOnlineCount = activeSocketDrivers.size;
-    io.emit('driver-availability-update', {
-      totalDrivers: actualOnlineCount,
-      action: 'cleanup',
-      timestamp: new Date().toISOString()
-    });
     
   } catch (error) {
     console.error('❌ Driver cleanup error:', error);
