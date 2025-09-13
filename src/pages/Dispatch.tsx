@@ -29,7 +29,7 @@ const Dispatch: React.FC = () => {
         const response = await fetch('/api/admin/rides', {
           method: 'GET',
           headers: {
-            'x-api-key': 'admin_key_12345',
+            'x-api-key': 'admin-key-demo-123',
             'Content-Type': 'application/json',
             'Accept': 'application/json'
           }
