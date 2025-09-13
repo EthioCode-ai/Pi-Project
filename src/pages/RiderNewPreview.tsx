@@ -116,7 +116,7 @@ export default function RiderNewPreview() {
                 placeholder="Tell me where you'd like to go..."
                 style={{
                   width: '100%',
-                  padding: '10px 120px 10px 40px',  // Adjusted for better icon alignment
+                  padding: '10px 80px 10px 40px',  // Reduced right padding for more text space
                   border: '2px solid #e5e7eb',
                   borderRadius: '10px',  // Slightly smaller radius
                   fontSize: '12px',  // 12px font size
