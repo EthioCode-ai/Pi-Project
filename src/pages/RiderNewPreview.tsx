@@ -113,7 +113,7 @@ export default function RiderNewPreview() {
                 type="text"
                 value={destination}
                 onChange={(e) => setDestination(e.target.value)}
-                placeholder="Tell me where you'd like to go..."
+                placeholder="Tell me where you'd like?"
                 style={{
                   width: '100%',
                   padding: '10px 120px 10px 40px',  // Adjusted for better icon alignment
