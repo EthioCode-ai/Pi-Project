@@ -155,3 +155,12 @@ Preferred communication style: Simple, everyday language.
 - **QR Server**: QR code generation for mobile app distribution
 - **Weather APIs**: Demand forecasting integration (weather impact on ride requests)
 - **Banking APIs**: Driver payout processing and financial verification
+
+# Future Feature Requests
+
+## Rider Management Enhancements
+- **SMS Promotion System**: Send promotional text messages to riders from admin dashboard
+  - **Status**: Shelved for later implementation (September 13, 2025)
+  - **Requirements**: Twilio integration for bulk SMS, UI components for message composition, admin-only access
+  - **Scope**: Send promotions to all riders, specific riders, or filtered groups with message templates
+  - **Estimated Time**: 2-3 hours development
