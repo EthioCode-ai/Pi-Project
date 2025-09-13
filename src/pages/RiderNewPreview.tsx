@@ -147,13 +147,6 @@ export default function RiderNewPreview() {
                 >
                   🔄
                 </div>
-                <Navigation 
-                  size={16}  // Consistent smaller size
-                  style={{ 
-                    color: '#10b981',
-                    cursor: 'pointer'
-                  }} 
-                />
                 <Mic 
                   size={16}  // Consistent smaller size
                   style={{ 
