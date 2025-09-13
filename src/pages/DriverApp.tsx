@@ -374,6 +374,27 @@ const DriverApp: React.FC = () => {
   // Document upload modal state
   const [showDocumentUpload, setShowDocumentUpload] = useState(false);
 
+  // Handle ESC key to close document upload modal
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && showDocumentUpload) {
+        setShowDocumentUpload(false);
+      }
+    };
+
+    if (showDocumentUpload) {
+      document.addEventListener('keydown', handleKeyDown);
+      // Lock background scroll
+      document.body.style.overflow = 'hidden';
+    }
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      // Restore background scroll
+      document.body.style.overflow = 'unset';
+    };
+  }, [showDocumentUpload]);
+
   // Cascading ride request system state (7-second timeout with audio)
   const [cascadingRequest, setCascadingRequest] = useState<any>(null);
   const [cascadingTimeout, setCascadingTimeout] = useState(0);
@@ -5044,28 +5065,39 @@ const DriverApp: React.FC = () => {
 
       {/* Document Upload Modal */}
       {showDocumentUpload && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.7)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '20px',
-          zIndex: 1200
-        }}>
+        <div 
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.7)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+            zIndex: 1200,
+            overflow: 'hidden' // Prevent background scrolling
+          }}
+          onClick={(e) => {
+            // Close modal when clicking overlay
+            if (e.target === e.currentTarget) {
+              setShowDocumentUpload(false);
+            }
+          }}
+        >
           <div style={{
             position: 'relative',
             backgroundColor: 'white',
             borderRadius: '16px',
-            maxWidth: '500px',
-            width: '100%',
-            maxHeight: '80vh',
-            overflow: 'auto',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.3)'
+            width: '90vw',
+            maxWidth: '600px',
+            maxHeight: '85vh',
+            overflowY: 'auto',
+            boxShadow: '0 20px 40px rgba(0,0,0,0.3)',
+            transform: 'scale(1)',
+            transition: 'transform 0.2s ease'
           }}>
             {/* Close Button */}
             <button
@@ -5077,22 +5109,29 @@ const DriverApp: React.FC = () => {
                 background: 'rgba(0,0,0,0.1)',
                 border: 'none',
                 borderRadius: '50%',
-                width: '32px',
-                height: '32px',
+                width: '36px',
+                height: '36px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 cursor: 'pointer',
-                fontSize: '18px',
+                fontSize: '20px',
                 color: '#666',
-                zIndex: 1
+                zIndex: 1,
+                transition: 'background 0.2s ease'
+              }}
+              onMouseEnter={(e) => {
+                (e.target as HTMLElement).style.background = 'rgba(0,0,0,0.2)';
+              }}
+              onMouseLeave={(e) => {
+                (e.target as HTMLElement).style.background = 'rgba(0,0,0,0.1)';
               }}
             >
               ×
             </button>
             
             {/* Document Upload Component */}
-            <div style={{ padding: '20px' }}>
+            <div style={{ padding: '10px' }}>
               <DriverDocumentUpload />
             </div>
           </div>
