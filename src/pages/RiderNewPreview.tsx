@@ -81,7 +81,7 @@ export default function RiderNewPreview() {
                   padding: '10px 44px 10px 40px',  // Slightly smaller padding
                   border: '2px solid #e5e7eb',
                   borderRadius: '10px',  // Slightly smaller radius
-                  fontSize: '14px',  // Same font size as destination
+                  fontSize: '12px',  // 12px font size
                   outline: 'none',
                   backgroundColor: '#f9fafb'
                 }}
@@ -119,7 +119,7 @@ export default function RiderNewPreview() {
                   padding: '10px 120px 10px 40px',  // Adjusted for better icon alignment
                   border: '2px solid #e5e7eb',
                   borderRadius: '10px',  // Slightly smaller radius
-                  fontSize: '14px',  // Same font size as pickup
+                  fontSize: '12px',  // 12px font size
                   outline: 'none'
                 }}
               />
