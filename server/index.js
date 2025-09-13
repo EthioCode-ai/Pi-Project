@@ -2405,9 +2405,9 @@ app.post('/api/rides/:rideId/cancel', authenticateToken, async (req, res) => {
     // Process driver compensation if applicable
     if (driverCompensation > 0 && rideData.driver_id) {
       await db.query(
-        `INSERT INTO driver_earnings (driver_id, ride_id, base_fare, earning_type, created_at, compensation_reason)
-         VALUES ($1, $2, $3, 'cancellation_compensation', CURRENT_TIMESTAMP, $4)`,
-        [rideData.driver_id, rideId, driverCompensation, `Pickup travel compensation: ${reason}`]
+        `INSERT INTO driver_earnings (driver_id, ride_id, base_fare, platform_fee, total_earned, earned_at)
+         VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)`,
+        [rideData.driver_id, rideId, driverCompensation, 0, driverCompensation]
       );
 
       // Notify driver of compensation
