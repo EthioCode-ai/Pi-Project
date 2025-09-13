@@ -29,11 +29,7 @@ localPort = 5000
 externalPort = 80
 
 [[ports]]
-localPort = 33263
-externalPort = 3002
-
-[[ports]]
-localPort = 38989
+localPort = 44861
 externalPort = 3000
 
 [workflows]
@@ -212,7 +208,7 @@ outputType = "webview"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "NODE_ENV=development node server/index.js & sleep 3 && npm run dev"
+args = "npm run dev:all"
 waitForPort = 5000
 
 [agent]
