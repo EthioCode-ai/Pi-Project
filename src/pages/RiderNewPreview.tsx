@@ -133,7 +133,7 @@ export default function RiderNewPreview() {
                   padding: '10px 120px 10px 40px',  // Adjusted for better icon alignment
                   border: '2px solid #e5e7eb',
                   borderRadius: '10px',  // Slightly smaller radius
-                  fontSize: '14px',  // Smaller font size for consistency
+                  fontSize: '14px',  // Same font size as pickup
                   outline: 'none'
                 }}
               />
