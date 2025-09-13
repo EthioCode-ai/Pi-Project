@@ -464,6 +464,9 @@ export default function RiderApp() {
             // Reset booking status
             setBookingStatus('idle');
             
+            // Close the finding driver modal
+            setRideRequestPromptStatus('hidden');
+            
             // Show error notification with retry suggestion
             showNotification('😔 No drivers available right now. Please try again in a few minutes.', 'error');
             
