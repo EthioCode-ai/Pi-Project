@@ -5041,6 +5041,63 @@ const DriverApp: React.FC = () => {
         onConfirm={handleVerificationConfirm}
         onCancel={handleVerificationCancel}
       />
+
+      {/* Document Upload Modal */}
+      {showDocumentUpload && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.7)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '20px',
+          zIndex: 1200
+        }}>
+          <div style={{
+            position: 'relative',
+            backgroundColor: 'white',
+            borderRadius: '16px',
+            maxWidth: '500px',
+            width: '100%',
+            maxHeight: '80vh',
+            overflow: 'auto',
+            boxShadow: '0 20px 40px rgba(0,0,0,0.3)'
+          }}>
+            {/* Close Button */}
+            <button
+              onClick={() => setShowDocumentUpload(false)}
+              style={{
+                position: 'absolute',
+                top: '16px',
+                right: '16px',
+                background: 'rgba(0,0,0,0.1)',
+                border: 'none',
+                borderRadius: '50%',
+                width: '32px',
+                height: '32px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                fontSize: '18px',
+                color: '#666',
+                zIndex: 1
+              }}
+            >
+              ×
+            </button>
+            
+            {/* Document Upload Component */}
+            <div style={{ padding: '20px' }}>
+              <DriverDocumentUpload />
+            </div>
+          </div>
+        </div>
+      )}
       
       {/* AI Customer Support Chatbot for Drivers */}
       <ChatBot 
