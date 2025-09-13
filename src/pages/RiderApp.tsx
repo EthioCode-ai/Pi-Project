@@ -70,6 +70,8 @@ export default function RiderApp() {
   const [isMapLoaded, setIsMapLoaded] = useState(false);
   const [suggestions, setSuggestions] = useState<LocationSuggestion[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [pickupSuggestions, setPickupSuggestions] = useState<LocationSuggestion[]>([]);
+  const [showPickupSuggestions, setShowPickupSuggestions] = useState(false);
   const [autocompleteService, setAutocompleteService] = useState<any>(null);
   const [currentSurgeInfo, setCurrentSurgeInfo] = useState<any>(null);
   
@@ -1002,6 +1004,36 @@ export default function RiderApp() {
 
     // Store marker reference for cleanup
     setPickupMarker(marker);
+  };
+
+  const fetchPickupSuggestions = (input: string) => {
+    if (!autocompleteService) return;
+
+    const request = {
+      input: input,
+      componentRestrictions: { country: 'us' },
+      types: ['geocode', 'establishment'],
+      locationBias: currentLocation ? {
+        radius: 50000, // 50km radius
+        center: new window.google.maps.LatLng(currentLocation.lat, currentLocation.lng)
+      } : undefined
+    };
+
+    autocompleteService.getPlacePredictions(request, (predictions: any[], status: any) => {
+      if (status === window.google.maps.places.PlacesServiceStatus.OK && predictions) {
+        const formattedSuggestions = predictions.map((prediction: any) => ({
+          place_id: prediction.place_id,
+          description: prediction.description,
+          main_text: prediction.structured_formatting.main_text,
+          secondary_text: prediction.structured_formatting.secondary_text || ''
+        }));
+        setPickupSuggestions(formattedSuggestions);
+        setShowPickupSuggestions(true);
+      } else {
+        setPickupSuggestions([]);
+        setShowPickupSuggestions(false);
+      }
+    });
   };
 
   const fetchSuggestions = (input: string) => {
@@ -2114,6 +2146,90 @@ export default function RiderApp() {
     }
   };
 
+  const handlePickupAddressInput = (input: string) => {
+    setPickupAddress(input);
+    
+    if (input.trim().length > 2) {
+      fetchPickupSuggestions(input.trim());
+    } else {
+      setPickupSuggestions([]);
+      setShowPickupSuggestions(false);
+    }
+  };
+
+  const selectPickupSuggestion = (suggestion: LocationSuggestion) => {
+    setPickupAddress(suggestion.main_text);
+    setShowPickupSuggestions(false);
+    
+    // Geocode the selected pickup address to get coordinates
+    const geocoder = new window.google.maps.Geocoder();
+    geocoder.geocode({ placeId: suggestion.place_id }, (results: any, status: any) => {
+      if (status === 'OK' && results[0]) {
+        const location = {
+          lat: results[0].geometry.location.lat(),
+          lng: results[0].geometry.location.lng()
+        };
+        
+        console.log('📍 New pickup location from address:', location);
+        setPickupLocation(location);
+        setCurrentLocation(location);
+        
+        // Update the red pin position
+        if (map) {
+          addCurrentLocationMarker(map, location);
+          // Center map on new pickup location
+          map.setCenter(location);
+        }
+        
+        // Recalculate route and fare if destination is set
+        if (destinationCoords) {
+          calculateRoute(location, destinationCoords);
+          calculateFareEstimate(location, destinationCoords, selectedRide);
+        }
+        
+        showNotification(`📍 Pickup set to: ${suggestion.description}`, 'success');
+      }
+    });
+  };
+
+  const startPickupVoiceRecognition = () => {
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+      showNotification('❌ Voice recognition not supported in this browser', 'error');
+      return;
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = 'en-US';
+
+    recognition.onstart = () => {
+      console.log('🎤 Pickup voice recognition listening...');
+      showNotification('🎤 Say your pickup address...', 'info');
+    };
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript.trim();
+      console.log('🗣️ Pickup voice input:', transcript);
+      
+      setPickupAddress(transcript);
+      handlePickupAddressInput(transcript);
+    };
+
+    recognition.onerror = (event) => {
+      console.error('Pickup voice recognition error:', event.error);
+      showNotification('❌ Voice recognition failed', 'error');
+    };
+
+    recognition.onend = () => {
+      console.log('🎤 Pickup voice recognition ended');
+    };
+
+    recognition.start();
+  };
+
   const startVoiceRecognition = () => {
     if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
       alert('Voice recognition not supported in this browser');
@@ -2666,7 +2782,7 @@ export default function RiderApp() {
             <input
               type="text"
               value={pickupAddress}
-              onChange={(e) => setPickupAddress(e.target.value)}
+              onChange={(e) => handlePickupAddressInput(e.target.value)}
               placeholder="Drag the Red Pin or enter pickup address..."
               style={{
                 width: '100%',
@@ -2676,6 +2792,13 @@ export default function RiderApp() {
                 fontSize: '12px',
                 outline: 'none',
                 backgroundColor: '#f9fafb'
+              }}
+              onFocus={(e) => { 
+                (e.target as HTMLElement).style.borderColor = '#ef4444';
+              }}
+              onBlur={(e) => {
+                (e.target as HTMLElement).style.borderColor = '#e5e7eb';
+                setTimeout(() => setShowPickupSuggestions(false), 200);
               }}
             />
             <Mic 
@@ -2688,7 +2811,51 @@ export default function RiderApp() {
                 color: '#3b82f6',
                 cursor: 'pointer'
               }} 
+              onClick={() => startPickupVoiceRecognition()}
             />
+
+            {/* Pickup Address Suggestions */}
+            {showPickupSuggestions && pickupSuggestions.length > 0 && (
+              <div style={{ 
+                position: 'absolute', 
+                top: '100%', 
+                left: '0', 
+                right: '0', 
+                backgroundColor: 'white', 
+                border: '2px solid #ef4444', 
+                borderTop: 'none',
+                borderRadius: '0 0 10px 10px', 
+                boxShadow: '0 4px 12px rgba(239,68,68,0.15)', 
+                zIndex: 10,
+                maxHeight: '200px',
+                overflowY: 'auto'
+              }}>
+                {pickupSuggestions.map((suggestion) => (
+                  <div 
+                    key={suggestion.place_id} 
+                    onClick={() => selectPickupSuggestion(suggestion)} 
+                    style={{ 
+                      padding: '12px', 
+                      cursor: 'pointer', 
+                      borderBottom: '1px solid #fef2f2',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px'
+                    }}
+                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#fef2f2'}
+                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'white'}
+                  >
+                    <MapPin size={16} color="#ef4444" />
+                    <div>
+                      <div style={{ fontWeight: '600', color: '#1f2937', fontSize: '12px' }}>{suggestion.main_text}</div>
+                      {suggestion.secondary_text && (
+                        <div style={{ fontSize: '10px', color: '#6b7280' }}>{suggestion.secondary_text}</div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* UPDATED: DESTINATION INPUT */}
