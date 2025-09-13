@@ -75,31 +75,17 @@ export default function RiderNewPreview() {
                 type="text"
                 value={pickupAddress}
                 onChange={(e) => setPickupAddress(e.target.value)}
-                placeholder=""
+                placeholder="Drag the Red Pin or enter pickup address..."
                 style={{
                   width: '100%',
                   padding: '10px 44px 10px 40px',  // Slightly smaller padding
                   border: '2px solid #e5e7eb',
                   borderRadius: '10px',  // Slightly smaller radius
-                  fontSize: '14px',  // Smaller font size
+                  fontSize: '14px',  // Same font size as destination
                   outline: 'none',
                   backgroundColor: '#f9fafb'
                 }}
               />
-              {/* Helper text inside input area */}
-              {!pickupAddress && (
-                <div style={{
-                  position: 'absolute',
-                  left: '40px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: '#9ca3af',
-                  fontSize: '12px',  // Small helper text
-                  pointerEvents: 'none'
-                }}>
-                  Drag the Red Pin or enter pickup address...
-                </div>
-              )}
               {/* Mic button for pickup */}
               <Mic 
                 size={16} 
