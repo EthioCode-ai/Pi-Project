@@ -3,11 +3,11 @@ import { MapPin, Navigation, Clock, Phone, MessageCircle, Star, User, CreditCard
 import { Link } from 'react-router-dom';
 import RideRequestPrompt from '../components/RideRequestPrompt';
 
-// Import car images
-import economyCarImg from '../assets/cars/economy.png';
-import standardCarImg from '../assets/cars/standard.png';
-import xlCarImg from '../assets/cars/xl.png';
-import premiumCarImg from '../assets/cars/premium.png';
+// Import car images using explicit URL import
+import economyCarImg from '../assets/cars/economy.png?url';
+import standardCarImg from '../assets/cars/standard.png?url';
+import xlCarImg from '../assets/cars/xl.png?url';
+import premiumCarImg from '../assets/cars/premium.png?url';
 
 declare global {
   interface Window {
