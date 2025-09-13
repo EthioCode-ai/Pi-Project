@@ -2423,23 +2423,9 @@ app.post('/api/rides/:rideId/cancel', authenticateToken, async (req, res) => {
     await db.query(
       `UPDATE rides SET
         status = 'cancelled',
-        cancelled_at = CURRENT_TIMESTAMP,
-        cancellation_reason = $1,
-        refund_amount = $2,
-        cancellation_fee = $3,
-        driver_compensation = $4,
-        refund_id = $5,
-        cancelled_by = $6
-       WHERE id = $7`,
-      [
-        reason,
-        refundAmount,
-        cancellationFee,
-        driverCompensation,
-        refundResult?.id || null,
-        userType,
-        rideId
-      ]
+        cancelled_at = CURRENT_TIMESTAMP
+       WHERE id = $1`,
+      [rideId]
     );
 
     // Remove from pending requests if it was still pending and broadcast update
