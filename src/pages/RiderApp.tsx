@@ -300,10 +300,10 @@ export default function RiderApp() {
   };
 
   const [rideOptions, setRideOptions] = useState<RideOption[]>([
-    { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: '🚗', price: 12.50, eta: 8, multiplier: 1.0, hasSurge: false, surgeMultiplier: 1.0 },
-    { id: 'standard', name: 'Standard', description: 'Mid-size sedans • Comfortable', icon: '🚙', price: 14.50, eta: 5, multiplier: 1.2, hasSurge: false, surgeMultiplier: 1.0 },
-    { id: 'xl', name: 'XL', description: 'SUVs & minivans • Up to 6 passengers', icon: '🚐', price: 18.75, eta: 10, multiplier: 1.5, hasSurge: false, surgeMultiplier: 1.0 },
-    { id: 'premium', name: 'Premium', description: 'Luxury vehicles • Premium experience', icon: '🏎️', price: 22.90, eta: 7, multiplier: 1.8, hasSurge: false, surgeMultiplier: 1.0 }
+    { id: 'economy', name: 'Economy', description: 'Compact cars • Budget-friendly', icon: economyCarImg, price: 12.50, eta: 8, multiplier: 1.0, hasSurge: false, surgeMultiplier: 1.0 },
+    { id: 'standard', name: 'Standard', description: 'Mid-size sedans • Comfortable', icon: standardCarImg, price: 14.50, eta: 5, multiplier: 1.2, hasSurge: false, surgeMultiplier: 1.0 },
+    { id: 'xl', name: 'XL', description: 'SUVs & minivans • Up to 6 passengers', icon: xlCarImg, price: 18.75, eta: 10, multiplier: 1.5, hasSurge: false, surgeMultiplier: 1.0 },
+    { id: 'premium', name: 'Premium', description: 'Luxury vehicles • Premium experience', icon: premiumCarImg, price: 22.90, eta: 7, multiplier: 1.8, hasSurge: false, surgeMultiplier: 1.0 }
   ]);
 
   // Load user data from localStorage
@@ -3123,7 +3123,15 @@ export default function RiderApp() {
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                          <span style={{ fontSize: '20px' }}>{option.icon}</span>
+                          <img 
+                            src={option.icon} 
+                            alt={`${option.name} car`} 
+                            style={{ 
+                              width: '32px', 
+                              height: '32px', 
+                              objectFit: 'contain'
+                            }} 
+                          />
                           <div>
                             <div style={{ fontWeight: '600', fontSize: '14px', color: '#1f2937' }}>
                               {option.name}
@@ -3622,7 +3630,15 @@ export default function RiderApp() {
                 </div>
               )}
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <div style={{ fontSize: '24px' }}>{option.icon}</div>
+                <img 
+                  src={option.icon} 
+                  alt={`${option.name} car`} 
+                  style={{ 
+                    width: '40px', 
+                    height: '40px', 
+                    objectFit: 'contain'
+                  }} 
+                />
                 <div>
                   <div style={{ 
                     fontWeight: '600', 
