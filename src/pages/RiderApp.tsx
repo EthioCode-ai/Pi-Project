@@ -63,6 +63,7 @@ export default function RiderApp() {
   const [currentLocation, setCurrentLocation] = useState<Location | null>(null);
   const [destination, setDestination] = useState<string>('');
   const [destinationCoords, setDestinationCoords] = useState<Location | null>(null);
+  const [pickupAddress, setPickupAddress] = useState<string>('');
   const [selectedRide, setSelectedRide] = useState<string>('standard');
   const [fareEstimate, setFareEstimate] = useState<any>(null);
   const [pickupMarker, setPickupMarker] = useState<any>(null);
@@ -2646,14 +2647,53 @@ export default function RiderApp() {
         {/* Where to Section */}
         <div style={{ 
           backgroundColor: 'white', 
-          padding: '20px', 
+          padding: '16px', 
           borderRadius: '16px', 
           marginBottom: '16px',
           boxShadow: '0 2px 10px rgba(0,0,0,0.1)'
         }}>
-          <h2 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '16px' }}>Where to?</h2>
+          <h2 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '12px', color: '#1f2937' }}>Where to?</h2>
+          
+          {/* NEW: PICKUP ADDRESS INPUT */}
+          <div style={{ position: 'relative', marginBottom: '12px' }}>
+            <MapPin size={18} style={{ 
+              position: 'absolute', 
+              left: '12px', 
+              top: '50%', 
+              transform: 'translateY(-50%)', 
+              color: '#ef4444'
+            }} />
+            <input
+              type="text"
+              value={pickupAddress}
+              onChange={(e) => setPickupAddress(e.target.value)}
+              placeholder="Drag the Red Pin or enter pickup address..."
+              style={{
+                width: '100%',
+                padding: '10px 44px 10px 40px',
+                border: '2px solid #e5e7eb',
+                borderRadius: '10px',
+                fontSize: '12px',
+                outline: 'none',
+                backgroundColor: '#f9fafb'
+              }}
+            />
+            <Mic 
+              size={16} 
+              style={{ 
+                position: 'absolute',
+                right: '12px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: '#3b82f6',
+                cursor: 'pointer'
+              }} 
+            />
+          </div>
+
+          {/* UPDATED: DESTINATION INPUT */}
           <div style={{ position: 'relative' }}>
-            <Search size={20} style={{ 
+            <Search size={18} style={{ 
               position: 'absolute', 
               left: '12px', 
               top: '50%', 
@@ -2667,10 +2707,10 @@ export default function RiderApp() {
               placeholder="Tell me where you'd like to go..."
               style={{
                 width: '100%',
-                padding: '12px 50px 12px 44px',
+                padding: '10px 80px 10px 40px',
                 border: '2px solid #e5e7eb',
-                borderRadius: '12px',
-                fontSize: '16px',
+                borderRadius: '10px',
+                fontSize: '12px',
                 outline: 'none'
               }}
               onFocus={(e) => { 
@@ -2686,21 +2726,26 @@ export default function RiderApp() {
               }}
               onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
             />
-            {/* Map Controls */}
+            {/* UPDATED: Map Controls - Removed green arrow */}
             <div style={{ 
               position: 'absolute', 
               right: '12px', 
               top: '50%', 
               transform: 'translateY(-50%)', 
               display: 'flex',
-              gap: '8px'
+              alignItems: 'center',
+              gap: '10px'
             }}>
               <div 
                 style={{ 
                   color: '#ef4444',
                   cursor: 'pointer',
-                  transition: 'color 0.2s ease',
-                  fontSize: '20px'
+                  fontSize: '16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '20px',
+                  height: '20px'
                 }} 
                 onClick={() => {
                   console.log('🗺️ Manual Google Maps refresh activated');
@@ -2709,21 +2754,11 @@ export default function RiderApp() {
               >
                 🔄
               </div>
-              <Navigation 
-                size={20} 
-                style={{ 
-                  color: '#10b981',
-                  cursor: 'pointer',
-                  transition: 'color 0.2s ease'
-                }} 
-                onClick={() => getCurrentLocation(map)}
-              />
               <Mic 
-                size={20} 
+                size={16} 
                 style={{ 
                   color: '#3b82f6',
-                  cursor: 'pointer',
-                  transition: 'color 0.2s ease'
+                  cursor: 'pointer'
                 }} 
                 onClick={() => startVoiceRecognition()}
               />
@@ -2785,27 +2820,6 @@ export default function RiderApp() {
         }}>
           <div ref={mapRef} style={{ width: '100%', height: '100%' }} />
 
-          {/* Map instruction overlay */}
-          {isMapLoaded && pickupMarker && (
-            <div style={{
-              position: 'absolute',
-              top: '12px',
-              left: '12px',
-              right: '12px',
-              backgroundColor: 'rgba(255, 255, 255, 0.95)',
-              padding: '8px 12px',
-              borderRadius: '8px',
-              fontSize: '12px',
-              fontWeight: '600',
-              color: '#374151',
-              textAlign: 'center',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
-              border: '1px solid #e5e7eb',
-              zIndex: 10
-            }}>
-              📍 Drag the red pin to adjust your pickup location
-            </div>
-          )}
 
           {!isMapLoaded && (
             <div style={{ 
