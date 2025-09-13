@@ -30,6 +30,7 @@ import CarDemo from './pages/CarDemo';
 import AppSelector from './pages/AppSelector';
 import DownloadRider from './pages/DownloadRider';
 import DownloadDriver from './pages/DownloadDriver';
+import RiderNewPreview from './pages/RiderNewPreview';
 
 export default function App() {
   return (
@@ -45,6 +46,7 @@ export default function App() {
         {/* Public routes */}
         <Route path="/rider" element={<RiderApp />} />
         <Route path="/rider/auth" element={<RiderAuthFixed />} />
+        <Route path="/rider/new" element={<RiderNewPreview />} />
         <Route path="/rider/badge-upload" element={<RiderBadgeUpload />} />
         <Route path="/driver" element={<DriverApp />} />
         <Route path="/driver/earnings" element={<DriverEarnings />} />
