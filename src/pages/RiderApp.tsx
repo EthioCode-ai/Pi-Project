@@ -2722,7 +2722,7 @@ export default function RiderApp() {
         </button>
         <div style={{ textAlign: 'center' }}>
           <h1 style={{ fontSize: '48px', fontWeight: '700', margin: 0 }}>π</h1>
-          <p style={{ fontSize: '24px', opacity: 0.8, margin: 0, color: '#3b82f6' }}>Your VIP Ride</p>
+          <p style={{ fontSize: '16px', opacity: 0.8, margin: 0, color: '#3b82f6' }}>Your VIP Ride</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <button 
