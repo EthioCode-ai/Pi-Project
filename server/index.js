@@ -89,11 +89,18 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 const server = http.createServer(app);
 const io = socketIo(server, {
-  pingTimeout: 20000,    // Wait 20s for pong response before considering connection dead
-  pingInterval: 15000,   // Send ping every 15s to detect dead connections
+  pingTimeout: 60000,     // Wait 60s for pong response (increased for stability)
+  pingInterval: 25000,    // Send ping every 25s (increased interval)
+  transports: ['websocket', 'polling'],
+  allowEIO3: true,        // Allow Engine.IO v3 clients
   cors: {
-    origin: "*",
-    methods: ["GET", "POST"]
+    origin: true,         // Allow all origins in development
+    methods: ["GET", "POST"],
+    credentials: true
+  },
+  allowRequest: (req, callback) => {
+    // Allow all requests - more permissive for development
+    callback(null, true);
   }
 });
 

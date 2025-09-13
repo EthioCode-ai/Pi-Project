@@ -2021,7 +2021,24 @@ const DriverApp: React.FC = () => {
     if (typeof window !== 'undefined' && window.io && !socketRef.current) {
       try {
         console.log('🔗 Creating SINGLE stable socket connection...');
-        const socket = window.io();
+        
+        // Get the current domain and use it for Socket.IO connection
+        const protocol = window.location.protocol === 'https:' ? 'https:' : 'http:';
+        const host = window.location.host;
+        const socketUrl = `${protocol}//${host}`;
+        
+        console.log('🌐 Connecting to Socket.IO server at:', socketUrl);
+        
+        const socket = window.io(socketUrl, {
+          transports: ['websocket', 'polling'],
+          timeout: 20000,
+          forceNew: false,
+          reconnection: true,
+          reconnectionDelay: 1000,
+          reconnectionAttempts: 5,
+          maxReconnectionAttempts: 5
+        });
+        
         socketRef.current = socket;
 
         // Set up socket event listeners once
@@ -2035,6 +2052,19 @@ const DriverApp: React.FC = () => {
 
         socket.on('connect_error', (error: any) => {
           console.error('❌ Socket connection error:', error);
+          console.log('🔄 Will retry connection automatically...');
+        });
+        
+        socket.on('reconnect', (attemptNumber: number) => {
+          console.log(`🟢 Socket reconnected after ${attemptNumber} attempts`);
+        });
+        
+        socket.on('reconnect_error', (error: any) => {
+          console.error('❌ Socket reconnection error:', error);
+        });
+        
+        socket.on('reconnect_failed', () => {
+          console.error('❌ Socket failed to reconnect after all attempts');
         });
 
         // Listen for ride requests with error handling
