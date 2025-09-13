@@ -28,6 +28,7 @@ import {
 import { Link } from 'react-router-dom';
 import TopDownCar from '../components/TopDownCar';
 import DriverVerificationModal from '../components/DriverVerificationModal';
+import DriverDocumentUpload from '../components/DriverDocumentUpload';
 import ChatBot from '../components/ChatBot';
 import SurgeHeatmapOverlay from '../components/SurgeHeatmapOverlay';
 
@@ -369,6 +370,9 @@ const DriverApp: React.FC = () => {
   const [showVerificationModal, setShowVerificationModal] = useState(false);
   const [verificationRiderInfo, setVerificationRiderInfo] = useState<any>(null);
   const [pendingRideId, setPendingRideId] = useState<string | null>(null);
+
+  // Document upload modal state
+  const [showDocumentUpload, setShowDocumentUpload] = useState(false);
 
   // Cascading ride request system state (7-second timeout with audio)
   const [cascadingRequest, setCascadingRequest] = useState<any>(null);
@@ -2875,8 +2879,8 @@ const DriverApp: React.FC = () => {
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <Link
-            to="/driver/documents"
+          <button
+            onClick={() => setShowDocumentUpload(true)}
             style={{
               background: 'rgba(255,255,255,0.1)',
               border: 'none',
@@ -2890,7 +2894,7 @@ const DriverApp: React.FC = () => {
             }}
           >
             <FileText size={18} />
-          </Link>
+          </button>
           <button
             onClick={() => setShowEarnings(true)}
             style={{
