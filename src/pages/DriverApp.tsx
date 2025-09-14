@@ -2157,18 +2157,68 @@ const DriverApp: React.FC = () => {
             console.log('📡 CANCELLATION DEBUG: Current trip:', currentTrip);
             console.log('📡 CANCELLATION DEBUG: RideId match check:', data.rideId, '===', currentTrip?.id, '?', data.rideId === currentTrip?.id);
             
-            // Idempotency check - only process if this is for current trip
-            if (!currentTrip || data.rideId !== currentTrip.id) {
-              console.log('🔄 CANCELLATION DEBUG: Ignoring ride-cancelled for different/no trip:', data.rideId, 'vs current:', currentTrip?.id);
-              console.log('🔄 CANCELLATION DEBUG: currentTrip exists?', !!currentTrip);
-              return;
+            // Helper function to normalize UUID-like IDs (handle casing and dash variations only)
+            const normalizeUuidId = (id: any) => {
+              const str = (id ?? '').toString().trim();
+              // Only normalize if it looks like a UUID (8-4-4-4-12 pattern)
+              if (/^[a-f0-9]{8}-?[a-f0-9]{4}-?[a-f0-9]{4}-?[a-f0-9]{4}-?[a-f0-9]{12}$/i.test(str.replace(/-/g, ''))) {
+                return str.toLowerCase().replace(/-/g, '');
+              }
+              return str; // Return untouched for non-UUID IDs (preserve original casing)
+            };
+            
+            const cancelRideId = normalizeUuidId(data.rideId);
+            const currentTripId = normalizeUuidId(currentTrip?.id || '');
+            
+            console.log('🔄 CANCELLATION DEBUG: ID comparison - raw cancelRideId:', data.rideId, 'raw currentTripId:', currentTrip?.id);
+            console.log('🔄 CANCELLATION DEBUG: Normalized - cancelRideId:', cancelRideId, 'currentTripId:', currentTripId);
+            
+            // Check for exact match first
+            const isExactMatch = currentTrip && cancelRideId === currentTripId;
+            const hasCurrentTrip = !!currentTrip;
+            let isRecoveryCase = false;
+            
+            if (!isExactMatch) {
+              console.log('🔄 CANCELLATION DEBUG: ID mismatch detected');
+              console.log('🔄 CANCELLATION DEBUG: hasCurrentTrip?', hasCurrentTrip, 'cancelRideId:', cancelRideId, 'currentTripId:', currentTripId);
+              
+              // Before proceeding with any cleanup, verify this cancellation is actually for this driver
+              const isForThisDriver = data.driverId && user?.id && String(data.driverId) === String(user.id);
+              console.log('🔄 CANCELLATION DEBUG: Driver verification - data.driverId:', data.driverId, 'user.id:', user?.id, 'match:', isForThisDriver);
+              
+              if (!hasCurrentTrip) {
+                // No current trip, ignore unrelated cancellation
+                console.log('🔄 CANCELLATION DEBUG: No current trip - ignoring unrelated cancellation');
+                return;
+              } else if (!isForThisDriver) {
+                // Cancellation not for this driver, ignore it
+                console.log('🔄 CANCELLATION DEBUG: Cancellation not for this driver - ignoring');
+                return;
+              } else if (cancelRideId.length > 0) {
+                // ID mismatch but cancellation is for this driver - proceed with careful recovery
+                console.log('🔧 CANCELLATION RECOVERY: Driver-verified cleanup despite ID mismatch - likely formatting issue');
+                isRecoveryCase = true;
+              } else {
+                // Current trip exists, for this driver, but cancel ID is empty/invalid
+                console.warn('⚠️ CANCELLATION DEBUG: Invalid cancellation data but for this driver - showing notification only');
+                showNotification('Ride Cancelled', 'A ride was cancelled', 'warning');
+                return;
+              }
+            } else {
+              console.log('✅ CANCELLATION DEBUG: Exact ID match - proceeding with normal cleanup');
             }
             
-            // Show notification to driver with compensation info
-            const notificationMessage = data.driverCompensation > 0 
-              ? `Ride Cancelled - You received $${data.driverCompensation} compensation`
-              : data.message;
-            showNotification('Ride Cancelled', notificationMessage, 'warning');
+            // Show appropriate notification based on case
+            if (isRecoveryCase) {
+              // Recovery case - show specific message
+              showNotification('Ride Cancelled', 'Ride cancelled (recovered from sync issue)', 'warning');
+            } else {
+              // Normal case - show compensation info
+              const notificationMessage = data.driverCompensation > 0 
+                ? `Ride Cancelled - You received $${data.driverCompensation} compensation`
+                : data.message;
+              showNotification('Ride Cancelled', notificationMessage, 'warning');
+            }
 
             // Comprehensive route cleanup
             try {
