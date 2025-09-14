@@ -209,12 +209,8 @@ const Dashboard: React.FC = () => {
           last_update: 'Live'
         }));
         
-        // Store riders in a format the map can use
-        setRealDrivers(prevDrivers => {
-          // Keep existing drivers, add/update riders
-          const driversOnly = prevDrivers.filter(d => d.user_type !== 'rider');
-          return [...driversOnly, ...riders];
-        });
+        // Store riders in the dedicated riders state
+        setRealRiders(riders);
         
         console.log(`👤 Dashboard: ${data.totalRiders} riders online, added to map`);
       }
