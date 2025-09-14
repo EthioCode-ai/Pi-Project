@@ -2913,20 +2913,6 @@ const DriverApp: React.FC = () => {
               <span style={{ color: '#60a5fa' }}>Driver</span>
             </div>
             <div style={{ fontSize: '11px', opacity: 0.8 }}>{getStatusText()}</div>
-            {wakeLock && (
-              <div style={{
-                fontSize: '10px',
-                backgroundColor: 'rgba(16, 185, 129, 0.3)',
-                color: '#10b981',
-                padding: '2px 6px',
-                borderRadius: '8px',
-                border: '1px solid rgba(16, 185, 129, 0.5)',
-                fontWeight: '600',
-                marginTop: '2px'
-              }}>
-                📱 Screen Stay-On
-              </div>
-            )}
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
