@@ -6892,53 +6892,7 @@ app.get('/api/driver/payout-methods', authenticateToken, async (req, res) => {
   }
 });
 
-// Driver Management Routes
-app.get('/api/admin/drivers', authenticateToken, async (req, res) => {
-  try {
-    const { status, search, page = 1, limit = 20 } = req.query;
-
-    let query = `
-      SELECT u.*, dl.latitude, dl.longitude, dl.is_available, dl.updated_at as last_seen
-      FROM users u
-      LEFT JOIN driver_locations dl ON u.id = dl.driver_id
-      WHERE u.user_type = 'driver'
-    `;
-
-    const queryParams = [];
-    let paramIndex = 1;
-
-    if (status && status !== 'all') {
-      if (status === 'online') {
-        query += ` AND dl.is_available = true`;
-      } else if (status === 'offline') {
-        query += ` AND (dl.is_available = false OR dl.is_available IS NULL)`;
-      }
-    }
-
-    if (search) {
-      query += ` AND (u.first_name ILIKE $${paramIndex} OR u.last_name ILIKE $${paramIndex} OR u.email ILIKE $${paramIndex})`;
-      queryParams.push(`%${search}%`);
-      paramIndex++;
-    }
-
-    query += ` ORDER BY u.created_at DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
-    queryParams.push(limit, (page - 1) * limit);
-
-    const result = await db.query(query, queryParams);
-
-    res.json({
-      drivers: result.rows,
-      pagination: {
-        page: parseInt(page),
-        limit: parseInt(limit),
-        total: result.rows.length
-      }
-    });
-  } catch (error) {
-    console.error('Get drivers error:', error);
-    res.status(500).json({ error: 'Failed to fetch drivers' });
-  }
-});
+// Duplicate route removed - using the correct apiKeyMiddleware version above
 
 app.get('/api/admin/drivers/:driverId', authenticateToken, async (req, res) => {
   try {
