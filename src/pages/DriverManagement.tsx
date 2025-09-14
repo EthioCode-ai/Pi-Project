@@ -46,6 +46,7 @@ const DriverManagement: React.FC = () => {
   React.useEffect(() => {
     const fetchDrivers = async () => {
       try {
+        console.log('🚗 Fetching drivers from API...');
         const response = await fetch('/api/admin/drivers', {
           headers: {
             'x-api-key': 'admin-key-demo-123',
@@ -53,30 +54,43 @@ const DriverManagement: React.FC = () => {
           }
         });
         
+        console.log('🚗 Response status:', response.status, response.statusText);
+        
         if (response.ok) {
           const data = await response.json();
-          if (data.success) {
+          console.log('🚗 API response data:', data);
+          
+          // Handle both array and object responses
+          const driversList = Array.isArray(data) ? data : (data.drivers || []);
+          console.log('🚗 Drivers list extracted:', driversList);
+          
+          if (driversList.length > 0) {
             // Transform API data to match UI expectations
-            const transformedDrivers = data.drivers.map((driver: any) => ({
+            const transformedDrivers = driversList.map((driver: any) => ({
               id: driver.id,
               name: driver.name,
               email: driver.email,
               phone: driver.phone || 'N/A',
-              status: driver.status || 'offline',
-              rating: driver.rating || 5.0,
+              status: driver.status || 'offline', // Use actual status from API
+              rating: parseFloat(driver.rating) || 5.0,
               totalRides: driver.total_rides || 0,
-              earnings: driver.total_earnings ? `$${driver.total_earnings.toFixed(2)}` : '$0.00',
+              earnings: driver.total_earnings ? `$${parseFloat(driver.total_earnings).toFixed(2)}` : '$0.00',
               vehicleModel: driver.vehicle_make && driver.vehicle_model 
                 ? `${driver.vehicle_year || ''} ${driver.vehicle_make} ${driver.vehicle_model}`.trim()
                 : 'Vehicle Pending',
               location: 'City Area',
               joinDate: driver.created_at ? new Date(driver.created_at).toLocaleDateString() : 'Unknown'
             }));
+            console.log('🚗 Transformed drivers:', transformedDrivers);
             setDrivers(transformedDrivers);
+          } else {
+            console.log('🚗 No drivers found in response');
           }
+        } else {
+          console.error('🚗 API error:', response.status, await response.text());
         }
       } catch (error) {
-        console.error('Failed to fetch drivers:', error);
+        console.error('🚗 Failed to fetch drivers:', error);
       } finally {
         setLoading(false);
       }

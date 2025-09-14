@@ -25,6 +25,7 @@ const RiderManagement: React.FC = () => {
   React.useEffect(() => {
     const fetchRiders = async () => {
       try {
+        console.log('🚶 Fetching riders from API...');
         const response = await fetch('/api/admin/riders', {
           headers: {
             'x-api-key': 'admin-key-demo-123',
@@ -32,28 +33,41 @@ const RiderManagement: React.FC = () => {
           }
         });
         
+        console.log('🚶 Response status:', response.status, response.statusText);
+        
         if (response.ok) {
           const data = await response.json();
-          if (data.success) {
+          console.log('🚶 API response data:', data);
+          
+          // Handle both array and object responses
+          const ridersList = Array.isArray(data) ? data : (data.riders || []);
+          console.log('🚶 Riders list extracted:', ridersList);
+          
+          if (ridersList.length > 0) {
             // Transform API data to match UI expectations
-            const transformedRiders = data.riders.map((rider: any) => ({
+            const transformedRiders = ridersList.map((rider: any) => ({
               id: rider.id,
               name: rider.name,
               email: rider.email,
               phone: rider.phone || 'N/A',
-              status: rider.status || 'inactive',
-              rating: rider.rating || 5.0,
+              status: rider.status || 'inactive', // Use actual status from API
+              rating: parseFloat(rider.rating) || 5.0,
               totalRides: rider.total_rides || 0,
-              totalSpent: rider.total_spent ? `$${rider.total_spent.toFixed(2)}` : '$0.00',
+              totalSpent: rider.total_spent ? `$${parseFloat(rider.total_spent).toFixed(2)}` : '$0.00',
               joinDate: rider.created_at ? new Date(rider.created_at).toLocaleDateString() : 'Unknown',
               lastRide: rider.last_ride ? new Date(rider.last_ride).toLocaleDateString() : 'Never',
               favoriteLocation: 'Various Locations'
             }));
+            console.log('🚶 Transformed riders:', transformedRiders);
             setRiders(transformedRiders);
+          } else {
+            console.log('🚶 No riders found in response');
           }
+        } else {
+          console.error('🚶 API error:', response.status, await response.text());
         }
       } catch (error) {
-        console.error('Failed to fetch riders:', error);
+        console.error('🚶 Failed to fetch riders:', error);
       } finally {
         setLoading(false);
       }
