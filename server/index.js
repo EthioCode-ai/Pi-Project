@@ -6066,6 +6066,21 @@ io.on('connection', (socket) => {
     }
   });
 
+  // Handle ride cancellation acknowledgment from driver
+  socket.on('ride-cancelled-ack', async (data) => {
+    const { rideId, driverId, timestamp } = data;
+    
+    try {
+      console.log(`✅ Driver ${driverId} acknowledged ride cancellation for ride ${rideId} at ${timestamp}`);
+      
+      // Log the acknowledgment for debugging and analytics
+      // Could be used for retry mechanisms or completion tracking
+      
+    } catch (error) {
+      console.error('❌ Error processing ride-cancelled-ack:', error);
+    }
+  });
+
   // Driver arrival notification
   socket.on('driver-arrived', async (data) => {
     try {

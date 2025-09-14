@@ -2154,19 +2154,50 @@ const DriverApp: React.FC = () => {
           try {
             console.log('❌ Ride cancelled:', data);
             
-            // Show notification to driver
-            showNotification('Ride Cancelled', data.message, 'warning');
+            // Idempotency check - only process if this is for current trip
+            if (!currentTrip || data.rideId !== currentTrip.id) {
+              console.log('🔄 Ignoring ride-cancelled for different/no trip:', data.rideId, 'vs current:', currentTrip?.id);
+              return;
+            }
+            
+            // Show notification to driver with compensation info
+            const notificationMessage = data.driverCompensation > 0 
+              ? `Ride Cancelled - You received $${data.driverCompensation} compensation`
+              : data.message;
+            showNotification('Ride Cancelled', notificationMessage, 'warning');
 
-            // Clear current trip and routes
-            setCurrentTrip(null);
-            setRouteSteps([]);
-            setCurrentStepIndex(0);
-            setDistanceToNextTurn(null);
+            // Comprehensive route cleanup
+            try {
+              // Clear map overlays
+              if (map && (window as any).directionsRenderer) {
+                (window as any).directionsRenderer.setMap(null);
+              }
+              
+              // Clear navigation data
+              setCurrentTrip(null);
+              setRouteSteps([]);
+              setCurrentStepIndex(0);
+              setDistanceToNextTurn(null);
+              setIsNavigating(false);
+              
+              // Reset driver status to online/available
+              setDriverStatus('online');
+              
+              console.log('🔄 Complete route cleanup completed after cancellation');
+              
+              // Send acknowledgment back to server
+              if (socketRef.current) {
+                socketRef.current.emit('ride-cancelled-ack', { 
+                  rideId: data.rideId, 
+                  driverId: user?.id,
+                  timestamp: new Date().toISOString() 
+                });
+              }
+              
+            } catch (cleanupError) {
+              console.error('❌ Error during route cleanup:', cleanupError);
+            }
             
-            // Reset driver status to online/available
-            setDriverStatus('online');
-            
-            console.log('🔄 Route and trip data cleared due to cancellation');
           } catch (error) {
             console.error('❌ Error handling ride cancellation:', error);
           }
