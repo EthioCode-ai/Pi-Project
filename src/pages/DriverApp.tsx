@@ -2152,11 +2152,15 @@ const DriverApp: React.FC = () => {
         // Listen for ride cancellation
         socket.on('ride-cancelled', (data: any) => {
           try {
-            console.log('❌ Ride cancelled:', data);
+            console.log('📡 CANCELLATION DEBUG: DriverApp received ride-cancelled event');
+            console.log('📡 CANCELLATION DEBUG: Event data:', data);
+            console.log('📡 CANCELLATION DEBUG: Current trip:', currentTrip);
+            console.log('📡 CANCELLATION DEBUG: RideId match check:', data.rideId, '===', currentTrip?.id, '?', data.rideId === currentTrip?.id);
             
             // Idempotency check - only process if this is for current trip
             if (!currentTrip || data.rideId !== currentTrip.id) {
-              console.log('🔄 Ignoring ride-cancelled for different/no trip:', data.rideId, 'vs current:', currentTrip?.id);
+              console.log('🔄 CANCELLATION DEBUG: Ignoring ride-cancelled for different/no trip:', data.rideId, 'vs current:', currentTrip?.id);
+              console.log('🔄 CANCELLATION DEBUG: currentTrip exists?', !!currentTrip);
               return;
             }
             

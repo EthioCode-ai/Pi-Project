@@ -2462,10 +2462,18 @@ app.post('/api/rides/:rideId/cancel', authenticateToken, async (req, res) => {
     });
 
     if (rideData.driver_id) {
+      console.log(`📡 CANCELLATION DEBUG: Emitting ride-cancelled to room: user-${rideData.driver_id}`);
+      console.log(`📡 CANCELLATION DEBUG: Payload:`, {
+        ...cancellationData,
+        message: 'Rider Cancelled'
+      });
+      
       io.to(`user-${rideData.driver_id}`).emit('ride-cancelled', {
         ...cancellationData,
         message: 'Rider Cancelled'
       });
+      
+      console.log(`📡 CANCELLATION DEBUG: ride-cancelled event emitted to driver ${rideData.driver_id}`);
 
       // Update driver availability
       updateDriverAvailability(rideData.driver_id, {
