@@ -2464,9 +2464,7 @@ app.post('/api/rides/:rideId/cancel', authenticateToken, async (req, res) => {
     if (rideData.driver_id) {
       io.to(`user-${rideData.driver_id}`).emit('ride-cancelled', {
         ...cancellationData,
-        message: driverCompensation > 0
-          ? `Ride cancelled. You received $${driverCompensation.toFixed(2)} compensation.`
-          : 'Ride was cancelled by the rider.'
+        message: 'Rider Cancelled'
       });
 
       // Update driver availability

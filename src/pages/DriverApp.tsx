@@ -2149,6 +2149,29 @@ const DriverApp: React.FC = () => {
           }
         });
 
+        // Listen for ride cancellation
+        socket.on('ride-cancelled', (data: any) => {
+          try {
+            console.log('❌ Ride cancelled:', data);
+            
+            // Show notification to driver
+            showNotification('Ride Cancelled', data.message, 'warning');
+
+            // Clear current trip and routes
+            setCurrentTrip(null);
+            setRouteSteps([]);
+            setCurrentStepIndex(0);
+            setDistanceToNextTurn(null);
+            
+            // Reset driver status to online/available
+            setDriverStatus('online');
+            
+            console.log('🔄 Route and trip data cleared due to cancellation');
+          } catch (error) {
+            console.error('❌ Error handling ride cancellation:', error);
+          }
+        });
+
         // Add error event listener
         socket.on('error', (error: any) => {
           console.error('❌ WebSocket error:', error);
