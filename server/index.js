@@ -5946,6 +5946,43 @@ io.on('connection', (socket) => {
     }
   });
 
+  // 🔄 SYNC FIX: Handle current state requests for reconnection synchronization
+  socket.on('request-current-state', async () => {
+    try {
+      console.log('🔄 Dashboard requesting current state sync...');
+      
+      // Get current online drivers count
+      const availableDriversCount = Array.from(driverAvailability.values())
+        .filter(driver => driver.isAvailable && driver.status === 'online').length;
+      
+      console.log(`📊 Sending current state: ${availableDriversCount} drivers online`);
+      
+      // Send current availability summary
+      socket.emit('driver-availability-update', {
+        totalDrivers: availableDriversCount,
+        type: 'current-state-sync'
+      });
+      
+      // Send individual driver data for map markers
+      for (const [driverId, driverData] of driverAvailability.entries()) {
+        if (driverData.isAvailable && driverData.status === 'online' && driverData.location) {
+          socket.emit('driver-availability-update', {
+            totalDrivers: availableDriversCount,
+            driverId: driverId,
+            status: 'online',
+            isAvailable: true,
+            location: driverData.location,
+            type: 'driver-state-sync'
+          });
+          console.log(`✅ Synced driver ${driverId} location:`, driverData.location);
+        }
+      }
+      
+    } catch (error) {
+      console.error('❌ Error handling current state request:', error);
+    }
+  });
+
   // Real-time driver location updates
   socket.on('driver-location-update', async (data) => {
     try {

@@ -97,6 +97,10 @@ const Dashboard: React.FC = () => {
     
     socketConnection.on('connect', () => {
       console.log('✅ Dashboard: Socket.IO connected successfully!');
+      
+      // 🔄 SYNC FIX: Request current driver state when reconnecting
+      console.log('🔄 Requesting current driver state after reconnection...');
+      socketConnection.emit('request-current-state');
     });
     
     socketConnection.on('disconnect', () => {
