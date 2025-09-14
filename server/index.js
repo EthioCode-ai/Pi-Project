@@ -2071,6 +2071,52 @@ app.post('/api/drivers/location', authenticateToken, (req, res) => {
   }
 });
 
+// 🚨 BULLETPROOF TRIP STATUS CHECK: Driver polls this to detect cancellations
+app.get('/api/driver/trip-status', authenticateToken, async (req, res) => {
+  try {
+    const { tripId, driverId } = req.query;
+    const authDriverId = req.user.userId;
+    
+    // Security check: ensure authenticated driver matches requested driver
+    if (driverId !== authDriverId) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+    
+    // Check trip status in database
+    const trip = await db.query(
+      'SELECT id, status, driver_id, cancelled_at FROM rides WHERE id = $1 AND driver_id = $2',
+      [tripId, driverId]
+    );
+    
+    if (!trip.rows[0]) {
+      return res.status(404).json({ error: 'Trip not found' });
+    }
+    
+    const tripData = trip.rows[0];
+    
+    // Return status with compensation info if cancelled
+    const response = {
+      tripId: tripData.id,
+      status: tripData.status,
+      timestamp: new Date().toISOString()
+    };
+    
+    // If cancelled, add driver compensation details
+    if (tripData.status === 'cancelled') {
+      // Simple compensation logic - $5 if driver was assigned
+      response.driverCompensation = tripData.driver_id ? 5.00 : 0.00;
+      response.cancelledAt = tripData.cancelled_at;
+    }
+    
+    console.log(`📋 TRIP STATUS CHECK: Driver ${driverId} checked trip ${tripId} - Status: ${tripData.status}`);
+    res.json(response);
+    
+  } catch (error) {
+    console.error('Driver trip status check error:', error);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 const paymentService = require('./payments');
 const { DriverVerificationService, upload, VERIFICATION_STATUS } = require('./driver-verification');
 

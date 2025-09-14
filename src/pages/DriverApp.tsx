@@ -2335,6 +2335,69 @@ const DriverApp: React.FC = () => {
     }
   }, [driverStatus, isAuthenticated, user, currentLocation, driverSettings]);
 
+  // 🚨 BULLETPROOF CANCELLATION CHECK: Polls server every 3 seconds when driver has active trip
+  useEffect(() => {
+    let pollInterval: NodeJS.Timeout;
+    
+    // Only poll when driver has an active trip
+    if (currentTrip && user && isAuthenticated) {
+      console.log('🔍 CANCELLATION POLLING: Starting trip status polling for trip', currentTrip.id);
+      
+      pollInterval = setInterval(async () => {
+        try {
+          const response = await fetch(`/api/driver/trip-status?tripId=${currentTrip.id}&driverId=${user.id}`, {
+            headers: {
+              'Authorization': `Bearer ${localStorage.getItem('driverToken')}`,
+              'Content-Type': 'application/json'
+            }
+          });
+          
+          if (response.ok) {
+            const data = await response.json();
+            
+            // Trip was cancelled - immediately clear driver state
+            if (data.status === 'cancelled') {
+              console.log('🚨 CANCELLATION DETECTED: Trip was cancelled - clearing driver state');
+              
+              // Show notification
+              showNotification('Trip Cancelled', 
+                data.driverCompensation > 0 
+                  ? `Trip cancelled - You received $${data.driverCompensation} compensation` 
+                  : 'Trip was cancelled by rider', 
+                'warning'
+              );
+              
+              // Clear all driver state immediately
+              setCurrentTrip(null);
+              setRouteSteps([]);
+              setCurrentStepIndex(0);
+              setDistanceToNextTurn(null);
+              setIsNavigating(false);
+              setDriverStatus('online');
+              
+              // Clear map overlays
+              if (map && (window as any).directionsRenderer) {
+                (window as any).directionsRenderer.setMap(null);
+              }
+              
+              console.log('✅ CANCELLATION RECOVERY: Driver state cleared successfully');
+            }
+          }
+        } catch (error) {
+          console.warn('⚠️ CANCELLATION POLLING: Error checking trip status:', error);
+          // Don't block - continue polling
+        }
+      }, 3000); // Check every 3 seconds
+    }
+    
+    return () => {
+      if (pollInterval) {
+        clearInterval(pollInterval);
+        console.log('🛑 CANCELLATION POLLING: Stopped trip status polling');
+      }
+    };
+  }, [currentTrip?.id, user?.id, isAuthenticated]);
+
   // Request timeout countdown
   useEffect(() => {
     let interval: NodeJS.Timeout;
