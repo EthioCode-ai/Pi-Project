@@ -438,7 +438,7 @@ const ipAccessControl = {
 const apiKeyManager = {
   // In production, store these in database
   keys: new Map([
-    ['admin_key_12345', {
+    ['admin-key-demo-123', {  // ✅ FIXED: Match frontend API key exactly
       name: 'Admin Dashboard',
       permissions: ['read', 'write', 'admin'],
       rateLimit: 1000,
