@@ -3938,7 +3938,7 @@ const DriverApp: React.FC = () => {
               }}>
                 <div style={{ textAlign: 'center' }}>
                   <div style={{ fontSize: '20px', fontWeight: '800', color: '#059669' }}>
-                    ${cascadingRequest.fare || '12.50'}
+                    ${typeof cascadingRequest.fare === 'number' ? cascadingRequest.fare.toFixed(2) : (cascadingRequest.fare || '12.50')}
                   </div>
                   <div style={{ fontSize: '12px', color: '#6b7280' }}>Fare</div>
                 </div>
