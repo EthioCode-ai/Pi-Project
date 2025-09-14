@@ -6731,26 +6731,31 @@ setInterval(async () => {
   }
 }, 60000); // Run every 60 seconds
 
-// Driver Earnings Routes
-app.get('/api/driver/earnings/:driverId', async (req, res) => {
+// Driver Earnings Routes - SECURED: Requires authentication and enforces driver ID match
+app.get('/api/driver/earnings/:driverId', authenticateToken, async (req, res) => {
   try {
     const { driverId } = req.params;
     
-    // Demo driver removed - only real earnings data now
+    // 🔒 SECURITY: Ensure driver can only access their own earnings
+    if (req.user.userId !== driverId) {
+      return res.status(403).json({ error: 'Access denied: Cannot access other driver\'s earnings' });
+    }
 
-    // For other drivers, try to get real data
-    const summary = await db.getDriverEarningsSummary(driverId, 'week');
+    // For authenticated driver, get real data
+    const todaySummary = await db.getDriverEarningsSummary(driverId, 'today');
+    const weekSummary = await db.getDriverEarningsSummary(driverId, 'week');
+    const monthSummary = await db.getDriverEarningsSummary(driverId, 'month');
     const payoutBalance = await db.getAvailableBalance(driverId);
 
     res.json({
-      today: summary.today || 0,
-      week: summary.week || 0,  
-      month: summary.month || 0,
-      trips: summary.trips || 0,
-      hours: summary.hours || 0,
-      rating: summary.rating || 0,
-      lastRide: summary.lastRide || 0,
-      miles: summary.miles || 0
+      today: todaySummary.total_earnings || 0,   // ✅ Today's actual earnings (includes compensation)
+      week: weekSummary.total_earnings || 0,     // ✅ Week's actual earnings  
+      month: monthSummary.total_earnings || 0,   // ✅ Month's actual earnings
+      trips: todaySummary.total_rides || 0,      // ✅ Today's trip count
+      hours: 8, // Placeholder - would need time tracking
+      rating: 4.9, // Placeholder - would need rating system
+      lastRide: todaySummary.avg_per_ride || 0,  // ✅ Average per ride today
+      miles: 0 // Placeholder - would need distance tracking
     });
   } catch (error) {
     console.error('Get driver earnings error:', error);
