@@ -2369,16 +2369,10 @@ const DriverApp: React.FC = () => {
               
               // Clear all driver state immediately
               setCurrentTrip(null);
-              setRouteSteps([]);
-              setCurrentStepIndex(0);
-              setDistanceToNextTurn(null);
-              setIsNavigating(false);
               setDriverStatus('online');
               
-              // Clear map overlays
-              if (map && (window as any).directionsRenderer) {
-                (window as any).directionsRenderer.setMap(null);
-              }
+              // 🗺️ FIXED: Use proper clearNavigation function to clean up route/directions
+              clearNavigation();
               
               console.log('✅ CANCELLATION RECOVERY: Driver state cleared successfully');
             }
