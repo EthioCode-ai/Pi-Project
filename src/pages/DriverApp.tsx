@@ -2347,7 +2347,7 @@ const DriverApp: React.FC = () => {
         try {
           const response = await fetch(`/api/driver/trip-status?tripId=${currentTrip.id}&driverId=${user.id}`, {
             headers: {
-              'Authorization': `Bearer ${localStorage.getItem('driverToken')}`,
+              'Authorization': `Bearer ${localStorage.getItem('token')}`,
               'Content-Type': 'application/json'
             }
           });
