@@ -21,12 +21,10 @@ class AuthTokenManager {
   private static instance: AuthTokenManager;
   private refreshTimer: NodeJS.Timeout | null = null;
   
-  // Valid JWT Demo tokens (generated with current server JWT_SECRET - FRESH TOKENS)  
-  private readonly DEMO_TOKENS = {
-    rider: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI1NTBlODQwMC1lMjliLTQxZDQtYTcxNi00NDY2NTU0NDAwMDAiLCJ1c2VyVHlwZSI6InJpZGVyIiwiZW1haWwiOiJ0ZXN0QHJpZGVyLmNvbSIsImlhdCI6MTc1Nzk4OTYwNCwiZXhwIjo5OTk5OTk5OTk5fQ.gdWYFEuQ0rqPaAam0nRH7geMN8PsXWP_dLEegrLi7B4',
-    driver: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI1NTBlODQwMC1lMjliLTQxZDQtYTcxNi00NDY2NTU0NDAwMDEiLCJ1c2VyVHlwZSI6ImRyaXZlciIsImVtYWlsIjoidGVzdEBkcml2ZXIuY29tIiwiaWF0IjoxNzU3OTg5NjA0LCJleHAiOjk5OTk5OTk5OTl9.N5UZG4G34VnmGryr_WNGr-kMDqWBbk0UdFwUcbuz1r0',
-    admin: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI1NTBlODQwMC1lMjliLTQxZDQtYTcxNi00NDY2NTU0NDAwMDIiLCJ1c2VyVHlwZSI6ImFkbWluIiwiZW1haWwiOiJ0ZXN0QGFkbWluLmNvbSIsImlhdCI6MTc1Nzk4OTYwNCwiZXhwIjo5OTk5OTk5OTk5fQ.BSzWIf40qNA32L8bM34gCJj9CBEQO2VXZLep2HxSBlI'
-  };
+  // Token version to force cache invalidation when tokens are updated
+  private readonly TOKEN_VERSION = '2.0_fresh_secrets';
+  
+  // Demo tokens are now fetched from server to ensure JWT_SECRET alignment
   
   // JWT Secret (must match server)
   private readonly JWT_SECRET = 'your-secret-key-change-in-production';
@@ -39,8 +37,23 @@ class AuthTokenManager {
   }
 
   constructor() {
+    this.clearCachedTokensIfVersionMismatch();
     this.setupTokenRefresh();
     this.validateStoredToken();
+  }
+
+  /**
+   * Clear cached tokens if they were created with different token version (force fresh tokens)
+   */
+  private clearCachedTokensIfVersionMismatch(): void {
+    const storedVersion = localStorage.getItem('authTokenVersion');
+    if (storedVersion !== this.TOKEN_VERSION) {
+      console.log(`🔄 Token version changed from ${storedVersion} to ${this.TOKEN_VERSION} - clearing cache`);
+      localStorage.removeItem('authToken');
+      localStorage.removeItem('tokenData');
+      localStorage.removeItem('token');
+      localStorage.setItem('authTokenVersion', this.TOKEN_VERSION);
+    }
   }
 
   /**
@@ -65,12 +78,16 @@ class AuthTokenManager {
       }
     }
 
-    // Get appropriate demo token for the required role
-    const demoToken = this.getDemoTokenForUserType(requiredUserType);
-    if (demoToken) {
-      console.log(`✅ Using ${requiredUserType} demo token for development`);
-      this.storeToken(demoToken);
-      return demoToken;
+    // Fetch fresh demo token from server for the required role
+    try {
+      const demoToken = await this.fetchServerDemoToken(requiredUserType);
+      if (demoToken) {
+        console.log(`✅ Fetched fresh ${requiredUserType} demo token from server`);
+        this.storeToken(demoToken);
+        return demoToken;
+      }
+    } catch (error) {
+      console.error('Failed to fetch demo token from server:', error);
     }
 
     // If no valid token, try to refresh

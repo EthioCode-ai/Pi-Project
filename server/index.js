@@ -70,6 +70,7 @@ const helmet = require('helmet');
 const slowDown = require('express-slow-down');
 const googleAuthRoutes = require('./google-auth'); // Added for Google OAuth routes
 const chatRoutes = require('./chatbot/chat-routes'); // AI Customer Support Chatbot
+const JWTGenerator = require('./utils/jwt-generator');
 const Stripe = require('stripe');
 const multer = require('multer');
 const path = require('path');
@@ -275,6 +276,29 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Mount chat routes - AI Customer Support Chatbot
 app.use('/api/chat', chatRoutes);
+
+// Development-only demo token endpoint (NEVER ship to production)
+if (process.env.NODE_ENV !== 'production') {
+  app.get('/api/demo-token', (req, res) => {
+    const { role } = req.query;
+    const validRoles = ['admin', 'driver', 'rider'];
+    
+    if (!role || !validRoles.includes(role)) {
+      return res.status(400).json({ 
+        error: 'Invalid role. Must be one of: admin, driver, rider' 
+      });
+    }
+    
+    console.log(`🔑 Generating fresh demo token for role: ${role}`);
+    const tokens = JWTGenerator.generateDemoTokens();
+    
+    res.json({ 
+      token: tokens[role],
+      role,
+      message: 'Development demo token generated with current server JWT_SECRET'
+    });
+  });
+}
 
 // Import secure Phase 1 data foundation routes
 const weatherRoutes = require('./routes/weather');
