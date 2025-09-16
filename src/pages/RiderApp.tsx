@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { MapPin, Navigation, Clock, Phone, MessageCircle, Star, User, CreditCard, Menu, Search, Mic, Building2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import RideRequestPrompt from '../components/RideRequestPrompt';
+import { getAuthHeaders, getAuthToken, getAuthContext } from '../utils/auth-token';
 
 // Car images from public directory
 const economyCarImg = '/cars/economy.png';
@@ -1919,12 +1920,10 @@ export default function RiderApp() {
       });
 
       // First, request the ride with backend
+      console.log('🚗 Making ride request with valid authentication...');
       const rideRequestResponse = await fetch('/api/rides/request', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || localStorage.getItem('token') || ''}`
-        },
+        headers: getAuthHeaders(),
         body: JSON.stringify({
           rider_id: user?.id || '550e8400-e29b-41d4-a716-446655440002', // 🚨 CRITICAL FIX: Explicit rider ID
           pickup: {

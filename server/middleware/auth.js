@@ -12,11 +12,22 @@ const authenticateToken = (req, res, next) => {
     return res.status(401).json({ error: 'Access token required' });
   }
 
-  jwt.verify(token, JWT_SECRET, (err, user) => {
+  jwt.verify(token, JWT_SECRET, (err, payload) => {
     if (err) {
+      console.log(`🔐 JWT verification failed for ${req.method} ${req.path}:`, err.message);
       return res.status(403).json({ error: 'Invalid or expired token' });
     }
-    req.user = user;
+    
+    // Normalize role field from userType/role/user_type
+    const role = payload.role || payload.userType || payload.user_type;
+    req.user = {
+      id: payload.userId || payload.sub,
+      role: role,
+      email: payload.email,
+      userType: payload.userType  // Keep original for compatibility
+    };
+    
+    console.log(`🔐 JWT verified for ${req.method} ${req.path}: user=${req.user.id}, role=${req.user.role}`);
     next();
   });
 };
@@ -25,11 +36,43 @@ const authenticateToken = (req, res, next) => {
 const apiKeyMiddleware = (requiredPermissions = []) => {
   return (req, res, next) => {
     const apiKey = req.headers['x-api-key'] || req.query.apiKey;
-
+    
+    // Check for JWT Bearer token as alternative to API key
     if (!apiKey) {
+      const authHeader = req.headers['authorization'];
+      const jwtToken = authHeader && authHeader.split(' ')[1];
+      
+      if (jwtToken) {
+        // Try to validate JWT token using same secret
+        try {
+          const decoded = jwt.verify(jwtToken, JWT_SECRET);
+          const userRole = decoded.userType || decoded.role;
+          
+          console.log(`🔐 API Key Middleware (auth.js): Accepting JWT token for ${req.method} ${req.originalUrl} (role: ${userRole})`);
+          
+          // Check if JWT user has required admin permissions
+          const hasRequiredPermissions = requiredPermissions.every(permission =>
+            permission === 'admin' && userRole === 'admin'
+          );
+          
+          if (hasRequiredPermissions) {
+            req.user = decoded; // Set user from JWT
+            return next();
+          } else {
+            console.log(`🔐 API Key Middleware (auth.js): JWT role '${userRole}' insufficient for permissions: ${requiredPermissions}`);
+            return res.status(403).json({
+              error: 'Insufficient permissions',
+              message: 'JWT token does not have the required admin permissions'
+            });
+          }
+        } catch (jwtError) {
+          console.log(`🔐 API Key Middleware (auth.js): Invalid JWT token for ${req.method} ${req.originalUrl}:`, jwtError.message);
+        }
+      }
+      
       return res.status(401).json({
         error: 'API key required',
-        message: 'Please provide a valid API key in the x-api-key header or apiKey query parameter'
+        message: 'Please provide a valid API key in the x-api-key header or Authorization Bearer token'
       });
     }
 

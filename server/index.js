@@ -64,6 +64,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
 const { db, initializeDatabase } = require('./database');
+const { authenticateToken } = require('./middleware/auth');
 const rateLimit = require('express-rate-limit');
 const helmet = require('helmet');
 const slowDown = require('express-slow-down');
@@ -270,23 +271,7 @@ app.post('/api/stripe-webhook', express.raw({ type: 'application/json' }), async
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Authentication middleware - moved to top for early access
-const authenticateToken = (req, res, next) => {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
-
-  if (!token) {
-    return res.status(401).json({ error: 'Access token required' });
-  }
-
-  jwt.verify(token, process.env.JWT_SECRET, (err, user) => {
-    if (err) {
-      return res.status(403).json({ error: 'Invalid or expired token' });
-    }
-    req.user = user;
-    next();
-  });
-};
+// Authentication middleware imported from middleware/auth.js - provides enhanced logging and proper JWT secret fallback
 
 // Mount chat routes - AI Customer Support Chatbot
 app.use('/api/chat', chatRoutes);
@@ -525,11 +510,42 @@ const ipSecurityMiddleware = (req, res, next) => {
 const apiKeyMiddleware = (requiredPermissions = []) => {
   return (req, res, next) => {
     const apiKey = req.headers['x-api-key'] || req.query.apiKey;
-
+    
+    // Check for JWT Bearer token as alternative to API key
     if (!apiKey) {
+      const authHeader = req.headers['authorization'];
+      const jwtToken = authHeader && authHeader.split(' ')[1];
+      
+      if (jwtToken) {
+        // Try to validate JWT token
+        try {
+          const decoded = jwt.verify(jwtToken, process.env.JWT_SECRET);
+          const userRole = decoded.userType || decoded.role;
+          
+          console.log(`🔐 API Key Middleware: Accepting JWT token for ${req.method} ${req.originalUrl} (role: ${userRole})`);
+          
+          // Check if JWT user has required admin permissions
+          const hasRequiredPermissions = requiredPermissions.every(permission =>
+            permission === 'admin' && userRole === 'admin'
+          );
+          
+          if (hasRequiredPermissions) {
+            req.user = decoded; // Set user from JWT
+            return next();
+          } else {
+            return res.status(403).json({
+              error: 'Insufficient permissions',
+              message: 'JWT token does not have the required admin permissions'
+            });
+          }
+        } catch (jwtError) {
+          console.log(`🔐 API Key Middleware: Invalid JWT token for ${req.method} ${req.originalUrl}`);
+        }
+      }
+      
       return res.status(401).json({
         error: 'API key required',
-        message: 'Please provide a valid API key in the X-API-Key header'
+        message: 'Please provide a valid API key in the X-API-Key header or Authorization Bearer token'
       });
     }
 
