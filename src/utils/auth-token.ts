@@ -59,7 +59,7 @@ class AuthTokenManager {
   /**
    * Get valid authentication token with automatic refresh and role checking
    */
-  public getValidToken(): string | null {
+  public async getValidToken(): Promise<string | null> {
     console.log('🔑 AuthTokenManager: Getting valid token...');
     
     // Determine required user type based on current page
