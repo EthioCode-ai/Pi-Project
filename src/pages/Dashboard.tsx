@@ -18,7 +18,6 @@ import GoogleMapsError from '../components/GoogleMapsError';
 import { io, Socket } from 'socket.io-client';
 import TopDownCar from '../components/TopDownCar';
 import SurgeHeatmapOverlay from '../components/SurgeHeatmapOverlay';
-import { getAuthHeaders, getAuthToken, getAuthContext } from '../utils/auth-token';
 
 declare global {
   interface Window {
@@ -229,9 +228,11 @@ const Dashboard: React.FC = () => {
   // Fetch real analytics data
   const fetchRealAnalytics = async () => {
     try {
-      console.log('📊 Dashboard: Fetching analytics with auth headers...');
+      const token = localStorage.getItem('authToken');
+      if (!token) return;
+      
       const response = await fetch('/api/admin/analytics', {
-        headers: getAuthHeaders()
+        headers: { 'Authorization': `Bearer ${token}` }
       }).catch(() => null);
       
       if (response && response.ok) {
