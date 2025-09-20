@@ -68,11 +68,11 @@ declare global {
     initDriverMap: () => void;
     io: any;
   }
-  interface Navigator {
-    wakeLock?: {
-      request: (type: 'screen') => Promise<any>;
-    };
-  }
+  // interface Navigator {
+  //   wakeLock?: {
+  //     request: (type: 'screen') => Promise<any>;
+  //   };
+  // }
   interface DeviceOrientationEvent {
     webkitCompassHeading?: number;
   }
@@ -1826,8 +1826,8 @@ const DriverApp: React.FC = () => {
     if (navigator.geolocation) {
       const options = {
         enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 60000,
+        timeout: 20000,
+        maximumAge: 0,
         // Request heading data for car rotation
         enableCompass: true
       };

@@ -5,8 +5,12 @@ const { v4: uuidv4 } = require('uuid');
 const isProduction = process.env.NODE_ENV === 'production';
 
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false,
+  host: 'localhost',
+  port: 5432,
+  database: 'rideshare_dev',
+  user: 'postgres',
+  password: 'myNeuro',
+  ssl: false,
   // Production settings for better performance and reliability
   max: isProduction ? 50 : 20, // More connections in production
   min: isProduction ? 10 : 2,  // Keep minimum connections open

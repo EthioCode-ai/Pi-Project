@@ -37,7 +37,7 @@ const apiKeyMiddleware = (requiredPermissions = []) => {
     // In production, these would be stored in a database with proper permissions
     const validApiKeys = {
       'admin-key-demo-123': ['admin'],
-      'rider-key-demo-456': ['rider'],  
+      'rider-key-demo-456': ['rider'],
       'driver-key-demo-789': ['driver'],
       'master-key-demo-000': ['admin', 'rider', 'driver'] // Master key for all permissions
     };
@@ -51,7 +51,7 @@ const apiKeyMiddleware = (requiredPermissions = []) => {
     }
 
     // Check if the key has required permissions
-    const hasPermission = requiredPermissions.length === 0 || 
+    const hasPermission = requiredPermissions.length === 0 ||
                          requiredPermissions.some(permission => keyPermissions.includes(permission));
 
     if (!hasPermission) {

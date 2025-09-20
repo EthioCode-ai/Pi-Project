@@ -452,7 +452,7 @@ export default function RiderApp() {
             setTimeout(() => {
               setBookingStatus('matched');
               setActivePanel('tracking');
-              setRideRequestPromptStatus('hidden'); // Hide prompt
+              //setRideRequestPromptStatus('hidden'); // Hide prompt
             }, 2000);
             
             // Show success notification with driver name
